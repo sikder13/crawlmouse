@@ -94,7 +94,7 @@ describe('fixProofCard (S-14)', () => {
     ]);
     const card = fixProofCard(w, third, orphan.id, 'pro', w.before)!;
     expect(card.outcome).toBe('failed');
-    expect(card.outcomeLine).toMatch(/^Not fixed yet/);
+    expect(card.outcomeLine).toMatch(/^Still open/);
     expect(card.counts.passed).toBe(0);
   });
 

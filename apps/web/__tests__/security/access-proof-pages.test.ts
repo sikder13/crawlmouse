@@ -47,7 +47,7 @@ vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => sessionOve
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => adminOver(h.db) }));
 
 import AgencyTrialPage from '@/app/agency-trial/page';
-import AlertsPage from '@/app/alerts/page';
+import AlertsPage from '@/app/alerts/(list)/page';
 import ChangesPage from '@/app/changes/page';
 import DashboardPage from '@/app/dashboard/v2/page';
 import SeatsPage from '@/app/seats/page';

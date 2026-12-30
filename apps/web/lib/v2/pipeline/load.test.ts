@@ -385,6 +385,55 @@ describe('supabaseCheckReader', () => {
     expect(calls.map((c) => c.select)).toEqual(['*']);
   });
 
+  describe('counted', () => {
+    /** Pages of rows, each answered with how many match (`total`), or with no count. */
+    const counting = (pages: Record<string, unknown>[][], total: number | null) => {
+      const asked: { options: unknown; range: [number, number] }[] = [];
+      const sb = {
+        from: () => {
+          let options: unknown;
+          const query = {
+            select: (_: string, o?: unknown) => ((options = o), query),
+            in: () => query,
+            order: () => query,
+            range: async (from: number, to: number) => {
+              asked.push({ options, range: [from, to] });
+              return { data: pages[asked.length - 1] ?? [], error: null, count: total };
+            },
+          };
+          return query;
+        },
+      } as unknown as SupabaseClient;
+      return {
+        asked,
+        read: () => supabaseCheckReader(sb, { counted: true }).rows('checks', 'id', ['c']),
+      };
+    };
+
+    it('asks once for a list the first page holds whole', async () => {
+      const { asked, read } = counting([rows(3)], 3);
+      expect(await read()).toEqual(rows(3));
+      expect(asked).toEqual([{ options: { count: 'exact' }, range: [0, 999] }]);
+    });
+
+    it('reads to the empty page when more match than the first page holds, whatever the cap', async () => {
+      const { asked, read } = counting([rows(500), rows(120, 500), []], 620);
+      expect(await read()).toEqual(rows(620));
+      expect(asked.map((a) => a.range)).toEqual([
+        [0, 999],
+        [500, 1499],
+        [620, 1619],
+      ]);
+      expect(asked.map((a) => a.options)).toEqual([{ count: 'exact' }, undefined, undefined]);
+    });
+
+    it('reads to the empty page when the answer has no count', async () => {
+      const { asked, read } = counting([rows(3), []], null);
+      expect(await read()).toEqual(rows(3));
+      expect(asked).toHaveLength(2);
+    });
+  });
+
   it('asks nothing for no values', async () => {
     const { sb, calls } = fakeClient({});
     expect(await supabaseCheckReader(sb).rows('fix_events', 'fix_id', [])).toEqual([]);

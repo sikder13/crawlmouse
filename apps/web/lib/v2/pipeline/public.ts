@@ -8,7 +8,8 @@
  * an id that is not a uuid, a check that does not exist, a check of a removed site and a check the
  * viewer may not read, and its callers turn null into a 404.
  */
-import { stableId, type MapDrawing } from '@crawlmouse/engine/v2/pipeline';
+import { stableId } from '@crawlmouse/engine/stable-id';
+import type { MapDrawing } from '@crawlmouse/engine/v2/pipeline';
 import type { Check } from '@crawlmouse/types/v2';
 import { isFailureReason, type FailureReason } from '../../../../../inngest/check-events';
 import type { CheckDataset, CheckReader, EvidenceStore } from './types';
@@ -84,6 +85,8 @@ export type CheckRead =
       kept: boolean;
       /** A queued big audit's place in line, 1 for the next to start (big-line.ts). Absent otherwise. */
       place?: number;
+      /** V2_RUNNING_FIRST_RESULTS is on for the reader (sprint-flags.ts). Absent otherwise. */
+      firstResults?: true;
     }
   | {
       state: 'ready';

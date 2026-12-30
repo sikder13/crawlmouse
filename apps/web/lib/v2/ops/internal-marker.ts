@@ -10,6 +10,8 @@
  * A lookup that fails answers false (the event is sent unmarked) and logs one line without the id.
  */
 import { createClient } from '@supabase/supabase-js';
+import { supabaseCounterEnabled } from '../../supabase/call-recorder';
+import { countedFetch } from '../../supabase/request-recorder';
 
 export type Subject = { kind: 'account' | 'seat' | 'any'; id: string };
 export type InternalLookup = (s: Subject) => Promise<boolean>;
@@ -96,7 +98,11 @@ const serviceRole = (): InternalRpc => {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error('no service-role credentials');
-  return createClient(url, key, { auth: { persistSession: false } }) as unknown as InternalRpc;
+  return createClient(url, key, {
+    auth: { persistSession: false },
+    // Off everywhere but staging, where the lookup is counted with the request's other calls.
+    ...(supabaseCounterEnabled() ? { global: { fetch: countedFetch('service') } } : {}),
+  }) as unknown as InternalRpc;
 };
 
 /** The process's lookup: the service-role one, cached. */

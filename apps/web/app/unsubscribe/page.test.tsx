@@ -40,11 +40,26 @@ describe('GET /unsubscribe (D7): shows the choice, changes nothing', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('the shared link asks about, and notes, both the Monday summary and the weekly incident digest', async () => {
+    const t = signUnsubscribe(SECRET, SEAT, 'summary', new Date());
+    const out = await render({ t });
+    expect(out).toContain(
+      'Stop the Monday summary and the weekly incident digest to this address?',
+    );
+    expect(out).toContain(
+      'This stops both the Monday summary and the weekly incident digest. Alert emails have their own link.',
+    );
+    expect(out).toContain(`<input type="hidden" name="t" value="${t}"/>`);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('says done for the link the POST went back to, when its cookie names that seat and kind', async () => {
     const t = signUnsubscribe(SECRET, SEAT, 'summary', new Date());
     jar = { cm_unsubscribed: `summary.${SEAT}` };
     const out = await render({ t });
-    expect(out).toContain('The weekly summary is no longer emailed');
+    expect(out).toContain(
+      'Done. The Monday summary and the weekly incident digest are no longer emailed to this address.',
+    );
     expect(out).not.toContain('<form');
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -76,7 +91,9 @@ describe('GET /unsubscribe (D7): shows the choice, changes nothing', () => {
     jar = { cm_unsubscribed: `alerts.${SEAT}` };
     const other = '99999999-2222-4333-8444-555555555555';
     const summary = await render({ t: signUnsubscribe(SECRET, SEAT, 'summary', new Date()) });
-    expect(summary).toContain('Stop the weekly summary email to this address?');
+    expect(summary).toContain(
+      'Stop the Monday summary and the weekly incident digest to this address?',
+    );
     expect(summary).not.toContain('Done.');
     const otherSeat = await render({ t: signUnsubscribe(SECRET, other, 'alerts', new Date()) });
     expect(otherSeat).toContain('Stop alert emails to this address?');

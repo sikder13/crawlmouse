@@ -37,6 +37,57 @@ describe('Final-Seg-Structure (Site structure), the bad site', () => {
   });
 });
 
+describe('the orphan table on a phone (#608)', () => {
+  const doc = new JSDOM(renderToStaticMarkup(segmentElement('structure', 'bad-site'))).window
+    .document;
+  const table = doc.querySelector('table[aria-label="Orphan pages"]')!;
+
+  it('names each value for its column beside it, and keeps the table’s roles', () => {
+    const headers = [...table.querySelectorAll('th')].map((th) => th.textContent);
+    const row = table.querySelector('tbody tr')!;
+    expect(row.getAttribute('role')).toBe('row');
+    const cells = [...row.querySelectorAll('td')];
+    expect(cells).toHaveLength(headers.length);
+    cells.slice(1).forEach((td, i) => {
+      const cell = td.firstElementChild!;
+      expect(cell.className).toBe(own.orphanCell);
+      expect(cell.getAttribute('data-label')).toBe(headers[i + 1]);
+    });
+  });
+
+  it('keeps the column names out of the row’s text: they are drawn by the stylesheet', () => {
+    const { rows } = SEGMENT_PREVIEWS.structure('bad-site').orphans;
+    expect(rows.length).toBeGreaterThan(0);
+    const drawn = [...table.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent),
+    );
+    expect(drawn).toEqual(
+      rows.map((r) =>
+        [r.page, r.linksIn, r.foundVia, r.parent, r.reading, r.lastChanged].map(String),
+      ),
+    );
+    const css = readFileSync(
+      join(WEB_ROOT, 'components/v2/screens/segment/StructureScreen.module.css'),
+      'utf8',
+    );
+    expect(css.slice(css.indexOf('@media (max-width: 760px)'))).toMatch(
+      /\.orphanCell::before \{\s*content: attr\(data-label\);/,
+    );
+  });
+
+  it('stacks a row’s cells at 760px and below, so no column runs past the card', () => {
+    expect(table.parentElement!.className.split(' ')).toContain(own.stacked);
+    const css = readFileSync(
+      join(WEB_ROOT, 'components/v2/screens/segment/StructureScreen.module.css'),
+      'utf8',
+    );
+    const phone = css.slice(css.indexOf('@media (max-width: 760px)'));
+    expect(phone).toMatch(
+      /\.stacked table tbody tr \{\s*display: grid;\s*grid-template-columns: minmax\(0, 1fr\);/,
+    );
+  });
+});
+
 describe.each(SEGMENT_VARIANTS)('Site structure, %s', (variant) => {
   const data = SEGMENT_PREVIEWS.structure(variant);
   const d = door(variant);
@@ -45,9 +96,7 @@ describe.each(SEGMENT_VARIANTS)('Site structure, %s', (variant) => {
   it('has one orange element: the open fix’s copy button, or with none, the next link', () => {
     const p = primaries(html);
     expect(p).toHaveLength(1);
-    expect(p[0]).toMatch(
-      data.fixes.open.length ? />Copy as a prompt for your coding tool$/ : />Next: Links and pages/,
-    );
+    expect(p[0]).toMatch(data.fixes.open.length ? />Copy as a prompt$/ : />Next: Links and pages/);
   });
 
   it('shows the door’s pill as its headline pill', () => {
@@ -204,7 +253,7 @@ describe.each(SEGMENT_VARIANTS)('Site structure to d1/092 (r3), %s', (variant) =
 
   it('promises only the weekly re-run in the Pro line (issue #624)', () => {
     expect(text(doc.querySelector('[data-v2-pro-line]'))).toBe(
-      'A new page often goes live with nothing linking to it. Pro re-runs the audit weekly.',
+      'A new page often goes live with nothing linking to it. Pro re-runs the audit weekly and emails you when one appears.',
     );
   });
 });

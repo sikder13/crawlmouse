@@ -9,10 +9,14 @@
  * `is_internal_subject` lookup, which is kept for 60 seconds across requests.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
+import { buildCheck } from '@crawlmouse/engine/v2/pipeline';
+import type { BatchResult, CrawlPage } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ReactElement, ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordedBuild } from '../../../../packages/engine/fixtures/v2/build/recorded';
 import { inRequest } from '../helpers/request-scope';
 
 interface Sent {
@@ -46,12 +50,27 @@ async function track<T>(name: string, send: () => PromiseLike<T>): Promise<T> {
   }
 }
 
+/** The stored proof page, and what the report page recorded of its reader. */
+const PROOF = {
+  title: 'Before and after',
+  lines: ['client.example'],
+  sections: [],
+  notMeasured: [],
+  footer: { text: 'Checked with Crawlmouse', href: 'https://crawlmouse.com/' },
+};
+const captured = vi.fn(async (..._a: unknown[]) => undefined);
+
+/** A read of `site_fixes` that asks for the packets' bodies. */
+const PACKET_READ = 'site_fixes with packets';
+
 /**
- * What a read is counted as: a count-only select is a HEAD request, and the viewer's list of the
- * caller's own seats (`readViewer`) is told apart from the other reads of `seats` a page makes.
+ * What a read is counted as: a count-only select is a HEAD request, a read of the fixes' packets is
+ * told apart from the other reads of the fixes, and the viewer's list of the caller's own seats
+ * (`readViewer`) from the other reads of `seats` a page makes.
  */
 function selected(table: string, [columns, options]: unknown[]): string {
   if ((options as { head?: boolean } | undefined)?.head) return `HEAD ${table}`;
+  if (table.endsWith('site_fixes') && /\*|\bpacket\b/.test(String(columns))) return PACKET_READ;
   return table === 'seats' && columns === 'id, account_id, role, theme' ? 'viewer seats' : table;
 }
 
@@ -121,8 +140,19 @@ vi.mock('@supabase/ssr', async () => {
 });
 vi.mock('@/lib/supabase/admin', async () => {
   const { postgrestOver } = await import('../helpers/postgrest-pglite');
-  return { supabaseAdmin: () => meteredClient(postgrestOver(db), 'admin ') };
+  // Every stored object here is the one proof page.
+  const storage = {
+    from: () => ({
+      download: () =>
+        track('download', async () => ({ data: new Blob([JSON.stringify(PROOF)]), error: null })),
+    }),
+  };
+  return { supabaseAdmin: () => ({ ...meteredClient(postgrestOver(db), 'admin '), storage }) };
 });
+vi.mock('@/lib/v2/agency/events', async (original) => ({
+  ...(await original<typeof import('@/lib/v2/agency/events')>()),
+  agencyCaptureFor: () => captured,
+}));
 vi.mock('@/lib/v2/ops/internal-marker', async (original) => ({
   ...(await original<typeof import('@/lib/v2/ops/internal-marker')>()),
   defaultInternalLookup: async () => false,
@@ -134,24 +164,43 @@ import { AccountStateScreen } from '@/components/v2/screens/account/AccountState
 import {
   addSeat,
   keptSite,
+  makePaid,
   person,
   removeSeat,
+  scopeWorld,
+  sessionOver,
   type Person,
+  type ScopeWorld,
 } from '@/lib/v2/account/sites-test-support';
+import { sessionCrawlReader } from '@/lib/v2/account/crawl-crumb';
+import { sessionSeat } from '@/lib/v2/account/session-theme';
+import { siteOfCaller } from '@/lib/v2/account/pages';
+import { openClient } from '@/lib/v2/agency/client-page';
+import { BOARD_INCIDENT_ID } from '@/lib/fixtures/v2/monitoring-board';
+import { openReport } from '@/lib/v2/reports/report-page';
 import { loadViewer } from '@/lib/v2/account/viewer';
+import { pageVantage, persistBuiltCheck } from '@/lib/v2/pipeline/persist';
+import { pglitePersistDb, seedRunningCheck } from '@/lib/v2/pipeline/test-support/pglite';
 import AccountLayout from '@/app/(account)/layout';
 import SettingsPage from '@/app/(account)/settings/page';
 import AgencyLayout from '@/app/agency/layout';
+import ClientLayout from '@/app/agency/clients/[siteId]/layout';
 import ClientPage from '@/app/agency/clients/[siteId]/page';
 import ClientBeforeAfterPage from '@/app/agency/clients/[siteId]/before-after/page';
 import AlertsLayout from '@/app/alerts/layout';
-import AlertsPage from '@/app/alerts/page';
+import AlertsPage from '@/app/alerts/(list)/page';
+import IncidentLayout from '@/app/alerts/[id]/layout';
+import IncidentPage from '@/app/alerts/[id]/page';
 import DashboardLayout from '@/app/dashboard/v2/layout';
 import DashboardPage from '@/app/dashboard/v2/page';
+import ReportsLayout from '@/app/reports/layout';
+import ReportLayout from '@/app/reports/[id]/layout';
+import ReportPage from '@/app/reports/[id]/page';
 import SitesLayout from '@/app/sites/layout';
 import SiteLayout from '@/app/sites/[id]/layout';
 import SitePage from '@/app/sites/[id]/page';
 import { applyAllMigrations, freshDb } from '../helpers/pglite-migrations';
+import { insertRow, ROWS } from '../helpers/v2-check-tables';
 
 let ann: Person;
 let ben: Person;
@@ -216,22 +265,41 @@ const dashboard = () =>
 const alerts = () =>
   Promise.all([AlertsPage({ searchParams: none }), mountIn(AlertsLayout({ children: null }))]);
 /** The site page: its own layout refuses before the page runs, beside the outer layout's mount. */
-const site = (id: string) => () =>
-  Promise.all([
-    Promise.resolve(SiteLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
-      SitePage({ params: Promise.resolve({ id }), searchParams: none }),
-    ),
-    mountIn(SitesLayout({ children: null })),
-  ]);
+const site =
+  (id: string, search: Record<string, string> = {}) =>
+  () =>
+    Promise.all([
+      Promise.resolve(SiteLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
+        SitePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) }),
+      ),
+      mountIn(SitesLayout({ children: null })),
+    ]);
 const settings = () =>
   Promise.all([
     (SettingsPage as (p: object) => Promise<ReactNode>)({ searchParams: none }),
     Promise.resolve(AccountLayout({ children: null })).then(mountIn),
   ]);
+/** A client's page, as the site page: its own layout first, beside the outer layout's mount. */
 const client = (Page: typeof ClientPage) => (siteId: string) => () =>
   Promise.all([
-    Page({ params: Promise.resolve({ siteId }), searchParams: none }),
+    Promise.resolve(ClientLayout({ children: null, params: Promise.resolve({ siteId }) })).then(
+      () => Page({ params: Promise.resolve({ siteId }), searchParams: none }),
+    ),
     mountIn(AgencyLayout({ children: null })),
+  ]);
+const report = (id: string) => () =>
+  Promise.all([
+    Promise.resolve(ReportLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
+      ReportPage({ params: Promise.resolve({ id }) }),
+    ),
+    mountIn(ReportsLayout({ children: null })),
+  ]);
+const incident = (id: string) => () =>
+  Promise.all([
+    Promise.resolve(IncidentLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
+      IncidentPage({ params: Promise.resolve({ id }), searchParams: none }),
+    ),
+    mountIn(AlertsLayout({ children: null })),
   ]);
 /** What a router prefetch of /alerts renders: the layout, with its loading skeleton for the page. */
 const alertsShell = () => mountIn(AlertsLayout({ children: null }));
@@ -256,8 +324,8 @@ describe('one request, one session read and one viewer read', () => {
   // Every call of the request, the account's records included, for a Free account with one site and
   // no check. A page that reads something new changes its number here.
   it.each([
-    ['/dashboard/v2', dashboard, 28],
-    ['/sites/[id]', () => site(annSite)(), 33],
+    ['/dashboard/v2', dashboard, 26],
+    ['/sites/[id]', () => site(annSite)(), 31],
   ] as [string, () => Promise<unknown>, number][])(
     '%s makes a known number of calls',
     async (_path, render, calls) => {
@@ -267,16 +335,293 @@ describe('one request, one session read and one viewer read', () => {
     },
   );
 
-  it('the shell of /alerts reads the entitlement and the switcher list in one round', async () => {
+  // The running audit's page (/audit/[id]/overview) reads its crumb and its times' zone from the
+  // viewer: the zone sends no call of its own (#653).
+  it('the running audit’s reader sends what reading the viewer sends, and no more', async () => {
+    await db.query('update accounts set timezone = $1 where id = $2', [
+      'America/Indiana/Indianapolis',
+      ann.accountId,
+    ]);
+    const { out, sent } = await request(ann, sessionCrawlReader);
+    expect(out.zone).toBe('America/Indiana/Indianapolis');
+    expect(sent).toEqual((await request(ann, loadViewer)).sent);
+    const both = await request(ann, () => Promise.all([sessionCrawlReader(), loadViewer()]));
+    expect(both.sent).toHaveLength(sent.length);
+    const signedOut = await request(null, sessionCrawlReader);
+    expect(signedOut.out.zone).toBeNull();
+    expect(signedOut.sent.map((s) => s.name)).toEqual(['getUser']);
+  });
+
+  // A graded audit's segment, map and fix pages take their times' zone from the read of the seats
+  // that their theme comes from: the session and that one call, as before the zone (#653).
+  it('the graded audit’s pages read the zone in the seat’s own call, and it is the viewer’s', async () => {
+    const zoneOf = (id: string, zone: string) =>
+      db.query('update accounts set timezone = $1 where id = $2', [zone, id]);
+    await zoneOf(ann.accountId, 'America/Indiana/Indianapolis');
+    const { out, sent } = await request(ann, sessionSeat);
+    expect(out).toEqual({ theme: 'system', zone: 'America/Indiana/Indianapolis' });
+    expect(sent).toEqual([
+      { name: 'getUser', round: 1 },
+      { name: 'seats', round: 2 },
+    ]);
+    const signedOut = await request(null, sessionSeat);
+    expect(signedOut.out).toEqual({ theme: null, zone: null });
+    expect(signedOut.sent.map((s) => s.name)).toEqual(['getUser']);
+
+    // On two accounts, each choice reads the zone the running audit reads.
+    const fay = await person(db, 'fay');
+    await addSeat(db, ann.accountId, fay, 'developer');
+    await zoneOf(fay.accountId, 'Europe/Berlin');
+    for (const [chosen, zone] of [
+      [null, 'Europe/Berlin'],
+      [ann.accountId, 'America/Indiana/Indianapolis'],
+      [ben.accountId, 'Europe/Berlin'],
+    ] as const) {
+      expect((await request(fay, sessionSeat, chosen)).out.zone, String(chosen)).toBe(zone);
+      expect((await request(fay, sessionCrawlReader, chosen)).out.zone, String(chosen)).toBe(zone);
+    }
+  });
+
+  // The account frame's cost, on a page with almost no data of its own: an owner's one site, no check.
+  it('/settings makes a known number of calls, in a known number of rounds', async () => {
+    await request(ann, settings);
+    const { sent } = await request(ann, settings);
+    expect(summary(sent)).toMatchObject({ calls: 21, rounds: 7 });
+    // Who may read is asked once, and answers before the service role reads.
+    expect(count(sent, 'rpc member_role')).toBe(1);
+    const role = sent.find((s) => s.name === 'rpc member_role')!;
+    const service = sent.filter((s) => s.name.startsWith('admin '));
+    expect(service.length).toBeGreaterThan(0);
+    for (const s of service) expect(s.round, s.name).toBeGreaterThan(role.round);
+    // The account's rules are read once their defaults are stored.
+    const seeded = sent.find((s) => s.name === 'admin rpc seed_default_alert_rules')!;
+    const rules = sent.filter((s) => s.name === 'alert_rules');
+    expect(rules).toHaveLength(2);
+    for (const s of rules) expect(s.round).toBeGreaterThan(seeded.round);
+  });
+
+  it('two components that ask for the viewer in one request cause one read', async () => {
+    const one = await request(ann, loadViewer);
+    const two = await request(ann, () => Promise.all([loadViewer(), loadViewer()]));
+    expect(two.sent).toEqual(one.sent);
+    expect(two.sent.map((s) => s.name)).toEqual(['getUser', 'viewer seats', 'accounts']);
+    expect(two.out[0]).toBe(two.out[1]);
+  });
+
+  it('the shell of /alerts reads one account once, for the entitlement and the switcher list', async () => {
     const { sent } = await request(ann, alertsShell);
     expect(sent).toEqual([
       { name: 'getUser', round: 1 },
       { name: 'viewer seats', round: 2 },
       { name: 'accounts', round: 3 },
-      { name: 'accounts', round: 3 },
       { name: 'sites', round: 4 },
       { name: 'HEAD checks', round: 5 },
     ]);
+  });
+});
+
+/**
+ * The site page of a checked site, by how it is reached (issue #683). A full page load and a client
+ * navigation from another section each render the two layouts and the page; a navigation between the
+ * pages of one site's fixes renders the page alone. The root layout, which only a full load renders,
+ * reads nothing. Router prefetches are not counted.
+ */
+describe('/sites/[id] of a checked site reads no packet', () => {
+  /** The live fixes the site is brought to for its second page: 50 and 10. */
+  const TOTAL = 60;
+  let gus: Person;
+  let checked: string;
+
+  beforeAll(async () => {
+    gus = await person(db, 'gus');
+    const input = recordedBuild();
+    checked = input.site.id;
+    await seedRunningCheck(db, { ...input.site, account_id: gus.accountId }, input.check);
+    await persistBuiltCheck(pglitePersistDb(db), {
+      built: buildCheck(input),
+      vantage: pageVantage(
+        (input.batches as BatchResult[]).flatMap((b): CrawlPage[] =>
+          b.kind === 'crawl' ? b.pages : [],
+        ),
+      ),
+      map_path: null,
+      read: [],
+    });
+  }, 300_000);
+
+  const counted = async (search: Record<string, string> = {}) => {
+    const within = () =>
+      SitePage({
+        params: Promise.resolve({ id: checked }),
+        searchParams: Promise.resolve(search),
+      });
+    const of = async (render: () => Promise<unknown>) => {
+      const { sent } = await request(gus, render);
+      return { calls: sent.length, packets: count(sent, PACKET_READ) };
+    };
+    // The account's default alert rules are written on a first visit.
+    await of(within);
+    return { load: await of(site(checked, search)), within: await of(within) };
+  };
+
+  it('on Free', async () => {
+    expect(await counted()).toEqual({
+      load: { calls: 33, packets: 0 },
+      within: { calls: 31, packets: 0 },
+    });
+  });
+
+  it('on Pro, for a site whose fixes fit one page', async () => {
+    await makePaid(db, gus.accountId, 'pro');
+    expect(await counted()).toEqual({
+      load: { calls: 38, packets: 0 },
+      within: { calls: 36, packets: 0 },
+    });
+  });
+
+  it('on Pro, on the second page of a site’s fixes', async () => {
+    await db.query(
+      `with own as (select count(*)::int as n from public.site_fixes
+                     where site_id = $1 and rank is not null),
+            model as (select * from public.site_fixes
+                       where site_id = $1 and packet is not null and status = 'open'
+                       order by rank limit 1)
+       insert into public.site_fixes
+       select (jsonb_populate_record(null::public.site_fixes, to_jsonb(model) || jsonb_build_object(
+                'id', gen_random_uuid(), 'fingerprint', substr(md5('grown ' || i), 1, 16),
+                'number', 20000 + i, 'rank', i))).*
+         from model, own, generate_series(own.n + 1, $2::int) as i`,
+      [checked, TOTAL],
+    );
+    expect(await counted({ fixes: 'all', page: '2' })).toEqual({
+      load: { calls: 39, packets: 0 },
+      within: { calls: 37, packets: 0 },
+    });
+  });
+});
+
+/**
+ * The three detail pages under the layouts that refuse them (issue #741): each layout and its page
+ * share the request's session, viewer and item, and what one session read is no other's answer.
+ */
+describe('a detail page, its layout and the mount share one request’s reads', () => {
+  let w: ScopeWorld;
+  const proof = randomUUID();
+
+  beforeAll(async () => {
+    w = await scopeWorld(db);
+    await insertRow(db, 'reports', {
+      ...ROWS.reports(proof, w.accountId, w.site1.id, w.site1.check),
+      kind: 'compare',
+      format: 'html',
+      storage_path: `${w.accountId}/${proof}`,
+      file_state: 'stored',
+    });
+  }, 300_000);
+  beforeEach(() => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    captured.mockClear();
+  });
+
+  /** Each page as it is served, then without the layout that refuses it. */
+  const details = (): [string, () => Promise<unknown>, () => Promise<unknown>][] => {
+    const siteId = w.site1.id;
+    const beside = (page: () => Promise<unknown>, outer: () => ReactNode) => () =>
+      Promise.all([page(), mountIn(outer())]);
+    const agency = (Page: typeof ClientPage) =>
+      beside(
+        () => Page({ params: Promise.resolve({ siteId }), searchParams: none }),
+        () => AgencyLayout({ children: null }),
+      );
+    const id = BOARD_INCIDENT_ID;
+    return [
+      ['/agency/clients/[siteId]', client(ClientPage)(siteId), agency(ClientPage)],
+      [
+        '/agency/clients/[siteId]/before-after',
+        client(ClientBeforeAfterPage)(siteId),
+        agency(ClientBeforeAfterPage),
+      ],
+      [
+        '/reports/[id]',
+        report(proof),
+        beside(
+          () => ReportPage({ params: Promise.resolve({ id: proof }) }),
+          () => ReportsLayout({ children: null }),
+        ),
+      ],
+      [
+        '/alerts/[id]',
+        incident(id),
+        beside(
+          () => IncidentPage({ params: Promise.resolve({ id }), searchParams: none }),
+          () => AlertsLayout({ children: null }),
+        ),
+      ],
+    ];
+  };
+
+  it('each asks the Auth server once and reads the viewer once', async () => {
+    for (const [path, render] of details()) {
+      const { sent } = await request(w.owner, render);
+      // The report page's theme reads the seats through the request's one read too.
+      expect(summary(sent), path).toMatchObject({ getUser: 1, viewerSeats: 1 });
+    }
+  });
+
+  // Every call of the request, for an Agency account with two checked sites; the incident is the
+  // sample, with the incident switches off. A page that reads something new changes its number here.
+  it('the layout adds no call to the page it refuses', async () => {
+    const counts: Record<string, number> = {};
+    // The account's default alert rules are written on a first visit.
+    await request(w.owner, client(ClientPage)(w.site1.id));
+    for (const [path, render, without] of details()) {
+      counts[path] = (await request(w.owner, render)).sent.length;
+      expect((await request(w.owner, without)).sent.length, path).toBe(counts[path]);
+    }
+    expect(counts).toEqual({
+      // Three more than its before-and-after page: today's monitoring status (issue #696).
+      '/agency/clients/[siteId]': 33,
+      '/agency/clients/[siteId]/before-after': 30,
+      '/reports/[id]': 9,
+      '/alerts/[id]': 27,
+    });
+  });
+
+  it('a report is recorded as viewed once a request, for its reader', async () => {
+    await request(w.owner, report(proof));
+    expect(captured.mock.calls).toEqual([
+      ['proof_viewed', { accountId: w.accountId, userId: w.owner.id }, { via: 'account' }],
+    ]);
+  });
+
+  it('two people at once: the one the item is not for is not given the other’s read', async () => {
+    const both = <T>(open: () => Promise<T>) =>
+      Promise.all([request(w.owner, open), request(w.stranger, open)]);
+    const [ours, theirs] = await both(() => openClient(w.site1.id));
+    expect(ours.out.site).toMatchObject({ accountId: w.accountId, seatId: w.owner.seatId });
+    expect(theirs.out).toMatchObject({ user: { id: w.stranger.id }, site: null });
+    const [read, refused] = await both(() => openReport(proof));
+    expect(read.out.proof).toMatchObject({ accountId: w.accountId });
+    expect(refused.out).toMatchObject({ user: { id: w.stranger.id }, proof: null });
+  });
+
+  it('within one render, the site read is kept for its own client, caller and site alone', async () => {
+    await inRequest(async () => {
+      const [owner, stranger] = [sessionOver(db, w.owner), sessionOver(db, w.stranger)];
+      const first = siteOfCaller(owner, w.owner.id, w.site1.id);
+      expect(siteOfCaller(owner, w.owner.id, w.site1.id)).toBe(first);
+      expect(await first).toEqual({
+        accountId: w.accountId,
+        seatId: w.owner.seatId,
+        tier: 'agency',
+        staging: false,
+      });
+      // Another client is refused, whichever caller it names; so is another caller on this client.
+      expect(await siteOfCaller(stranger, w.stranger.id, w.site1.id)).toBeNull();
+      expect(await siteOfCaller(stranger, w.owner.id, w.site1.id)).toBeNull();
+      expect(await siteOfCaller(owner, w.stranger.id, w.site1.id)).toBeNull();
+      expect(siteOfCaller(owner, w.owner.id, w.site2.id)).not.toBe(first);
+    });
   });
 });
 
@@ -363,6 +708,21 @@ describe('who is refused, and which account is read, are as they were', () => {
       expect(page.props.state).toBe('no_account');
       expect(mount).toBeNull();
     }
+  });
+
+  it('Settings refuses a person with no active seat, having read their seats alone', async () => {
+    const hal = await person(db, 'hal');
+    await removeSeat(db, hal.seatId);
+    const sent: Sent[] = [];
+    const attempt = request(hal, async () => {
+      try {
+        return await (SettingsPage as (p: object) => Promise<ReactNode>)({ searchParams: none });
+      } finally {
+        sent.push(...current().sent);
+      }
+    });
+    await expect(attempt).rejects.toMatchObject(notFoundError);
+    expect(sent.map((s) => s.name)).toEqual(['getUser', 'viewer seats']);
   });
 
   it('the site layout and the site page each refuse a site the caller does not sit on, with a 404', async () => {

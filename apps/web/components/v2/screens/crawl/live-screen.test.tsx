@@ -46,6 +46,21 @@ describe('the crawl screen of a real check', () => {
   });
 });
 
+describe('when a real check started, under its map (#653)', () => {
+  const started = (zone?: string, startedAt = '2026-10-25T02:31:00.000Z') =>
+    /\w{3} \d+ \w{3} \d{4}, [^<]*/.exec(
+      render({ ...live, startedAt, ...(zone ? { zone } : {}) }),
+    )?.[0];
+
+  it('is in the zone the page gives, and in UTC when it gives none', () => {
+    expect(started()).toBe('Sun 25 Oct 2026, 02:31 UTC');
+    expect(started('America/Indiana/Indianapolis')).toBe('Sat 24 Oct 2026, 22:31 EDT');
+    expect(started('America/Indiana/Indianapolis', '2026-12-02T15:40:00.000Z')).toBe(
+      'Wed 2 Dec 2026, 10:40 EST',
+    );
+  });
+});
+
 describe('a real check waiting for a crawler, after discovery (CC-42A decisions 4 and 5)', () => {
   const withState = (state: typeof INITIAL_STATE) =>
     renderToStaticMarkup(

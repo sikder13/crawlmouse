@@ -36,9 +36,10 @@ export const DAYS_PER_MONTH = 31;
  * Which flags a function is registered under (apps/web/lib/v2/pipeline/functions.ts): `+` joins flags
  * that must all be set, `|` flags of which one is enough. `SIGNIN_CANARY_TO` is no flag: CC-33's
  * sign-in canary is registered when the owner sets that variable, so no switch-on step starts it and
- * its cost is stated apart from the floor (`canaryMonthly`). `V2_MONITORING_ENGINE` is a sprint switch
- * (issue #641), not a switch-on step: off at every step until the owner sets it, and its cost is
- * stated apart too (`sprintMonthly`).
+ * its cost is stated apart from the floor (`canaryMonthly`). `V2_MONITORING_ENGINE` (issue #641) and
+ * `V2_INCIDENT_ALERTS` (issue #703, with the first) are sprint switches, not switch-on steps: off at
+ * every step until the owner sets them, and their cost is stated apart too (`sprintMonthly`).
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS (issue #659) is another sprint switch; it registers no cron.
  */
 export type Registration =
   | 'v1'
@@ -47,8 +48,20 @@ export type Registration =
   | 'V2_CHECKS_PUBLIC'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE'
+  | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS'
+  | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS'
   | 'V2_BILLING|V2_CHECKS_PUBLIC'
-  | 'SIGNIN_CANARY_TO';
+  | 'SIGNIN_CANARY_TO'
+  | 'V2_YEARLY_RENEWAL_EMAIL';
+
+/**
+ * Registrations no switch-on step sets: `SIGNIN_CANARY_TO`, and the sprint's
+ * `V2_YEARLY_RENEWAL_EMAIL`. Neither counts in a step's functions or in the floor.
+ */
+export const OUTSIDE_STEPS: ReadonlySet<Registration> = new Set<Registration>([
+  'SIGNIN_CANARY_TO',
+  'V2_YEARLY_RENEWAL_EMAIL',
+]);
 
 export interface FunctionRow {
   /** The file that calls createFunction for it. */
@@ -524,6 +537,18 @@ const ROWS: readonly RowInput[] = [
       'post, then wait-p and result-p until the batch ends (two polls counted here, ten at most)',
     stepAt: [87, 92, 94],
   },
+  // ── V2_WEBHOOKS_AND_DEPLOY_HOOKS, with V2_PIPELINE and V2_CHECKS_PUBLIC ──
+  {
+    file: 'inngest/webhook.ts',
+    id: 'crawlmouse.webhook.retry',
+    onFailure: false,
+    callSites: 2,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+    trigger: 'webhook.retry.requested',
+    steps: 2,
+    stepsHow: 'wait, attempt; one event per retry, four at most after a failed first attempt',
+    stepAt: [26, 27],
+  },
   {
     file: 'inngest/summary.ts',
     id: 'crawlmouse.summary.tick',
@@ -586,6 +611,73 @@ const ROWS: readonly RowInput[] = [
     steps: 3,
     stepsHow: 'request, wait (a sleep), look; then report-{stage} when it raises its signal',
   },
+  {
+    file: 'inngest/renewal-reminder.ts',
+    id: 'crawlmouse.billing.renewal-reminder',
+    onFailure: false,
+    callSites: 3,
+    registration: 'V2_YEARLY_RENEWAL_EMAIL',
+    cron: '50 14 * * *',
+    steps: 2,
+    stepsHow: 'now, due; then send-{subscription} per yearly plan that renews in 30 days',
+  },
+  // ── V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS, with V2_PIPELINE and V2_CHECKS_PUBLIC ──
+  {
+    file: 'inngest/incidents.ts',
+    id: 'crawlmouse.incident.evaluate',
+    onFailure: false,
+    callSites: 2,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS',
+    trigger:
+      'check.finished, inngest/function.finished (robotsReadFn, pagesLookFn, sentinelWatchFn)',
+    steps: 1,
+    stepsHow: 'evaluate; then deliver when an incident opened or recovered',
+    stepAt: [153, 158],
+  },
+  {
+    file: 'inngest/incidents.ts',
+    id: 'crawlmouse.incident.confirm',
+    onFailure: false,
+    callSites: 5,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS',
+    trigger: 'incident.confirm.requested',
+    steps: 3,
+    stepsHow:
+      'due (a sleep), confirm, deliver for a robots.txt read that opens an incident; a read of pages adds wait-p and result-p until the batch ends, six at most',
+    stepAt: [172, 173, 180, 182, 192],
+  },
+  {
+    file: 'inngest/incidents.ts',
+    id: 'crawlmouse.incident.deliver',
+    onFailure: false,
+    callSites: 2,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS',
+    trigger: 'incident.delivery.requested',
+    steps: 1,
+    stepsHow: 'deliver-1; then again-n (a sleep) and deliver-n while a message is due again',
+    stepAt: [209, 213],
+  },
+  {
+    file: 'inngest/incidents.ts',
+    id: 'crawlmouse.incident.digest-tick',
+    onFailure: false,
+    callSites: 2,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS',
+    cron: '3 * * * *',
+    steps: 2,
+    stepsHow: 'now, due, which sends the digest events itself',
+  },
+  {
+    file: 'inngest/incidents.ts',
+    id: 'crawlmouse.incident.digest-send',
+    onFailure: false,
+    callSites: 1,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS',
+    trigger: 'incident.digest.requested',
+    steps: 1,
+    stepsHow: 'send; one event per account and week',
+    stepAt: [243],
+  },
 ];
 
 export const FUNCTIONS: readonly FunctionRow[] = ROWS.map((r): FunctionRow => {
@@ -617,31 +709,45 @@ export const SWITCH_ON = [
 ] as const;
 export type Flag = (typeof SWITCH_ON)[number];
 /** The sprint's switches, which no switch-on step sets. `preview` registers what `1` does. */
-export const SPRINT_SWITCHES = ['V2_MONITORING_ENGINE'] as const;
+export const SPRINT_SWITCHES = [
+  'V2_MONITORING_ENGINE',
+  'V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+  'V2_INCIDENT_ALERTS',
+] as const;
 export type SprintSwitch = (typeof SPRINT_SWITCHES)[number];
 
 /** Whether a row is registered when exactly `on` are set. */
 export function registered(f: FunctionRow, on: ReadonlySet<Flag | SprintSwitch>): boolean {
   if (f.registration === 'v1') return true;
-  if (f.registration === 'SIGNIN_CANARY_TO') return false;
+  if (OUTSIDE_STEPS.has(f.registration)) return false;
   if (f.registration.includes('|'))
     return f.registration.split('|').some((flag) => on.has(flag as Flag));
   return f.registration.split('+').every((flag) => on.has(flag as Flag | SprintSwitch));
 }
 
+/** The last sprint switch a row waits on, each after the one before it; null for none. */
+export const sprintSwitchOf = (f: FunctionRow): SprintSwitch | null =>
+  SPRINT_SWITCHES.filter((s) => f.registration.split('+').includes(s)).at(-1) ?? null;
 /** Whether a row waits on a sprint switch. */
-export const needsSprintSwitch = (f: FunctionRow): boolean =>
-  SPRINT_SWITCHES.some((s) => f.registration.split('+').includes(s));
+export const needsSprintSwitch = (f: FunctionRow): boolean => sprintSwitchOf(f) !== null;
 
-/** What the sprint switches' crons add to the floor in a month, idle, once they are set. */
-export const sprintMonthly = (): number => monthlyFloor(FUNCTIONS.filter(needsSprintSwitch));
+/** What a sprint switch's own crons add to the floor in a month, idle, once it is set. */
+export const sprintMonthly = (s: SprintSwitch): number =>
+  monthlyFloor(FUNCTIONS.filter((f) => sprintSwitchOf(f) === s));
 /** One monitored site's hourly robots.txt reads in a month: a run and its step, each hour. */
 export const robotsReadsPerSiteMonthly = (): number =>
   24 * DAYS_PER_MONTH * perRun('crawlmouse.look.robots-read');
+/** The evaluations of those reads in a month: a run and its step after each. */
+export const evaluationsPerSiteMonthly = (): number =>
+  24 * DAYS_PER_MONTH * perRun('crawlmouse.incident.evaluate');
 
 /** The sign-in canary's month, idle, once SIGNIN_CANARY_TO is set: apart from the flags' floor. */
 export const canaryMonthly = (): number =>
   monthlyFloor(FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO'));
+
+/** The renewal reminder's month, nothing due, once V2_YEARLY_RENEWAL_EMAIL is set. */
+export const renewalMonthly = (): number =>
+  monthlyFloor(FUNCTIONS.filter((f) => f.registration === 'V2_YEARLY_RENEWAL_EMAIL'));
 
 /** The monthly floor after each switch-on step: the flags of that step and every step before it. */
 export function floorBySwitchOn(): { flags: readonly Flag[]; floor: number }[] {

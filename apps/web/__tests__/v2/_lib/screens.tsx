@@ -40,6 +40,9 @@ import {
   alertsSlackFailedPreview,
   alertsTabPreview,
   incidentPreview,
+  STORED_INCIDENT_ID,
+  storedIncidentHistoryPreview,
+  storedIncidentPreview,
   changesLogPreview,
   competitorsPreview,
   reportsPreview,
@@ -64,6 +67,7 @@ import type {
 import type { SegmentKey } from '../../../lib/v2/view/segment/frame';
 import { AlertsScreen } from '../../../components/v2/screens/alerts/AlertsScreen';
 import { AlertsTabs } from '../../../components/v2/screens/alerts/AlertsTabs';
+import { IncidentConfirm } from '../../../components/v2/screens/alerts/IncidentConfirm';
 import { IncidentScreen } from '../../../components/v2/screens/alerts/IncidentScreen';
 import { ReportsScreen } from '../../../components/v2/screens/reports/ReportsScreen';
 import { SettingsScreen } from '../../../components/v2/screens/settings/SettingsScreen';
@@ -71,6 +75,14 @@ import { DeleteScreen } from '../../../components/v2/screens/settings/DeleteScre
 import { TrialEndScreen } from '../../../components/v2/screens/trial-end/TrialEndScreen';
 import { ChangesLogScreen } from '../../../components/v2/screens/changes-log/ChangesLogScreen';
 import { CompetitorsScreen } from '../../../components/v2/screens/competitors/CompetitorsScreen';
+import { siteStatusPreview } from '../../../app/(v2-preview)/v2-preview/_preview/monitoring-status';
+import { TIMELINE_PREVIEWS } from '../../../app/(v2-preview)/v2-preview/_preview/timeline';
+import { TimelinePreviewScreen } from '../../../app/(v2-preview)/v2-preview/_preview/timeline-screen';
+import { WatchedPages } from '../../../components/v2/screens/site/WatchedPages';
+import {
+  WATCHED_PAGES_PREVIEWS,
+  watchedPagesPreview,
+} from '../../../app/(v2-preview)/v2-preview/_preview/watched-pages';
 import { InviteScreen } from '../../../components/v2/screens/invite/InviteScreen';
 import { SeatsScreen } from '../../../components/v2/screens/seats/SeatsScreen';
 import { ProofScreen } from '../../../components/v2/screens/proof/ProofScreen';
@@ -116,6 +128,17 @@ import {
   clientReportsPreview,
   type ClientReportsPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/agency-reports';
+
+import {
+  proofListEmptyPreview,
+  proofListPreview,
+  proofReportPreview,
+  routingPreview,
+  todayPreview,
+} from '../../../app/(v2-preview)/v2-preview/_preview/boards';
+import { TodayBoard } from '../../../components/v2/screens/agency/TodayBoard';
+import { ProofListScreen } from '../../../components/v2/screens/reports-proof/ProofListScreen';
+import { ProofReportScreen } from '../../../components/v2/screens/reports-proof/ProofReportScreen';
 
 export const homeData = () => homePage(ALL_SHOWN);
 
@@ -186,6 +209,21 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/site/running': () => (
     <SiteScreen data={siteRunningPreview()} shell={siteRunningShell()} />
   ),
+  // Issue #696: the site page with its monitoring status.
+  '/v2-preview/screens/site/status': () => (
+    <SiteScreen
+      data={sitePreview('home')}
+      shell={shellPreview('home')}
+      monitoring={siteStatusPreview('incident')}
+    />
+  ),
+  '/v2-preview/screens/site/status-unchecked': () => (
+    <SiteScreen
+      data={sitePreview('home')}
+      shell={shellPreview('home')}
+      monitoring={siteStatusPreview('unchecked')}
+    />
+  ),
   // CC-26b: the states a live account reaches that no fixture moment holds.
   '/v2-preview/screens/dashboard/no-site': () => <DashboardScreen data={noSitePreview()} />,
   // CC-36 D5: a viewer who used v1.
@@ -230,6 +268,29 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/incidents/rules': () => <AlertsTabs data={alertsTabPreview('rules')} />,
   '/v2-preview/screens/incidents/sent': () => <AlertsTabs data={alertsTabPreview('sent')} />,
   '/v2-preview/screens/incidents/incident': () => <IncidentScreen data={incidentPreview()} />,
+  // Issue #696: the Timeline.
+  ...Object.fromEntries(
+    Object.entries(TIMELINE_PREVIEWS).map(([path, state]) => [
+      path,
+      () => <TimelinePreviewScreen state={state} />,
+    ]),
+  ),
+  '/v2-preview/screens/incidents/stored': () => <IncidentScreen data={storedIncidentPreview()} />,
+  '/v2-preview/screens/incidents/stored/confirm': () => (
+    <IncidentScreen
+      data={storedIncidentPreview()}
+      confirm={<IncidentConfirm incidentId={STORED_INCIDENT_ID} action="acknowledge" />}
+    />
+  ),
+  '/v2-preview/screens/incidents/stored/history': () => (
+    <IncidentScreen data={storedIncidentHistoryPreview()} />
+  ),
+  ...Object.fromEntries(
+    Object.entries(WATCHED_PAGES_PREVIEWS).map(([path, state]) => [
+      path,
+      () => <WatchedPages data={watchedPagesPreview(state)} />,
+    ]),
+  ),
 };
 
 /** CC-31 workstream B2: the proof page, by registry path. */
@@ -262,6 +323,25 @@ export const CC31_SEAT_ELEMENTS: Record<string, () => React.ReactElement> = {
       path,
       () => <InviteScreen data={INVITE_PREVIEWS[path]()} />,
     ]),
+  ),
+};
+
+/** Issue #647's screens, from the boards' fixtures. */
+export const BOARD_ELEMENTS: Record<string, () => React.ReactElement> = {
+  '/v2-preview/screens/agency/today': () => <TodayBoard data={todayPreview()} />,
+  '/v2-preview/screens/agency/today/none': () => <TodayBoard data={todayPreview([])} />,
+  '/v2-preview/screens/settings/integrations/agency': () => (
+    <IntegrationsScreen {...routingPreview()} />
+  ),
+  '/v2-preview/screens/settings/integrations/agency/form': () => (
+    <IntegrationsScreen {...routingPreview(true)} />
+  ),
+  '/v2-preview/screens/reports/proof-list': () => <ProofListScreen data={proofListPreview()} />,
+  '/v2-preview/screens/reports/proof-list/none': () => (
+    <ProofListScreen data={proofListEmptyPreview()} />
+  ),
+  '/v2-preview/screens/reports/proof-report': () => (
+    <ProofReportScreen data={proofReportPreview()} />
   ),
 };
 

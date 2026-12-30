@@ -10,6 +10,7 @@ import { ProDashboardScreen } from '@/components/v2/screens/dashboard-pro/ProDas
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
+import { readMonitoringStatus } from '@/lib/v2/account/monitoring-status';
 import { readAccount } from '@/lib/v2/account/pages';
 import { readNextChecks } from '@/lib/v2/account/sites-store';
 import { loadViewer } from '@/lib/v2/account/viewer';
@@ -53,8 +54,9 @@ export default async function V2Dashboard({
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts, tier, userId } = r.viewer;
   const now = new Date();
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, now);
-  const [next, earlier, slackLast4] = await Promise.all([
+  const session = await supabaseServer();
+  const { d, viewer } = await readAccount(session, account.id, seat.id, now, { userId });
+  const [next, earlier, slackLast4, monitoring] = await Promise.all([
     // The scheduler's own column (CC-28 D8), for the sites the caller's session read.
     readNextChecks(
       supabaseAdmin(),
@@ -75,6 +77,8 @@ export default async function V2Dashboard({
         Sentry.captureException(cause);
         return null;
       }),
+    // Today's monitoring status of the same sites (issue #696); with its switch off, no read.
+    readMonitoringStatus(session, { userId, tier, timezone: account.timezone }, d.sites, now),
   ]);
   const query = await searchParams;
   // Pro and a running trial see the Pro design (v2-dashboard-pro.html); Free and Agency keep this one.
@@ -84,6 +88,7 @@ export default async function V2Dashboard({
         <ProDashboardScreen
           data={withSwitcher(proDashboardView(d, viewer, next, seat.role), accounts, account.id)}
           notice={noticeLine(query, account.timezone, tier)}
+          monitoring={monitoring}
         />
       </LiveActions>
     );
@@ -107,6 +112,7 @@ export default async function V2Dashboard({
         )}
         // The form a plan's limit refuses here is the add-site form: its notice names the limit.
         notice={noticeLine(query, account.timezone, tier)}
+        monitoring={monitoring}
       />
     </LiveActions>
   );

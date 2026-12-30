@@ -6,8 +6,9 @@
  * strings and bigints as numbers; a database error as `{ code, message, details, hint }`;
  * `maybeSingle` as the one row, null for none, PGRST116 for more.
  *
- * Modelled: `from(table)` with `select` (its options as `{ count: 'exact', head: true }` alone, which
- * answers `count` and no rows), `insert`, `upsert` (`onConflict` required,
+ * Modelled: `from(table)` with `select` (its options as `{ count: 'exact', head: true }`, which
+ * answers `count` and no rows, or `{ count: 'exact' }`, which answers the page of rows and how many
+ * match, whatever the page and `maxRows` leave out), `insert`, `upsert` (`onConflict` required,
  * `ignoreDuplicates`), `update` and `delete`; the filters `eq`, `neq`, `gte`, `gt`, `lt`, `like`, `is`,
  * `anyOf(branches)` (a disjunction of filter-call branches, for PostgREST's `or=(…)`),
  * `not(column, 'is' | 'eq', value)`, `filter(column, 'is' | 'not.is', value)` and `in`; `select(columns)` after
@@ -17,7 +18,9 @@
  * A `select` may embed the rows of tables that point at this one by a named foreign key,
  * `child!child_key_fkey(columns)`: an array under the child's name, as PostgREST answers one, read
  * in the same statement, so row security and grants apply to it too. On it, `in('child.column', …)`
- * filters, and `order` and `limit` with `referencedTable`, act on the embedded rows alone.
+ * filters, and `order` and `limit` with `referencedTable`, act on the embedded rows alone. The row a
+ * key of this table points at embeds the same way, `parent!this_key_fkey(columns)`: one object, or
+ * null when the reader may not read it.
  * `maxRows` caps every read, a set-returning function's rows included, as PostgREST's `db-max-rows`
  * does. The builders carry no other method, so a call a port adds throws in its test
  * until it is modelled here.
@@ -126,12 +129,15 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     options.maxRows === undefined ? limit : Math.min(limit ?? options.maxRows, options.maxRows);
   /** Sends one request; a database error is answered, anything else is thrown. */
   async function send(
-    calls: Call[],
+    calls: Call[] | null,
     sql: string,
     params: unknown[],
   ): Promise<{ rows: Record<string, unknown>[] } | { error: PostgrestError }> {
-    options.log?.push(calls);
-    await options.before?.(calls);
+    // Null for the second half of a request already logged: its count.
+    if (calls !== null) {
+      options.log?.push(calls);
+      await options.before?.(calls);
+    }
     try {
       const role = options.as === undefined ? 'service_role' : 'authenticated';
       const { rows } = await asRole(pg, role, options.as?.userId ?? null, (tx) =>
@@ -168,6 +174,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     let reads = false;
     /** `select(…, { count: 'exact', head: true })`: the number of rows, and none of them. */
     let counts = false;
+    /** `select(…, { count: 'exact' })`: the rows, and how many match the filters. */
+    let countsToo = false;
     let statement = '';
     let embeds: Embed[] = [];
     const embedOf = (child: string): Embed => {
@@ -186,7 +194,7 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
             and k.conrelid = $2::regclass and k.confrelid = $3::regclass`,
         [e.key, `public.${e.table}`, target],
       );
-      if (!rows[0]) throw new Error(`no foreign key ${e.key} from ${e.table} to ${name}`);
+      if (!rows[0]) return embeddedParent(e);
       const on = [`${e.table}.${rows[0].child} = ${name}.${rows[0].parent}`, ...e.where];
       return (
         `(select coalesce(json_agg(x), '[]'::json) from (select ${e.columns} from public.${e.table}` +
@@ -194,6 +202,25 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
         (e.ordering.length > 0 ? ` order by ${e.ordering.join(', ')}` : '') +
         (e.limit === null ? '' : ` limit ${e.limit}`) +
         `) x) as "${e.table}"`
+      );
+    }
+    /** The one row this table's named key points at, as an object. */
+    async function embeddedParent(e: Embed): Promise<string> {
+      const { rows } = await pg.query<{ own: string; parent: string }>(
+        `select c.attname as own, p.attname as parent
+           from pg_catalog.pg_constraint k
+           join pg_catalog.pg_attribute c on c.attrelid = k.conrelid and c.attnum = k.conkey[1]
+           join pg_catalog.pg_attribute p on p.attrelid = k.confrelid and p.attnum = k.confkey[1]
+          where k.contype = 'f' and k.conname = $1 and array_length(k.conkey, 1) = 1
+            and k.conrelid = $2::regclass and k.confrelid = $3::regclass`,
+        [e.key, target, `public.${e.table}`],
+      );
+      if (!rows[0]) throw new Error(`no foreign key ${e.key} between ${e.table} and ${name}`);
+      if (e.where.length > 0 || e.ordering.length > 0 || e.limit !== null)
+        throw new Error('the stand-in models no filter, order or limit on an embedded parent');
+      return (
+        `(select row_to_json(x) from (select ${e.columns} from public.${e.table}` +
+        ` where ${e.table}.${rows[0].parent} = ${name}.${rows[0].own}) x) as "${e.table}"`
       );
     }
     /** The columns a write returns (`select` after it), or null for a write that returns none. */
@@ -226,6 +253,12 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       const r = await send(calls, sql, params);
       if ('error' in r) return { data: null, error: r.error };
       if (!reads && returning === null) return { data: null, error: null };
+      if (countsToo && !single) {
+        // PostgREST counts in the statement that reads the rows; here it is a second one, not logged.
+        const n = await send(null, `select count(*) as n from ${target}${whereSql()}`, params);
+        if ('error' in n) return { data: null, error: n.error };
+        return { data: r.rows, error: null, count: Number(n.rows[0]!.n) };
+      }
       if (!single) return { data: r.rows, error: null };
       if (r.rows.length > 1 || (exactlyOne && r.rows.length === 0)) {
         return {
@@ -388,9 +421,10 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
     return {
       select(list = '*', opts?: { count?: string; head?: boolean }) {
         calls.push(opts === undefined ? ['select', list] : ['select', list, opts]);
-        if (opts !== undefined && !(opts.count === 'exact' && opts.head === true))
-          throw new Error("the stand-in models select's options as { count: 'exact', head: true }");
-        counts = opts !== undefined;
+        if (opts !== undefined && opts.count !== 'exact')
+          throw new Error("the stand-in models select's options as { count: 'exact', head? }");
+        counts = opts?.head === true;
+        countsToo = opts !== undefined && !counts;
         reads = true;
         const read = readList(list);
         statement = columnsOf(read.own);

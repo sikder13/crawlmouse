@@ -6,6 +6,7 @@ import { AuditEvent, AuditPageProvider } from '../../../../components/v2/screens
 import { AuditNotice } from '../../../../components/v2/screens/result/ResultStates';
 import { ExplorerScreen } from '../../../../components/v2/screens/map/ExplorerScreen';
 import type { NoticeView } from '../../../../components/v2/screens/account/Notice';
+import { noticeLine } from '../../../../lib/v2/copy/notices';
 import { LiveActions } from '../../../../components/v2/screens/account/LiveActions';
 import {
   FixScreen,
@@ -31,7 +32,7 @@ import { NoJsScreen } from '../../../../components/v2/screens/segment/NoJsScreen
 import { SignalsScreen } from '../../../../components/v2/screens/segment/SignalsScreen';
 import { StructureScreen } from '../../../../components/v2/screens/segment/StructureScreen';
 import { SeatTheme } from '../../../../components/v2/SeatTheme';
-import { sessionTheme } from '../../../../lib/v2/account/session-theme';
+import { sessionSeat } from '../../../../lib/v2/account/session-theme';
 import {
   readFullRenderControl,
   type FullRenderControlView,
@@ -80,13 +81,14 @@ export async function readyAudit(
   return read;
 }
 
-/** One segment's screen for a ready check. */
+/** One segment's screen for a ready check, its times in `zone`; UTC when null. */
 export function segmentScreen(
   read: ReadyCheck,
   segment: SegmentKey,
   fullRender: FullRenderControlView | null = null,
+  zone: string | null = null,
 ): ReactNode {
-  const args = [read.dataset, read.checkId, viewOptions(read)] as const;
+  const args = [read.dataset, read.checkId, viewOptions(read, zone)] as const;
   switch (segment) {
     case 'access':
       return <AccessScreen data={accessView(...args)} />;
@@ -114,15 +116,17 @@ export function SegmentBody({
   read,
   segment,
   fullRender = null,
+  zone = null,
 }: {
   read: ReadyCheck;
   segment: SegmentKey;
   fullRender?: FullRenderControlView | null;
+  zone?: string | null;
 }) {
   return (
     <AuditPageProvider page={auditPage(read.checkId, 'segment')}>
       {/* A live page: its account actions (the CSV export of a kept audit) submit. */}
-      <LiveActions>{segmentScreen(read, segment, fullRender)}</LiveActions>
+      <LiveActions>{segmentScreen(read, segment, fullRender, zone)}</LiveActions>
     </AuditPageProvider>
   );
 }
@@ -145,9 +149,10 @@ export async function nojsFullRender(read: ReadyCheck): Promise<FullRenderContro
 }
 
 export async function SegmentPage({ id, segment }: { id: string; segment: SegmentKey }) {
-  // The theme is read beside the audit, and never fails the page (session-theme.ts).
+  // The theme is read beside the audit, with the zone of the reader's account in the same call, and
+  // never fails the page (session-theme.ts).
   // Every segment's tab row carries the links pill: the edges into error pages, and the stored count.
-  const [read, theme] = await Promise.all([readyAudit(id, 'into-errors'), sessionTheme()]);
+  const [read, { theme, zone }] = await Promise.all([readyAudit(id, 'into-errors'), sessionSeat()]);
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
@@ -155,6 +160,7 @@ export async function SegmentPage({ id, segment }: { id: string; segment: Segmen
         read={read}
         segment={segment}
         fullRender={segment === 'nojs' ? await nojsFullRender(read) : null}
+        zone={zone}
       />
     </>
   );
@@ -227,12 +233,13 @@ export function fixOf(
   fixId: string,
   recheck: RecheckAfterMark | null = null,
   ticketsUsed: number | null = null,
+  zone: string | null = null,
 ) {
   const fix = read.dataset.fixes.find((f) => f.id === fixId);
   if (!fix) return null;
   const check = findCheck(read.dataset, read.checkId);
   const site = read.dataset.sites.find((s) => s.id === check.site_id);
-  const view = fixView(read.dataset, read.checkId, fixId, { ...viewOptions(read), recheck });
+  const view = fixView(read.dataset, read.checkId, fixId, { ...viewOptions(read, zone), recheck });
   const isKept = view.frame.keptUntil === null;
   return {
     view,
@@ -301,17 +308,18 @@ export function FixBody({
 export async function FixPage({
   id,
   fixId,
-  notice,
+  query = {},
 }: {
   id: string;
   fixId: string;
-  notice?: NoticeView | null;
+  /** The page's search params, where a form that came back says what it did. */
+  query?: Readonly<Record<string, string | string[] | undefined>>;
 }) {
   // The fix page draws no link: it reads no edge. Of the site's fixes it reads its own and those it
   // names (load-fixes.ts).
-  const [read, theme] = await Promise.all([
+  const [read, { theme, zone }] = await Promise.all([
     readyAudit(id, 'none', fixReadOf(fixId)),
-    sessionTheme(),
+    sessionSeat(),
   ]);
   // What happened after a mark is read from the site's re-check, which the check's own dataset ends
   // before (journey 6c). Only a kept audit's fix can be marked, so only it is read.
@@ -325,9 +333,11 @@ export async function FixPage({
       : Promise.resolve(null),
     freeTicketsUsed(read),
   ]);
-  const found = fixOf(read, fixId, recheck, ticketsUsed);
+  const found = fixOf(read, fixId, recheck, ticketsUsed, zone);
   if (!found) notFound();
-  const proof = kept ? await proofMount(read, fixId) : null;
+  // With no account zone to say a retry time in, the code alone.
+  const notice = zone ? noticeLine(query, zone) : noticeLine({ notice: query.notice }, 'UTC');
+  const proof = kept ? await proofMount(read, fixId, zone ?? undefined) : null;
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
@@ -339,17 +349,25 @@ export async function FixPage({
 }
 
 /** The link map of a ready check in `scope`; the hubs scope draws the stored drawing. */
-export function mapOf(read: ReadyCheck, scope: 'hubs' | 'all') {
+export function mapOf(read: ReadyCheck, scope: 'hubs' | 'all', zone: string | null = null) {
   return linkMapView(read.dataset, read.checkId, {
-    ...viewOptions(read),
+    ...viewOptions(read, zone),
     scope,
     drawing: read.map ?? undefined,
   });
 }
 
 /** The map page's body: the explorer, or a notice when the audit has no page to draw. */
-export function MapBody({ read, scope }: { read: ReadyCheck; scope: 'hubs' | 'all' }) {
-  const data = mapOf(read, scope);
+export function MapBody({
+  read,
+  scope,
+  zone = null,
+}: {
+  read: ReadyCheck;
+  scope: 'hubs' | 'all';
+  zone?: string | null;
+}) {
+  const data = mapOf(read, scope, zone);
   if (data.nodes.length === 0) {
     return (
       <AuditNotice
@@ -375,11 +393,11 @@ export function MapBody({ read, scope }: { read: ReadyCheck; scope: 'hubs' | 'al
 
 export async function MapPage({ id, scope }: { id: string; scope: 'hubs' | 'all' }) {
   // The link map draws the graph: it reads every edge. It counts and links to fixes, and shows none.
-  const [read, theme] = await Promise.all([readyAudit(id, 'all', 'map'), sessionTheme()]);
+  const [read, { theme, zone }] = await Promise.all([readyAudit(id, 'all', 'map'), sessionSeat()]);
   return (
     <>
       {theme ? <SeatTheme theme={theme} /> : null}
-      <MapBody read={read} scope={scope} />
+      <MapBody read={read} scope={scope} zone={zone} />
     </>
   );
 }
@@ -388,7 +406,11 @@ export async function MapPage({ id, scope }: { id: string; scope: 'hubs' | 'all'
  * S-14: the fix proof card and the Retest offer of a kept audit's fix page. A read that fails leaves
  * the card out rather than failing the page; the retest route still enforces the plan.
  */
-async function proofMount(read: ReadyCheck, fixId: string): Promise<FixProofMount | null> {
+async function proofMount(
+  read: ReadyCheck,
+  fixId: string,
+  zone?: string,
+): Promise<FixProofMount | null> {
   try {
     const shown = findCheck(read.dataset, read.checkId);
     const fix = read.dataset.fixes.find((f) => f.id === fixId);
@@ -404,7 +426,7 @@ async function proofMount(read: ReadyCheck, fixId: string): Promise<FixProofMoun
         ? (await checkPageRows(result.check_id)).map(pageResultFromRow)
         : null;
     const tier = read.plan === 'free' ? 'free' : 'pro';
-    const card = fixProofCard(read.dataset, shown, fixId, tier, earlier, answer);
+    const card = fixProofCard(read.dataset, shown, fixId, tier, earlier, answer, zone);
     const retest =
       read.kept && (card === null || card.outcome !== 'pending')
         ? {
@@ -416,7 +438,8 @@ async function proofMount(read: ReadyCheck, fixId: string): Promise<FixProofMoun
     if (card === null && retest === null) return null;
     // Retest is offered on a fix that is live or was re-checked; a locked fix is not.
     const locked = found(read, fixId);
-    const preview = card === null && !locked ? fixProofPreview(read.dataset, shown, fixId) : null;
+    const preview =
+      card === null && !locked ? fixProofPreview(read.dataset, shown, fixId, zone) : null;
     return { card, retest: locked ? null : retest, preview };
   } catch {
     return null;

@@ -9,7 +9,7 @@ import { openPreview } from './pages';
  * - `?state=open`: the ticket card (`[data-v2-fix-ticket]`) and the Retest card
  *   (`[data-v2-fix-retest]`), on Pro.
  * - `?state=resolved`: the proof card (`[data-v2-fix-proof-card]`) of a fix a re-check verified.
- * - `?state=reopened`: the proof card of a fix a re-check found again ("Not fixed yet").
+ * - `?state=reopened`: the proof card of a fix a re-check found again ("Still open").
  * - `?state=found-again`: the same fix's proof card on the audit before that re-check (#617).
  * - `?state=locked`: the proof card on Free, on a site with two proven fixes.
  *
@@ -115,7 +115,7 @@ test.describe('fix cards: the mounted cards say what they hold', () => {
     await openPreview(page, `${PATH}?state=reopened`);
     card = page.locator('[data-v2-fix-proof-card]');
     await expect(card).toHaveAttribute('data-v2-proof-outcome', 'failed');
-    await expect(card).toContainText('Not fixed yet: the re-check of');
+    await expect(card).toContainText('Still open: the re-check of');
     await expect(card).not.toContainText('Resolved:');
 
     await openPreview(page, `${PATH}?state=locked`);

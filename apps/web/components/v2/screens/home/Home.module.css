@@ -1594,6 +1594,33 @@
   font-weight: 600;
   font-size: 13.5px;
 }
+/* A plan bought directly, under its trial (V2_DIRECT_BUY): Pricing's outline, then the yearly link. */
+.m2 .btn.outlined {
+  border: 1px solid var(--v2-m2-ctl);
+}
+.m2 .btn.outlined:hover {
+  border-color: var(--v2-m2-fg);
+}
+.m2 .buyyear {
+  align-self: center;
+  padding: 4px 0;
+  font-size: 14px;
+}
+.m2 .buynote {
+  font-size: 14px;
+  color: var(--v2-m2-mut);
+}
+/* Three cards side by side are narrower than "Buy Agency, $99 a month" here, so they stack. */
+@media (max-width: 900px) {
+  .m2 .cards3.direct {
+    grid-template-columns: 1fr;
+  }
+  .m2 .buyyear {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}
 .m2 .lane {
   position: absolute;
   right: -14px;

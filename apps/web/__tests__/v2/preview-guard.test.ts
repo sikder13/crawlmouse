@@ -39,6 +39,9 @@ const V2_LIVE = [
   join(WEB_ROOT, 'app', 'contact'),
   // D1: the Product page, served whatever the flags say.
   join(WEB_ROOT, 'app', 'product'),
+  // S-644: the refunds page, a new address served whatever the flags say; noindex, and linked from
+  // nowhere, until V2_DIRECT_BUY is on.
+  join(WEB_ROOT, 'app', 'refunds'),
   join(WEB_ROOT, 'app', 'check'),
   // CC-33: the help centre (V2_CHECKS_PUBLIC), a new address.
   join(WEB_ROOT, 'app', 'help'),
@@ -223,6 +226,8 @@ describe('v2 stays out of live pages', () => {
     // CC-28: the Alerts page and the changes log.
     join(WEB_ROOT, 'app', 'alerts'),
     join(WEB_ROOT, 'app', 'changes'),
+    // Issue #696: the Timeline, which /changes leads to where V2_MONITORING_UI is on.
+    join(WEB_ROOT, 'app', 'timeline'),
     // Issue #500: the rail's Competitors, each site beside the competitors named for it.
     join(WEB_ROOT, 'app', 'competitors'),
     // CC-31 workstream B2: the proof page, signed in and through a share link.
@@ -268,24 +273,26 @@ describe('v2 stays out of live pages', () => {
   it('each page in the signed-in v2 page folders is a 404 with its flag off', () => {
     const pages = sources.filter((f) => inV2PageDir(f) && PAGE.test(f));
     expect(pages.map((f) => relative(WEB_ROOT, f)).sort()).toEqual([
+      'app/agency/(list)/page.tsx',
       'app/agency/clients/[siteId]/before-after/page.tsx',
       'app/agency/clients/[siteId]/page.tsx',
-      'app/agency/page.tsx',
       'app/agency/reports/page.tsx',
+      'app/alerts/(list)/page.tsx',
       'app/alerts/[id]/page.tsx',
-      'app/alerts/page.tsx',
       'app/changes/page.tsx',
       'app/competitors/page.tsx',
       'app/dashboard/v2/page.tsx',
       'app/invite/page.tsx',
+      'app/reports/(list)/page.tsx',
       'app/reports/[id]/page.tsx',
-      'app/reports/page.tsx',
       'app/s/confirm/page.tsx',
       'app/s/decline/page.tsx',
       'app/s/pause/page.tsx',
       'app/s/view/[reportId]/page.tsx',
       'app/seats/page.tsx',
       'app/sites/[id]/page.tsx',
+      'app/timeline/page.tsx',
+      'app/timeline/watched-pages/page.tsx',
       'app/unsubscribe/page.tsx',
       'app/v2-developers/page.tsx',
       'app/v2-home/page.tsx',

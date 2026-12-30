@@ -12,7 +12,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
 import { sessionUser } from '@/lib/supabase/session-user';
 import { isId } from '@/lib/v2/account/route';
-import { readAccount, siteOfCaller, withSitePackets } from '@/lib/v2/account/pages';
+import { readMonitoringStatus } from '@/lib/v2/account/monitoring-status';
+import { readAccount, siteOfCaller, sitePacketed } from '@/lib/v2/account/pages';
 import { siteLinkGate } from '@/lib/v2/account/public-links';
 import { readNextChecks } from '@/lib/v2/account/sites-store';
 import { viewerFor } from '@/lib/v2/account/viewer';
@@ -66,9 +67,13 @@ export default async function SitePage({
   const query = await searchParams;
   // The page of the site's fixes the table lists, read with the first one (issue #572).
   const fixPage = wantsAllFixes(query) ? fixPageOf(query) : 1;
-  const read = await readAccount(session, site.accountId, site.seatId, now, { page: fixPage });
-  const { viewer } = read;
-  const d = await withSitePackets(read, id, fixPage);
+  const read = await readAccount(session, site.accountId, site.seatId, now, {
+    page: fixPage,
+    userId: user.id,
+  });
+  const { d, viewer } = read;
+  // Which of them have a packet, and no packet: "Copy all as one prompt" fetches those (issue #683).
+  const packeted = await sitePacketed(read, id, fixPage);
   const found = await viewerFor(session, user);
   // A caller the viewer cannot place on one account acts in none: the rail has no switcher.
   const reader =
@@ -88,6 +93,7 @@ export default async function SitePage({
   const page = sitePage(d, viewer, id, await readNextChecks(supabaseAdmin(), [id]), {
     allFixes: wantsAllFixes(query),
     fixPage,
+    packeted,
     features: shownFeatures(),
     link: host
       ? await siteLinkGate(supabaseAdmin(), site.accountId, { id, host })
@@ -99,11 +105,23 @@ export default async function SitePage({
   });
   const notice = noticeLine(query, d.accounts[0]!.timezone);
   // Row 17: the full-render control (Pro, Agency) or the plan line (Free), for the site's account.
-  const fullRender =
-    page.kind === 'site'
-      ? await readFullRenderControl(supabaseAdmin(), site.accountId, id, now.getTime())
-      : null;
   const account = viewAt(d, viewer);
+  const [fullRender, monitoring] =
+    page.kind === 'site'
+      ? await Promise.all([
+          readFullRenderControl(supabaseAdmin(), site.accountId, id, now.getTime()),
+          // Today's monitoring status (issue #696), for a reader acting in the site's account: the
+          // Timeline and "Check now" it leads to answer for no other.
+          reader?.actingIn === site.accountId
+            ? readMonitoringStatus(
+                session,
+                { userId: user.id, tier: account.tier, timezone: account.account.timezone },
+                d.sites.filter((s) => s.id === id),
+                now,
+              )
+            : null,
+        ])
+      : [null, null];
   // The site's check under way, queued first; while there is one, the page keeps its head current.
   const flight = account.inFlight.find((f) => f.siteId === id);
   const underWay = flight ? d.checks.find((c) => c.id === flight.checkId) : undefined;
@@ -123,6 +141,7 @@ export default async function SitePage({
             })}
             notice={notice}
             fullRender={fullRender}
+            monitoring={monitoring?.[0]}
           />
         ) : (
           <FirstCheckScreen

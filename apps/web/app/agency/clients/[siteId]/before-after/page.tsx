@@ -7,12 +7,11 @@ import { MatrixScreen } from '@/components/v2/screens/agency/MatrixScreen';
 import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
-import { sessionUser } from '@/lib/supabase/session-user';
-import { readAccount, siteOfCaller, withComparedFixes } from '@/lib/v2/account/pages';
-import { isId } from '@/lib/v2/account/route';
+import { readAccount, withComparedFixes } from '@/lib/v2/account/pages';
 import { viewerFor } from '@/lib/v2/account/viewer';
+import { openClient } from '@/lib/v2/agency/client-page';
 import { noticeLine } from '@/lib/v2/copy/notices';
-import { fixPageOf } from '@/lib/v2/fix-page';
+import { fixPageOf, openStateOf } from '@/lib/v2/fix-page';
 import { agencyGate } from '@/lib/v2/view/agency-matrix';
 import { clientBeforeAfterView } from '@/lib/v2/view/client-before-after';
 
@@ -39,16 +38,19 @@ export default async function ClientBeforeAfterPage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const { siteId } = await params;
-  const { session, user } = await sessionUser();
+  // Read once for the layout and this page.
+  const { session, user, site } = await openClient(siteId);
   if (!user) redirect(loginPath(`/agency/clients/${encodeURIComponent(siteId)}/before-after`));
-  if (!isId(siteId)) notFound();
-  const now = new Date();
-  const site = await siteOfCaller(session, user.id, siteId);
   if (site === null) notFound();
+  const now = new Date();
   const query = await searchParams;
   const fixPage = fixPageOf(query);
+  const state = openStateOf(query);
   const [read, found] = await Promise.all([
-    readAccount(session, site.accountId, site.seatId, now, { page: fixPage }),
+    readAccount(session, site.accountId, site.seatId, now, {
+      ...(state ? {} : { page: fixPage }),
+      userId: user.id,
+    }),
     viewerFor(session, user),
   ]);
   const { d, viewer } = read;
@@ -65,9 +67,10 @@ export default async function ClientBeforeAfterPage({
       </LiveActions>
     );
   }
-  const compared = await withComparedFixes(read, siteId);
+  const compared = await withComparedFixes(read, siteId, { page: fixPage, state });
   const page = clientBeforeAfterView(compared.d, viewer, siteId, reader, {
     page: fixPage,
+    state,
     known: compared.known,
   });
   if (page === null) notFound();

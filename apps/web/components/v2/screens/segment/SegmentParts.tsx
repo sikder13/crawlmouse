@@ -417,11 +417,12 @@ function FixRow({
         {f.prompt ? (
           <CopyText
             text={f.prompt}
+            ariaLabel="Copy as a prompt for your coding tool"
             variant={primary ? 'primary' : 'default'}
             size="sm"
             fix={{ type: 'prompt', fix_id: f.id, surface: 'segment' }}
           >
-            Copy as a prompt for your coding tool
+            Copy as a prompt
           </CopyText>
         ) : null}
       </span>

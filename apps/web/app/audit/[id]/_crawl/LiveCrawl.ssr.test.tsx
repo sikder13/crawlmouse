@@ -61,6 +61,76 @@ describe('LiveCrawl on the server', () => {
     expect(html).toContain('<li>Rendering: waiting</li>');
   });
 
+  // #653: one screen, one zone. Each line that prints a time, and every clock time on the page.
+  const timed = (zone: string | undefined, month: '07' | '12') => {
+    const job = (eta: string, latest: string | null) => ({
+      state: 'now' as const,
+      done: 24,
+      total: 50,
+      eta_at: `2026-${month}-02T${eta}:00.000Z`,
+      latest_at: latest && `2026-${month}-02T${latest}:00.000Z`,
+    });
+    const html = renderToStaticMarkup(
+      <LiveCrawl
+        checkId="0b0e7a52-5f0b-4b53-9c0e-0d4a3a1f2c11"
+        host="shop.example"
+        startedAt={`2026-${month}-02T03:31:05.000Z`}
+        {...(zone ? { zone } : {})}
+        jobs={{
+          crawl: job('15:36', null),
+          crawler_tests: job('15:42', '15:58'),
+          render: job('16:20', '16:05'),
+        }}
+      />,
+    );
+    const text = html.replace(/<[^>]+>/g, '\n');
+    return {
+      lines: text.split('\n').filter((l) => /\d{2}:\d{2}/.test(l)),
+      zones: new Set([...text.matchAll(/(?<!\d)\d{2}:\d{2}(?: ([A-Z]{3}))?/g)].map((m) => m[1])),
+    };
+  };
+  const INDY = 'America/Indiana/Indianapolis';
+
+  it('gives every time in the account’s zone to a signed-in reader (#653)', () => {
+    expect(timed(INDY, '12')).toEqual({
+      lines: [
+        'Tue 1 Dec 2026, 22:31 EST',
+        'Crawl: running, 0 of 50 pages, expected by 10:36 EST',
+        'Crawler tests: running, 24 of 50 pages tested, expected between 10:40 EST and 10:50 EST',
+        'Rendering: running, 24 of 50 pages rendered, by 11:05 EST at the latest',
+      ],
+      zones: new Set(['EST']),
+    });
+  });
+
+  it('names daylight time on a summer date (#653)', () => {
+    expect(timed(INDY, '07')).toEqual({
+      lines: [
+        'Wed 1 Jul 2026, 23:31 EDT',
+        'Crawl: running, 0 of 50 pages, expected by 11:36 EDT',
+        'Crawler tests: running, 24 of 50 pages tested, expected between 11:40 EDT and 11:50 EDT',
+        'Rendering: running, 24 of 50 pages rendered, by 12:05 EDT at the latest',
+      ],
+      zones: new Set(['EDT']),
+    });
+  });
+
+  it('gives every time in UTC to a signed-out reader (#653)', () => {
+    expect(timed(undefined, '12')).toEqual({
+      lines: [
+        'Wed 2 Dec 2026, 03:31 UTC',
+        'Crawl: running, 0 of 50 pages, expected by 15:36 UTC',
+        'Crawler tests: running, 24 of 50 pages tested, expected between 15:40 UTC and 15:50 UTC',
+        'Rendering: running, 24 of 50 pages rendered, by 16:05 UTC at the latest',
+      ],
+      zones: new Set(['UTC']),
+    });
+  });
+
+  it('gives the UTC text, and draws the page, for a zone the runtime does not know (#653)', () => {
+    expect(timed('Mars/Olympus', '12')).toEqual(timed(undefined, '12'));
+  });
+
   it('starts both page counts from the row’s stored one (issue #565)', () => {
     const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
     const html = renderToStaticMarkup(
@@ -87,7 +157,7 @@ describe('LiveCrawl on the server', () => {
       />,
     );
     expect(html).toContain('<dd data-v2-count="pages">450</dd>');
-    expect(html).toContain('<li>Crawl: running, 450 of 2000 pages</li>');
+    expect(html).toContain('<li>Crawl: running, 450 of 2,000 pages</li>');
     // The step is the row's too, in the server's own markup (issue #618).
     expect(html).toContain('Step 3 of 6 · Every page');
     expect(html).not.toContain('Starting');

@@ -29,7 +29,8 @@ import {
   NO_EFFECT_SHORT,
   pagesReadable,
 } from './effect-headline';
-import { groupByType, groupTitle } from './fix-groups';
+import { groupByType, groupTitle, placeRanges } from './fix-groups';
+import { titleAmong } from './fix-title';
 import { openFixes, type FixPlan } from './free-fixes';
 import { checkShown } from './checks';
 import { listedChanges, withoutWithheldSeo } from './listed-changes';
@@ -43,7 +44,15 @@ import {
 import { CRAWL_USER_AGENT } from '../help/pinned';
 import { ACCOUNT_ACTIONS, ACCOUNT_NAV } from './account-actions';
 import { SCREEN_SIGNALS, SIGNAL_NAMES, screenSignals, type ScreenSignal } from './screen-signals';
-import { dateTimeUtc, dayTimeUtc, listOf, listSome, percent, templateNoun } from '../format';
+import {
+  dateTimeUtc,
+  dateTimeZoned,
+  dayTimeZoned,
+  listOf,
+  listSome,
+  percent,
+  templateNoun,
+} from '../format';
 import { toneOf } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
@@ -193,7 +202,7 @@ export interface FixRowView {
   key: string;
   /**
    * The row's place in the list, by fix: "4", or "4–9" for a row that stands for the fixes at those
-   * places. A row whose fixes are not next to each other gives the place of its first.
+   * places. A row whose fixes are not next to each other gives each run of them: "1–4, 171–172".
    */
   place: string;
   title: string;
@@ -939,7 +948,7 @@ const CHANGE_KINDS: readonly [Change['kind'], string][] = [
 ];
 
 /** The door of a check that has one before it: its own change rows, counted by kind. */
-function recheckDoor(d: ViewDataset, check: Check): DoorView {
+function recheckDoor(d: ViewDataset, check: Check, zone: string): DoorView {
   const changes = listedChanges(withoutWithheldSeo(d.changes, d.checks)).filter(
     (c) => c.check_id === check.id,
   );
@@ -985,7 +994,7 @@ function recheckDoor(d: ViewDataset, check: Check): DoorView {
       read: partial
         ? NOT_COMPARED.read(unfinished, nothing)
         : previous?.finished_at
-          ? `Compared with the check of ${dateTimeUtc(previous.finished_at)}`
+          ? `Compared with the check of ${dateTimeZoned(previous.finished_at, zone)}`
           : 'Compared with the check before it',
     },
     href: '#',
@@ -997,8 +1006,9 @@ function changesDoor(
   check: Check,
   kept: boolean,
   cadence: string | null,
+  zone: string,
 ): DoorView {
-  if (check.previous_check_id !== null) return recheckDoor(d, check);
+  if (check.previous_check_id !== null) return recheckDoor(d, check, zone);
   if (kept) {
     return {
       title: 'What changed since last time',
@@ -1090,7 +1100,13 @@ function notServedCard(check: Check, statuses: readonly number[], kept: boolean)
   };
 }
 
-/** The third card when no fix was found and not everything was measured: it names what was not. */
+/** The third card's label when findings are listed and none of them is in Fix now. */
+const REVIEW_LABEL = 'Needs your review';
+
+/**
+ * The third card when not everything was measured and no fix leads: it names what was not. It says
+ * "No fix found" only when `findings`, the count the fixes table above it heads, is zero.
+ */
 function unmeasuredCard(check: Check, kept: boolean, findings: number): NoFixCard {
   const out = check.crawlers.filter(isAi).filter((c) => c.verdict === 'not_measured');
   const parts = [
@@ -1105,7 +1121,7 @@ function unmeasuredCard(check: Check, kept: boolean, findings: number): NoFixCar
   ].filter(Boolean);
   return {
     kind: 'unmeasured',
-    label: 'No fix found',
+    label: findings === 0 ? 'No fix found' : REVIEW_LABEL,
     title: 'Not everything was measured',
     body: [
       // With findings held for review, "nothing to fix" would contradict the fixes table below.
@@ -1158,7 +1174,7 @@ function reviewCard(
   ].filter(Boolean);
   return {
     kind: 'review',
-    label: 'Needs your review',
+    label: REVIEW_LABEL,
     title: `No confirmed fix to start with. ${capitalise(numberWord(n))} ${plural(n, 'finding needs', 'findings need')} a look first.`,
     body: [...counts, `Start with “${top.title}”.`, why].join(' '),
     action: { label: `Review: ${top.title}`, href: fixHref(top.id) },
@@ -1177,9 +1193,10 @@ function movesGrade(f: Fix, siteFixes: readonly Fix[]): boolean {
 /**
  * The fix the overview recommends, in its verdict and its first card alike: the edge fix to confirm
  * while its AI effect is not measured, else the Fix now fix that moves a grade with the highest
- * consequence (`compareFixes`, which orders by it first). Undefined when none does.
+ * consequence (`compareFixes`, which orders by it first). Undefined when none does. The overview's
+ * read asks here too, for the one fix whose steps it reads (pipeline/load-fixes.ts).
  */
-function recommendedFix(triage: Triage, siteFixes: readonly Fix[]): TriagedFix | undefined {
+export function recommendedFix(triage: Triage, siteFixes: readonly Fix[]): TriagedFix | undefined {
   const confirm = triage.fixNow.find(
     (t) =>
       t.confirm &&
@@ -1423,11 +1440,8 @@ function fixesSummary(open: number, pro: number, plan: FixPlan): string {
 }
 
 /** The places of `fixes` in `listed`, as a row gives them (`FixRowView.place`). */
-function placeOf(fixes: readonly Fix[], listed: ReadonlyMap<string, number>): string {
-  const first = listed.get(fixes[0]!.id)!;
-  const last = listed.get(fixes.at(-1)!.id)!;
-  return fixes.length > 1 && last - first === fixes.length - 1 ? `${first}–${last}` : `${first}`;
-}
+const placeOf = (fixes: readonly Fix[], listed: ReadonlyMap<string, number>): string =>
+  placeRanges(fixes.map((f) => listed.get(f.id)!));
 
 function fixRows(
   fixes: readonly Fix[],
@@ -1445,7 +1459,7 @@ function fixRows(
   const row = (f: Fix, isOpen: boolean): FixRowView => ({
     key: f.id,
     place: placeOf([f], listed),
-    title: f.title,
+    title: titleAmong(f, fixes),
     // A fix to a whole template says how many pages it affects, unless its title already counts them.
     scope:
       f.template_key && !statesCount(f.title, f.affected_pages)
@@ -1589,6 +1603,10 @@ export function drawsMap(map: Pick<NonNullable<ResultOptions['map']>, 'nodes' | 
  */
 export const NOT_FOUND_STATUSES: readonly number[] = [404, 410];
 
+/** How many of a check's addresses answered that they have no page. */
+const notFoundIn = (statuses: readonly (number | null)[]): number =>
+  statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
+
 /**
  * "All 214 pages crawled", or "96 of 140 pages crawled" when the crawl stopped short, counting only
  * pages: an address that answered 404 or 410 is crawled and found, but it is not a page, so it comes
@@ -1603,7 +1621,7 @@ function crawledLine(
   const { pages_crawled, pages_discovered } = check.coverage!;
   if (answeredIfNoneServed !== null)
     return `${count(answeredIfNoneServed)} ${plural(answeredIfNoneServed, 'page', 'pages')} answered, none served`;
-  const notFound = statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
+  const notFound = notFoundIn(statuses);
   const crawled = pages_crawled - notFound;
   const found = pages_discovered - notFound;
   const pages =
@@ -1640,10 +1658,12 @@ export interface ResultOptions {
    * fix and its evidence unchanged. Omitted, none.
    */
   intentional?: ReadonlySet<string>;
-  /** Ids of the fixes with a packet, where only the first fix's was read (pipeline/load-fixes.ts). */
+  /** Ids of the fixes with a packet, where only the recommended fix's was read (load-fixes.ts). */
   packeted?: ReadonlySet<string>;
   /** Neither the check nor `link_edges` can say how many pages' links are not all held. */
   linksUncounted?: boolean;
+  /** The time zone every time on the page is in, the reader's account's (#653). Omitted, UTC. */
+  zone?: string;
 }
 
 /**
@@ -1704,6 +1724,7 @@ export function resultView(
     intentional,
     packeted,
     linksUncounted = false,
+    zone = 'UTC',
   }: ResultOptions,
 ): ResultView {
   const stored = findCheck(d, checkId);
@@ -1728,7 +1749,7 @@ export function resultView(
   // Readable-point grade version measures pages outside the crawler sample; note 110).
   const measuredWithoutJs = pageRows.filter((p) => p.without_js);
   const statuses = pageRows.map((p) => p.status_code);
-  const notFound = statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
+  const notFound = notFoundIn(statuses);
   const noFix = noFixKind({
     pagesAnswered: pageRows.length,
     pagesServed: statuses.filter((status) => status === 200).length,
@@ -1817,7 +1838,7 @@ export function resultView(
     links: linksDoor(d, check, linksUncounted),
     content: contentDoor(check, fixes, isOpen),
     signals: signalsDoor(check, notServed),
-    changes: changesDoor(d, check, kept, cadence),
+    changes: changesDoor(d, check, kept, cadence, zone),
   };
   const doors = refused
     ? refusedDoors(d, check, checked, sampled, measured, (s) => fixCount(check, fixes, s, isOpen))
@@ -1854,8 +1875,8 @@ export function resultView(
     // "Is a competitor this readable?" would say how readable the site is, which a refusal left unknown.
     competitorPrompt:
       !refused && check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
-    crawledAt: dateTimeUtc(check.finished_at!),
-    keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
+    crawledAt: dateTimeZoned(check.finished_at!, zone),
+    keptUntil: keptUntil ? dayTimeZoned(keptUntil, zone) : null,
     grades,
     decision: {
       ...(refused
@@ -1921,17 +1942,30 @@ export function resultView(
  * finished check. The parts: pages found and not crawled, AI crawlers with no measurement, and
  * sampled pages with a crawler test that measured nothing. Text without JavaScript is not one: a
  * finished check can lack it too, so it is not why a check is partial.
+ *
+ * The pages found are counted as the crawled line above it counts them (`crawledLine`): an address that
+ * answered 404 or 410 is off the total and is named after it. A refused audit's line keeps every address
+ * found (refused.ts `readLine`), so its notice does too.
  */
 export function partialNotice(d: ViewDataset, checkId: string): string | null {
   const check = findCheck(d, checkId);
   if (check.status !== 'partial' || !check.coverage) return null;
-  const { pages_crawled: crawled, pages_discovered: found } = check.coverage;
+  const { pages_crawled, pages_discovered } = check.coverage;
+  const notFound = isRefused(check)
+    ? 0
+    : notFoundIn(d.page_results.filter((p) => p.check_id === check.id).map((p) => p.status_code));
+  const uncrawled = pages_discovered - pages_crawled;
+  const found = pages_discovered - notFound;
   const unmeasured = check.crawlers.filter(isAi).filter((c) => c.verdict === 'not_measured');
   const sampled = d.page_results.filter((p) => p.check_id === check.id && p.sampled);
   const untested = sampled.filter((p) => p.crawlers_reached === null).length;
   const parts = [
-    crawled < found
-      ? `${count(found - crawled)} of the ${count(found)} ${plural(found, 'page', 'pages')} found ${plural(found - crawled, 'was', 'were')} not crawled`
+    uncrawled > 0
+      ? `${count(uncrawled)} of the ${count(found)} ${plural(found, 'page', 'pages')} found ${plural(uncrawled, 'was', 'were')} not crawled${
+          notFound
+            ? `, and ${count(notFound)} ${plural(notFound, 'address', 'addresses')} that answered not found or gone ${plural(notFound, 'is', 'are')} not in this total`
+            : ''
+        }`
       : null,
     unmeasured.length
       ? `${listOf(unmeasured.map((c) => c.ua))} ${plural(unmeasured.length, 'was', 'were')} not measured`

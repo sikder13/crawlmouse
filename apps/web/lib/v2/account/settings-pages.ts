@@ -59,15 +59,19 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
   if (role !== 'owner' && role !== 'account_manager' && role !== 'developer')
     return { kind: 'none' };
   const own = found.viewer.account.kind === 'personal' && role === 'owner';
-  const personal = own ? null : await ownPersonalAccountId(session, user.id);
   // The account's default alert rules exist before Settings or the trial screen reads them (Q13):
-  // trial-ended says whether alerts by email stay on.
-  await seedDefaultAlertRules(admin, accountId);
-  const { d, billingEnd, subscriptionStatus } = await loadSettingsDataset(
-    { session, admin, records: supabaseCheckReader(admin) },
-    accountId,
-    now,
-  );
+  // trial-ended says whether alerts by email stay on. No other read waits for them.
+  const rulesReady = seedDefaultAlertRules(admin, accountId);
+  const [personal, , { d, billingEnd, subscriptionStatus }, undeliverable] = await Promise.all([
+    own ? null : ownPersonalAccountId(session, user.id),
+    rulesReady,
+    loadSettingsDataset(
+      { session, admin, records: supabaseCheckReader(admin, { counted: true }), role, rulesReady },
+      accountId,
+      now,
+    ),
+    suppressionOf(admin, user.email ?? null),
+  ]);
   return {
     kind: 'account',
     userId: user.id,
@@ -76,12 +80,17 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
     d: viewInput(d),
     // The viewer names the reader's seat: one that names none reads as the owner's, and the frame
     // took the owner's theme on these pages (and, until F-335, the owner's rail).
-    viewer: { accountId, seatId: found.viewer.seat.id, now: now.toISOString() },
+    viewer: {
+      accountId,
+      seatId: found.viewer.seat.id,
+      userId: user.id,
+      now: now.toISOString(),
+    },
     billingEnd,
     subscriptionStatus,
     accounts: found.viewer.accounts,
     ownPersonalId: own ? accountId : personal?.ok ? personal.accountId : null,
-    undeliverable: await suppressionOf(admin, user.email ?? null),
+    undeliverable,
     tier: found.viewer.tier,
     accountKind: found.viewer.account.kind,
   };

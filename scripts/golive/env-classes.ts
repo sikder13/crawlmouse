@@ -71,12 +71,28 @@ export const OPTIONAL_ENV: Why = {
     'unset sends no recovery notice; `1` lets an alert rule also send when a problem it alerted on is resolved (issue #537, lib/v2/mail/flags.ts)',
   V2_WITHHELD_EMAIL:
     'unset sends the check-notify email as before; `1` has it say when a score was withheld (issue #537, lib/v2/mail/flags.ts)',
+  V2_AGENCY_TODAY:
+    'unset keeps the current /agency and Integrations; `preview` for the users in V2_SPRINT_PREVIEW_USERS only and `1` for every agency show the Today board, from the account’s own records, and per-client routing, which saves (issue #647, lib/v2/screen-flags.ts). In the Agency menu, unset marks Today as coming, and on links it to the board at /agency, with Clients at /agency?view=clients (issue #642, lib/v2/sprint-switch.ts)',
+  V2_PROOF_REPORTS_V1:
+    'unset keeps the current /reports; `1` shows the proof reports list and the proof report, from the account’s own records (issue #647, lib/v2/screen-flags.ts)',
+  V2_DIRECT_BUY:
+    'unset shows no new buy button; `1` shows them beside the trials on pricing and home, `preview` on pricing for V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
+  V2_YEARLY_RENEWAL_EMAIL:
+    'unset, the yearly renewal reminder is not registered; `1` registers and sends it, `preview` sends it to V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
+  V2_RUNNING_FIRST_RESULTS:
+    'unset shows the running audit as before; `1` adds the first results card and the long-audit email request, `preview` adds them for V2_SPRINT_PREVIEW_USERS alone (issue #643, lib/v2/sprint-flags.ts)',
   V2_MONITORING_UI:
-    'unset keeps /alerts as before and /alerts/[id] a 404; `1` draws incidents, rules and the sent log from sample data (issue #646, lib/auth/flags.ts); leave it off in production until the stores are wired',
+    'unset, the menu’s entry for /changes reads Changes, /alerts is as before and /alerts/[id] is a 404; `1` has the menu read Timeline for everyone and draws incidents, rules and the sent log from sample data; `preview` has the menu read Timeline for the users in `V2_SPRINT_PREVIEW_USERS`, while /alerts is as before (issues #642 and #646, lib/v2/sprint-switch.ts, lib/auth/flags.ts); leave it off in production until the stores are wired',
   V2_MONITORING_ENGINE:
     'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
+  V2_INCIDENT_ALERTS:
+    'unset stores no incident and no delivery, and the Today board reads no incident; `preview` or `1` does both only where V2_MONITORING_ENGINE is on too (issues #662 and #647, docs/ops/incident-storage-switch.md, lib/v2/sprint-flags.ts)',
+  V2_WEBHOOKS_AND_DEPLOY_HOOKS:
+    'unset, /api/integrations/webhook answers 404 and no outgoing webhook is sent or retried; `preview` opens them to the lab users only, `1` to every Pro and Agency account (issue #659, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
     'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
+  V2_STAGING_SUPABASE_COUNTER:
+    'unset counts nothing; `1` or `preview` logs the Supabase calls of each request the two lab users make, on the staging environment only, and production refuses it in code (issue #699, lib/supabase/call-recorder.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',
@@ -125,6 +141,8 @@ export const SWITCH_FLAGS: Why = {
 export const PLATFORM_ENV: Why = {
   VERCEL: 'Vercel system variable',
   VERCEL_ENV: 'Vercel system variable',
+  VERCEL_TARGET_ENV:
+    'Vercel system variable, the custom environment’s name where there is one (`staging`)',
   VERCEL_GIT_COMMIT_SHA: 'Vercel system variable',
   NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA:
     'Vercel system variable, exposed to the browser build when system variables are on',

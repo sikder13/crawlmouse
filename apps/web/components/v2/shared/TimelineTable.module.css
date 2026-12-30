@@ -1,0 +1,62 @@
+.day {
+  white-space: nowrap;
+}
+
+.seen {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+/* A column's name inside its cell: drawn on a phone, where the header row is not. */
+.cellName {
+  display: none;
+}
+
+/* On a phone each day is a block, its cells one under another, as the before-and-after tables are.
+   The header row is read, not drawn. */
+@media (max-width: 760px) {
+  .stacked table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .stacked table,
+  .stacked table tbody {
+    display: block;
+  }
+
+  .stacked table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--v2-line2);
+  }
+
+  .stacked table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .stacked.stacked table tbody :is(th, td) {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border-bottom: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .stacked .cellName {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--v2-mut);
+    font-size: var(--v2-text-micro);
+  }
+}

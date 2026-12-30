@@ -824,10 +824,10 @@
     },
     {
       "kind": "metadata",
-      "path": "app/agency/loading.tsx",
+      "path": "app/agency/(list)/loading.tsx",
       "ruling": "keep",
       "reason": "loading state of Clients, the agency's matrix (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
-      "evidence": "apps/web/app/agency/loading.tsx:5"
+      "evidence": "apps/web/app/agency/(list)/loading.tsx:5"
     },
     {
       "kind": "metadata",
@@ -854,10 +854,10 @@
     },
     {
       "kind": "metadata",
-      "path": "app/alerts/loading.tsx",
+      "path": "app/alerts/(list)/loading.tsx",
       "ruling": "keep",
       "reason": "loading state of the Alerts page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
-      "evidence": "apps/web/app/alerts/loading.tsx:5"
+      "evidence": "apps/web/app/alerts/(list)/loading.tsx:5"
     },
     {
       "kind": "metadata",
@@ -865,6 +865,29 @@
       "ruling": "keep",
       "reason": "loading state of the changes log (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
       "evidence": "apps/web/app/changes/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
+      "path": "app/timeline/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of the Timeline (issue #696): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/timeline/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/timeline/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of the Timeline (issue #696): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/timeline/loading.tsx:5"
     },
     {
       "kind": "metadata",
@@ -937,10 +960,10 @@
     },
     {
       "kind": "metadata",
-      "path": "app/reports/loading.tsx",
+      "path": "app/reports/(list)/loading.tsx",
       "ruling": "keep",
       "reason": "loading state of Reports and exports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
-      "evidence": "apps/web/app/reports/loading.tsx:5"
+      "evidence": "apps/web/app/reports/(list)/loading.tsx:5"
     },
     {
       "kind": "metadata",
@@ -1955,6 +1978,22 @@
         "errors": "pass — a request that throws is recorded as failed and rethrown (:51-56)",
         "escaping": "n/a — no HTML output (JSON, plain text or a redirect)",
         "abuse": "pass — recorded first (:40), then the magic-link route's own per-email bucket (:42-46), then Supabase Auth with shouldCreateUser false (lib/v2/ops/sign-in-link.ts)"
+      }
+    },
+    {
+      "kind": "route",
+      "path": "app/api/incidents/[id]/state/route.ts",
+      "ruling": "keep",
+      "reason": "acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, by the switch the incident senders ask (lib/v2/sprint-flags.ts)",
+      "evidence": "apps/web/lib/security/route-policy.ts:217",
+      "checks": {
+        "input": "pass — [id] a uuid (:80); a strict JSON body of at most 8 KB: one of two actions, and an optional note of 1 to 500 characters (:25-32, :35-55)",
+        "output": "pass — 404 with one body for a missing incident, another account's or one outside the seat's sites (:80-89), before the role (:100) and the plan (:103); answers the incident's own timestamps and close reason only (:118-121)",
+        "cache": "pass — POST",
+        "redirect": "n/a — answers JSON",
+        "errors": "pass — a fixed code for every refusal; a failed read throws, and nothing is written (:86, :99)",
+        "escaping": "n/a — no HTML output (JSON)",
+        "abuse": "pass — the owner or an account manager on a paid plan only; a repeat writes nothing; sends no mail and crawls nothing"
       }
     }
   ],

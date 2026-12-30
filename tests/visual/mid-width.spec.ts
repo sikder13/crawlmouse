@@ -22,6 +22,7 @@ import { hostSegments } from '../../apps/web/lib/v2/host-breaks';
 const WIDTHS = [768, 800, 900, 1024, 1100] as const;
 const PAGES = [
   ['Changes', '/v2-preview/screens/changes-log'],
+  ['Timeline', '/v2-preview/screens/timeline'],
   ['Alerts', '/v2-preview/screens/alerts'],
   ['Incidents', '/v2-preview/screens/incidents'],
   ['One incident', '/v2-preview/screens/incidents/incident'],
@@ -265,6 +266,41 @@ for (const width of WIDTHS) {
         .evaluate((el) => ({ needs: el.scrollWidth, has: el.clientWidth }));
       expect(title.needs, `the title's width at ${width}`).toBeLessThanOrEqual(title.has);
     });
+  });
+}
+
+// S-644: with the buy buttons on, three plan cards side by side at 768 were narrower than "Buy
+// Agency, $99 a month", and the label ran past its button's edge without the page scrolling.
+for (const [name, path, cards] of [
+  ['Pricing', '/v2-preview/screens/pricing/buy', '[aria-label="Plans"]'],
+  ['Home', '/v2-preview/screens/home/buy', '[data-v2-plan]'],
+] as const) {
+  test(`${name}, with the buy buttons: each label fits its button, 390 to 1100px`, async ({
+    page,
+  }) => {
+    await openPreview(page, path);
+    for (const width of [390, ...WIDTHS]) {
+      await page.setViewportSize({ width, height: 900 });
+      const { buttons, bad } = await page.evaluate((sel) => {
+        const all = [...document.querySelectorAll<HTMLElement>(`${sel} a, ${sel} button`)];
+        return {
+          buttons: all.filter((el) => /^Buy /.test(el.textContent ?? '')).length,
+          bad: all
+            .filter(
+              (el) =>
+                el.scrollWidth > el.clientWidth + 1 ||
+                (innerWidth <= 768 && el.getBoundingClientRect().height < 44),
+            )
+            .map((el) => el.textContent),
+        };
+      }, cards);
+      expect(buttons, `${name} at ${width}: buy buttons`).toBe(2);
+      expect(bad, `${name} at ${width}: labels cut, or targets under 44px`).toEqual([]);
+      const over = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(over, `${name} at ${width}: sideways scroll`).toBeLessThanOrEqual(0);
+    }
   });
 }
 

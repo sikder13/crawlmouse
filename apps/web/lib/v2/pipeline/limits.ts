@@ -117,10 +117,8 @@ export const REAP_AFTER_S = 130 * 60;
 export const RESUME_GRACE_S = 30 * 60;
 /** An audit nobody keeps stays readable this long after it was requested: its own module, so client copy can read it. */
 export { ANONYMOUS_EXPIRY_HOURS } from './anonymous-expiry';
-/** Manual and fix re-check requests in one 2-minute bucket are one check (ARCH-2 §4.1). */
-export const MANUAL_BUCKET_S = 120;
-/** Deploy hooks in one 10-minute bucket are one check: its own module, so client copy can read it. */
-export { DEPLOY_BUCKET_S } from './deploy-bucket';
+/** The request buckets: their own module, so client copy and the dashboard's path can read them. */
+export { DEPLOY_BUCKET_S, MANUAL_BUCKET_S } from './deploy-bucket';
 
 /**
  * A crawl batch's budget; `max_seconds` is its most, cut to the time left. Requests: 50 URLs with up

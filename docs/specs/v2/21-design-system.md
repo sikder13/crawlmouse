@@ -160,9 +160,9 @@ Exported from `apps/web/components/v2/index.ts`. Summaries and prop notes are th
 | `nav`       | `RailLink[]`                        | yes      | The rail's links, in order.                                                                                               |
 | `badge`     | `string \| null \| undefined`       | no       | The plan's name beside the brand ("Agency" on the agency rail), or nothing.                                               |
 | `account`   | `ReactNode`                         | no       | Under the brand: the account acted in and the switch to another (AccountSwitcher), or nothing.                            |
-| `card`      | `ReactNode`                         | no       | The plan card under the links (the trial card), or nothing.                                                               |
+| `card`      | `ReactNode`                         | no       | The plan card under the links (the trial card), in view whatever the links scroll to; or nothing.                         |
 | `theme`     | `ReactNode`                         | no       | The theme row at the foot of the rail.                                                                                    |
-| `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing.                                     |
+| `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", "Free"; or nothing.                                              |
 | `title`     | `string \| undefined`               | no       | The top bar's title; by default the current rail link's label.                                                            |
 | `actions`   | `ReactNode`                         | no       | The page's actions, in the top bar's right end, the primary one last.                                                     |
 | `email`     | `string \| null \| undefined`       | no       | The reader's address, at the foot beside Log out; none where it is not known.                                             |
@@ -323,6 +323,7 @@ technology; the table under it, read instead, lists every value at every check (
 | `note`       | `{ series: 0 \| 1; text: string; } \| null \| undefined`                                                           | no       | A note above a series' first run: "AI readability · 41 since the first audit".                                                                                                                                                                         |
 | `marker`     | `{ series: 0 \| 1; index: number; text: string; verdicts?: readonly string[] \| undefined; } \| null \| undefined` | no       | A marked point, drawn in the bad tone: "Claude-SearchBot and ClaudeBot blocked · 22", with the verdicts its words name, so a test can hold "blocked" to them.                                                                                          |
 | `fitOnPhone` | `boolean \| undefined`                                                                                             | no       | On a phone the chart fits its card instead of scrolling: its axis lettering drawn larger, and the note and the marker's words shown in a list under it; their copies on the lines are made transparent there, never removed (owner ruling 2026-11-08). |
+| `fill`       | `boolean \| undefined`                                                                                             | no       | The drawing takes its card's whole width at one height, with its lettering at the tables' small size at every width; only the lines stretch. It never scrolls, and draws no times, note or marker.                                                     |
 
 ### Heading
 
@@ -450,13 +451,14 @@ The rail's trial banner: when the trial ends, how long is left, and what Free ke
 it is a single strip with the action still in reach (DESIGN-LOCK §6, phone rules). The Agency
 plan card is drawn with it too: the plan and its price, what it keeps, and the renewal.
 
-| Prop       | Type             | Required | Note                                                                                                                                                                      |
-| ---------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`    | `string`         | yes      | "Pro, trial · ends Sat 7 Nov".                                                                                                                                            |
-| `left`     | `string`         | yes      | "8 days left".                                                                                                                                                            |
-| `note`     | `string \| null` | yes      | What happens when the trial ends. Hidden on a phone, where the card is one line. Null leaves the line out (the Agency plan card of a seat that is not shown the renewal). |
-| `aside`    | `ReactNode`      | no       | Beside the days left: the billing link on the first run.                                                                                                                  |
-| `children` | `ReactNode`      | no       | Under the note: keeping the plan.                                                                                                                                         |
+| Prop           | Type                   | Required | Note                                                                                                                                                                                                                                           |
+| -------------- | ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`        | `string`               | yes      | "Pro, trial · ends Sat 7 Nov".                                                                                                                                                                                                                 |
+| `left`         | `string`               | yes      | "8 days left".                                                                                                                                                                                                                                 |
+| `leftIsDetail` | `boolean \| undefined` | no       | `left` describes the plan ("25 client sites · 5 seats") rather than counting its days, so the short window's card leaves it out with the note.                                                                                                 |
+| `note`         | `string \| null`       | yes      | What happens when the trial ends. Hidden on a phone, where the card is one line, and in a window under 800px tall, where the rail has no room for it. Null leaves the line out (the Agency plan card of a seat that is not shown the renewal). |
+| `aside`        | `ReactNode`            | no       | Beside the days left: the billing link on the first run.                                                                                                                                                                                       |
+| `children`     | `ReactNode`            | no       | Under the note: keeping the plan.                                                                                                                                                                                                              |
 
 ### VerdictCell
 
@@ -575,6 +577,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Field                                               | `/v2-preview/field`                                        | primitive |                                       |
 | Select                                              | `/v2-preview/select`                                       | primitive |                                       |
 | Switch                                              | `/v2-preview/switch`                                       | primitive |                                       |
+| IncidentConfirm                                     | `/v2-preview/incident-confirm`                             | primitive |                                       |
 | PageShell                                           | `/v2-preview/page-shell`                                   | primitive |                                       |
 | AccountShell                                        | `/v2-preview/account-shell`                                | primitive |                                       |
 | AccountSwitcher, two accounts                       | `/v2-preview/account-shell/switcher`                       | primitive |                                       |
@@ -637,6 +640,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard Pro, payment due                          | `/v2-preview/screens/dashboard-pro/payfail`                | screen    |                                       |
 | Dashboard Pro, first result                         | `/v2-preview/screens/dashboard-pro/done`                   | screen    |                                       |
 | Dashboard Pro, fix re-checking                      | `/v2-preview/screens/dashboard-pro/waiting`                | screen    |                                       |
+| Dashboard Pro, monitoring status                    | `/v2-preview/screens/dashboard-pro/status`                 | screen    |                                       |
 | Final-Reports-Pro                                   | `/v2-preview/screens/reports-pro`                          | screen    |                                       |
 | Reports Pro, fix proven                             | `/v2-preview/screens/reports-pro/proof`                    | screen    |                                       |
 | Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                    | screen    |                                       |
@@ -658,6 +662,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                           | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                        | screen    |                                       |
 | Site, a re-check running                            | `/v2-preview/screens/site/running`                         | screen    |                                       |
+| Site, monitoring status                             | `/v2-preview/screens/site/status`                          | screen    |                                       |
+| Site, monitoring status, not checked today          | `/v2-preview/screens/site/status-unchecked`                | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                    | screen    |                                       |
 | Dashboard, no site, earlier audits                  | `/v2-preview/screens/dashboard/earlier`                    | screen    |                                       |
 | Site, first check running                           | `/v2-preview/screens/site/first-check`                     | screen    |                                       |
@@ -671,6 +677,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Incidents, the rules                                | `/v2-preview/screens/incidents/rules`                      | screen    |                                       |
 | Incidents, the sent log                             | `/v2-preview/screens/incidents/sent`                       | screen    |                                       |
 | One incident                                        | `/v2-preview/screens/incidents/incident`                   | screen    |                                       |
+| A stored incident                                   | `/v2-preview/screens/incidents/stored`                     | screen    |                                       |
+| A stored incident, to confirm                       | `/v2-preview/screens/incidents/stored/confirm`             | screen    |                                       |
+| A stored incident, who was told                     | `/v2-preview/screens/incidents/stored/history`             | screen    |                                       |
 | Final-Reports                                       | `/v2-preview/screens/reports`                              | screen    |                                       |
 | Reports, Agency (Northwind, owner ruling 8)         | `/v2-preview/screens/reports/agency`                       | screen    |                                       |
 | Final-Settings                                      | `/v2-preview/screens/settings`                             | screen    |                                       |
@@ -678,6 +687,16 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Settings, delete (owner ruling 12)                  | `/v2-preview/screens/settings/delete`                      | screen    |                                       |
 | Final-TrialEnd                                      | `/v2-preview/screens/trial-end`                            | screen    |                                       |
 | Changes log                                         | `/v2-preview/screens/changes-log`                          | screen    | ``, `?kind=opened`                    |
+| Timeline, an incident open                          | `/v2-preview/screens/timeline`                             | screen    |                                       |
+| Timeline, nothing changed                           | `/v2-preview/screens/timeline/unchanged`                   | screen    |                                       |
+| Timeline, the first day                             | `/v2-preview/screens/timeline/first`                       | screen    |                                       |
+| Timeline, not checked today                         | `/v2-preview/screens/timeline/unchecked`                   | screen    |                                       |
+| Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
+| Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |
+| Timeline, Free                                      | `/v2-preview/screens/timeline/free`                        | screen    |                                       |
+| Timeline, watched pages                             | `/v2-preview/screens/timeline/watched-pages`               | screen    |                                       |
+| Timeline, watched pages, none yet                   | `/v2-preview/screens/timeline/watched-pages/empty`         | screen    |                                       |
+| Timeline, watched pages, read-only                  | `/v2-preview/screens/timeline/watched-pages/read-only`     | screen    |                                       |
 | Competitors                                         | `/v2-preview/screens/competitors`                          | screen    |                                       |
 | Final-Ag-Matrix                                     | `/v2-preview/screens/agency`                               | screen    |                                       |
 | Clients, none yet                                   | `/v2-preview/screens/agency/no-client`                     | screen    |                                       |
@@ -699,6 +718,13 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Client reports, a developer                         | `/v2-preview/screens/agency/reports/developer`             | screen    |                                       |
 | Client reports, the Agency trial                    | `/v2-preview/screens/agency/reports/trial`                 | screen    |                                       |
 | Client reports, below Agency                        | `/v2-preview/screens/agency/reports/gate`                  | screen    |                                       |
+| Agency, Today                                       | `/v2-preview/screens/agency/today`                         | screen    |                                       |
+| Agency, Today, no client                            | `/v2-preview/screens/agency/today/none`                    | screen    |                                       |
+| Settings, Integrations, an agency’s client routes   | `/v2-preview/screens/settings/integrations/agency`         | screen    |                                       |
+| Settings, Integrations, one client’s route open     | `/v2-preview/screens/settings/integrations/agency/form`    | screen    |                                       |
+| Proof reports                                       | `/v2-preview/screens/reports/proof-list`                   | screen    |                                       |
+| Proof reports, none yet                             | `/v2-preview/screens/reports/proof-list/none`              | screen    |                                       |
+| Proof report                                        | `/v2-preview/screens/reports/proof-report`                 | screen    |                                       |
 | Final-LinkMap                                       | `/v2-preview/screens/map`                                  | screen    |                                       |
 | Link map, every page                                | `/v2-preview/screens/map/all`                              | screen    |                                       |
 | Link map, clean bill                                | `/v2-preview/screens/map/clean`                            | screen    |                                       |
@@ -751,6 +777,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Report link, cannot be used                         | `/v2-preview/screens/report-link/gone`                     | screen    |                                       |
 | Final-Pricing                                       | `/v2-preview/screens/pricing`                              | screen    |                                       |
 | Pricing, signed in                                  | `/v2-preview/screens/pricing/signed-in`                    | screen    |                                       |
+| Pricing, with the buy buttons                       | `/v2-preview/screens/pricing/buy`                          | screen    |                                       |
+| Home, with the buy buttons                          | `/v2-preview/screens/home/buy`                             | screen    |                                       |
+| Refunds and cancelling                              | `/v2-preview/screens/refunds`                              | screen    |                                       |
 | Final-AgencyTrial                                   | `/v2-preview/screens/agency-trial`                         | screen    |                                       |
 | Agency trial, Checkout did not finish               | `/v2-preview/screens/agency-trial/returning`               | screen    |                                       |
 | Agency trial, used                                  | `/v2-preview/screens/agency-trial/used`                    | screen    |                                       |
@@ -781,3 +810,4 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Delete link, ready                                  | `/v2-preview/screens/account/delete`                       | screen    |                                       |
 | Restore link, ready                                 | `/v2-preview/screens/account/restore`                      | screen    |                                       |
 | Trial ended, back on Free                           | `/v2-preview/screens/trial-ended`                          | screen    |                                       |
+| Crawl, first results and the email request          | `/v2-preview/screens/crawl/first-results`                  | screen    |                                       |

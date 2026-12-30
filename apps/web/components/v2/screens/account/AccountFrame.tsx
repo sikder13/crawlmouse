@@ -17,9 +17,12 @@ export function AccountFrame({
   currentIs,
   title,
   actions,
+  known = true,
   children,
 }: {
   shell: ShellView;
+  /** False while the reader's account is not read (the error page): the menu alone is drawn. */
+  known?: boolean;
   /** The top bar's title where no rail item is this page's (an agency page shown to a non-agency). */
   title?: string;
   /** The page's actions in the top bar ("Add a site" on the dashboard). */
@@ -35,7 +38,7 @@ export function AccountFrame({
       nav={shell.nav}
       badge={shell.badge}
       account={
-        shell.switcher ? (
+        !known ? null : shell.switcher ? (
           <AccountSwitcher switcher={shell.switcher} />
         ) : (
           <AccountBlock account={shell.me.account} line={shell.me.line} />
@@ -51,6 +54,7 @@ export function AccountFrame({
           <TrialCard
             title={p.title}
             left={p.counts}
+            leftIsDetail
             note={p.note}
             aside={p.billing ? <Link href={p.billing.href as Route}>{p.billing.label}</Link> : null}
           />
@@ -65,7 +69,7 @@ export function AccountFrame({
           </TrialCard>
         ) : null
       }
-      theme={<ThemeControl initial={shell.theme} action={shell.themeAction.href} />}
+      theme={known ? <ThemeControl initial={shell.theme} action={shell.themeAction.href} /> : null}
     >
       {children}
     </AccountShell>

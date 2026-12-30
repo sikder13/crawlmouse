@@ -117,6 +117,34 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice of the check’s fixes in the engine’s order: the ones Free opens (FREE_FIXES); no string is cut.',
   ],
   [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const hosts = new Map(found.slice(0, SITES_MAX).map((s) => [s.id, s.host]));',
+    'ARRAY slice of the site rows read for the Alerts list, to its limit; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const shownOpen = open.slice(0, LIST_MAX);',
+    'ARRAY slice of the open incident rows of the Alerts list, to its limit; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const shownClosed = recent.slice(0, LIST_MAX - shownOpen.length);',
+    'ARRAY slice of the closed incident rows of the Alerts list, to the places the open ones leave; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/sent-list.ts :: const sites = found.slice(0, SENT_SITES_MAX);',
+    'ARRAY slice of the site rows read for the Sent log, to its limit; the page says when any were left out (issue #747). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/sent-list.ts :: const listed = recent.slice(0, SENT_MAX);',
+    'ARRAY slice of the message rows of the Sent log, to its limit; the page says when any were left out (issue #747). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/rules-list.ts :: const sites = found.slice(0, SENT_SITES_MAX);',
+    'ARRAY slice of the site rows read for the Rules tab, to its limit; the page says when any were left out (issue #757). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/rules-list.ts :: const seats = seatRows.slice(0, SEATS_MAX);',
+    'ARRAY slice of the seat rows read for the Rules tab, to its limit; the page says when not everyone is shown (issue #757). No string is cut.',
+  ],
+  [
     'apps/web/lib/v2/monitor/alert-rules.ts :: .slice(0, k)',
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
@@ -191,10 +219,6 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/lib/billing/payment-events.ts :: return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;',
     "STRING slices of a 32-character hex digest into a UUID's groups: `[0-9a-f]` only (CC-41).",
-  ],
-  [
-    'apps/web/app/audit/[id]/_crawl/LiveCrawl.tsx :: const utcClock = (iso: string) => `${iso.slice(11, 16)} UTC`;',
-    'Not a cut of crawled text: the hours and minutes of an ISO timestamp the pipeline wrote (progress.jobs eta_at, owner rule R2).',
   ],
   [
     'apps/web/lib/v2/pipeline/test-support/second-check.ts :: return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;',
@@ -280,6 +304,10 @@ const INVENTORY: [entry: string, why: string][] = [
       '(CC-20a). No string is indexed.',
   ],
   [
+    'apps/web/app/sites/[id]/OpenAtHash.tsx :: const id = window.location.hash.slice(1);',
+    'NOT crawled text: drops the leading ASCII `#` of the address bar’s own hash, so the cut cannot split a surrogate pair. The result only looks up an element by its id; never persisted or rendered (#653).',
+  ],
+  [
     'apps/web/app/audit/[id]/_lib/failure-copy.ts :: const named = hosts.slice(0, HOSTS_NAMED);',
     'ARRAY slice of whole host names a failed check redirected to: the first three are named in the ' +
       'sentence and the rest are COUNTED in it ("and 2 other hosts", CTO note 068), so nothing is ' +
@@ -301,12 +329,6 @@ const INVENTORY: [entry: string, why: string][] = [
     'STRING slice of a read key after its fixed ASCII `fix:` prefix, which the same line has just ' +
       "checked (issue #584): the cut is at the prefix's end, so it cannot split a surrogate pair. The " +
       'rest is the fix id in the page address, not crawled text, and it is only used to look a fix up.',
-  ],
-  [
-    'apps/web/lib/v2/pipeline/load-fixes.ts :: .flatMap((l) => triageOf(check, l, { packeted }).fixNow.slice(0, 1))',
-    'ARRAY slice of the fixes the overview recommends, in order (`fixNow`, an array of fix records), ' +
-      'keeping the first of each list so its packet is read; where the site stopped the crawl, the ' +
-      'second list is the fixes its pages support (S-610). No string is cut.',
   ],
   [
     'apps/web/lib/v2/account/fix-rows.ts :: chunks.push(ids.slice(i, i + IDS_PER_REQUEST));',
@@ -409,6 +431,18 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/app/embed/[domain]/route.ts :: return htmlResponse(noReportBadge(String(rawDomain).slice(0, 253)), 400);',
     'display-only, never persisted',
+  ],
+  [
+    'apps/web/app/(v2-preview)/v2-preview/_preview/timeline.ts :: sites: free ? SITES.slice(0, 1) : SITES,',
+    'array slice — selects the first whole site object from the preview fixture array; no string is cut',
+  ],
+  [
+    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: const earlier = view?.rows.slice(NEWEST_DAYS) ?? [];',
+    'array slice — selects whole Timeline day rows after the newest 14, shown under "Show earlier days"; no string is cut',
+  ],
+  [
+    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: <TimelineTable days={view.rows.slice(0, NEWEST_DAYS)} label={COPY.daysTitle} />',
+    'array slice — selects the newest 14 whole Timeline day rows for display; the remaining rows are shown under "Show earlier days" and no string is cut',
   ],
   [
     'apps/web/components/audit/ActivityFeed.tsx :: const visible = events.slice(-DISPLAY_CAP);',
@@ -535,7 +569,7 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
-    "apps/web/lib/report-content.ts :: const list = top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;",
+    "apps/web/lib/report-content.ts :: top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;",
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
@@ -566,10 +600,6 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'inngest/persist-helpers.ts :: .slice(0, FINGERPRINT_PERSIST_MAX_STRATA);',
     'array slice \u2014 cannot split a surrogate pair',
-  ],
-  [
-    'apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `${day}, ${d.toISOString().slice(11, 16)} UTC`;',
-    "Not a cut of crawled text: the hours and minutes of the check's start, an ISO timestamp of our own clock, in the running page's credit line.",
   ],
   [
     "apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `…${chars.slice(1 - SHORT_PATH).join('')}`;",
@@ -646,6 +676,10 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/lib/v2/view/site.ts :: const shown = all.slice(-SHOWN_CHECKS);',
     'ARRAY slice over check records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The six latest checks the grades and the crawler grid show; the heading states how many.',
+  ],
+  [
+    "apps/web/lib/v2/copy/client-before-after.ts :: ? `${on ? `${on}, ` : ''}AI readability was withheld because the${line.slice('The'.length)}`",
+    'NOT crawled text: drops the leading ASCII `The` of our own sentence (`startsWith(EDGE_SENTENCE)` guards it), so the cut cannot split a surrogate pair. Shown on the client before-and-after page, never persisted (#653).',
   ],
   [
     'apps/web/lib/v2/view/client-before-after.ts :: : openRead.slice(fixesBefore(page), fixesBefore(page + 1));',
@@ -1078,6 +1112,22 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/lib/v2/reports/pdf.ts :: parseInt(hex.slice(5, 7), 16) / 255,',
     'NOT crawled text: `fromHex` reads the blue pair of a `#rrggbb` colour, and its only callers pass the `PDF_TOKENS` constants (`--v2-fg`, `--v2-mut`, `--v2-line`) defined beside it, ASCII hex the module wrote. Nothing cut is persisted or rendered as text (S-426).',
+  ],
+  [
+    'apps/web/lib/v2/account/webhook-settings.ts :: label: input.label ?? current?.label ?? url!.host.slice(0, 120),',
+    'STRING slice of the parsed host of a webhook URL a member saved, never crawled text: ASCII (punycode), so no surrogate pair can be split. It is the label when none is given, within its column (issue #659).',
+  ],
+  [
+    'apps/web/lib/v2/monitor/webhook.ts :: const shown = message.incidents.slice(0, DIGEST_MAX);',
+    'ARRAY slice of the incidents a webhook digest lists: whole incidents, no string is cut; the body says how many there are in all (issue #659).',
+  ],
+  [
+    "apps/web/lib/supabase/call-recorder.ts :: endpoint: ['storage', ...rest.slice(0, words), bucket, ...path].join('/'),",
+    "ARRAY slice of a Supabase Storage address's path segments, to the leading ones found in the fixed STORAGE_WORDS list (`object`, `sign`, …); no string is cut. The object's own path is written as `:path`, so no crawled text is in it, and the result goes to a staging server log line only (S-699).",
+  ],
+  [
+    'apps/web/lib/supabase/call-recorder.ts :: calls: calls.slice(0, MAX_CALLS_LISTED),',
+    'ARRAY slice of the call records a staging server log line lists (method, table or endpoint name, timings, status), to MAX_CALLS_LISTED; `callsOmitted` on the same line counts the rest. No string is cut, and a record holds no crawled text (S-699).',
   ],
 ];
 

@@ -178,13 +178,14 @@ function evidenceView(
   t: AccessTest,
   section: string,
   control: AccessTest | undefined,
+  zone?: string,
 ): EvidenceView {
   const who = t.ua ?? 'Browser identity';
   const status = t.raw_status === null ? 'No response' : `Status ${t.raw_status}`;
   const moved = t.final_url && t.final_url !== t.page_url ? [`Final URL: ${t.final_url}`] : [];
   return {
     id: t.id,
-    title: `Evidence · ${who} · ${section} · ${timeOfDay(t.tested_at)}`,
+    title: `Evidence · ${who} · ${section} · ${timeOfDay(t.tested_at, zone)}`,
     caption: challengedAsCrawler(t)
       ? challengedCaption(control)
       : t.cause
@@ -229,7 +230,7 @@ function headlineTitle(check: Check): string {
     : `${clauses.slice(0, -1).join(', ')}, and ${clauses.at(-1)}.`;
 }
 
-function headlineBody(check: Check): string {
+function headlineBody(check: Check, zone?: string): string {
   const ai = check.crawlers.filter(isAi);
   const search = check.crawlers.filter((c) => !isAi(c));
   const allowed = ai.filter((c) => isAllowed(c.verdict));
@@ -263,7 +264,7 @@ function headlineBody(check: Check): string {
         ? `${listOf(search.map((c) => c.ua))} ${plural(search.length, 'is', 'are')} allowed by robots.txt.`
         : `${capitalise(keptOutClauses(search).join('; '))}.`,
     );
-  if (check.tested_at) parts.push(`Tested ${testedAt(check.tested_at)}.`);
+  if (check.tested_at) parts.push(`Tested ${testedAt(check.tested_at, zone)}.`);
   return parts.join(' ');
 }
 
@@ -367,6 +368,7 @@ export function accessView(
         t,
         sectionName(t.template_key),
         tests.find((x) => x.identity_role === 'control' && x.page_url === t.page_url),
+        options.zone,
       ),
     );
   const blocked = cells.find(
@@ -381,7 +383,11 @@ export function accessView(
   const fixes = sectionFixes(d, check, 'crawler_access', options.plan);
   return {
     frame,
-    headline: { title: headlineTitle(check), pill: accessPill(check), body: headlineBody(check) },
+    headline: {
+      title: headlineTitle(check),
+      pill: accessPill(check),
+      body: headlineBody(check, options.zone),
+    },
     tiles: [
       {
         label: 'AI crawlers tested',

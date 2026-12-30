@@ -1,0 +1,113 @@
+/* The watched pages section. Colours, type and space are the tokens'. */
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+}
+
+.address {
+  flex: 2 1 320px;
+  min-width: 0;
+}
+
+.name {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.input {
+  width: 100%;
+}
+
+.note,
+.said,
+.empty {
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.empty {
+  padding: 16px;
+}
+
+.said {
+  overflow-wrap: anywhere;
+}
+
+/* Out of the column's gaps while it says nothing, and still in the page to be announced. */
+.said:empty {
+  position: absolute;
+}
+
+.said:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.bad {
+  color: var(--v2-bad);
+}
+
+.page,
+.state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.state {
+  gap: 4px;
+}
+
+.path {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  overflow-wrap: anywhere;
+}
+
+.label {
+  font-size: var(--v2-text-small);
+  font-weight: 400;
+  color: var(--v2-fg2);
+  overflow-wrap: anywhere;
+}
+
+.crawlers {
+  font-size: var(--v2-text-micro);
+  color: var(--v2-mut);
+}
+
+/* The page's path takes the room the dates leave, and a long one breaks. */
+.table :is(th, td):first-child {
+  width: 40%;
+  white-space: normal;
+}
+
+.table :is(th, td) {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+@media (max-width: 1023px) {
+  .form :is(input, button),
+  .table button {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .table :is(th, td):first-child {
+    width: auto;
+  }
+
+  .form > button {
+    width: 100%;
+  }
+}

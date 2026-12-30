@@ -11,6 +11,7 @@ import { format, resolveConfig } from 'prettier';
 import {
   DAYS_PER_MONTH,
   FUNCTIONS,
+  OUTSIDE_STEPS,
   PLAN_HEADROOM_LINE,
   PLAN_MONTHLY_EXECUTIONS,
   alertFiring,
@@ -18,6 +19,7 @@ import {
   allShapes,
   checkExecutions,
   cronPerDay,
+  evaluationsPerSiteMonthly,
   finishedFanOut,
   FINISHED_FAN_OUT,
   floorBySwitchOn,
@@ -26,9 +28,12 @@ import {
   monthlyTotal,
   needsSprintSwitch,
   oneMail,
+  renewalMonthly,
   robotsReadsPerSiteMonthly,
   scenarios,
   sprintMonthly,
+  sprintSwitchOf,
+  type SprintSwitch,
   v1Floor,
 } from './budget';
 
@@ -41,13 +46,19 @@ const n = (x: number): string => x.toLocaleString('en-US');
 const CHECK_COUNTS = [100, 1_000, 5_000] as const;
 
 export async function renderBudget(): Promise<string> {
-  // The canary is no flag's (SIGNIN_CANARY_TO): stated under the floor, outside its table.
-  // Nor is a sprint switch's cron.
+  // The canary (SIGNIN_CANARY_TO) and the renewal reminder are no step's (OUTSIDE_STEPS), nor is a
+  // sprint switch's cron: each is stated under the floor, outside its table.
   const crons = FUNCTIONS.filter(
-    (f) => f.runsPerDay > 0 && f.registration !== 'SIGNIN_CANARY_TO' && !needsSprintSwitch(f),
+    (f) => f.runsPerDay > 0 && !OUTSIDE_STEPS.has(f.registration) && !needsSprintSwitch(f),
   );
   const sprint = FUNCTIONS.filter((f) => f.runsPerDay > 0 && needsSprintSwitch(f));
+  const perSite: Record<SprintSwitch, string> = {
+    V2_MONITORING_ENGINE: `Each site it asks for adds ${n(robotsReadsPerSiteMonthly())} a month, one read an hour.`,
+    V2_WEBHOOKS_AND_DEPLOY_HOOKS: 'It registers no cron.',
+    V2_INCIDENT_ALERTS: `With it each hourly read is evaluated too, ${n(evaluationsPerSiteMonthly())} a month for each site read, and so is each finished check.`,
+  };
   const canary = FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO');
+  const renewal = FUNCTIONS.filter((f) => f.registration === 'V2_YEARLY_RENEWAL_EMAIL');
   // `|` (one flag of the two is enough) would end a table cell: written as "or".
   const reg = (f: (typeof FUNCTIONS)[number]) => f.registration.split('|').join(' or ');
   const events = FUNCTIONS.filter((f) => f.runsPerDay === 0);
@@ -88,10 +99,18 @@ export async function renderBudget(): Promise<string> {
         `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} steps idle: ${f.stepsHow}) runs once \`SIGNIN_CANARY_TO\` is set, whatever the flags, and adds ${n(canaryMonthly())} executions a month.`,
     ),
     '',
-    ...sprint.map(
+    ...renewal.map(
       (f) =>
-        `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} step idle: ${f.stepsHow}) runs once \`V2_MONITORING_ENGINE\` is set too, and adds ${n(sprintMonthly())} executions a month. Each site it asks for adds ${n(robotsReadsPerSiteMonthly())} a month, one read an hour.`,
+        `Nor is \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} steps idle: ${f.stepsHow}): it runs once \`V2_YEARLY_RENEWAL_EMAIL\` is set, and adds ${n(renewalMonthly())} executions a month.`,
     ),
+    '',
+    ...sprint.flatMap((f) => {
+      const on = sprintSwitchOf(f)!;
+      return [
+        `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} step${f.steps === 1 ? '' : 's'} idle: ${f.stepsHow}) runs once \`${on}\` is set too, and adds ${n(sprintMonthly(on))} executions a month. ${perSite[on]}`,
+        '',
+      ];
+    }),
     '',
     '### The floor after each switch-on step',
     '',

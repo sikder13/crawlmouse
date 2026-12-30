@@ -557,10 +557,9 @@ jobs:
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: 1x00000000000000000000AA
           NEXT_PUBLIC_POSTHOG_KEY: ci-placeholder-posthog-key
           NEXT_PUBLIC_SENTRY_DSN: https://ciplaceholder@o0.ingest.sentry.invalid/0
-          # The build fails when its whole process tree holds more than this at once (CTO 094). Vercel's
-          # standard build machine has 8 GB; this build also runs the type check and lint, which
-          # Vercel's does not (lib/build-checks.mjs). 6500 since 2026-12-09 (CTO): release r1 measured 6044.
-          BUILD_PEAK_BUDGET_MB: 6500
+          # The build fails when its whole process tree holds more than this at once (CTO 094).
+          # 7000 since 2026-12-30 (owner's ruling): main measured 6421–6463, sprint trains 6523–6591. Vercel's standard build machine has 8 GB and its build does not run the type check, lint or preview screens.
+          BUILD_PEAK_BUDGET_MB: 7000
         run: |
           set -euo pipefail
           set -a

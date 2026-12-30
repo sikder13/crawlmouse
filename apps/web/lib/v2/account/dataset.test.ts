@@ -47,7 +47,7 @@ import { proDashboardView } from '../view/dashboard-pro';
 import { seatsView } from '../view/seats';
 import { sitePage, siteView } from '../view/site';
 import { loadAccountDataset } from './dataset';
-import { eventsOfFixes, packetedFixIds, withPackets } from './fix-rows';
+import { eventsOfFixes, packetedAmong, packetedFixIds, withPackets } from './fix-rows';
 import { siteLinkGate } from './public-links';
 
 let db: PGlite;
@@ -256,6 +256,20 @@ describe('fix packets (issue #567)', () => {
     for (const r of log) expect(r.find(([m]) => m === 'select')![1]).toBe('id');
   });
 
+  it('packetedAmong names those of the fixes asked for that have a packet, in one request for ids', async () => {
+    const log: Call[][] = [];
+    const [one, ...others] = built.fixes.filter((f) => f.packet !== null);
+    const bare = built.fixes.filter((f) => f.packet === null);
+    expect(others.length).toBeGreaterThan(0);
+    // A fix with none stored, whichever the fixture holds.
+    const none = bare[0]?.id ?? randomUUID();
+    const reader = supabaseCheckReader(postgrestOver(db, { log }));
+    expect([...(await packetedAmong(reader, [one!.id, none]))]).toEqual([one!.id]);
+    expect(log.map((r) => r.find(([m]) => m === 'select')![1])).toEqual(['id']);
+    expect((await packetedAmong(reader, [])).size).toBe(0);
+    expect(log).toHaveLength(1);
+  });
+
   it('asks for a long list of fixes’ events 100 at a time, keeping every row', async () => {
     const asked: number[] = [];
     let running = 0;
@@ -309,6 +323,13 @@ describe('loadAccountDataset for someone who is not a member', () => {
   it('throws: row security hides the account from them', async () => {
     const stranger = await signUp(db, `stranger-${randomUUID().slice(0, 8)}@example.com`);
     await expect(load(stranger)).rejects.toThrow(/no account/);
+    // The account's row is the one thing asked for: nothing follows it for them.
+    const log: Call[][] = [];
+    const session = postgrestOver(db, { as: { userId: stranger }, log });
+    const admin = postgrestOver(db, { log });
+    const deps = { session, admin, records: supabaseCheckReader(admin) };
+    await expect(loadAccountDataset(deps, owner.accountId, NOW)).rejects.toThrow(/no account/);
+    expect(log.map((r) => r[0]![1])).toEqual(['accounts']);
   });
 });
 

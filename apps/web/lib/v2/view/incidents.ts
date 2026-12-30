@@ -2,8 +2,9 @@
  * Alerts as incidents (issue #646, behind V2_MONITORING_UI): the incidents list, one incident's page,
  * the rules and the sent log, as view models. Counts, durations, times and headings are worked out
  * here from the records given; the records' own sentences (what happened, the likely cause) are
- * printed as they are. The records come from the boards' fixture (`lib/fixtures/v2/monitoring-board.ts`)
- * until the incident and delivery stores exist.
+ * printed as they are. The records come from the boards' fixture (`lib/fixtures/v2/monitoring-board.ts`);
+ * stored incidents, messages and rules have views of their own (`stored-alerts.ts`,
+ * `stored-incident.ts`, `stored-sent.ts` and `stored-rules.ts`).
  */
 import type { Verdict } from '@crawlmouse/types/v2';
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
@@ -167,7 +168,8 @@ export interface SentRowView {
 interface TabFrame {
   shell: ShellView;
   tabs: (LinkView & { current: boolean })[];
-  test: UnsavedView;
+  /** Null on the stored incidents (issue #740), which have no control that saves nothing. */
+  test: UnsavedView | null;
   head: HeadView;
 }
 
@@ -176,11 +178,21 @@ export type AlertsTabView = TabFrame &
     | {
         tab: 'incidents';
         take: UnsavedView | null;
+        /** A stored incident's link to its own confirmation (issue #740); a sample has none. */
+        answer?: LinkView | null;
         rows: IncidentRowView[];
         empty: string;
         foot: string;
       }
-    | { tab: 'rules'; rows: RuleView[]; coming: { label: string; mark: string }[] }
+    | {
+        tab: 'rules';
+        rows: RuleView[];
+        coming: { label: string; mark: string }[];
+        /** Stored rules (issue #757): who is told by site, where the sites differ; a sample has none. */
+        bySite?: { key: string; host: string; urgent: string; digest: string }[];
+        /** Stored rules: what the table does not show, or empty. */
+        notes?: string;
+      }
     | { tab: 'sent'; rows: SentRowView[]; empty: string; foot: string }
   );
 
@@ -190,6 +202,8 @@ export interface StepView {
   what: string;
   to: string;
   result: PillView;
+  /** Why a stored message was not sent (issue #762); a sample's steps have none. */
+  resultNote?: string | null;
 }
 
 export interface IncidentView {
@@ -198,10 +212,14 @@ export interface IncidentView {
   host: string;
   head: HeadView;
   controls: UnsavedView[];
+  /** A stored incident's links to its own confirmations (issue #721); a sample has none. */
+  answers?: LinkView[];
   /** The approved order: changed, where, cause, next step, tested, then how it was seen. */
   parts: { key: string; label: string; text: string }[];
   robots: { label: string; at: string; lines: readonly { text: string; added: boolean }[] }[];
   steps: StepView[];
+  /** Said above the steps when they are not all there: the read failed, or it was cut (issue #726). */
+  stepsNote?: string | null;
   /** Said in place of the parts while none is recorded; null when they are. */
   empty: string | null;
 }
@@ -213,7 +231,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** "Sun 27 Dec, 21:40". */
-const stamp = (ts: string, zone: string) => `${dayDate(ts, zone)}, ${hourMinute(ts, zone)}`;
+export const stamp = (ts: string, zone: string) => `${dayDate(ts, zone)}, ${hourMinute(ts, zone)}`;
 
 /** The time alone on the same date as `ref`, the date with it on any other. */
 const stampFrom = (ts: string, ref: string, zone: string) =>
@@ -242,26 +260,26 @@ export function elapsed(ms: number, words: keyof typeof ELAPSED_WORDS = 'short')
 }
 
 /** The largest whole unit alone: "8 hours". */
-const roughly = (ms: number) =>
+export const roughly = (ms: number) =>
   ms >= HOUR && ms < DAY ? elapsed(ms - (ms % HOUR), 'long') : elapsed(ms, 'long');
 
 const between = (from: string, to: string) => Date.parse(to) - Date.parse(from);
 
 // ── the pieces ───────────────────────────────────────────────────────────────────────────────
 
-const LEVELS: Record<IncidentLevel, PillView> = {
+export const LEVELS: Record<IncidentLevel, PillView> = {
   urgent: { state: 'bad', label: COPY.levels.urgent },
   worth_knowing: { state: 'warn', label: COPY.levels.worthKnowing },
   for_the_record: { state: 'neutral', label: COPY.levels.forTheRecord },
 };
 
-const STATES: Record<IncidentState['kind'], PillView> = {
+export const STATES: Record<IncidentState['kind'], PillView> = {
   open: { state: 'warn', label: COPY.states.open },
   recovered: { state: 'ok', label: COPY.states.recovered },
   closed: { state: 'neutral', label: COPY.states.closed },
 };
 
-const RESULTS: Record<StepResult, PillView> = {
+export const RESULTS: Record<StepResult, PillView> = {
   waiting: { state: 'unverified', label: COPY.results.waiting },
   opened: { state: 'warn', label: COPY.results.opened },
   delivered: { state: 'ok', label: COPY.results.delivered },
@@ -299,13 +317,17 @@ const isUnanswered = (i: Incident) => i.state.kind === 'open' && i.state.takenBy
 const deliveredSteps = (d: IncidentDetail) =>
   d.steps.flatMap((s) => (s.to && s.result === 'delivered' ? [{ at: s.at, to: s.to }] : []));
 
+/** The three tabs' links, the open one marked. */
+export const tabLinks = (tab: AlertsTab, links: AlertsLinks) =>
+  (['incidents', 'rules', 'sent'] as const).map((t) => ({
+    label: COPY.tabs[t],
+    href: links.tab[t],
+    current: t === tab,
+  }));
+
 function frame(r: MonitoringRecords, tab: AlertsTab, links: AlertsLinks) {
   return {
-    tabs: (['incidents', 'rules', 'sent'] as const).map((t) => ({
-      label: COPY.tabs[t],
-      href: links.tab[t],
-      current: t === tab,
-    })),
+    tabs: tabLinks(tab, links),
     test: { label: COPY.sendTest, said: COPY.testSaid },
     meta: [
       `${count(r.sitesWatched)} ${plural(r.sitesWatched, 'site', 'sites')} watched`,

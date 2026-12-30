@@ -35,8 +35,15 @@ import {
   createRobotsTickFn,
   type RobotsLookSteps,
 } from '../../../../../inngest/looks';
-import { monitoringEngine } from '../sprint-flags';
-import { manualLookDepsOver, pagesDeps, robotsDeps } from './look-wiring';
+import { createWebhookRetryFn } from '../../../../../inngest/webhook';
+import { incidentSwitches, monitoringEngine, webhooksAndDeployHooks } from '../sprint-flags';
+import { digestDeps } from './digest-functions';
+import { incidentDeliveryDeps, INCIDENT_PAGE_READY } from './incident-delivery';
+import { incidentDeps } from './incident-functions';
+import { engineHas, incidentFunctionsOver } from './incident-wiring';
+import { engineOn, manualLookDepsOver, pagesDeps, robotsDeps } from './look-wiring';
+import { retryWebhook } from './webhook';
+import { webhookDeps } from './webhook-wiring';
 import type { ManualLookDeps } from './manual-look';
 import { robotsWork } from './robots-functions';
 import { pagesWork } from './watched-pages-look';
@@ -47,6 +54,9 @@ const serviceClient = (env: Env): SupabaseClient =>
   createClient(env.NEXT_PUBLIC_SUPABASE_URL ?? '', env.SUPABASE_SERVICE_ROLE_KEY ?? '', {
     auth: { persistSession: false },
   });
+
+const engineDeps = (env: Env, sb: SupabaseClient) =>
+  incidentDeps(env, sb, { engineOn, robotsDeps, pagesDeps });
 
 /** One JSON line per event, with the fields given: ids and codes, never an address or a URL. */
 const log = (event: string, fields: Readonly<Record<string, unknown>>) =>
@@ -81,6 +91,7 @@ export function alertDeps(env: Env): AlertDeps {
     now: () => new Date(),
     ruleOff: (kind) => ruleSoon(kind, shownFeatures(env)),
     ...(recoveryNoticesOn(env) ? { earlier: supabaseEarlierAlerts(sb) } : {}),
+    engineHas: engineHas(() => engineDeps(env, sb), INCIDENT_PAGE_READY),
   };
 }
 
@@ -140,6 +151,35 @@ export function lookFunctions(env: Env = process.env): InngestFunction.Like[] {
         pages().pagesResult(siteId, lookId, batchId, last),
     }),
   ];
+}
+
+/**
+ * Issue #659: an outgoing webhook's retries. None while V2_WEBHOOKS_AND_DEPLOY_HOOKS is off; in preview
+ * it is registered, and each attempt asks whether the switch is on for its account.
+ */
+export function webhookFunctions(env: Env = process.env): InngestFunction.Like[] {
+  if (webhooksAndDeployHooks(env) === 'off') return [];
+  return [
+    createWebhookRetryFn({
+      attempt: (accountId, deliveryId) =>
+        retryWebhook(webhookDeps(env, serviceClient(env)), { accountId, deliveryId }),
+    }),
+  ];
+}
+
+/**
+ * Issue #703: the incident evaluation, its confirm read, the delivery and the weekly digest. None while
+ * either of V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS is off; in preview they are registered, and work
+ * for the preview accounts.
+ */
+export function incidentFunctions(env: Env = process.env): InngestFunction.Like[] {
+  if (incidentSwitches(env) === 'off') return [];
+  return incidentFunctionsOver({
+    sb: () => serviceClient(env),
+    engine: (sb) => engineDeps(env, sb),
+    delivery: (sb) => incidentDeliveryDeps(env, sb, engineOn),
+    digest: (sb) => digestDeps(env, sb, { engineOn }, mailDeps(env, sb)),
+  });
 }
 
 export function monitorFunctions(env: Env = process.env): InngestFunction.Like[] {

@@ -11,7 +11,7 @@
  * fails is `slack_dns`, retried; an address the guard refuses is `slack_url_refused`, not retried.
  */
 import { promises as dns } from 'node:dns';
-import { validateUrlOrThrow, type DnsResolver } from '@crawlmouse/engine';
+import { validateUrlOrThrow, type DnsResolver } from '@crawlmouse/engine/ssrf-guard';
 import { dayDate } from '../format';
 import { clockTime } from '../mail/templates/when';
 import { count, plural } from '../words';
@@ -26,6 +26,8 @@ import {
   type ConfirmationLine,
   type MailChange,
 } from '../mail/templates/alert';
+import { lastedText, PART_SHOWN_MAX, whenText } from '../mail/templates/incident-parts';
+import { FIVE_PARTS_COPY, fivePartLines, type FiveParts } from './five-parts';
 
 /** Slack's incoming-webhook URL, as `set_account_slack_webhook` (migration 027b) holds it. */
 export const SLACK_WEBHOOK = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_/-]+$/;
@@ -71,6 +73,50 @@ export function slackAlertText(input: SlackAlertInput): string {
     ...rows,
     ...(more ? [`And ${count(more)} more.`] : []),
     `Open the check: ${pageUrl('/audit/', input.checkId)}`,
+  ].join('\n');
+}
+
+export interface SlackIncidentInput {
+  host: string;
+  parts: FiveParts;
+  /** `changes.source`: how it was seen; null when nothing says. */
+  source: string | null;
+  openedAt: string;
+  /** When it ended, for the recovery message; null for the urgent one. */
+  recoveredAt: string | null;
+  zone: string;
+  /** Pages of ours, built by the caller. */
+  links: { page: string; acknowledge: string; intended: string };
+}
+
+/**
+ * An incident's message (issue #697): urgent when it opens, recovered when it ends. The host and the
+ * parts can quote the site, so each is made one line, bounded and escaped: none can start a line of its
+ * own, mention a channel or hide a link behind other words.
+ */
+export function slackIncidentText(input: SlackIncidentInput): string {
+  const { openedAt, recoveredAt, zone, links } = input;
+  const host = slackEscape(oneLine(input.host, BOUNDS.host));
+  const opened = whenText(openedAt, zone);
+  const parts = fivePartLines(input.parts, input.source).map(
+    (l) => `• ${l.label}: ${slackEscape(oneLine(l.text, PART_SHOWN_MAX))}`,
+  );
+  const [title, when] =
+    recoveredAt === null
+      ? [`Urgent on ${host}`, `A second read confirmed this on ${opened}.`]
+      : [
+          `Recovered on ${host}`,
+          `It lasted ${lastedText(openedAt, recoveredAt)}, from ${opened} to ${whenText(recoveredAt, zone)}.`,
+        ];
+  return [
+    `Crawlmouse: ${title}`,
+    when,
+    FIVE_PARTS_COPY.title,
+    ...parts,
+    `Open the incident: ${links.page}`,
+    ...(recoveredAt === null
+      ? [`I’m on it: ${links.acknowledge}`, `This is intended: ${links.intended}`]
+      : []),
   ].join('\n');
 }
 

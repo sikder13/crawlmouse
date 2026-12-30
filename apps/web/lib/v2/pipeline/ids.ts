@@ -3,9 +3,9 @@
  * check id is derived from the key, so the `checks` insert and the event (whose `id` is the key)
  * deduplicate together: two requests in one bucket make one row and one run.
  */
-import { stableId } from '@crawlmouse/engine/v2/pipeline';
+import { stableId } from '@crawlmouse/engine/stable-id';
 import type { Check } from '@crawlmouse/types/v2';
-import { DEPLOY_BUCKET_S, MANUAL_BUCKET_S } from './limits';
+import { DEPLOY_BUCKET_S, MANUAL_BUCKET_S } from './deploy-bucket';
 
 export interface KeyInput {
   siteId: string;

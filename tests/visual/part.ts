@@ -104,6 +104,8 @@ export const ONCE_SPECS = [
   'switch.spec.ts',
   'finish.spec.ts',
   'app-shell.spec.ts',
+  // Opens the Pro, Agency and Free dashboard previews by name, for the menu's review pictures (#642).
+  'menu-review.spec.ts',
   // Opens the dashboard, Sites, Changes and Settings previews by name, in Chromium and Firefox (#505).
   'app-surfaces.spec.ts',
   // Opens five fix previews by name; run in every share it compiled them cold past page.goto's
@@ -126,14 +128,20 @@ export const ONCE_SPECS = [
   'mobile-polish.spec.ts',
   // Opens the two before-and-after previews by name, mostly at phone width (#541).
   'before-after-fit.spec.ts',
+  // Opens issue #647's six previews by name, at six widths.
+  'board-fit.spec.ts',
+  // Opens the three incident mail previews by name, for the lab site (S-660).
+  'incident-mails.spec.ts',
+  // Opens the first results preview by name at six widths (S-643).
+  'first-results-fit.spec.ts',
 ] as const;
 
 /**
  * The specs in ONCE_SPECS, grouped for the `visual-once` jobs: each group runs once, in its own
  * jobs, instead of in part 1 of every shard's route checks. Specs that open the same preview
  * routes are kept together (pages), so each group's warm-up compiles the routes its specs open.
- * motion: the crawl-screen replays, the slowest of these specs. small: specs that open at most one
- * preview route, or none.
+ * motion: the crawl-screen replays, the slowest of these specs. small: specs that open few preview
+ * routes, or none.
  */
 export const ONCE_GROUPS = {
   motion: ['frames.spec.ts', 'motion.spec.ts'],
@@ -157,14 +165,18 @@ export const ONCE_GROUPS = {
     'client-report-controls.spec.ts',
     'mobile-polish.spec.ts',
     'before-after-fit.spec.ts',
+    'board-fit.spec.ts',
+    'incident-mails.spec.ts',
   ],
   small: [
     'changes-log-fit.spec.ts',
     'product-scroll.spec.ts',
     'reference.spec.ts',
     'app-shell.spec.ts',
+    'menu-review.spec.ts',
     'fix-cards.spec.ts',
     'feedback-form.spec.ts',
+    'first-results-fit.spec.ts',
   ],
 } as const satisfies Record<string, readonly (typeof ONCE_SPECS)[number][]>;
 

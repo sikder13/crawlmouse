@@ -60,6 +60,15 @@ export const REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
     'Slack could not be reached just now, so no test message was sent. Try again in a minute.',
   slack_failed:
     'Slack did not take the test message. Check that the webhook is still active in Slack, or replace it.',
+  // One client's alert route (issue #647)
+  agency_required: 'Alerts for each client need the Agency plan. Nothing was changed.',
+  slack_address_refused:
+    'That is not a Slack webhook address we can use. It starts with https://hooks.slack.com/services/. Nothing was changed.',
+  webhook_address_refused:
+    'That webhook address cannot be used. It must start with https:// and its name must lead to a public server. Nothing was changed.',
+  webhook_unknown: 'That webhook is not one this client can use. Nothing was changed.',
+  address_unavailable:
+    'A Slack or webhook address for one client cannot be saved yet, so nothing was changed. Leave both address fields empty to save the rest.',
   // What was sent
   invalid: 'Something in the form was not accepted. Check it and save again.',
   method_not_allowed: 'That form could not be sent that way. Reload the page and try again.',

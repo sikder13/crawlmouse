@@ -108,6 +108,7 @@ Every interface the segment view modules export, read through the TypeScript com
 | `plan`        | `FixPlan \| undefined`      | The reader's plan: Free opens the free fixes (free-fixes.ts), Pro opens every live fix.                                                                                                                                          |
 | `competitors` | `number \| undefined`       | How many competitors the reader's plan compares, `GATES[tier].competitorsPerSite` (F-256): Signals shows that many of the check's compared competitors in full. 0, the default, shows the first one as the preview held for Pro. |
 | `rerun`       | `boolean \| undefined`      | Whether the page's header offers "Re-run, free", which the Changes page of a first audit mentions. The previews show it; a page that has no such control passes false.                                                           |
+| `zone`        | `string \| undefined`       | The time zone every time on the page is in, the reader's account's (#653). Omitted, UTC, and Changes reads its rows by the clock of the account that keeps the site.                                                             |
 
 #### `SegmentLink`
 

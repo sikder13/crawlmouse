@@ -46,6 +46,7 @@ const S_PAGES_TEST = 'app/s/confirm/page.test.tsx';
 const V1_ROUTES_TEST = '__tests__/security/access-proof-v1.test.ts';
 const PAGES_TEST = '__tests__/security/access-proof-pages.test.ts';
 const MATRIX_TEST = '__tests__/security/access-matrix.test.ts';
+const STORED_INCIDENT_TEST = 'app/alerts/[id]/stored.db.test.tsx';
 const PUBLIC_TEST = '__tests__/security/access-proof-public.test.ts';
 const CALLERS_ARE_ROWS = 'every chain of importers from a caller row ends at a gated row';
 const KEPT_TEST = 'app/(v2-kept)/kept-access.test.tsx';
@@ -109,6 +110,32 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/sites/[id]/fixes-prompt',
+    v2: true,
+    identity: 'signed-in seat covering the site, any role',
+    gate: 'member_for_site',
+    detail:
+      'Returns the site page’s “Copy all as one prompt” text, on a plan that opens every packet. The check is `siteOfCaller` through the session: row security (`is_member_for_site`) hides the site from a seat outside it, and the route answers 404. An explicit `is_member_for_site` call comes before it.',
+    check: at('app/api/sites/[id]/fixes-prompt/route.ts', 'siteOfCaller'),
+    proof: by(
+      'app/api/sites/[id]/fixes-prompt/route.test.ts',
+      'the same 404 for another account’s site, a removed site, no such site and a malformed id, with no service-role client',
+    ),
+  },
+  {
+    path: 'api/sites/[id]/manual-look',
+    v2: true,
+    identity: 'signed-in seat covering the site, any role, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'Starts a manual look at the site through `startManualLook`, whose service-role client `manualLookDeps` opens. The check is `readSite` through the session: row security (`is_member_for_site`) hides the site from a seat outside it, and the route answers 404, as it does for a removed site and for one that is not of the account the caller acts in (`viewerFor`). The explicit `is_member_for_site` call before it refuses the same seats.',
+    check: at('app/api/sites/[id]/manual-look/route.ts', 'readSite'),
+    proof: by(
+      'app/api/sites/[id]/manual-look/route.test.ts',
+      'a developer may start one; a site outside the seat is a 404',
+    ),
+  },
+  {
     path: 'api/sites/[id]/status',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -120,6 +147,35 @@ const ROUTES: readonly Spec[] = [
       'app/api/sites/[id]/status/route.test.ts',
       'the same 404 for a site the caller has no seat on, one outside a scoped seat, a removed seat, a removed site, no such site and a malformed id',
     ),
+  },
+  {
+    path: 'api/sites/[id]/watched-pages',
+    v2: true,
+    identity: 'signed-in seat covering the site, in its viewer account; the owner to add or remove',
+    gate: 'member_for_site',
+    detail:
+      'Lists the site’s watched pages with the caller’s own session, and adds or removes one with the service role. The check is `readSite` through the session: row security (`is_member_for_site`) hides the site from a seat outside it, and the route answers 404, as it does for a removed site and for one that is not of the account the caller acts in (`viewerFor`). A write is refused to a seat that is not the owner’s, and an addition on Free. The row’s account is the site’s and its author the caller’s seat; a removal names the site.',
+    check: at('app/api/sites/[id]/watched-pages/route.ts', 'readSite'),
+    proof: by(
+      'app/api/sites/[id]/watched-pages/route.test.ts',
+      'a developer reads the pages of their site and may not write; a site outside the seat is a 404',
+    ),
+    calls: 2,
+  },
+  {
+    path: 'api/sites/[id]/alert-route',
+    v2: true,
+    identity: 'signed-in owner or account manager of an Agency account, whose seat covers the site',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Reads and saves one client site’s alert route, behind V2_AGENCY_TODAY (a 404 while it is off, or at `preview` for a user it does not list). `readSite` through the session hides a site outside the seat (404); `seat_may(edit_account_alerts)` refuses a developer (403), and a tier below Agency is a 403. The answer holds a webhook’s last four characters or host, never its address or its Vault secret’s id.',
+    check: at('app/api/sites/[id]/alert-route/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/sites/[id]/alert-route/route.test.ts',
+      'R6: a developer is refused, and a scoped manager reaches only the site their seat covers',
+    ),
+    calls: 1,
   },
   {
     path: 'api/sites/[id]/alert-rules',
@@ -676,6 +732,21 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/incidents/[id]/state',
+    v2: true,
+    identity: 'signed-in owner or account manager covering the incident’s site, on Pro or Agency',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Acknowledges or accepts a stored incident. The incident’s site is read through the caller’s session and `is_member_for_site` asked first, so another account’s incident and one outside the seat’s sites are the 404 of a missing one; then the owner and an account manager may (`edit_account_alerts`), and a developer or any other role is 403. A Free account is 402; an active trial is not. A 404 unless V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS are both on for the account, and in preview for the signed-in user too. The write is conditional on the incident still being open.',
+    check: at('app/api/incidents/[id]/state/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/incidents/[id]/state/route.db.test.ts',
+      'a developer seat is 403 role_refused and writes nothing',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/fixes/[id]/state',
     v2: true,
     identity: 'signed-in seat covering the fix’s site, any role',
@@ -727,6 +798,18 @@ const ROUTES: readonly Spec[] = [
       'sets the theme on the caller’s own active seats, keyed by their user id only',
     ),
     calls: 1,
+  },
+  {
+    path: 'api/me/shell',
+    v2: true,
+    identity: 'signed-in person',
+    gate: 'own_rows',
+    detail: 'The account frame the error page draws: the caller’s own account, seat and switcher.',
+    check: at('app/api/me/shell/route.ts', 'getUser'),
+    proof: by(
+      'app/api/me/shell/route.test.ts',
+      'gives each person their own account’s frame and no account they hold no seat on',
+    ),
   },
   // v2: checks
   {
@@ -1306,6 +1389,22 @@ const ROUTES: readonly Spec[] = [
     detail: 'Static text.',
     proof: by(PUBLIC_TEST, 'robots.txt serves the document lib/robots-txt.ts builds, as text'),
   },
+  // Issue #659: outgoing webhooks
+  {
+    path: 'api/integrations/webhook',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Reads, sets, tests and removes the account’s outgoing webhooks after `seat_may(edit_account_alerts)`, on a paid tier. A site’s own needs `is_member_for_site` as well, and a seat scoped to some sites is refused the account-wide one.',
+    check: at('app/api/integrations/webhook/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/integrations/webhook/route.test.ts',
+      'a developer seat is 403 role_refused on every method, and nothing is written',
+    ),
+    calls: 2,
+  },
 ];
 
 const ENTRIES: readonly Spec[] = [
@@ -1434,6 +1533,7 @@ const ENTRIES: readonly Spec[] = [
       'app/reports/layout.tsx',
       'app/seats/layout.tsx',
       'app/sites/layout.tsx',
+      'app/timeline/layout.tsx',
     ] as const
   ).map(
     (layout): Spec => ({
@@ -1525,18 +1625,18 @@ const ENTRIES: readonly Spec[] = [
     ),
   },
   {
-    path: 'apps/web/app/alerts/page.tsx',
+    path: 'apps/web/app/alerts/(list)/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned).',
+      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned). With V2_MONITORING_UI and the incident switches on for the caller (issue #740), the stored incidents of those sites and their messages, and the sent log of the messages stored for those sites (issue #747), its addresses masked on the server, and the stored alert rules with the seats they reach on those sites (issue #757), every address masked, read through the session; the service role is asked for the switches’ preview seat alone.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
       PAGES_TEST,
       '/alerts: a developer sees the client their seat covers alone, and a stranger neither',
     ),
-    calls: 3,
+    calls: 4,
   },
   {
     path: 'apps/web/app/alerts/[id]/page.tsx',
@@ -1544,11 +1644,24 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'One incident (issue #646), a 404 with V2_MONITORING_UI off. The incident is sample data, the same for everyone; only the page’s shell reads the account, for the sites the seat covers.',
-    check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
+      'One incident, a 404 with V2_MONITORING_UI off. With the incident switches on for the caller (issue #717) it is the stored one: `readIncidentForPage` asks `is_member_for_site` through the session, and an incident outside the seat’s sites or of an account other than the one acted in is a 404. Otherwise it is sample data (issue #646), the same for everyone, and only the page’s shell reads the account.',
+    check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
     proof: by(
-      'app/alerts/[id]/page.test.tsx',
-      'reads the account for the caller’s own seat, and draws the incident the id names',
+      STORED_INCIDENT_TEST,
+      'an incident that is not the caller’s to open is a 404 in the layout and in the page',
+    ),
+  },
+  {
+    path: 'apps/web/app/alerts/[id]/layout.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the incident’s site, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'The incident page’s refusal (issue #717), from the page’s own read. It reads nothing with either incident switch off.',
+    check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
+    proof: by(
+      STORED_INCIDENT_TEST,
+      'an incident that is not the caller’s to open is a 404 in the layout and in the page',
     ),
   },
   {
@@ -1561,6 +1674,32 @@ const ENTRIES: readonly Spec[] = [
     proof: by(
       PAGES_TEST,
       '/changes: a developer sees the client their seat covers alone, and a stranger neither',
+    ),
+  },
+  {
+    path: 'apps/web/app/timeline/page.tsx',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'One site’s changes, looks, messages and open incidents, read with the caller’s own session; a site that is not a live one of the viewer’s account is a 404 and nothing of it is read.',
+    check: at('lib/v2/account/timeline-read.ts', 'readSites'),
+    proof: by(
+      'app/timeline/page.test.tsx',
+      'is a 404 for a site of another account, a removed one and a malformed id, and reads no history',
+    ),
+  },
+  {
+    path: 'apps/web/app/timeline/watched-pages/page.tsx',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'One site’s watched pages, read with the caller’s own session; a site that is not a live one of the viewer’s account is a 404 and none of its pages is read.',
+    check: at('lib/v2/account/timeline-read.ts', 'readSites'),
+    proof: by(
+      'app/timeline/watched-pages/page.test.tsx',
+      'is a 404 for a site of another account, a removed one and a malformed id, and reads no pages',
     ),
   },
   {
@@ -1619,14 +1758,14 @@ const ENTRIES: readonly Spec[] = [
     calls: 0,
   },
   {
-    path: 'apps/web/app/agency/page.tsx',
+    path: 'apps/web/app/agency/(list)/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail: 'The agency matrix of the clients the seat covers.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
-      'app/agency/page.test.tsx',
+      'app/agency/(list)/page.test.tsx',
       'a developer whose seat covers one client sees that client alone, and no form to add one',
     ),
   },
@@ -1636,8 +1775,8 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat covering the client site',
     gate: 'member_for_site',
     detail:
-      'One client: `siteOfCaller` reads it through the session first; outside the scope it is a 404.',
-    check: at('app/agency/clients/[siteId]/page.tsx', 'siteOfCaller'),
+      'One client: `openClient` reads it through the session first (`siteOfCaller`); outside the scope it is a 404.',
+    check: at('lib/v2/agency/client-page.ts', 'siteOfCaller'),
     proof: by(
       'app/agency/clients/[siteId]/page.test.tsx',
       'a client the developer’s seat does not cover is a 404, as a site that does not exist is',
@@ -1645,13 +1784,26 @@ const ENTRIES: readonly Spec[] = [
     calls: 0,
   },
   {
+    path: 'apps/web/app/agency/clients/[siteId]/layout.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the client site',
+    gate: 'member_for_site',
+    detail:
+      'The refusal of a client’s two pages, above their loading boundary (issue #733), from the pages’ own read: a client outside the seat’s scope is a 404 before anything is streamed.',
+    check: at('lib/v2/agency/client-page.ts', 'siteOfCaller'),
+    proof: by(
+      'app/agency/clients/[siteId]/layout.test.tsx',
+      'a client that is not the caller’s to open is the same 404 as one that does not exist',
+    ),
+  },
+  {
     path: 'apps/web/app/agency/clients/[siteId]/before-after/page.tsx',
     v2: true,
     identity: 'signed-in seat covering the client site',
     gate: 'member_for_site',
     detail:
-      'One client’s first and latest checks compared (issue #541): `siteOfCaller` reads the site through the session first; outside the scope it is a 404.',
-    check: at('app/agency/clients/[siteId]/before-after/page.tsx', 'siteOfCaller'),
+      'One client’s first and latest checks compared (issue #541): `openClient` reads the site through the session first (`siteOfCaller`); outside the scope it is a 404.',
+    check: at('lib/v2/agency/client-page.ts', 'siteOfCaller'),
     proof: by(
       'app/agency/clients/[siteId]/before-after/page.test.tsx',
       'a client the caller’s seat does not cover is a 404, refused at the first read',
@@ -1672,14 +1824,15 @@ const ENTRIES: readonly Spec[] = [
     calls: 1,
   },
   {
-    path: 'apps/web/app/reports/page.tsx',
+    path: 'apps/web/app/reports/(list)/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
-    detail: 'Report files of the sites the seat covers.',
+    detail:
+      'Report files of the sites the seat covers, and with V2_PROOF_REPORTS_V1 on, the proof reports of the same sites, whose looks, incidents and watched pages are read through the session.',
     check: at('lib/v2/account/settings-dataset.ts', 'sitesInScope'),
     proof: by(
-      'app/reports/page.test.tsx',
+      'app/reports/(list)/page.test.tsx',
       'a developer whose seat covers one client lists that client’s reports, with no share form',
     ),
     calls: 1,
@@ -1690,13 +1843,25 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat covering the report’s site',
     gate: 'member_for_site',
     detail:
-      'One report file: read through the session under `reports_member_read`, then `memberProof`.',
-    check: at('app/reports/[id]/page.tsx', 'memberProof'),
+      'One report file: read through the session under `reports_member_read`, then `memberProof`. With V2_PROOF_REPORTS_V1 on, also one month’s proof report of a site among those the session reads (`sitesInScope`), a 404 for any other (app/reports/proof-reports.test.tsx).',
+    check: at('lib/v2/reports/report-page.ts', 'memberProof'),
     proof: by(
       'app/s/view/[reportId]/page.test.tsx',
       'is a 404 for a seat that does not cover the report’s site and for a stranger, and reads no file',
     ),
-    calls: 1,
+  },
+  {
+    path: 'apps/web/app/reports/[id]/layout.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the report’s site',
+    gate: 'member_for_site',
+    detail:
+      'The report page’s refusal, above its loading boundary (issue #733), from the page’s own read: a report outside the seat’s scope is a 404 before anything is streamed. With V2_PROOF_REPORTS_V1 on, a month’s proof report outside the sites the session reads (`openProofReport`) is refused the same way.',
+    check: at('lib/v2/reports/report-page.ts', 'memberProof'),
+    proof: by(
+      'app/reports/[id]/layout.test.tsx',
+      'a report that is not the caller’s to open is the same 404 as one that does not exist',
+    ),
   },
   {
     path: 'apps/web/app/s/view/[reportId]/page.tsx',
@@ -1971,9 +2136,39 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567); and
-    // `withComparedFixes`: the verified fixes of a site that dataset holds, and two counts (#541).
-    calls: 3,
+    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
+    // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
+    // verified fixes of a site that dataset holds, and its counts (#541), with one page of that site's
+    // open fixes for the page's filter (S-653).
+    calls: 4,
+  },
+  {
+    path: 'apps/web/lib/v2/monitor/incident-page.ts',
+    v2: true,
+    identity: 'signed-in seat covering the incident’s site, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'The incident page’s one read (issue #717): the site by `is_member_for_site` and the incident through the session; the service role then reads the switches’ preview seat and the incident’s events. It writes nothing.',
+    check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
+    proof: by(
+      STORED_INCIDENT_TEST,
+      'an incident that is not the caller’s to open is a 404 in the layout and in the page',
+    ),
+    calls: 1,
+  },
+  {
+    path: 'apps/web/lib/v2/reports/report-page.ts',
+    v2: true,
+    identity: 'signed-in seat covering the report’s site',
+    gate: 'member_for_site',
+    detail:
+      'The report page’s one read (issue #733): the report through the session under `reports_member_read` (`memberProof`); the service role then reads that report’s stored object. With V2_PROOF_REPORTS_V1 on, `openProofReport` reads one month’s proof report of a site among those the session reads, through `readSettingsPage` (`sitesInScope`). It writes nothing.',
+    check: at('lib/v2/reports/report-page.ts', 'memberProof'),
+    proof: by(
+      'app/reports/[id]/layout.test.tsx',
+      'a report that is not the caller’s to open is the same 404 as one that does not exist',
+    ),
+    calls: 1,
   },
   {
     path: 'apps/web/lib/v2/account/settings-pages.ts',
@@ -2122,7 +2317,6 @@ const LIBS: readonly Spec[] = [
   ...(
     [
       ['apps/web/lib/v2/agency/schedules-wiring.ts', 'The report-schedule functions’ store.', 1],
-      ['apps/web/lib/v2/monitor/functions.ts', 'The alert and summary functions’ stores.', 1],
       ['apps/web/lib/v2/competitors/functions.ts', 'The competitor audits’ store and requests.', 1],
       [
         'apps/web/lib/v2/monitor/sentinel-functions.ts',
@@ -2144,6 +2338,17 @@ const LIBS: readonly Spec[] = [
       calls,
     }),
   ),
+  {
+    path: 'apps/web/lib/v2/monitor/functions.ts',
+    v2: true,
+    identity: 'Inngest, and the manual-look route’s caller',
+    gate: 'caller',
+    detail:
+      'The alert, summary and look functions’ stores, registered by the pipeline functions and served by the signed Inngest route; and `manualLookDeps`, which the manual-look route calls once its caller’s seat covers the site.',
+    callers: ['apps/web/app/api/sites/[id]/manual-look/route.ts', PIPELINE_FUNCTIONS],
+    proof: callerProof,
+    calls: 1,
+  },
   {
     path: 'apps/web/lib/v2/ledger/functions.ts',
     v2: true,
@@ -2228,6 +2433,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/feedback/route.ts',
       'apps/web/app/api/fixes/[id]/email-developer/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/integrations/webhook/route.ts',
       'apps/web/app/api/internal/accounts/[id]/sign-in-link/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',
       'apps/web/app/api/report-files/confirm/route.ts',
@@ -2312,7 +2518,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/(account)/trial-ended/page.tsx',
       'apps/web/app/agency-trial/page.tsx',
       'apps/web/app/agency/reports/page.tsx',
-      'apps/web/app/alerts/page.tsx',
+      'apps/web/app/alerts/(list)/page.tsx',
       'apps/web/app/api/account/delete/confirm/route.ts',
       'apps/web/app/api/account/email/confirm/route.ts',
       'apps/web/app/api/account/email/route.ts',
@@ -2347,6 +2553,8 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/fixes/[id]/retest/route.ts',
       'apps/web/app/api/fixes/[id]/state/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/incidents/[id]/state/route.ts',
+      'apps/web/app/api/integrations/webhook/route.ts',
       'apps/web/app/api/me/route.ts',
       'apps/web/app/api/report-files/[id]/download/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',
@@ -2371,9 +2579,11 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/seats/id/[id]/resend/route.ts',
       'apps/web/app/api/seats/id/[id]/route.ts',
       'apps/web/app/api/seats/route.ts',
+      'apps/web/app/api/sites/[id]/alert-route/route.ts',
       'apps/web/app/api/sites/[id]/alert-rules/route.ts',
       'apps/web/app/api/sites/[id]/checks/route.ts',
       'apps/web/app/api/sites/[id]/route.ts',
+      'apps/web/app/api/sites/[id]/watched-pages/route.ts',
       'apps/web/app/api/sites/route.ts',
       'apps/web/app/api/takedown/route.ts',
       'apps/web/app/api/unsubscribe/route.ts',
@@ -2392,8 +2602,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/invite/page.tsx',
       'apps/web/app/login/verify/route.ts',
       'apps/web/app/r/[slug]/opengraph-image.tsx',
-      'apps/web/app/reports/[id]/page.tsx',
-      'apps/web/app/reports/page.tsx',
+      'apps/web/app/reports/(list)/page.tsx',
       'apps/web/app/s/[token]/route.ts',
       'apps/web/app/s/confirm/page.tsx',
       'apps/web/app/s/decline/[token]/route.ts',
@@ -2413,10 +2622,12 @@ const LIBS: readonly Spec[] = [
       'apps/web/lib/v2/account/session-theme.ts',
       'apps/web/lib/v2/account/settings-pages.ts',
       'apps/web/lib/v2/account/viewer.ts',
+      'apps/web/lib/v2/monitor/incident-page.ts',
       'apps/web/lib/v2/ops/operator.ts',
       'apps/web/lib/v2/pipeline/fix-verified.ts',
       'apps/web/lib/v2/pipeline/public-deps.ts',
       'apps/web/lib/v2/pricing/read.ts',
+      'apps/web/lib/v2/reports/report-page.ts',
     ],
     proof: callerProof,
     calls: 1,

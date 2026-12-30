@@ -82,12 +82,12 @@ show up through the items that use them (A-7, B-F8).
 | kind | keep | retire | delete | total |
 | --- | ---: | ---: | ---: | ---: |
 | page | 20 | 6 | 0 | 26 |
-| metadata | 43 | 0 | 0 | 43 |
-| route | 31 | 9 | 0 | 40 |
+| metadata | 45 | 0 | 0 | 45 |
+| route | 32 | 9 | 0 | 41 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
 | table | 21 | 7 | 0 | 28 |
-| **all** | 118 | 25 | 0 | 143 |
+| **all** | 121 | 25 | 0 | 146 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -185,18 +185,20 @@ rows that matter here are reproduced below so this repository holds the basis of
 | metadata | `app/agency/clients/[siteId]/error.tsx` | keep | error boundary of a client's page (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/agency/clients/[siteId]/error.tsx:7 |
 | metadata | `app/agency/clients/[siteId]/loading.tsx` | keep | loading state of a client's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/clients/[siteId]/loading.tsx:5 |
 | metadata | `app/agency/error.tsx` | keep | error boundary of Clients, the agency's matrix (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/agency/error.tsx:7 |
-| metadata | `app/agency/loading.tsx` | keep | loading state of Clients, the agency's matrix (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/loading.tsx:5 |
+| metadata | `app/agency/(list)/loading.tsx` | keep | loading state of Clients, the agency's matrix (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/(list)/loading.tsx:5 |
 | metadata | `app/agency/reports/error.tsx` | keep | error boundary of Client reports (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/agency/reports/error.tsx:7 |
 | metadata | `app/agency/reports/loading.tsx` | keep | loading state of Client reports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/agency/reports/loading.tsx:5 |
-| metadata | `app/alerts/loading.tsx` | keep | loading state of the Alerts page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/alerts/loading.tsx:5 |
+| metadata | `app/alerts/(list)/loading.tsx` | keep | loading state of the Alerts page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/alerts/(list)/loading.tsx:5 |
 | metadata | `app/changes/loading.tsx` | keep | loading state of the changes log (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/changes/loading.tsx:5 |
+| metadata | `app/timeline/error.tsx` | keep | error boundary of the Timeline (issue #696): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/timeline/error.tsx:7 |
+| metadata | `app/timeline/loading.tsx` | keep | loading state of the Timeline (issue #696): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/timeline/loading.tsx:5 |
 | metadata | `app/competitors/error.tsx` | keep | error boundary of Competitors (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/competitors/error.tsx:7 |
 | metadata | `app/competitors/loading.tsx` | keep | loading state of Competitors (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/competitors/loading.tsx:5 |
 | metadata | `app/dashboard/v2/loading.tsx` | keep | loading state of the v2 dashboard (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/dashboard/v2/loading.tsx:5 |
 | metadata | `app/reports/[id]/error.tsx` | keep | error boundary of a report's page (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/reports/[id]/error.tsx:7 |
 | metadata | `app/reports/[id]/loading.tsx` | keep | loading state of a report's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/reports/[id]/loading.tsx:5 |
 | metadata | `app/reports/error.tsx` | keep | error boundary of Reports and exports (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/reports/error.tsx:7 |
-| metadata | `app/reports/loading.tsx` | keep | loading state of Reports and exports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/reports/loading.tsx:5 |
+| metadata | `app/reports/(list)/loading.tsx` | keep | loading state of Reports and exports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/reports/(list)/loading.tsx:5 |
 | metadata | `app/seats/error.tsx` | keep | error boundary of Seats (U-1): the v2 error screen with a retry, the support link and the Sentry event id | apps/web/app/seats/error.tsx:7 |
 | metadata | `app/seats/loading.tsx` | keep | loading state of Seats (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/seats/loading.tsx:5 |
 | metadata | `app/sites/[id]/loading.tsx` | keep | loading state of a site's page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data | apps/web/app/sites/[id]/loading.tsx:5 |
@@ -278,6 +280,7 @@ rows that matter here are reproduced below so this repository holds the basis of
 | route | `app/api/internal/checks/[id]/rerun/route.ts` | keep | the support console's re-run of a failed check (CC-33 D2) | apps/web/lib/security/route-policy.ts:173 |
 | route | `app/api/internal/checks/[id]/replay/route.ts` | keep | the operator's replay of a check whose save failed, from its stored built file (issue #492) | apps/web/lib/security/route-policy.ts:191 |
 | route | `app/api/internal/accounts/[id]/sign-in-link/route.ts` | keep | the support console's re-send of a sign-in link (CC-33 D2) | apps/web/lib/security/route-policy.ts:179 |
+| route | `app/api/incidents/[id]/state/route.ts` | keep | acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, by the switch the incident senders ask (lib/v2/sprint-flags.ts) | apps/web/lib/security/route-policy.ts:217 |
 <!-- /v1-inventory:rulings -->
 <!-- prettier-ignore-end -->
 
@@ -326,6 +329,7 @@ is the verdict word; the full verdict with its evidence is the entry's `checks` 
 | `app/agency/clients/[siteId]/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/agency/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/agency/reports/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
+| `app/timeline/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/competitors/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/reports/[id]/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
 | `app/reports/error.tsx` | keep | n/a | pass | n/a | n/a | pass | pass | n/a |
@@ -373,6 +377,7 @@ is the verdict word; the full verdict with its evidence is the entry's `checks` 
 | `app/api/internal/checks/[id]/rerun/route.ts` | keep | pass | pass | pass | pass | pass | n/a | pass |
 | `app/api/internal/checks/[id]/replay/route.ts` | keep | pass | pass | pass | n/a | pass | n/a | pass |
 | `app/api/internal/accounts/[id]/sign-in-link/route.ts` | keep | pass | pass | pass | pass | pass | n/a | pass |
+| `app/api/incidents/[id]/state/route.ts` | keep | pass | pass | pass | n/a | pass | n/a | pass |
 <!-- /v1-inventory:checks -->
 <!-- prettier-ignore-end -->
 

@@ -6,8 +6,9 @@
 import { canonicalizeUrl } from '@crawlmouse/engine/v2/pipeline';
 import type { Check } from '@crawlmouse/types/v2';
 import type { CheckRequested } from '../../../../../inngest/check-events';
+import { ANONYMOUS_EXPIRY_HOURS } from './anonymous-expiry';
+import { MANUAL_BUCKET_S } from './deploy-bucket';
 import { bucketedKey, checkIdOfKey, freshKey } from './ids';
-import { ANONYMOUS_EXPIRY_HOURS, MANUAL_BUCKET_S } from './limits';
 import { pageCapFor } from './page-cap';
 import { checkGradeVersion } from '../readable-point';
 import type { PipelineStore } from './store';

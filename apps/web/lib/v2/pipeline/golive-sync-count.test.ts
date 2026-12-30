@@ -87,6 +87,92 @@ describe("golive:check's Inngest functions per step", () => {
   );
 });
 
+// Issue #659: V2_WEBHOOKS_AND_DEPLOY_HOOKS registers one function, the webhook retry, from step 4 on.
+describe('the webhook switch', () => {
+  it.each([
+    [3, '1', 0],
+    [4, '1', 1],
+    [5, 'preview', 1],
+    [5, '0', 0],
+    [5, '', 0],
+  ] as const)(
+    'at step %i, set to %j, registers %i function',
+    async (step, value, n) => {
+      const on = new Set<string>(flagsAfter(step));
+      for (const flag of FLAGS) vi.stubEnv(flag, on.has(flag) ? '1' : '');
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', value);
+      vi.resetModules();
+      const { inngestFunctions } = await import('./functions');
+      const synced = configsOf(inngestFunctions(process.env)).map((c) => c.id);
+      expect(synced.filter((id) => id.includes('webhook'))).toEqual(
+        n === 1 ? ['crawlmouse-crawlmouse.webhook.retry'] : [],
+      );
+      expect(synced.length).toBe(syncedFunctionCount(step) + n);
+      if (n === 1) {
+        expect(syncedWithSprint(step, ['V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(synced.length);
+      }
+    },
+    30_000,
+  );
+
+  it('makes 46 functions 47 alone, and 50 with the monitoring engine', () => {
+    expect(syncedWithSprint(5, ['V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(47);
+    expect(syncedWithSprint(5, ['V2_MONITORING_ENGINE', 'V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(50);
+  });
+});
+
+// Issue #703: the incident functions need both of the sprint's switches. With either off the list is
+// what it is without them, and with both on they come after it.
+describe('the incident functions', () => {
+  const INCIDENTS = ['evaluate', 'confirm', 'deliver', 'digest-tick', 'digest-send'].map(
+    (name) => `crawlmouse-crawlmouse.incident.${name}`,
+  );
+  const syncedWith = async (step: (typeof STEPS)[number], engine: string, incidents: string) => {
+    const on = new Set<string>(flagsAfter(step));
+    for (const flag of FLAGS) vi.stubEnv(flag, on.has(flag) ? '1' : '');
+    vi.stubEnv('V2_MONITORING_ENGINE', engine);
+    vi.stubEnv('V2_INCIDENT_ALERTS', incidents);
+    const { inngestFunctions } = await import('./functions');
+    return configsOf(inngestFunctions(process.env)).map((c) => c.id);
+  };
+
+  it.each([
+    ['', ''],
+    ['1', ''],
+    ['1', '0'],
+    ['1', 'true'],
+    ['preview', ''],
+    ['', '1'],
+    ['0', '1'],
+    ['', 'preview'],
+  ])('are none with the engine at %j and the incidents at %j', async (engine, incidents) => {
+    const without = await syncedWith(5, engine, '');
+    expect(await syncedWith(5, engine, incidents)).toEqual(without);
+    expect(without.filter((id) => id.includes('.incident.'))).toEqual([]);
+    const looks = ['1', 'preview'].includes(engine);
+    expect(without).toHaveLength(looks ? 49 : 46);
+  });
+
+  it.each([
+    ['1', '1'],
+    ['1', 'preview'],
+    ['preview', '1'],
+    ['preview', 'preview'],
+  ])('are the last five with the engine at %j and the incidents at %j', async (engine, on) => {
+    const without = await syncedWith(5, engine, '');
+    expect(await syncedWith(5, engine, on)).toEqual([...without, ...INCIDENTS]);
+  });
+
+  it('wait for both pipeline flags, and are counted as the budget counts them', async () => {
+    const both = ['V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'] as const;
+    expect(await syncedWith(3, '1', '1')).toHaveLength(syncedWithSprint(3, both));
+    expect([3, 4, 5].map((step) => syncedWithSprint(step as 3 | 4 | 5, both))).toEqual([
+      16, 52, 54,
+    ]);
+    expect(syncedWithSprint(5, ['V2_INCIDENT_ALERTS'])).toBe(46);
+  });
+});
+
 // CC-GL D2 put the removed-site purge in the expiry's run as a step, not a function of its own. The
 // case above holds the serve route to budget.ts's table; this holds the table to the counts the
 // owner's checklist printed before that change, so a purge registered as a new function (in the
@@ -109,4 +195,27 @@ describe('the function counts per step, as before CC-GL D2', () => {
     expect(syncedWithSprint(5, ['V2_MONITORING_ENGINE'])).toBe(49);
     expect(syncedWithSprint(4, ['V2_MONITORING_ENGINE'])).toBe(47);
   });
+});
+
+// S-644's renewal reminder is behind V2_YEARLY_RENEWAL_EMAIL, which no step sets: the route syncs one
+// function more with it set, and the counts above stay.
+describe('the renewal reminder', () => {
+  const ALL_ON = Object.fromEntries(FLAGS.map((f) => [f, '1']));
+  it.each([
+    [undefined, 46],
+    ['0', 46],
+    ['1', 47],
+    ['preview', 47],
+  ])(
+    'V2_YEARLY_RENEWAL_EMAIL=%j syncs %i functions with every step done',
+    async (value, count) => {
+      const { inngestFunctions } = await import('./functions');
+      const ids = configsOf(inngestFunctions({ ...ALL_ON, V2_YEARLY_RENEWAL_EMAIL: value })).map(
+        (c) => c.id,
+      );
+      expect(ids).toHaveLength(count);
+      expect(ids.includes('crawlmouse-crawlmouse.billing.renewal-reminder')).toBe(count === 47);
+    },
+    30_000,
+  );
 });

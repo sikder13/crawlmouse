@@ -117,7 +117,7 @@ test('a proof the re-check answered takes the preview’s place, and Retest is o
   page,
 }) => {
   await page.goto('/v2-preview/screens/fix-cards?state=reopened', { waitUntil: 'load' });
-  await expect(step(page, 'proof')).toContainText('Not fixed yet: the re-check of');
+  await expect(step(page, 'proof')).toContainText('Still open: the re-check of');
   await expect(step(page, 'retest').getByRole('button', { name: 'Retest again' })).toBeVisible();
   await expect(page.locator('[data-v2-fix-proof-preview]')).toHaveCount(0);
 });

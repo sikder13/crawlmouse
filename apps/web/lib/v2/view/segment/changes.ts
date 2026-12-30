@@ -25,15 +25,7 @@ type ChangeKind = Change['kind'];
 type ChangeSubject = Change['subject'];
 type CheckTrigger = Check['trigger'];
 import { findCheck, siteOf } from '../../dataset-lookups';
-import {
-  dateTimeUtc,
-  dayDate,
-  hourMinute,
-  hourMinuteZoned,
-  listOf,
-  weekdayTime,
-  weekdayTimeZoned,
-} from '../../format';
+import { dateTimeZoned, dayDate, hourMinuteZoned, listOf, weekdayTimeZoned } from '../../format';
 import { capitalise, count, numberWord, plural } from '../../words';
 import { ANONYMOUS_VISIBLE_MS, type DoorView } from '../result';
 
@@ -122,23 +114,12 @@ export const NO_CHANGES_YET = {
   body: 'Changes appear here after the next check of this site.',
 };
 
-/** The account's clock, or UTC for an audit nobody has kept. */
-function clockOf(d: ViewDataset, check: Check) {
-  const account = d.accounts.find((a) => a.id === siteOf(d, check).account_id);
-  return (ts: string) =>
-    account ? weekdayTimeZoned(ts, account.timezone) : `${weekdayTime(ts, 'UTC')} UTC`;
-}
-
-/** The same clock with the day of the month: "Sat 24 Oct 22:34 EDT". */
-function datedClockOf(d: ViewDataset, check: Check) {
-  const account = d.accounts.find((a) => a.id === siteOf(d, check).account_id);
-  const zone = account?.timezone ?? 'UTC';
-  // Named with its zone, as every time on this page is (D-17).
-  return (ts: string) =>
-    account
-      ? `${dayDate(ts, zone)} ${hourMinuteZoned(ts, zone)}`
-      : `${dayDate(ts, zone)} ${hourMinute(ts, zone)} UTC`;
-}
+/**
+ * The zone the rows are read in: the reader's own when the page gives it (#653), else that of the
+ * account keeping the site, or UTC for an audit nobody has kept.
+ */
+const rowZone = (d: ViewDataset, check: Check, reader: string | undefined): string =>
+  reader ?? d.accounts.find((a) => a.id === siteOf(d, check).account_id)?.timezone ?? 'UTC';
 
 export { lettersUnmoved } from '../listed-changes';
 
@@ -298,12 +279,16 @@ export function changesView(
   const check = findCheck(d, checkId);
   const frame = segmentFrame(d, checkId, 'changes', options);
   const kept = frame.keptUntil === null;
-  const at = clockOf(d, check);
-  const dated = datedClockOf(d, check);
+  const zone = options.zone ?? 'UTC';
+  // Each names its zone, as every time on this page does (D-17): "Sat 22:34 EDT", and with the day of
+  // the month "Sat 24 Oct 22:34 EDT".
+  const clockZone = rowZone(d, check, options.zone);
+  const at = (ts: string) => weekdayTimeZoned(ts, clockZone);
+  const dated = (ts: string) => `${dayDate(ts, clockZone)} ${hourMinuteZoned(ts, clockZone)}`;
   const audits = auditsUpTo(d, check);
   const history = audits.map((c) => ({
     key: c.id,
-    when: dateTimeUtc(c.finished_at!),
+    when: dateTimeZoned(c.finished_at!, zone),
     label: historyLabel(c),
     ...(options.hrefs?.check ? { href: options.hrefs.check(c.id) } : {}),
   }));
@@ -412,7 +397,7 @@ export function changesView(
       read: partial
         ? NOT_COMPARED.read(unfinished, nothing)
         : previous?.finished_at
-          ? `Compared with the check of ${dateTimeUtc(previous.finished_at)}`
+          ? `Compared with the check of ${dateTimeZoned(previous.finished_at, zone)}`
           : 'Compared with the check before it',
     },
     keep: null,

@@ -18,6 +18,7 @@ import { ScrollRegion } from '../../ScrollRegion';
 import { StatusPill } from '../../StatusPill';
 import { VerdictCell } from '../../VerdictCell';
 import type { LinkMapView, PageDetails } from '../../../../lib/v2/view/link-map';
+import { count } from '../../../../lib/v2/words';
 import { KeepBar } from '../result/KeepBar';
 import { ExplorerSvg } from './ExplorerSvg';
 import { EXPLORER_KEYS } from './keys';
@@ -323,7 +324,7 @@ export function Explorer({ data }: { data: ExplorerData }) {
       select(hit);
       const all = data.order.filter((p) => p.toLowerCase().includes(term)).length;
       setMissed(null);
-      say(`${all} of ${data.order.length} pages match; ${hit} is selected.`);
+      say(`${count(all)} of ${count(data.order.length)} pages match; ${hit} is selected.`);
     } else {
       const words = `No page on this map matches “${q.trim()}”.`;
       setMissed(words);

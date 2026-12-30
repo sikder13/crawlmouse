@@ -126,8 +126,17 @@ export function readsJsonBody(sf: ts.SourceFile): boolean {
   return bodyReads(sf, ['json']).length > 0;
 }
 
+/**
+ * Where a route asks who is signed in: a `getUser()` call, or a call of `sessionUser()` imported from
+ * `@/lib/supabase/session-user`, which makes that call on the request's own client.
+ */
+function sessionReads(sf: ts.SourceFile): number[] {
+  const shared = importSource(sf, 'sessionUser') === '@/lib/supabase/session-user';
+  return [...callPositions(sf, 'getUser'), ...(shared ? callPositions(sf, 'sessionUser') : [])];
+}
+
 function sessionFirst(sf: ts.SourceFile): string[] {
-  const getUser = first(callPositions(sf, 'getUser'));
+  const getUser = first(sessionReads(sf));
   if (getUser === Infinity) return ['never calls getUser()'];
   const early = callPositions(sf, 'supabaseAdmin').filter((p) => p < getUser);
   return early.length ? [`calls supabaseAdmin() before getUser() (${early.length} call)`] : [];
@@ -344,6 +353,6 @@ export function mechanismProblems(
 
 /** A route that answers 401 once it has asked for the session is a signed-in route. */
 export function refusesWithoutSession(sf: ts.SourceFile): boolean {
-  const getUser = first(callPositions(sf, 'getUser'));
+  const getUser = first(sessionReads(sf));
   return statusPositions(sf, 401).some((p) => p > getUser);
 }

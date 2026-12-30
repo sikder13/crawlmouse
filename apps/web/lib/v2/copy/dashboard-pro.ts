@@ -2,6 +2,7 @@
  * The Pro dashboard's words, as d1/research/v2-dashboard-pro.html (owner-approved, 8 Dec) prints
  * them. Kept apart from the Free dashboard's copy (copy/dashboard.ts), which D1 owns.
  */
+import { count } from '../words';
 
 const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WEEKDAYS_PLURAL = [
@@ -154,12 +155,12 @@ export const PRO_DASHBOARD_COPY = {
     noSlot: 'no slot',
     stagingNote: 'A staging site, checked on each deploy',
     readOf: (read: number, found: number, host: string) =>
-      `We could read ${read} of the ${found} pages on ${host}.`,
+      `We could read ${count(read)} of the ${count(found)} pages on ${host}.`,
     edgeStopped: 'Its edge challenges automated requests, so the check stopped early.',
     siteStopped: 'The site stopped answering, so the check stopped early.',
     ranOut: 'The check ran out of time before it read every page.',
     gradedFrom: (grade: string, value: string, n: number) =>
-      `${grade} ${value} is from the ${n} ${n === 1 ? 'page' : 'pages'} we could grade.`,
+      `${grade} ${value} is from the ${count(n)} ${n === 1 ? 'page' : 'pages'} we could grade.`,
     whatWeRead: 'What we read',
     pagesFound: 'Pages found',
     pagesRead: 'Pages read',

@@ -40,6 +40,11 @@ export interface GradeHistoryProps {
    * transparent there, never removed (owner ruling 2026-11-08).
    */
   fitOnPhone?: boolean;
+  /**
+   * The drawing takes its card's whole width at one height, with its lettering at the tables' small
+   * size at every width; only the lines stretch. It never scrolls, and draws no times, note or marker.
+   */
+  fill?: boolean;
 }
 
 const W = 640;
@@ -57,17 +62,172 @@ const TICKS = [100, 75, 50, 25];
 const y = (v: number) => 20 + (100 - v) * 1.6;
 
 /** The runs of consecutive scores, each as polyline points; a null breaks the line. */
-function segments(values: readonly (number | null)[], xs: readonly number[]): string[] {
+function segments(
+  values: readonly (number | null)[],
+  xs: readonly number[],
+  toY: (v: number) => number = y,
+): string[] {
   const out: string[] = [];
   let run: string[] = [];
   values.forEach((v, i) => {
     if (v === null) {
       if (run.length) out.push(run.join(' '));
       run = [];
-    } else run.push(`${xs[i]},${y(v)}`);
+    } else run.push(`${xs[i]},${toY(v)}`);
   });
   if (run.length) out.push(run.join(' '));
   return out;
+}
+
+/** The most axis labels a phone holds side by side, each its day over its month. */
+const FILL_LABELS = 8;
+
+/**
+ * The drawing that fills its card (`fill`). The lines are in an SVG stretched to its box, their width
+ * unscaled; the lettering is beside it as text, so no width changes its size. With more checks than
+ * FILL_LABELS every second one is labelled, or every third, counted back from the last; the table
+ * under the drawing has every date.
+ */
+function FilledDrawing({ labels, series }: Pick<GradeHistoryProps, 'labels' | 'series'>) {
+  const last = labels.length - 1;
+  const xs = labels.map((_, i) => (i * 100) / last);
+  const every = Math.ceil(last / (FILL_LABELS - 1));
+  return (
+    <div className={styles.filled} aria-hidden="true" data-v2-chart-fill="">
+      <div className={styles.fillTicks}>
+        {TICKS.map((t) => (
+          <span key={t} style={{ top: `${100 - t}%` }}>
+            {t}
+          </span>
+        ))}
+      </div>
+      <svg
+        className={styles.fillPlot}
+        data-v2-chart=""
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <g className={styles.grid}>
+          {TICKS.map((t) => (
+            <line key={t} x1={0} y1={100 - t} x2={100} y2={100 - t} />
+          ))}
+        </g>
+        {series.map((s, i) =>
+          segments(s.values, xs, (v) => 100 - v).map((points) => (
+            <polyline
+              key={`${i}-${points}`}
+              className={i === 0 ? styles.first : styles.second}
+              points={points}
+              strokeDasharray={s.dashed ? '4 3' : undefined}
+            />
+          )),
+        )}
+      </svg>
+      <div className={styles.fillDays}>
+        {labels.map((l, i) =>
+          (last - i) % every === 0 ? (
+            <span key={i} style={{ left: `${xs[i]}%` }} data-v2-end={endOf(i, last)}>
+              {l}
+            </span>
+          ) : null,
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Which end of the axis a label is at: it is drawn inward from there, not centred on its point. */
+const endOf = (i: number, last: number) => (i === 0 ? 'start' : i === last ? 'end' : undefined);
+
+/** A note's character width in the text face, in viewBox units: an estimate, 0.6 em of its 11px. */
+const NOTE_CHAR = 6.6;
+/** A note's ink above and below its baseline, in viewBox units. */
+const NOTE_ASCENT = 10;
+const NOTE_DESCENT = 3;
+/** The gap between the plot's left edge and a note that starts there. */
+const NOTE_INSET = 8;
+/** The lowest a note's ink may reach: above the axis labels, whose baseline is at 180. */
+const NOTE_FLOOR = 168;
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Whether a series' line passes through a box, with a unit to spare for its stroke. */
+function lineCrosses(values: readonly (number | null)[], xs: readonly number[], box: Box) {
+  return values.some((v, i) => {
+    const next = values[i + 1];
+    if (v === null || next === null || next === undefined) return false;
+    const [xa, xb] = [xs[i]!, xs[i + 1]!];
+    const [from, to] = [Math.max(xa, box.left), Math.min(xb, box.right)];
+    if (from > to) return false;
+    const at = (x: number) => y(v) + ((x - xa) / (xb - xa)) * (y(next) - y(v));
+    const [ya, yb] = [at(from), at(to)];
+    return Math.min(ya, yb) - 1 < box.bottom && Math.max(ya, yb) + 1 > box.top;
+  });
+}
+
+/**
+ * Where the note is written. It ends just before the second-to-last check, above its series' first
+ * score, when it fits between there and the plot's left edge. Otherwise (two checks, or a long note
+ * on three) it starts inside the plot, at the nearest height above or below that score where it
+ * meets neither line nor the marker (#742).
+ */
+function placeNote(
+  text: string,
+  score: number,
+  xs: readonly number[],
+  lines: readonly (readonly (number | null)[])[],
+  taken: readonly Box[],
+): { x: number; y: number; textAnchor: 'start' | 'end' } {
+  const width = text.length * NOTE_CHAR;
+  const end = xs[xs.length - 2]! - 12;
+  const above = y(score) - 5;
+  if (end - width >= X0) return { x: end, y: above, textAnchor: 'end' };
+
+  const x = X0 + NOTE_INSET;
+  const below = y(score) + NOTE_ASCENT + 4;
+  const clear = (baseline: number) => {
+    const box = {
+      left: x,
+      right: x + width,
+      top: baseline - NOTE_ASCENT,
+      bottom: baseline + NOTE_DESCENT,
+    };
+    return (
+      box.top >= 0 &&
+      box.bottom <= NOTE_FLOOR &&
+      !taken.some((t) => overlaps(box, t)) &&
+      !lines.some((values) => lineCrosses(values, xs, box))
+    );
+  };
+  for (let step = 0; step < H; step++) {
+    if (clear(above - step)) return { x, y: above - step, textAnchor: 'start' };
+    if (clear(below + step)) return { x, y: below + step, textAnchor: 'start' };
+  }
+  return { x, y: above, textAnchor: 'start' };
+}
+
+/** The space the marker's square and its words take. */
+function markerBoxes(text: string, x: number, score: number): Box[] {
+  const baseline = y(score) + 15;
+  return [
+    { left: x - 4, right: x + 4, top: y(score) - 4, bottom: y(score) + 4 },
+    {
+      left: x - 8 - text.length * NOTE_CHAR,
+      right: x - 8,
+      top: baseline - NOTE_ASCENT,
+      bottom: baseline + NOTE_DESCENT,
+    },
+  ];
 }
 
 /**
@@ -83,6 +243,7 @@ export function GradeHistory({
   note,
   marker,
   fitOnPhone = false,
+  fill = false,
   times = [],
 }: GradeHistoryProps) {
   const n = labels.length;
@@ -110,90 +271,100 @@ export function GradeHistory({
 
   return (
     <div className={fitOnPhone ? `${styles.history} ${styles.fit}` : styles.history}>
-      <ScrollRegion label={label} className={styles.scroll} startAtEnd describedBy={captionId}>
-        <svg
-          className={styles.chart}
-          data-v2-chart=""
-          viewBox={`0 0 ${W} ${height}`}
-          // The box grows with the drawing, so a desktop chart with times keeps its lettering's size.
-          style={{ '--v2-chart-h': `${height + PAD_TOP}px` } as CSSProperties}
-          aria-hidden="true"
-          focusable="false"
-        >
-          <g className={styles.grid}>
-            {TICKS.map((t) => (
-              <line key={t} x1={X0} y1={y(t)} x2={X1} y2={y(t)} />
-            ))}
-          </g>
-          <g className={styles.ticks}>
-            {TICKS.map((t) => (
-              <text key={t} x={t === 100 ? 8 : 14} y={y(t) + 4}>
-                {t}
-              </text>
-            ))}
-          </g>
-          {series.map((s, i) =>
-            segments(s.values, xs).map((points) => (
-              <polyline
-                key={`${i}-${points}`}
-                className={i === 0 ? styles.first : styles.second}
-                points={points}
-                strokeDasharray={s.dashed ? '4 3' : undefined}
-              />
-            )),
-          )}
-          {note && first(note.series) !== undefined ? (
-            <text
-              className={styles.note}
-              x={xs[n - 2]! - 12}
-              y={y(first(note.series)!) - 5}
-              textAnchor="end"
-            >
-              {note.text}
-            </text>
-          ) : null}
-          {marker && marked !== null && marked !== undefined ? (
-            <>
-              <rect
-                className={styles.marker}
-                x={xs[marker.index]! - 4}
-                y={y(marked) - 4}
-                width={8}
-                height={8}
-              />
+      {fill ? (
+        <FilledDrawing labels={labels} series={series} />
+      ) : (
+        <ScrollRegion label={label} className={styles.scroll} startAtEnd describedBy={captionId}>
+          <svg
+            className={styles.chart}
+            data-v2-chart=""
+            viewBox={`0 0 ${W} ${height}`}
+            // The box grows with the drawing, so a desktop chart with times keeps its lettering's size.
+            style={{ '--v2-chart-h': `${height + PAD_TOP}px` } as CSSProperties}
+            aria-hidden="true"
+            focusable="false"
+          >
+            <g className={styles.grid}>
+              {TICKS.map((t) => (
+                <line key={t} x1={X0} y1={y(t)} x2={X1} y2={y(t)} />
+              ))}
+            </g>
+            <g className={styles.ticks}>
+              {TICKS.map((t) => (
+                <text key={t} x={t === 100 ? 8 : 14} y={y(t) + 4}>
+                  {t}
+                </text>
+              ))}
+            </g>
+            {series.map((s, i) =>
+              segments(s.values, xs).map((points) => (
+                <polyline
+                  key={`${i}-${points}`}
+                  className={i === 0 ? styles.first : styles.second}
+                  points={points}
+                  strokeDasharray={s.dashed ? '4 3' : undefined}
+                />
+              )),
+            )}
+            {note && first(note.series) !== undefined ? (
               <text
                 className={styles.note}
-                x={xs[marker.index]! - 8}
-                y={y(marked) + 15}
-                textAnchor="end"
-              >
-                {marker.text}
-              </text>
-            </>
-          ) : null}
-          <g className={styles.ticks}>
-            {labels.map((l, i) => (
-              <text
-                key={i}
-                x={xs[i]}
-                y={180}
-                textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
-              >
-                {timed ? (
-                  <>
-                    <tspan x={xs[i]}>{l}</tspan>
-                    <tspan x={xs[i]} dy={TIME_LINE}>
-                      {times[i] ?? ''}
-                    </tspan>
-                  </>
-                ) : (
-                  l
+                {...placeNote(
+                  note.text,
+                  first(note.series)!,
+                  xs,
+                  series.map((s) => s.values),
+                  marker && marked != null
+                    ? markerBoxes(marker.text, xs[marker.index]!, marked)
+                    : [],
                 )}
+              >
+                {note.text}
               </text>
-            ))}
-          </g>
-        </svg>
-      </ScrollRegion>
+            ) : null}
+            {marker && marked !== null && marked !== undefined ? (
+              <>
+                <rect
+                  className={styles.marker}
+                  x={xs[marker.index]! - 4}
+                  y={y(marked) - 4}
+                  width={8}
+                  height={8}
+                />
+                <text
+                  className={styles.note}
+                  x={xs[marker.index]! - 8}
+                  y={y(marked) + 15}
+                  textAnchor="end"
+                >
+                  {marker.text}
+                </text>
+              </>
+            ) : null}
+            <g className={styles.ticks}>
+              {labels.map((l, i) => (
+                <text
+                  key={i}
+                  x={xs[i]}
+                  y={180}
+                  textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}
+                >
+                  {timed ? (
+                    <>
+                      <tspan x={xs[i]}>{l}</tspan>
+                      <tspan x={xs[i]} dy={TIME_LINE}>
+                        {times[i] ?? ''}
+                      </tspan>
+                    </>
+                  ) : (
+                    l
+                  )}
+                </text>
+              ))}
+            </g>
+          </svg>
+        </ScrollRegion>
+      )}
       {fitOnPhone && ((note && first(note.series) !== undefined) || (marker && marked != null)) ? (
         // The words the drawing writes on its lines, under it on a phone; read once, in the caption.
         <ul className={styles.phoneNotes} aria-hidden="true" data-v2-addition="">

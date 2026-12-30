@@ -36,6 +36,10 @@ const ACTION: Record<string, string | null> = {
   'founder-overflow': null,
   'founder-digest-daily': null,
   'founder-digest-weekly': null,
+  'yearly-renewal': 'Open plan settings',
+  'incident-alert': 'Open the incident',
+  'incident-recovery': 'Open the incident',
+  'weekly-digest': 'See every change',
 };
 
 describe('one orange button, the message’s action', () => {

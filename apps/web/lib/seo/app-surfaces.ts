@@ -18,6 +18,8 @@ export const APP_SURFACES: readonly string[] = [
   '/sites/00000000-0000-4000-8000-000000000000',
   '/alerts',
   '/changes',
+  '/timeline',
+  '/timeline/watched-pages',
   '/competitors',
   '/billing',
   '/seats',
@@ -52,6 +54,7 @@ export const ROUTE_FOLDERS: Readonly<
   s: 'app',
   seats: 'app',
   sites: 'app',
+  timeline: 'app',
   unsubscribe: 'app',
   verify: 'app',
   agencies: 'public',
@@ -77,6 +80,8 @@ export const ROUTE_FOLDERS: Readonly<
   r: 'page-controlled',
   top: 'page-controlled',
   compare: 'page-controlled',
+  // S-644: noindex until V2_DIRECT_BUY is on for everyone.
+  refunds: 'page-controlled',
   // Not pages a search engine lists: handlers, images, embeds, rewrite targets, previews.
   api: 'not-a-page',
   embed: 'not-a-page',

@@ -19,7 +19,9 @@
  * for one address, which is also what bounds the streams one address holds open at once
  * (../_lib/limit-keys.ts); one batch result in memory at a time (`readBatch`'s bounds).
  */
+import { firstResultsOf } from '../../../../../lib/v2/pipeline/first-results';
 import { isExpired, readableCheck, type Viewer } from '../../../../../lib/v2/pipeline/public';
+import { homepageOf } from '../../../../../lib/v2/pipeline/request';
 import {
   START,
   batchEvents,
@@ -35,7 +37,6 @@ import {
   storedCrawlBatches,
   withLiveCounts,
   type Cursor,
-  type StoredBatch,
 } from '../../../../../lib/v2/pipeline/stream';
 import type { StreamSnapshot, StreamStore } from '../../../../../lib/v2/pipeline/stream-store';
 import type { CheckReader, EvidenceStore } from '../../../../../lib/v2/pipeline/types';
@@ -78,6 +79,11 @@ export interface StreamDeps {
    * null leaves the database's totals, and the map fills when the batch is read.
    */
   liveProgress?(batchId: string, after: number): Promise<LiveProgress | null>;
+  /**
+   * V2_RUNNING_FIRST_RESULTS for the viewer: the first results are sent once a connection, from the
+   * first batch it reads that holds them. The message carries no id, so it moves no cursor.
+   */
+  firstResults?: boolean;
   clientIp(req: Request): string;
   now(): number;
   sleep(ms: number): Promise<void>;
@@ -156,6 +162,7 @@ export async function serveStream(
       let liveSent = 0;
       let liveReadAt = -Infinity;
       let restartSent = false;
+      let firstResultsSent = false;
       write(`retry: ${RETRY_MS}\n\n`);
       try {
         while (open) {
@@ -178,6 +185,13 @@ export async function serveStream(
               const result = await readStored(deps, batch.batch, batch.resultPath!);
               const out = batchEvents(cursor, { batch: batch.batch, result }, startedAtMs);
               send(out.events, out.cursor);
+              if (deps.firstResults && !firstResultsSent && result !== null) {
+                const found = firstResultsOf(result, homepageOf(access.host), startedAtMs);
+                if (found !== null) {
+                  firstResultsSent = true;
+                  write(`data: ${JSON.stringify(found)}\n\n`);
+                }
+              }
             }
           }
           if (!open) break;
@@ -273,7 +287,7 @@ async function readStored(
   deps: Pick<StreamDeps, 'evidence' | 'sleep'>,
   batch: number,
   path: string,
-): Promise<StoredBatch['result']> {
+): Promise<Awaited<ReturnType<typeof readBatch>>> {
   for (let attempt = 1; ; attempt++) {
     try {
       return await readBatch(deps.evidence, path);

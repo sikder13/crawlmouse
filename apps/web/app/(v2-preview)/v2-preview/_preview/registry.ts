@@ -44,6 +44,8 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/field', name: 'Field', kind: 'primitive' },
   { path: '/v2-preview/select', name: 'Select', kind: 'primitive' },
   { path: '/v2-preview/switch', name: 'Switch', kind: 'primitive' },
+  // Issue #663: what an incident email's link shows on the incident's page, ready to confirm.
+  { path: '/v2-preview/incident-confirm', name: 'IncidentConfirm', kind: 'primitive' },
   { path: '/v2-preview/page-shell', name: 'PageShell', kind: 'primitive' },
   { path: '/v2-preview/account-shell', name: 'AccountShell', kind: 'primitive' },
   // CC-31: the rail of a person with seats on several accounts.
@@ -256,6 +258,12 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Dashboard Pro, fix re-checking',
     kind: 'screen',
   },
+  // Issue #696, behind V2_MONITORING_UI: each watched site's monitoring status.
+  {
+    path: '/v2-preview/screens/dashboard-pro/status',
+    name: 'Dashboard Pro, monitoring status',
+    kind: 'screen',
+  },
   // The Pro Reports page (v2-reports.html), S1: a PDF just made, a fix proven, no site yet.
   { path: '/v2-preview/screens/reports-pro', name: 'Final-Reports-Pro', kind: 'screen' },
   {
@@ -339,6 +347,13 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
   { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
+  // Issue #696, behind V2_MONITORING_UI: an open incident, and a day not checked.
+  { path: '/v2-preview/screens/site/status', name: 'Site, monitoring status', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/site/status-unchecked',
+    name: 'Site, monitoring status, not checked today',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/dashboard/no-site', name: 'Dashboard, no site', kind: 'screen' },
   // CC-36 D5: a viewer who used v1, before a site is added.
   {
@@ -379,6 +394,21 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/incidents/rules', name: 'Incidents, the rules', kind: 'screen' },
   { path: '/v2-preview/screens/incidents/sent', name: 'Incidents, the sent log', kind: 'screen' },
   { path: '/v2-preview/screens/incidents/incident', name: 'One incident', kind: 'screen' },
+  // Issue #717: the same screen with what a stored incident holds, and nothing else.
+  { path: '/v2-preview/screens/incidents/stored', name: 'A stored incident', kind: 'screen' },
+  // Issue #721: opened from the mail's "I'm on it", with that answer ready to confirm.
+  {
+    path: '/v2-preview/screens/incidents/stored/confirm',
+    name: 'A stored incident, to confirm',
+    kind: 'screen',
+  },
+  // Issue #726: who was told, a message in each state. It has recovered, so there is nothing to act on.
+  {
+    path: '/v2-preview/screens/incidents/stored/history',
+    name: 'A stored incident, who was told',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/reports', name: 'Final-Reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/agency',
@@ -405,6 +435,62 @@ export const PREVIEWS: PreviewEntry[] = [
       { name: 'all', query: '', orange: 1 },
       { name: 'opened', query: '?kind=opened', orange: 1 },
     ],
+  },
+  // Issue #696, behind V2_MONITORING_UI. The orange element opens the open incident; with none open
+  // the page asks nothing of the reader.
+  { path: '/v2-preview/screens/timeline', name: 'Timeline, an incident open', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/timeline/unchanged',
+    name: 'Timeline, nothing changed',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/first',
+    name: 'Timeline, the first day',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/unchecked',
+    name: 'Timeline, not checked today',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/checking',
+    name: 'Timeline, Check now under way',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/limit',
+    name: 'Timeline, Check now at its limit',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/free',
+    name: 'Timeline, Free',
+    kind: 'screen',
+    orange: 0,
+  },
+  // The section's orange element is "Add page", which only an owner is offered.
+  {
+    path: '/v2-preview/screens/timeline/watched-pages',
+    name: 'Timeline, watched pages',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/timeline/watched-pages/empty',
+    name: 'Timeline, watched pages, none yet',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/timeline/watched-pages/read-only',
+    name: 'Timeline, watched pages, read-only',
+    kind: 'screen',
+    orange: 0,
   },
   // Issue #500. Its orange element adds a competitor to the first site that has none.
   { path: '/v2-preview/screens/competitors', name: 'Competitors', kind: 'screen' },
@@ -501,6 +587,37 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/agency/reports/gate',
     name: 'Client reports, below Agency',
     kind: 'screen',
+  },
+  // Issue #647, from the boards' fixtures: the Today board and per-client routing (V2_AGENCY_TODAY),
+  // the reports list and a proof report (V2_PROOF_REPORTS_V1). A proof report asks nothing.
+  { path: '/v2-preview/screens/agency/today', name: 'Agency, Today', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/agency/today/none',
+    name: 'Agency, Today, no client',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/settings/integrations/agency',
+    name: 'Settings, Integrations, an agency’s client routes',
+    kind: 'screen',
+  },
+  // With a client's form open, its Save is the orange element and the page's own button is not.
+  {
+    path: '/v2-preview/screens/settings/integrations/agency/form',
+    name: 'Settings, Integrations, one client’s route open',
+    kind: 'screen',
+  },
+  { path: '/v2-preview/screens/reports/proof-list', name: 'Proof reports', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/reports/proof-list/none',
+    name: 'Proof reports, none yet',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/reports/proof-report',
+    name: 'Proof report',
+    kind: 'screen',
+    orange: 0,
   },
   { path: '/v2-preview/screens/map', name: 'Final-LinkMap', kind: 'screen' },
   { path: '/v2-preview/screens/map/all', name: 'Link map, every page', kind: 'screen' },
@@ -712,6 +829,26 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     accents: ['Choose Pro', 'Choose Pro', 'Start the audit'],
   },
+  // S-644: V2_DIRECT_BUY on. The buy buttons are outlined, so the orange elements are the same ones.
+  {
+    path: '/v2-preview/screens/pricing/buy',
+    name: 'Pricing, with the buy buttons',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/home/buy',
+    name: 'Home, with the buy buttons',
+    kind: 'screen',
+    orange: 4,
+    capture: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/refunds',
+    name: 'Refunds and cancelling',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/agency-trial', name: 'Final-AgencyTrial', kind: 'screen' },
   {
     path: '/v2-preview/screens/agency-trial/returning',
@@ -827,12 +964,19 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/account/delete', name: 'Delete link, ready', kind: 'screen' },
   { path: '/v2-preview/screens/account/restore', name: 'Restore link, ready', kind: 'screen' },
   { path: '/v2-preview/screens/trial-ended', name: 'Trial ended, back on Free', kind: 'screen' },
+  // S-643: the running audit with V2_RUNNING_FIRST_RESULTS on. Its orange element is the email request's.
+  {
+    path: '/v2-preview/screens/crawl/first-results',
+    name: 'Crawl, first results and the email request',
+    kind: 'screen',
+  },
 ];
 
 /**
  * The previews issue #423 added for live routes with no baseline: the visual harness draws these at
  * the six test widths (390, 800, 1024, 1180, 1280, 1440), light and dark, and runs its font, canvas,
- * reduced-motion and axe checks on each.
+ * reduced-motion and axe checks on each. Issue #726 added the stored incident's history, whose live
+ * page needs a session and a database too.
  */
 export const SAFETY_NET_PATHS: readonly string[] = [
   '/v2-preview/screens/unsubscribe',
@@ -843,4 +987,5 @@ export const SAFETY_NET_PATHS: readonly string[] = [
   '/v2-preview/screens/account/delete',
   '/v2-preview/screens/account/restore',
   '/v2-preview/screens/trial-ended',
+  '/v2-preview/screens/incidents/stored/history',
 ];

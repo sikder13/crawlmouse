@@ -1,0 +1,27 @@
+.evidence {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+/* An outline, not a tint: it says how a result was seen, not how good it is. */
+.label {
+  display: inline-flex;
+  align-items: center;
+  height: var(--v2-pill-h);
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-pill);
+  font-size: var(--v2-text-micro);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--v2-fg2);
+}
+
+.meaning {
+  font-size: var(--v2-text-small);
+  color: var(--v2-mut);
+}

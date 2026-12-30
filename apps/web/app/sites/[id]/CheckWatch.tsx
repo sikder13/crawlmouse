@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckNowProvider } from '@/components/v2/screens/site/CheckNow';
 import type { SiteCheckStatus } from '@/lib/v2/view/first-check';
+import { OpenAtHash } from './OpenAtHash';
 
 /** The least time between two questions about the site's check while it is under way. */
 export const CHECK_POLL_MS = 10_000;
@@ -106,5 +107,10 @@ export function CheckWatch({
 
   // A page built after the answer knows more than it.
   const newer = status !== null && Date.parse(status.now) >= Date.parse(readAt);
-  return <CheckNowProvider value={newer ? status : null}>{children}</CheckNowProvider>;
+  return (
+    <CheckNowProvider value={newer ? status : null}>
+      <OpenAtHash />
+      {children}
+    </CheckNowProvider>
+  );
 }

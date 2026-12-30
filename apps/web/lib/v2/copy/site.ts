@@ -24,6 +24,15 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
 export const FIX_PLACE_HEADER = 'Order';
 
 export const SITE_COPY = {
+  /**
+   * A check that has not ended, in the head's line. A deferred one reached a limit before it ended (or
+   * before it began) and is continued by the pipeline at `deferred_until`, with nothing to ask for.
+   */
+  underWay: {
+    queued: 'check queued',
+    running: 'check running',
+    deferred: 'check postponed, runs on its own later',
+  },
   /** The head while a check runs (v2-site.html, "Re-checking"). */
   running: {
     title: (
@@ -156,6 +165,15 @@ export const SITE_COPY = {
   copyAll: 'Copy all as one prompt',
   /** A site with more fixes than one page has the page's packets copied, and says how many. */
   copySome: (n: number, of: number) => `Copy ${count(n)} of ${count(of)} as one prompt`,
+  /** What that button says once pressed: it fetches the prompt, then copies it (issue #683). */
+  copyPrompt: {
+    copying: 'Copying…',
+    copied: 'Copied',
+    paywall: 'Copying every fix at once is on a paid plan.',
+    none: 'There is no fix to copy here now. Reload this page to see its fixes.',
+    failed: 'The fixes could not be fetched. Try again.',
+    refused: 'This browser did not allow copying. Open a fix to copy its packet.',
+  },
   /** The fixes table of such a site, a page at a time (issue #572). */
   fixPages: {
     more: (n: number) => `${count(n)} more`,

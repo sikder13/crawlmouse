@@ -30,11 +30,13 @@ import { ALL_SHOWN, type Features } from '../features';
 import { comingLabel, footerComing, shown, taggedWith, type TaggedView } from './agencies';
 import { agencyTrialPath } from './agency-trial';
 import {
+  BUY_COPY,
   PRICING_COPY as COPY,
   compareGroups,
   per,
   planCopy,
   priceOf,
+  pricingHref,
   type PlanRow,
 } from '../copy/pricing';
 
@@ -80,6 +82,11 @@ export interface PricingFlags {
    * reads as it does with billing off while Pro is sold as normal (F-251).
    */
   agencySales: boolean;
+  /**
+   * V2_DIRECT_BUY for this person (S-644). On, Pro and Agency each have a buy button on the page's
+   * interval; off or absent, the page is as it was, with Pro's monthly purchase alone (#498).
+   */
+  directBuy?: boolean;
 }
 
 /** Whether the page sells Agency: billing is on and Agency sales are open. */
@@ -126,8 +133,13 @@ export interface PlanView {
   description: TaggedView;
   rows: (TaggedView & Pick<PlanRow, 'label'>)[];
   action: PlanAction;
-  /** Pro's direct monthly purchase, beside a trial `action`; null on the other plans and otherwise. */
+  /**
+   * The plan bought directly: with V2_DIRECT_BUY, Pro's and Agency's on the page's interval; without
+   * it, Pro's monthly purchase beside a trial `action`. Null otherwise.
+   */
   buy: PlanButton | null;
+  /** One line under both buttons, in place of each button's own note; null keeps those. */
+  note: string | null;
 }
 
 /**
@@ -149,6 +161,8 @@ export interface PricingView {
   plans: PlanView[];
   crawlers: TaggedView[];
   annual: TaggedView[];
+  /** With V2_DIRECT_BUY, the line under the cards in place of `annual`; null without it. */
+  cancel: { text: string; link: string; href: string; compare: string } | null;
   agencyPlus: {
     name: string;
     limits: TaggedView;
@@ -203,13 +217,15 @@ const SIGNUP = '/signup';
 /** v1's sign-in, which creates the account on a first sign-in. */
 const LOGIN = '/login';
 
-const pricingHref = (interval: Interval) =>
-  interval === 'month' ? '/pricing' : '/pricing?interval=year';
+/** The page Pricing's cancelling line links to (app/refunds/page.tsx). */
+export const REFUNDS_HREF = '/refunds';
 
 type Unranked =
   | Omit<Extract<PlanAction, { kind: 'link' }>, 'primary'>
   | Omit<Extract<PlanAction, { kind: 'form' }>, 'primary'>
   | Extract<PlanAction, { kind: 'current' | 'waiting' | 'note' }>;
+
+const isButton = (a: Unranked): boolean => a.kind === 'link' || a.kind === 'form';
 
 const link = (href: string, text: ActionText): Unranked => ({ kind: 'link', href, ...text });
 const form = (action: string, fields: Record<string, string>, text: ActionText): Unranked => ({
@@ -387,6 +403,49 @@ function agencyAction(viewer: PricingViewer, interval: Interval, flags: PricingF
   );
 }
 
+/**
+ * V2_DIRECT_BUY's button for `plan`, on the page's interval (S-644), never the orange one:
+ * - a visitor, or a person with no account: the sign-in, which returns to this page on the same
+ *   interval, where the button is then the checkout;
+ * - the owner of the default account: the checkout, when `checkoutRefusal` lets the account buy the
+ *   plan. That includes an account on its no-card trial, which buying ends.
+ * Null where the checkout would refuse: billing off, Agency not on sale, not the owner, the plan
+ * held, or a subscription open. Null too when `action`, the plan's own button, is that checkout
+ * already, and while V2_CHECKS_PUBLIC is off, which serves Plan & billing after a purchase.
+ */
+function buyButton(
+  plan: PaidTier,
+  viewer: PricingViewer,
+  interval: Interval,
+  flags: PricingFlags,
+  action: Unranked,
+): PlanButton | null {
+  if (!flags.directBuy || !flags.billing || !flags.checksPublic) return null;
+  if (
+    plan === 'agency' &&
+    (!flags.agencySales || (viewer.kind === 'signed_in' && viewer.agency.held))
+  )
+    return null;
+  if (action.kind === 'form' && action.action === CHECKOUT) return null;
+  const text = {
+    label: BUY_COPY.label(plan, interval),
+    note: BUY_COPY.startsToday,
+    primary: false,
+  };
+  const account = viewer.kind === 'signed_in' ? viewer.account : null;
+  if (account === null) {
+    const back = `${LOGIN}?next=${encodeURIComponent(pricingHref(interval))}`;
+    return { kind: 'link', href: back, ...text };
+  }
+  if (!account.owner || checkoutRefusal(account.snapshot, plan) !== null) return null;
+  return {
+    kind: 'form',
+    action: CHECKOUT,
+    fields: { plan, interval, accountId: account.id },
+    ...text,
+  };
+}
+
 /** The first actionable of Pro, Agency and Free carries the orange; the rest are default buttons. */
 function ranked(actions: Record<Tier, Unranked>): Record<Tier, PlanAction> {
   const order: Tier[] = ['pro', 'agency', 'free'];
@@ -415,15 +474,31 @@ export function pricingView(
   const pro = proAction(viewer, interval, now, flags);
   const agency = agencyOnSale(flags);
   const copy = planCopy(interval, pro.trial, flags.billing, agency, features);
+  const agencyOwn = agencyAction(viewer, interval, flags);
+  // V2_DIRECT_BUY's page: the boards' tags, buttons and lines, where the plans are on sale.
+  const direct = flags.directBuy === true && flags.billing && flags.checksPublic;
+  if (direct && pro.trial) copy.pro.tag = BUY_COPY.tag.pro;
+  if (direct && agency) copy.agency.tag = BUY_COPY.tag.agency;
+  const buys: Record<Tier, PlanButton | null> = {
+    free: null,
+    pro: direct ? buyButton('pro', viewer, interval, flags, pro.action) : pro.buy,
+    agency: buyButton('agency', viewer, interval, flags, agencyOwn),
+  };
+  // The one line under both buttons, only where the plan's own button starts its trial.
+  const notes: Record<Tier, string | null> = {
+    free: null,
+    pro: direct && buys.pro !== null && pro.trial && isButton(pro.action) ? BUY_COPY.proNote : null,
+    agency: buys.agency !== null && isButton(agencyOwn) ? BUY_COPY.agencyNote(interval) : null,
+  };
   const actions = ranked({
     free: freeAction(viewer, flags),
     pro: pro.action,
-    agency: agencyAction(viewer, interval, flags),
+    agency: agencyOwn,
   });
   const tiers: Tier[] = ['free', 'pro', 'agency'];
   return {
     signedIn: viewer.kind === 'signed_in',
-    h1: COPY.h1,
+    h1: direct ? BUY_COPY.h1 : COPY.h1,
     title: tagged(COPY.title),
     saveTag: COPY.saveTag(),
     lead: shown(COPY.lead().map(tagged)),
@@ -446,10 +521,12 @@ export function pricingView(
       price: usd(priceOf(tier, interval)),
       per: per(interval),
       action: actions[tier],
-      buy: tier === 'pro' ? pro.buy : null,
+      buy: buys[tier],
+      note: notes[tier],
     })),
     crawlers: shown(COPY.crawlers(features.ai_letter).map(tagged)),
     annual: shown(COPY.annual(flags.billing, agency).map(tagged)),
+    cancel: direct ? { ...BUY_COPY.cancel, href: REFUNDS_HREF } : null,
     agencyPlus: {
       name: COPY.agencyPlus.name,
       limits: tagged({ text: COPY.agencyPlus.limits(), capabilities: ['sites', 'seats'] }),

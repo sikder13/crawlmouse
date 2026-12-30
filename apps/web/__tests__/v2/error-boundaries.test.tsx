@@ -9,7 +9,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { shellPreview, switcherPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { SUPPORT_COPY } from '../../lib/v2/copy/support';
 import { supportMailto } from '../../lib/v2/support/mailto';
 import type { SegmentErrorProps } from '../../components/v2/screens/support/SegmentError';
@@ -44,8 +45,18 @@ const EVENT = '4f0b6c1d2e3a4b5c6d7e8f9a0b1c2d3e';
 const DIGEST = '2384917703';
 const APP = join(__dirname, '..', '..', 'app');
 
+/** `GET /api/me/shell`, which gives no frame unless a test says otherwise. */
+const shellAnswer = vi.fn<(url: string) => Promise<Response>>();
+beforeEach(() => {
+  shellAnswer.mockReset().mockImplementation(async () => new Response('{}', { status: 404 }));
+  vi.stubGlobal('fetch', shellAnswer);
+});
+
 let root: Root | null = null;
 afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  window.history.replaceState(null, '', '/');
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
@@ -70,6 +81,7 @@ const BOUNDARIES: [string, string, () => Promise<{ default: ComponentType<Segmen
     ['dashboard/v2', '/dashboard', () => import('../../app/dashboard/v2/error')],
     ['alerts', '/alerts', () => import('../../app/alerts/error')],
     ['changes', '/changes', () => import('../../app/changes/error')],
+    ['timeline', '/timeline', () => import('../../app/timeline/error')],
     // U-1: the segments that had none.
     ['reports', '/reports', () => import('../../app/reports/error')],
     ['reports/[id]', `/reports/${SITE}`, () => import('../../app/reports/[id]/error')],
@@ -116,6 +128,81 @@ describe('the error boundaries on disk', () => {
       (b) => b.textContent === SUPPORT_COPY.error.retry,
     )!;
     expect(retry.tabIndex).toBe(0);
+  });
+});
+
+describe('the frame around a page that failed (issue #642)', () => {
+  const alertsError = async () => {
+    const { default: Boundary } = await import('../../app/alerts/error');
+    nav.path = '/alerts';
+    return mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
+  };
+  const menu = (host: HTMLElement) =>
+    [...host.querySelectorAll('aside nav a')].map((a) => a.textContent);
+  const current = (host: HTMLElement) =>
+    host.querySelector('aside [aria-current="page"]')!.textContent;
+
+  it.each([
+    ['a 404', async () => new Response('{}', { status: 404 })],
+    ['no answer', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])(
+    'keeps the menu, with this page marked, when the reader’s frame gives %s',
+    async (_n, answer) => {
+      shellAnswer.mockImplementation(answer);
+      const host = await alertsError();
+      expect(shellAnswer).toHaveBeenCalledWith('/api/me/shell');
+      expect(menu(host)).toEqual([
+        'Sites',
+        'Changes',
+        'Alerts',
+        'Competitors',
+        'Reports',
+        'Seats',
+        'Settings',
+      ]);
+      expect(current(host)).toBe('Alerts');
+      expect(host.querySelector('form[action="/api/auth/logout"]')).not.toBeNull();
+      // Nothing is said of an account that was not read.
+      expect(host.querySelector('[data-v2-account-block], [aria-label="Theme"]')).toBeNull();
+      expect(host.querySelector('h1')!.textContent).toBe(SUPPORT_COPY.error.title);
+    },
+  );
+
+  it.each([
+    ['', 'Today'],
+    ['?view=clients', 'Clients'],
+  ])(
+    'at /agency%s marks %s once the frame of a reader with the Today board answers',
+    async (q, label) => {
+      vi.stubEnv('V2_AGENCY_TODAY', '1');
+      const own = shellPreview('withheld');
+      shellAnswer.mockImplementation(async () => Response.json(own));
+      const { default: Boundary } = await import('../../app/agency/error');
+      nav.path = '/agency';
+      window.history.replaceState(null, '', `/agency${q}`);
+      const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
+      expect(
+        [...host.querySelectorAll('aside nav [aria-current="page"] > span:first-child')].map(
+          (e) => e.textContent,
+        ),
+      ).toEqual([label]);
+    },
+  );
+
+  it('has the reader’s own menu and a switcher that posts, once their frame answers', async () => {
+    const own = switcherPreview('two');
+    shellAnswer.mockImplementation(async () => Response.json(own));
+    const host = await alertsError();
+    expect(menu(host)).toContain('Integrations');
+    expect(current(host)).toBe('Alerts');
+    const form = host.querySelector<HTMLFormElement>('aside form[action="/api/seats/switch"]')!;
+    expect(form.querySelector<HTMLInputElement>('input[name="accountId"]')!.value).toBe(
+      own.switcher!.others[0]!.fields.accountId,
+    );
+    const submit = new Event('submit', { bubbles: true, cancelable: true });
+    act(() => void form.dispatchEvent(submit));
+    // A preview stops its forms; the error page's go through.
+    expect(submit.defaultPrevented).toBe(false);
   });
 });
 
@@ -197,14 +284,14 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
   });
 
   // The card says what the support email carries, from the values the mailto is built from.
-  it('lists what the support email already says, and only what it says', async () => {
+  it('lists what the support email will include, and only that', async () => {
     const { default: Boundary } = await load();
     nav.path = path;
     for (const id of [EVENT, '']) {
       sentry.id = id;
       const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
       const card = host.querySelector('section[aria-labelledby]')!;
-      expect(card.querySelector('h2')!.textContent).toBe('What the support email already says');
+      expect(card.querySelector('h2')!.textContent).toBe('What your email to support will include');
       const rows = [...card.querySelectorAll('dt')].map((d) => [
         d.textContent,
         d.nextElementSibling!.textContent,
@@ -213,7 +300,7 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
         ['Page', path],
         ...(path.startsWith('/sites/') ? [['Site', SITE]] : []),
         ...(id ? [['Reference', 'The one above, so we can find the error’s report.']] : []),
-        ['First line for you', 'What were you doing when it happened?'],
+        ['Add one line of your own', 'What were you doing when it happened?'],
       ]);
       const mail = decodeURIComponent(
         [...host.querySelectorAll('a')]

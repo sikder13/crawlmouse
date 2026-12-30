@@ -49,7 +49,7 @@ it('"I’m on it" and "This is intended" are announced, one at a time, and can b
 });
 
 it('"Send a test alert" says that nothing was sent', () => {
-  act(() => root.render(<TestAlert test={alertsTabPreview('incidents').test} />));
+  act(() => root.render(<TestAlert test={alertsTabPreview('incidents').test!} />));
   expect(said()).toBe('');
   act(() => button('Send a test alert').click());
   expect(said()).toBe('Nothing was sent. Test alerts are not connected yet.');

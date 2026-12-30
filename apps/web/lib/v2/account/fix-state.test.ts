@@ -38,8 +38,13 @@ function deps(userId: string): MarkDoneDeps {
   };
 }
 
-const read = async (userId: string, fixId: string, check: string | null = null) => {
-  const res = await fixState(deps(userId), { fixId, userId }, check);
+const read = async (
+  userId: string,
+  fixId: string,
+  check: string | null = null,
+  zone: string | null = null,
+) => {
+  const res = await fixState(deps(userId), { fixId, userId }, check, zone);
   return [res.status, await res.json()];
 };
 
@@ -135,6 +140,15 @@ describe('fixState', () => {
         markable: true,
       },
     ]);
+    // The page names the zone it shows its times in (#653); a name nobody knows reads as UTC.
+    const line = async (zone: string) =>
+      (await read(fw.w.ownerId, fix, null, zone))[1].state.line as string;
+    expect(await line('America/Indiana/Indianapolis')).toBe(
+      'Still open: the re-check of 2 Dec, 09:26 EST found it again.',
+    );
+    expect(await line('Mars/Olympus')).toBe(
+      'Still open: the re-check of 2 Dec, 14:26 UTC found it again.',
+    );
   });
 
   it('marked with no re-check after it: says the next check verifies it, not running', async () => {

@@ -181,6 +181,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   },
   { route: 'api/checks/[id]/claim', methods: ['POST'], class: 'user', origin: 'strict' },
   { route: 'api/me', methods: ['PATCH', 'POST'], class: 'user', origin: 'strict' },
+  { route: 'api/me/shell', methods: ['GET'], class: 'user', origin: 'any' },
   // CC-33: the support console's search and its two actions.
   { route: 'api/internal/search', methods: ['POST'], class: 'operator', origin: 'strict' },
   {
@@ -212,6 +213,14 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { route: 'api/fixes/[id]/packet', methods: ['GET'], class: 'member', origin: 'any' },
   { route: 'api/fixes/[id]/retest', methods: ['POST'], class: 'member', origin: 'strict' },
   { route: 'api/fixes/[id]/state', methods: ['GET'], class: 'member', origin: 'any' },
+  // Issue #663: "I'm on it" and "This is intended", a 404 while either incident switch is off.
+  {
+    route: 'api/incidents/[id]/state',
+    methods: ['POST'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   {
     route: 'api/checks/[id]/notify',
     methods: ['POST'],
@@ -304,9 +313,26 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     origin: 'strict',
   },
   { route: 'api/sites/[id]/checks', methods: ['POST'], class: 'member', origin: 'strict' },
+  { route: 'api/sites/[id]/fixes-prompt', methods: ['GET'], class: 'member', origin: 'any' },
+  // Issue #696: "Check now" on the Timeline.
+  {
+    route: 'api/sites/[id]/manual-look',
+    methods: ['POST'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   // One database request a call (issue #582): row security on that read decides the seat's access,
   // so the route makes no `is_member…` call of its own and is not in the `member` class.
   { route: 'api/sites/[id]/status', methods: ['GET'], class: 'user', origin: 'any' },
+  // Issue #696: a site's watched pages.
+  {
+    route: 'api/sites/[id]/watched-pages',
+    methods: ['DELETE', 'GET', 'POST'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   {
     route: 'api/takedown',
     methods: ['POST'],
@@ -469,6 +495,14 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     reason: 'an emailed link: moves its token into a cookie and redirects; changes nothing',
     origin: 'any',
   },
+  // Issue #647: where one client site's alerts go, for an Agency's owner or account manager.
+  {
+    route: 'api/sites/[id]/alert-route',
+    methods: ['GET', 'POST', 'PUT'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   {
     route: 'api/sites/[id]/alert-rules',
     methods: ['POST', 'PUT'],
@@ -577,6 +611,13 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     class: 'webhook',
     verifier: 'verifySignal',
     origin: 'any',
+  },
+  // Issue #659: the account's outgoing webhooks.
+  {
+    route: 'api/integrations/webhook',
+    methods: ['DELETE', 'GET', 'POST', 'PUT'],
+    class: 'member',
+    origin: 'strict',
   },
 ];
 
