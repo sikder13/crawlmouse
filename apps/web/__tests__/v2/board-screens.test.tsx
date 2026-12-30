@@ -2,7 +2,9 @@
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { proofListPreview } from '../../app/(v2-preview)/v2-preview/_preview/boards';
 import { PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/registry';
+import { ProofListScreen } from '../../components/v2/screens/reports-proof/ProofListScreen';
 import { BOARD_ELEMENTS } from './_lib/screens';
 
 const TODAY = '/v2-preview/screens/agency/today';
@@ -115,18 +117,37 @@ describe('per-client routing', () => {
 describe('the reports list', () => {
   it('is a table with the board’s columns', () => {
     const t = table(main(LIST), 'Reports');
-    expect(columns(t)).toEqual(['Report', 'Site', 'Period', 'Made', 'Open / PDF']);
+    expect(columns(t)).toEqual(['Report', 'Site', 'Period', 'Made', 'Open']);
     expect(text(t.querySelector('tbody tr')!)).toMatch(
       /Proof report.*example-outfitter\.com.*Tue 1 Dec to Mon 28 Dec.*Mon 28 Dec/,
     );
   });
 
-  it('a control whose page or file is not built is disabled, never a link to nowhere', () => {
+  it('opens each proof report, and draws no control that does nothing', () => {
     const t = table(main(LIST), 'Reports');
-    expect([...t.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+    const rows = [...t.querySelectorAll('tbody tr')];
+    expect(rows.map((r) => r.querySelector('a')?.getAttribute('href') ?? null)).toEqual([
       '/reports/example-outfitter-december',
+      null, // the audit report, which has no page and no file in the fixture
+      '/reports/example-dental-november',
+      '/reports/example-outfitter-november',
     ]);
-    expect([...t.querySelectorAll('button')].every((b) => b.disabled)).toBe(true);
+    expect(t.querySelectorAll('button')).toHaveLength(0);
+    expect(text(t)).not.toContain('PDF');
+  });
+
+  it('an audit report with a page and a file links to both', () => {
+    const data = proofListPreview();
+    const rows = data.rows.map((r) =>
+      r.kind === 'audit' ? { ...r, open: '/reports/a', pdf: '/api/report-files/a' } : r,
+    );
+    const html = renderToStaticMarkup(<ProofListScreen data={{ ...data, rows }} />);
+    const t = table(new JSDOM(html).window.document.querySelector('main')!, 'Reports');
+    const audit = [...t.querySelectorAll('tbody tr')].find((r) => text(r).includes('Audit'))!;
+    expect([...audit.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/reports/a',
+      '/api/report-files/a',
+    ]);
   });
 });
 

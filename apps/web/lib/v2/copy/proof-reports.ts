@@ -37,7 +37,7 @@ export const PROOF_LIST_COPY = {
     site: 'Site',
     period: 'Period',
     made: 'Made',
-    open: 'Open / PDF',
+    open: 'Open',
   },
   proof: 'Proof report',
   audit: 'Audit report',

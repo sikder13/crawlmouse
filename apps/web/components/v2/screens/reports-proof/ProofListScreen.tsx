@@ -10,7 +10,10 @@ import { RowButton } from '../agency/RowButton';
 import { StackedTable } from '../agency/StackedTable';
 import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 
-/** The reports list (issue #647, V2_PROOF_REPORTS_V1): each report's site, period and day made. */
+/**
+ * The reports list (issue #647, V2_PROOF_REPORTS_V1): each report's site, period and day made. A row
+ * offers only what it has: a control that would do nothing is not drawn.
+ */
 export function ProofListScreen({ data }: { data: ProofListView }) {
   const C = COPY.columns;
   return (
@@ -51,8 +54,12 @@ export function ProofListScreen({ data }: { data: ProofListView }) {
                   {r.made}
                 </span>,
                 <span key="a" className={board.controls}>
-                  <RowButton label={COPY.open} href={r.open} context={r.context} />
-                  <RowButton label={COPY.pdf} href={r.pdf} context={`of ${r.context}`} />
+                  {r.open ? (
+                    <RowButton label={COPY.open} href={r.open} context={r.context} />
+                  ) : null}
+                  {r.pdf ? (
+                    <RowButton label={COPY.pdf} href={r.pdf} context={`of ${r.context}`} />
+                  ) : null}
                 </span>,
               ],
             }))}

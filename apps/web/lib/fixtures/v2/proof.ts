@@ -98,6 +98,51 @@ const DECEMBER: Omit<ProofRecord, 'zone'> = {
   ],
 };
 
+/** A first month: one full audit on its last day, so nothing to compare, and nothing yet to prove. */
+const november = (
+  id: string,
+  host: string,
+  total: number,
+  audited: ProofRecord['audits'][number],
+  madeAt: string,
+): Omit<ProofRecord, 'zone'> => ({
+  id,
+  host,
+  period: { from: '2026-11-01T06:00:00-05:00', to: '2026-11-30T08:00:00-05:00' },
+  madeAt,
+  audits: [audited],
+  missedLooks: [],
+  pages: { watched: 25, total },
+  originals: [],
+  rechecks: [],
+  events: [],
+});
+
+const PROOFS: readonly Omit<ProofRecord, 'zone'>[] = [
+  // Its audit is the one December is compared with.
+  november(
+    'example-outfitter-november',
+    DECEMBER.host,
+    DECEMBER.pages.total,
+    DECEMBER.audits[0]!,
+    '2026-11-30T08:00:00-05:00',
+  ),
+  DECEMBER,
+  november(
+    'example-dental-november',
+    'example-dental.com',
+    48,
+    audit('2026-11-30T06:00:00-05:00', ['B', 76.2], ['B-', 71.4]),
+    '2026-12-01T08:00:00-05:00',
+  ),
+];
+
+/** A listed proof report's record, for an account in `zone`; null for any other id. */
+export function exampleProof(id: string, zone: string): ProofRecord | null {
+  const record = PROOFS.find((r) => r.id === id);
+  return record ? { ...record, zone } : null;
+}
+
 /** The December record of an account in `zone`. */
 export const decemberProof = (zone: string): ProofRecord => ({ ...DECEMBER, zone });
 
@@ -108,35 +153,16 @@ export const LISTED_REPORTS: readonly ListedReport[] = [
     host: 'example-bakery.com',
     auditedAt: '2026-12-14T06:00:00-05:00',
     madeAt: '2026-12-15T09:00:00-05:00',
+    // A fixture has no audit page and no file, so its row offers neither.
     open: null,
     pdf: null,
   },
-  {
-    id: 'example-outfitter-november',
-    kind: 'proof',
-    host: 'example-outfitter.com',
-    period: { from: '2026-11-01T06:00:00-05:00', to: '2026-11-30T08:00:00-05:00' },
-    madeAt: '2026-11-30T08:00:00-05:00',
-    open: null,
-    pdf: null,
-  },
-  {
-    id: DECEMBER_PROOF_ID,
-    kind: 'proof',
-    host: DECEMBER.host,
-    period: DECEMBER.period,
-    madeAt: DECEMBER.madeAt,
-    open: `/reports/${DECEMBER_PROOF_ID}`,
-    // No file is made from a fixture.
-    pdf: null,
-  },
-  {
-    id: 'example-dental-november',
-    kind: 'proof',
-    host: 'example-dental.com',
-    period: { from: '2026-11-01T06:00:00-05:00', to: '2026-11-30T08:00:00-05:00' },
-    madeAt: '2026-12-01T08:00:00-05:00',
-    open: null,
-    pdf: null,
-  },
+  ...PROOFS.map(({ id, host, period, madeAt }) => ({
+    id,
+    kind: 'proof' as const,
+    host,
+    period,
+    madeAt,
+    open: `/reports/${id}`,
+  })),
 ];

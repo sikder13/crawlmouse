@@ -1,6 +1,6 @@
 /** Issue #647, the proof report and the reports list, worked out from the record they are given. */
 import { describe, expect, it } from 'vitest';
-import { decemberProof, LISTED_REPORTS } from '../../fixtures/v2/proof';
+import { decemberProof, exampleProof, LISTED_REPORTS } from '../../fixtures/v2/proof';
 import type { ShellView } from './account-shell';
 import { proofFromRecord, type ProofRecord } from './proof-from-record';
 import { proofListView, proofReportView } from './proof-reports';
@@ -170,6 +170,24 @@ describe('what counts, and what does not', () => {
       period: { from: '2026-12-10T00:00:00-05:00', to: '2027-01-09T08:00:00-05:00' },
     });
     expect(p.title).toMatch(/^From 10 Dec to 9 Jan, /);
+  });
+});
+
+describe('every proof report listed has its record', () => {
+  it.each(LISTED_REPORTS.filter((r) => r.kind === 'proof'))('$id', (r) => {
+    const p = proofFromRecord(exampleProof(r.id, INDIANA)!);
+    expect(p.host).toBe(r.host);
+    expect(r).toMatchObject({ kind: 'proof', open: `/reports/${p.id}` });
+  });
+
+  it('a first month’s report says one audit was run and that nothing was proven', () => {
+    const p = proofFromRecord(exampleProof('example-outfitter-november', INDIANA)!);
+    expect(p.title).toBe(
+      'In November, example-outfitter.com was graded B- for AI readability, and no fix was proven.',
+    );
+    expect(p.lead).toBe('It covers Sun 1 Nov to Mon 30 Nov.');
+    expect(p.chart).toBeNull();
+    expect(exampleProof('example-bakery-audit', INDIANA)).toBeNull();
   });
 });
 

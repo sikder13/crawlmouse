@@ -5,7 +5,7 @@ import { loginPath } from '@/lib/auth/login-path';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { ProofReportScreen } from '@/components/v2/screens/reports-proof/ProofReportScreen';
 import { ProofScreen } from '@/components/v2/screens/proof/ProofScreen';
-import { DECEMBER_PROOF_ID, decemberProof } from '@/lib/fixtures/v2/proof';
+import { exampleProof } from '@/lib/fixtures/v2/proof';
 import { REPORT_BACK } from '@/lib/v2/copy/proof';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseAdmin } from '@/lib/supabase/admin';
@@ -37,8 +37,8 @@ export const metadata: Metadata = {
  * the sign-in page for a caller who is not signed in, and a 404 for a report the caller's own
  * session does not read, one that is not a proof page, and one whose document is not stored.
  *
- * With V2_PROOF_REPORTS_V1 on, the fixture's one id opens the new proof report (issue #647) for a paid
- * account; with it off that id is a 404, as any id that is not a report's.
+ * With V2_PROOF_REPORTS_V1 on, a fixture report's id opens the new proof report (issue #647) for a
+ * paid account; with it off that id is a 404, as any id that is not a report's.
  */
 export default async function ReportProofPage({ params }: { params: Promise<{ id: string }> }) {
   if (!checksPublicEnabled()) return notFound();
@@ -48,19 +48,15 @@ export default async function ReportProofPage({ params }: { params: Promise<{ id
   } = await session.auth.getUser();
   const { id } = await params;
   if (!user) redirect(loginPath(`/reports/${encodeURIComponent(id)}`));
-  if (proofReportsOn() && id === DECEMBER_PROOF_ID) {
+  if (proofReportsOn() && exampleProof(id, 'UTC')) {
     const page = await readSettingsPage();
     if (page.kind !== 'account' || page.tier === 'free') return notFound();
-    const zone = page.d.accounts[0]?.timezone ?? 'UTC';
+    const record = exampleProof(id, page.d.accounts[0]?.timezone ?? 'UTC')!;
     const shell = proofReportsShell(page.d, page.viewer, page.role);
     return (
       <LiveActions>
         <ProofReportScreen
-          data={withSwitcher(
-            proofReportView(decemberProof(zone), shell),
-            page.accounts,
-            page.viewer.accountId,
-          )}
+          data={withSwitcher(proofReportView(record, shell), page.accounts, page.viewer.accountId)}
         />
       </LiveActions>
     );

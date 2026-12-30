@@ -18,14 +18,12 @@ export type ListedReport = {
   id: string;
   host: string;
   madeAt: string;
-  /** Null where the page or the file is not built: the control is then drawn disabled. */
-  open: string | null;
-  pdf: string | null;
-} & (
-  | { kind: 'proof'; period: { from: string; to: string } }
-  /** One full audit, on the day it ran. */
-  | { kind: 'audit'; auditedAt: string }
-);
+} &
+  /** A proof report is its page. */
+  (| { kind: 'proof'; period: { from: string; to: string }; open: string }
+    /** One full audit, on the day it ran. Null where it has no page, or no file: the row offers neither. */
+    | { kind: 'audit'; auditedAt: string; open: string | null; pdf: string | null }
+  );
 
 export interface ProofListRowView {
   key: string;
@@ -34,6 +32,7 @@ export interface ProofListRowView {
   host: string;
   period: string;
   made: string;
+  /** Each is a link that works, or null, and then not drawn. */
   open: string | null;
   pdf: string | null;
   /** Names the row's controls apart for a screen reader. */
@@ -91,7 +90,7 @@ export function proofListView(
         period: periodOf(r, zone),
         made,
         open: r.open,
-        pdf: r.pdf,
+        pdf: r.kind === 'audit' ? r.pdf : null,
         context: `the ${report.toLowerCase()} for ${r.host}, made ${made}`,
       };
     });

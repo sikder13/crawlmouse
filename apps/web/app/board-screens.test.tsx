@@ -201,7 +201,12 @@ describe('V2_PROOF_REPORTS_V1', () => {
     const list = await html(ReportsPage);
     expect(list).toContain(PROOFS);
     expect(list).toContain(`href="/reports/${DECEMBER_PROOF_ID}"`);
-    expect(await proof(DECEMBER_PROOF_ID)).toContain('What this report did not measure');
+    // Every proof report the list opens is a page.
+    const ids = [...list.matchAll(/href="\/reports\/([\w-]+)"/g)].map((m) => m[1]!);
+    expect(new Set(ids).size).toBe(3);
+    for (const id of new Set(ids))
+      expect(await proof(id)).toContain('What this report did not measure');
+    await expect(proof('example-bakery-audit')).rejects.toBeInstanceOf(NotFound);
     expect(await html(ReportsPage, { view: 'files' })).toBe(before);
   });
 
