@@ -5,7 +5,6 @@ import { postgrestOver, type Call } from '../../../__tests__/helpers/postgrest-p
 import { recordEvent } from '../record/record-event';
 import { changeIncident, readIncidentForPage } from './incident-state';
 import { supabaseLookStore } from './look-store';
-import { connectedSwitches } from './test-support/incident-switches';
 import {
   FIVE_PART,
   OPENED,
@@ -28,7 +27,7 @@ const read = (id: string, userId = w.userId, env: Record<string, string> = ON, l
     {
       session: postgrestOver(w.db, { as: { userId }, log }),
       admin: postgrestOver(w.db, { log }),
-      switches: connectedSwitches(env),
+      env,
       now: NOW,
     },
     userId,
@@ -111,7 +110,7 @@ describe('readIncidentForPage', () => {
 
 describe('changeIncident', () => {
   const change = (id: string, over: object = {}) =>
-    changeIncident(w.sb, connectedSwitches(ON), {
+    changeIncident(w.sb, ON, {
       id,
       siteId: w.siteId,
       accountId: w.accountId,

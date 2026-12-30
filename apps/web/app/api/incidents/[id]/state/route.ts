@@ -10,12 +10,8 @@ import {
   changeIncident,
   incidentSiteId,
 } from '@/lib/v2/monitor/incident-state';
-import {
-  incidentSwitch,
-  incidentSwitches,
-  incidentsOnFor,
-  incidentsOpenTo,
-} from '@/lib/v2/monitor/incident-state-switch';
+import { incidentsOnFor, incidentsOpenTo } from '@/lib/v2/monitor/incident-state-switch';
+import { incidentSwitches } from '@/lib/v2/sprint-flags';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -71,14 +67,13 @@ async function readJson(req: Request): Promise<unknown> {
  * way answers 409 `incident_closed`. Neither writes. Nothing is sent.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const switches = incidentSwitches(process.env);
-  if (incidentSwitch(switches) === 'off') return notFound();
+  if (incidentSwitches(process.env) === 'off') return notFound();
   const sb = await supabaseServer();
   const {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) return refuse(401, 'auth_required');
-  if (!incidentsOpenTo(switches, user.id)) return notFound();
+  if (!incidentsOpenTo(process.env, user.id)) return notFound();
 
   // Whose incident it is, through the caller's own session.
   const { id } = await params;
@@ -94,7 +89,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (site === null || site.removed_at !== null) return notFound();
   const accountId = site.account_id;
   const admin = supabaseAdmin();
-  if (!(await incidentsOnFor(switches, admin, { accountId, userId: user.id }))) return notFound();
+  if (!(await incidentsOnFor(process.env, admin, { accountId, userId: user.id })))
+    return notFound();
 
   const { data: allowed, error: roleError } = await sb.rpc('seat_may', {
     p_account: accountId,
@@ -109,7 +105,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const body = Body.safeParse(await readJson(req));
   if (!body.success) return refuse(400, 'invalid');
 
-  const outcome = await changeIncident(admin, switches, {
+  const outcome = await changeIncident(admin, process.env, {
     id,
     siteId,
     accountId,
