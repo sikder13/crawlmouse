@@ -222,9 +222,9 @@ describe('/timeline/watched-pages and the database', () => {
     },
   );
 
-  it('makes 6 calls: 3 for the viewer, 2 for the sites and 1 for the pages', async () => {
+  it('makes 5 calls: 2 for the viewer, 2 for the sites and 1 for the pages', async () => {
     await open(pro);
-    expect(h.log).toHaveLength(6);
+    expect(h.log).toHaveLength(5);
     expect(pagesRead()).toBe(1);
     const selects = h.log.flatMap((calls) =>
       (calls as Call[]).filter((c) => c[0] === 'select').map((c) => String(c[1])),

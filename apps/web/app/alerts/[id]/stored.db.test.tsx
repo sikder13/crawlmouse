@@ -654,8 +654,8 @@ describe('what one request asks of the database', () => {
     // Its site, then the row; asked once for the two of them.
     expect(table('incidents')).toBe(2);
     expect(table('incident_deliveries')).toBe(1);
-    // Opening: 3 for the viewer and 7 for the incident. The page adds the account's 21, and the
+    // Opening: 2 for the viewer and 7 for the incident. The page adds the account's 20, and the
     // incident's messages.
-    expect({ opening, whole: h.log.length }).toEqual({ opening: 10, whole: 32 });
+    expect({ opening, whole: h.log.length }).toEqual({ opening: 9, whole: 30 });
   });
 });

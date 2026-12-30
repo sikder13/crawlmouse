@@ -549,8 +549,8 @@ describe('what one request asks of the database', () => {
     await page();
     const several = total();
     expect({ before, one, several: several - beforeSeveral }).toEqual({
-      before: 24,
-      one: 28,
+      before: 22,
+      one: 26,
       several: 4,
     });
     expect(of(h.session, 'incidents')).toHaveLength(2);
