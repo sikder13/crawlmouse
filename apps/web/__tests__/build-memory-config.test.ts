@@ -1,12 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { defaultConfig } from 'next/dist/server/config-shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The two build-memory settings of S-656. Vercel's build machine has 8 GB and a preview build ran
 // out of it. Webpack's memory optimizations are on for every build; source maps are left out of
-// Vercel previews only, which have no token to upload them with. S-755 adds a third: two workers
-// for page data and static pages, on every build.
+// Vercel previews only, which have no token to upload them with.
 
 interface LoadedConfig {
   default: { experimental: Record<string, unknown> };
@@ -31,20 +29,6 @@ describe('webpack memory optimizations', () => {
       expect(experimental.webpackBuildWorker).toBe(true);
     },
   );
-});
-
-describe('build workers', () => {
-  it.each([undefined, 'preview', 'production', 'development'])(
-    'are two in the exported config (VERCEL_ENV=%s)',
-    async (VERCEL_ENV) => {
-      const { experimental } = (await loadConfig({ VERCEL_ENV })).default;
-      expect(experimental.cpus).toBe(2);
-    },
-  );
-
-  it('are set by a key the installed Next.js has a default for', () => {
-    expect(defaultConfig.experimental).toHaveProperty('cpus', expect.any(Number));
-  });
 });
 
 describe('Sentry source maps', () => {

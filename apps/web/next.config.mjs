@@ -22,10 +22,6 @@ const nextConfig = {
     // Lower the compile's peak memory: Next turns on webpack's string interning (next 15.5
     // dist/build/webpack-build/impl.js). Off by default (S-656).
     webpackMemoryOptimizations: true,
-    // Two worker processes for "Collecting page data" and "Generating static pages". Next's default
-    // is the machine's CPUs less one (next 15.5 dist/server/config-shared.js), so three on four CPUs.
-    // It does not change the compile, which runs one compiler at a time in one worker (S-755).
-    cpus: 2,
   },
   typescript: { ignoreBuildErrors: SKIP_BUILD_CHECKS },
   eslint: { ignoreDuringBuilds: SKIP_BUILD_CHECKS },
@@ -80,6 +76,17 @@ const nextConfig = {
     'puppeteer',
     'puppeteer-core',
     'playwright',
+    // Server-only packages the build need not read or minify: Node loads them at run time (S-755).
+    // Each is a direct dependency of this app, which is where the compiled server looks for it.
+    // @crawlmouse/engine cannot join them: it is TypeScript source, so it has to be transpiled, and
+    // Next refuses a package that is in both lists. cheerio and graphology are the engine's own
+    // dependencies and do not resolve from this app, so Next would bundle them even if listed.
+    '@pdf-lib/fontkit',
+    'inngest',
+    'jszip',
+    'pdf-lib',
+    'stripe',
+    'svix',
   ],
   webpack(config) {
     // Allow webpack to resolve TypeScript source files imported with .js extensions
