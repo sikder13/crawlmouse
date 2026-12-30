@@ -75,6 +75,11 @@ do $$ begin
       check (check_id is not null or look_id is not null);
   end if;
 end $$;
+-- As production and staging have it: a look's event has no check, and is not held to a check's key.
+drop index if exists public.changes_idempotency_uq;
+create unique index changes_idempotency_uq
+  on public.changes (check_id, kind, subject, "where", ua, fix_id) nulls not distinct
+  where check_id is not null;
 create unique index if not exists changes_look_idempotency_uq
   on public.changes (look_id, kind, subject, "where", ua, fix_id) nulls not distinct
   where check_id is null;

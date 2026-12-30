@@ -271,6 +271,7 @@ describe('v2 stays out of live pages', () => {
       'app/agency/clients/[siteId]/page.tsx',
       'app/agency/page.tsx',
       'app/agency/reports/page.tsx',
+      'app/alerts/[id]/page.tsx',
       'app/alerts/page.tsx',
       'app/changes/page.tsx',
       'app/competitors/page.tsx',
