@@ -10,12 +10,12 @@ import { deployHookPath, deployHookSecret } from '@/lib/v2/account/deploy-hook';
 import { featureComing, featureShown, shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
-import { supabaseServer } from '@/lib/supabase/server';
+import { sessionUser } from '@/lib/supabase/session-user';
 import { isId } from '@/lib/v2/account/route';
 import { readAccount, siteOfCaller, withSitePackets } from '@/lib/v2/account/pages';
 import { siteLinkGate } from '@/lib/v2/account/public-links';
 import { readNextChecks } from '@/lib/v2/account/sites-store';
-import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
+import { viewerFor } from '@/lib/v2/account/viewer';
 import { readerRole, viewAt } from '@/lib/v2/view/account';
 import { accountShellView, withSwitcher } from '@/lib/v2/view/account-shell';
 import { sitePage, wantsAllFixes } from '@/lib/v2/view/site';
@@ -54,14 +54,11 @@ export default async function SitePage({
 }) {
   if (!checksPublicEnabled()) return notFound();
   const { id } = await params;
-  const session = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
+  const { session, user } = await sessionUser();
   if (!user) redirect(loginPath(`/sites/${encodeURIComponent(id)}`));
   if (!isId(id)) notFound();
   const now = new Date();
-  const site = await siteOfCaller(session, user.id, id, now);
+  const site = await siteOfCaller(session, user.id, id);
   if (site === null) notFound();
   // The account's default rules exist before the page reads them (Q13), as on /alerts: a new
   // account's site lists its six rules before it ever opens /alerts or its first alert runs.
@@ -72,11 +69,7 @@ export default async function SitePage({
   const read = await readAccount(session, site.accountId, site.seatId, now, { page: fixPage });
   const { viewer } = read;
   const d = await withSitePackets(read, id, fixPage);
-  const found = await readViewer(
-    { session, admin: supabaseAdmin(), now: () => now },
-    { id: user.id, email: user.email ?? null },
-    await chosenFromRequest(),
-  );
+  const found = await viewerFor(session, user);
   // A caller the viewer cannot place on one account acts in none: the rail has no switcher.
   const reader =
     found.kind === 'viewer'

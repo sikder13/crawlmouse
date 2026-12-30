@@ -93,7 +93,7 @@ const covered = (covers: Covers): ClientSite[] => SITES.filter((s) => covers[s])
 const inScope = (p: Person, site: SiteKey) => siteInScope(sessionOf(p), w[site].id);
 const scopedSites = async (p: Person) => sorted(await sitesInScope(sessionOf(p), w.accountId));
 const sitePage = async (p: Person, site: SiteKey) =>
-  (await siteOfCaller(sessionOf(p), p.id, w[site].id, NOW))?.accountId ?? null;
+  (await siteOfCaller(sessionOf(p), p.id, w[site].id))?.accountId ?? null;
 
 type Records = Pick<
   Awaited<ReturnType<typeof loadAccountDataset>>,

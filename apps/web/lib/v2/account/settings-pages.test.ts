@@ -30,8 +30,7 @@ vi.mock('./settings-dataset', () => ({
   viewInput: (d: unknown) => d,
 }));
 vi.mock('./viewer', () => ({
-  chosenFromRequest: async () => null,
-  readViewer: async () => ({
+  viewerFor: async () => ({
     kind: 'viewer',
     viewer: {
       account: { id: 'a1', kind: 'team' },

@@ -7,7 +7,7 @@
 import 'server-only';
 import { ownPersonalAccountId } from '../../billing/owner';
 import { supabaseAdmin } from '../../supabase/admin';
-import { supabaseServer } from '../../supabase/server';
+import { sessionUser } from '../../supabase/session-user';
 import { hashMailAddress, mailPepper } from '../mail/address-hash';
 import { seedDefaultAlertRules } from '../monitor/alert-defaults';
 import { supabaseCheckReader } from '../pipeline/load';
@@ -15,7 +15,7 @@ import type { Viewer } from '../view/account';
 import type { Undeliverable } from '../view/settings';
 import type { SeatRole } from './profile';
 import { loadSettingsDataset, viewInput } from './settings-dataset';
-import { chosenFromRequest, readViewer, type AccountViewer } from './viewer';
+import { viewerFor, type AccountViewer } from './viewer';
 import type { FixtureDataset } from '@crawlmouse/types/v2';
 
 export type SettingsPageRead =
@@ -48,17 +48,10 @@ export type SettingsPageRead =
     };
 
 export async function readSettingsPage(now = new Date()): Promise<SettingsPageRead> {
-  const session = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
+  const { session, user } = await sessionUser();
   if (!user) return { kind: 'signed_out' };
   const admin = supabaseAdmin();
-  const found = await readViewer(
-    { session, admin, now: () => now },
-    { id: user.id, email: user.email ?? null },
-    await chosenFromRequest(),
-  );
+  const found = await viewerFor(session, user);
   if (found.kind !== 'viewer') return { kind: 'none' };
   const accountId = found.viewer.account.id;
   const { data: role, error } = await session.rpc('member_role', { p_account: accountId });
