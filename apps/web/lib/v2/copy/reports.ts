@@ -136,7 +136,7 @@ export const REPORTS_COPY = {
 const ZONE =
   'FACTS D4 and Q4 (owner ruling): dates and times in the account’s zone, America/Indiana/Indianapolis; the locked page wrote them in UTC';
 const SHARE_LABELS =
-  'Issue #770 (owner): each share-link button says what it does to the share link';
+  'Owner ruling, issue #770: each share-link button says what it does to the share link';
 
 export const REPORTS_CHANGES: CopyChange[] = [
   ...railChanges('reports'),
