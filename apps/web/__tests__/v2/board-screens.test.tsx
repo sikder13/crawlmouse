@@ -1,7 +1,7 @@
 /** Issue #647's four screens as drawn from their fixtures: tables, sections, controls and words. */
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { proofListPreview } from '../../app/(v2-preview)/v2-preview/_preview/boards';
 import { PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/registry';
 import { ProofListScreen } from '../../components/v2/screens/reports-proof/ProofListScreen';
@@ -19,8 +19,18 @@ const table = (root: Element, label: string) => root.querySelector(`table[aria-l
 const columns = (t: Element) => [...t.querySelectorAll('thead th')].map(text);
 const headings = (root: Element) => [...root.querySelectorAll('h2')].map(text);
 
+afterEach(() => vi.unstubAllEnvs());
+
 describe('the Today board', () => {
-  it('is titled Today in the top bar, under the rail’s Clients', () => {
+  it('is under the rail’s Today with V2_AGENCY_TODAY on', () => {
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    for (const path of [TODAY, `${TODAY}/none`]) {
+      const page = new JSDOM(renderToStaticMarkup(BOARD_ELEMENTS[path]!())).window.document;
+      expect([...page.querySelectorAll('nav [aria-current]')].map(text)).toEqual(['Today']);
+    }
+  });
+
+  it('is titled Today in the top bar, under the rail’s Clients while Today is coming', () => {
     for (const path of [TODAY, `${TODAY}/none`]) {
       const page = new JSDOM(renderToStaticMarkup(BOARD_ELEMENTS[path]!())).window.document;
       expect(text(page.querySelector('[data-v2-page-title]')!)).toBe('Today');

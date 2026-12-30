@@ -1,14 +1,15 @@
 /**
  * The menu entries that follow a sprint switch (issue #642): Changes reads Timeline with
- * V2_MONITORING_UI on for the reader, and Today is a link with V2_AGENCY_TODAY on for them. Each is
- * tried off, on, and at `preview` for a listed reader and for one who is not.
+ * V2_MONITORING_UI on for the reader; with V2_AGENCY_TODAY on for them, Today is a link to /agency
+ * and Clients one to the matrix beside it. Each is tried off, on, and at `preview` for a listed
+ * reader and for one who is not.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ACCOUNT_VIEWERS, DATASET } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
 import { viewAt } from './account';
 import type { RailLabel } from './account-actions';
-import { accountShellView, viewerShell, type NavItemView } from './account-shell';
+import { accountShellView, todayShell, viewerShell, type NavItemView } from './account-shell';
 import { markedFor } from './error-shell';
 
 const LAB = 'b0000000-0000-4000-8000-000000000001';
@@ -34,6 +35,18 @@ const changes = (items: NavItemView[]) => {
   return [n.group, n.label, n.current];
 };
 const today = (items: NavItemView[]) => items.find((n) => n.label === 'Today')!.href;
+const clients = (items: NavItemView[]) => items.find((n) => n.label === 'Clients')!.href;
+/** The labels of the entries marked. */
+const marked = (items: NavItemView[]) => items.filter((n) => n.current).map((n) => n.label);
+/** The frame of a page under Clients, with its menu marked as the Today board's page marks it. */
+const boardNav = (userId: string | null = CUSTOMER) =>
+  todayShell(
+    accountShellView(
+      viewAt(fixture(DATASET.withheld), { ...ACCOUNT_VIEWERS.withheld(), userId }),
+      'Clients',
+      { role: 'owner' },
+    ),
+  ).nav;
 
 describe.each([
   ['Pro', 'home'],
@@ -67,15 +80,38 @@ describe('Today, on Agency', () => {
     expect(today(nav('withheld'))).toBeNull();
     vi.stubEnv('V2_MONITORING_UI', '1');
     expect(today(nav('withheld'))).toBeNull();
+    expect(clients(nav('withheld'))).toBe('/agency');
+    expect(marked(nav('withheld', CUSTOMER, 'Clients'))).toEqual(['Clients']);
+    expect(boardNav()).toEqual(nav('withheld', CUSTOMER, 'Clients'));
   });
 
-  it('is a link with it on, and at preview for a listed reader only', () => {
+  it('is a link to the agency’s home with it on, and at preview for a listed reader only', () => {
     vi.stubEnv('V2_AGENCY_TODAY', '1');
-    expect(today(nav('withheld'))).toBe('/agency/today');
+    expect(today(nav('withheld'))).toBe('/agency');
+    expect(clients(nav('withheld'))).toBe('/agency?view=clients');
     vi.stubEnv('V2_AGENCY_TODAY', 'preview');
     vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
-    expect(today(nav('withheld', LAB))).toBe('/agency/today');
+    expect(today(nav('withheld', LAB))).toBe('/agency');
+    expect(clients(nav('withheld', LAB))).toBe('/agency?view=clients');
     expect(today(nav('withheld', CUSTOMER))).toBeNull();
+    expect(clients(nav('withheld', CUSTOMER))).toBe('/agency');
+  });
+
+  it('is the one entry marked on the board, and Clients the one on a page under it', () => {
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    expect(marked(boardNav())).toEqual(['Today']);
+    expect(marked(nav('withheld', CUSTOMER, 'Clients'))).toEqual(['Clients']);
+  });
+
+  it('no entry of either menu leads to /agency/today, which is no page, or shares an address', () => {
+    for (const value of ['', '1']) {
+      vi.stubEnv('V2_AGENCY_TODAY', value);
+      for (const name of ['home', 'withheld'] as const) {
+        const hrefs = nav(name).flatMap((n) => n.href ?? []);
+        expect(hrefs).not.toContain('/agency/today');
+        expect(new Set(hrefs).size).toBe(hrefs.length);
+      }
+    }
   });
 
   it('is never on the Pro menu', () => {
@@ -101,6 +137,30 @@ describe('the entries with a page today', () => {
 });
 
 describe('the error page’s frame', () => {
+  it.each([
+    ['', '/agency', null, 'Clients', 'page'],
+    ['', '/agency', 'clients', 'Clients', 'page'],
+    ['1', '/agency', null, 'Today', 'page'],
+    ['1', '/agency', 'clients', 'Clients', 'page'],
+    ['1', '/agency/clients/x', null, 'Clients', 'location'],
+    ['1', '/agency/reports', null, 'Reports', 'location'],
+  ])(
+    'with V2_AGENCY_TODAY at %j, %s with view %j marks %s as %s',
+    (value, path, view, label, is) => {
+      vi.stubEnv('V2_AGENCY_TODAY', value);
+      const frame = viewerShell({
+        userId: CUSTOMER,
+        email: null,
+        seat: { role: 'owner', theme: 'system' },
+        account: { id: 'a', kind: 'agency', name: null, state: 'agency' },
+        tier: 'agency',
+        accounts: [],
+      });
+      const m = markedFor(frame, path, view);
+      expect([marked(m.shell.nav), m.currentIs]).toEqual([[label], is]);
+    },
+  );
+
   it('follows the same switches for its reader', () => {
     vi.stubEnv('V2_MONITORING_UI', 'preview');
     vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);

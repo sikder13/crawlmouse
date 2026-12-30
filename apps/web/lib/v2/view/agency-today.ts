@@ -10,6 +10,7 @@ import type { Verdict } from '@crawlmouse/types/v2';
 import { TODAY_COPY as COPY } from '../copy/agency-today';
 import { calendarDays, dayDate, dayDateTime, hourMinute, hourMinuteZoned, listOf } from '../format';
 import { capitalise, count, numberWord, plural } from '../words';
+import { EVERY_CLIENT_HREF } from './account-actions';
 import type { ShellView } from './account-shell';
 import type { HeadlineAction } from './dashboard-pro';
 
@@ -137,9 +138,6 @@ export interface TodayView {
   table: { title: string; summary: string; rows: TodayRowView[] };
   everyClient: { label: string; href: string };
 }
-
-/** Where the client matrix, with its grades and its add-client form, is read while the board is on. */
-export const EVERY_CLIENT_HREF = '/agency?view=clients';
 
 /**
  * Which group a site is in. An open change stays first even when its last look was missed: it is not

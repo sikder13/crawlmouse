@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { switcherPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { shellPreview, switcherPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { SUPPORT_COPY } from '../../lib/v2/copy/support';
 import { supportMailto } from '../../lib/v2/support/mailto';
 import type { SegmentErrorProps } from '../../components/v2/screens/support/SegmentError';
@@ -55,6 +55,8 @@ beforeEach(() => {
 let root: Root | null = null;
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  window.history.replaceState(null, '', '/');
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
@@ -162,6 +164,27 @@ describe('the frame around a page that failed (issue #642)', () => {
       // Nothing is said of an account that was not read.
       expect(host.querySelector('[data-v2-account-block], [aria-label="Theme"]')).toBeNull();
       expect(host.querySelector('h1')!.textContent).toBe(SUPPORT_COPY.error.title);
+    },
+  );
+
+  it.each([
+    ['', 'Today'],
+    ['?view=clients', 'Clients'],
+  ])(
+    'at /agency%s marks %s once the frame of a reader with the Today board answers',
+    async (q, label) => {
+      vi.stubEnv('V2_AGENCY_TODAY', '1');
+      const own = shellPreview('withheld');
+      shellAnswer.mockImplementation(async () => Response.json(own));
+      const { default: Boundary } = await import('../../app/agency/error');
+      nav.path = '/agency';
+      window.history.replaceState(null, '', `/agency${q}`);
+      const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
+      expect(
+        [...host.querySelectorAll('aside nav [aria-current="page"] > span:first-child')].map(
+          (e) => e.textContent,
+        ),
+      ).toEqual([label]);
     },
   );
 

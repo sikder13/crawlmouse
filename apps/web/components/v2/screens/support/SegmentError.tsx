@@ -80,6 +80,8 @@ export function SegmentError({ error, reset }: SegmentErrorProps) {
         request={request}
         onRetry={retry}
         shell={shell ?? menuOnlyShell(path ?? '')}
+        // Read once the reader's frame has come, in the browser: the menu alone has no such entry.
+        view={shell && new URLSearchParams(window.location.search).get('view')}
         known={shell !== null}
       />
     </LiveActions>

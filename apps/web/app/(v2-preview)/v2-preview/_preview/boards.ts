@@ -8,7 +8,7 @@ import { CLIENT_ROUTES, OPEN_ROUTE } from '../../../../lib/fixtures/v2/routing';
 import { TODAY_CLIENTS, TODAY_NOW } from '../../../../lib/fixtures/v2/today';
 import { fixture } from '../../../../lib/v2/fixtures';
 import { viewAt } from '../../../../lib/v2/view/account';
-import type { ShellView } from '../../../../lib/v2/view/account-shell';
+import { todayShell, type ShellView } from '../../../../lib/v2/view/account-shell';
 import { agencyTodayView } from '../../../../lib/v2/view/agency-today';
 import {
   clientRouteFormView,
@@ -39,10 +39,12 @@ const reportsShell = () => inSystemTheme(proofReportsShell(...northwind(), 'owne
 export const todayPreview = (clients = TODAY_CLIENTS) =>
   agencyTodayView(
     clients,
-    inSystemTheme(
-      agencyPreview(
-        clients.length ? '/v2-preview/screens/agency' : '/v2-preview/screens/agency/no-client',
-      ).shell,
+    todayShell(
+      inSystemTheme(
+        agencyPreview(
+          clients.length ? '/v2-preview/screens/agency' : '/v2-preview/screens/agency/no-client',
+        ).shell,
+      ),
     ),
     {
       now: TODAY_NOW,

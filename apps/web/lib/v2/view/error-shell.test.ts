@@ -14,7 +14,6 @@ describe('markedFor', () => {
     ['/sites/0b0e7a52', ['Sites'], 'location'],
     ['/changes', ['Changes'], 'page'],
     ['/competitors', ['Competitors'], 'page'],
-    ['/agency/today', ['Today'], 'location'],
     ['/alerts', ['Alerts'], 'page'],
     ['/reports', ['Reports'], 'page'],
     ['/settings', ['Settings'], 'page'],

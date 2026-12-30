@@ -95,6 +95,10 @@ const html = async (page: Page, query: Query = {}) =>
 const proof = async (id: string) =>
   renderToStaticMarkup(await ReportPage({ params: Promise.resolve({ id }) }));
 
+/** The menu entries a page marks as itself. */
+const marked = (page: string) =>
+  [...page.matchAll(/<(?:a|div) [^>]*aria-current="page"[^>]*><span>([^<]+)</g)].map((m) => m[1]);
+
 const TODAY = 'aria-label="Clients today"';
 const ROUTES = 'Where each client’s alerts go';
 const PROOFS = /The \w+ proof report for /;
@@ -126,17 +130,29 @@ describe('V2_AGENCY_TODAY', () => {
     const board = await html(AgencyPage);
     expect(board).toContain(TODAY);
     expect(board).toContain('href="/agency?view=clients"');
-    // The only difference with the switch on: the menu's Today entry, marked coming while off,
-    // now links to the Today page. Every other part of the client matrix stays identical.
+    // Two differences with the switch on, both in the menu: Today, marked coming while off, links to
+    // the board at /agency, and Clients to the matrix's own address. Clients is marked on both.
+    // Every other part of the client matrix stays identical.
     const coming = before.match(
       /<div class="(\S+) \S+" data-v2-rail-coming=""><span>Today<\/span><span class="[^"]+" data-v2-coming="">coming<\/span><\/div>/,
     );
     expect(coming).not.toBeNull();
-    const expected = before.replace(
-      coming![0],
-      () => '<a class="' + coming![1] + '" href="/agency/today"><span>Today</span></a>',
-    );
+    const clients = [
+      ...before.matchAll(/<a class="\S+ \S+" aria-current="page" href="\/agency"><span>Clients</g),
+    ];
+    expect(clients).toHaveLength(1);
+    const expected = before
+      .replace(
+        coming![0],
+        () => '<a class="' + coming![1] + '" href="/agency"><span>Today</span></a>',
+      )
+      .replace(clients[0]![0], (a) => a.replace('"/agency"', '"/agency?view=clients"'));
     expect(await html(AgencyPage, { view: 'clients' })).toBe(expected);
+    // The board marks Today and no other entry.
+    expect(marked(before)).toEqual(['Clients']);
+    expect(marked(expected)).toEqual(['Clients']);
+    expect(marked(board)).toEqual(['Today']);
+    for (const page of [board, expected]) expect(page).not.toContain('/agency/today');
   });
 
   it('answers a refused add-client form on the matrix, where the form is', async () => {

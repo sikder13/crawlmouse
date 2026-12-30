@@ -24,6 +24,8 @@ export interface ErrorScreenProps {
   onRetry: () => void;
   /** The account's frame: the reader's own (`viewerShell`), or the menu alone (`menuOnlyShell`). */
   shell: ShellView;
+  /** The failed page's `?view=`, which some menu entries' addresses carry (`markedFor`). */
+  view?: string | null;
   /** False where `shell` is the menu alone. */
   known?: boolean;
 }
@@ -48,9 +50,15 @@ export function emailRows(request: SupportRequest): ReasonCardRow[] {
  * the support email will include. It stands in the account's frame, the failed page's menu entry
  * marked, so the menu and the account switcher stay in reach.
  */
-export function ErrorScreen({ request, onRetry, shell, known = true }: ErrorScreenProps) {
+export function ErrorScreen({
+  request,
+  onRetry,
+  shell,
+  view = null,
+  known = true,
+}: ErrorScreenProps) {
   const eventId = request.eventId ?? null;
-  const marked = markedFor(shell, request.path ?? '');
+  const marked = markedFor(shell, request.path ?? '', view);
   return (
     <AccountFrame shell={marked.shell} currentIs={marked.currentIs} known={known}>
       <div className={`${styles.grid} ${styles.framed}`}>
