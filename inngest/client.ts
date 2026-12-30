@@ -107,6 +107,38 @@ type Events = {
   // and a daily or manual look asks for the site's watched pages, naming its looks row (looks.ts).
   'look.robots.requested': { data: { siteId: string; hour: string } };
   'look.pages.requested': { data: { siteId: string; lookId: string } };
+  // Issue #678: an urgent condition was seen once, and is read again when the event is due (`ts`, two
+  // minutes on). The sighting is kept here and nowhere else until that read agrees.
+  // apps/web/lib/v2/monitor/incident-functions.ts sends it, and incidents.ts handles it.
+  'incident.confirm.requested': {
+    data: {
+      accountId: string;
+      siteId: string;
+      lookId: string | null;
+      sighting: {
+        cause: { site_id: string; cause_key: string; level: 'urgent' };
+        target: string;
+        seen_at: string;
+        confirm_at: string;
+      };
+      condition:
+        | { kind: 'blocked'; via: 'robots' | 'page'; uas: string[]; paths: string[] }
+        | { kind: 'text'; ua: string | null; path: string; words: number };
+      parts: {
+        what_changed: string;
+        where: string;
+        likely_cause: string;
+        next_step: string;
+        what_tested: string;
+      };
+      source: string | null;
+    };
+  };
+  // Issue #703: an incident opened or recovered, so its message is due (incidents.ts sends and handles
+  // it). `source` is how it was seen. Names no address: who is told is read when it is sent.
+  'incident.delivery.requested': {
+    data: { accountId: string; incidentId: string; source: string | null };
+  };
   // CC-26b: a member asked for a fix's packet to be emailed to a developer
   // (POST /api/fixes/[id]/email-developer). The request, address included, is a
   // fix_email_requests row; the event names that row and no address, so none sits in Inngest's
@@ -129,6 +161,9 @@ type Events = {
   // CC-28 D6: one account's weekly summary is due (inngest/summary.ts). Names the account and the
   // week only; the recipients are read when it is sent.
   'summary.requested': { data: { accountId: string; weekKey: string; weekStart: string } };
+  // Issue #698: one account's weekly incident digest is due. Names the account, that Friday 09:00 and
+  // its date. apps/web/lib/v2/monitor/digest-functions.ts sends it, and incidents.ts handles it.
+  'incident.digest.requested': { data: { accountId: string; dueAt: string; week: string } };
 };
 
 export const inngest = new Inngest({

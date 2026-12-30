@@ -198,10 +198,14 @@ export interface IncidentView {
   host: string;
   head: HeadView;
   controls: UnsavedView[];
+  /** A stored incident's links to its own confirmations (issue #721); a sample has none. */
+  answers?: LinkView[];
   /** The approved order: changed, where, cause, next step, tested, then how it was seen. */
   parts: { key: string; label: string; text: string }[];
   robots: { label: string; at: string; lines: readonly { text: string; added: boolean }[] }[];
   steps: StepView[];
+  /** Said above the steps when they are not all there: the read failed, or it was cut (issue #726). */
+  stepsNote?: string | null;
   /** Said in place of the parts while none is recorded; null when they are. */
   empty: string | null;
 }
@@ -213,7 +217,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** "Sun 27 Dec, 21:40". */
-const stamp = (ts: string, zone: string) => `${dayDate(ts, zone)}, ${hourMinute(ts, zone)}`;
+export const stamp = (ts: string, zone: string) => `${dayDate(ts, zone)}, ${hourMinute(ts, zone)}`;
 
 /** The time alone on the same date as `ref`, the date with it on any other. */
 const stampFrom = (ts: string, ref: string, zone: string) =>
@@ -249,19 +253,19 @@ const between = (from: string, to: string) => Date.parse(to) - Date.parse(from);
 
 // ── the pieces ───────────────────────────────────────────────────────────────────────────────
 
-const LEVELS: Record<IncidentLevel, PillView> = {
+export const LEVELS: Record<IncidentLevel, PillView> = {
   urgent: { state: 'bad', label: COPY.levels.urgent },
   worth_knowing: { state: 'warn', label: COPY.levels.worthKnowing },
   for_the_record: { state: 'neutral', label: COPY.levels.forTheRecord },
 };
 
-const STATES: Record<IncidentState['kind'], PillView> = {
+export const STATES: Record<IncidentState['kind'], PillView> = {
   open: { state: 'warn', label: COPY.states.open },
   recovered: { state: 'ok', label: COPY.states.recovered },
   closed: { state: 'neutral', label: COPY.states.closed },
 };
 
-const RESULTS: Record<StepResult, PillView> = {
+export const RESULTS: Record<StepResult, PillView> = {
   waiting: { state: 'unverified', label: COPY.results.waiting },
   opened: { state: 'warn', label: COPY.results.opened },
   delivered: { state: 'ok', label: COPY.results.delivered },

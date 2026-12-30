@@ -44,6 +44,8 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/field', name: 'Field', kind: 'primitive' },
   { path: '/v2-preview/select', name: 'Select', kind: 'primitive' },
   { path: '/v2-preview/switch', name: 'Switch', kind: 'primitive' },
+  // Issue #663: what an incident email's link shows on the incident's page, ready to confirm.
+  { path: '/v2-preview/incident-confirm', name: 'IncidentConfirm', kind: 'primitive' },
   { path: '/v2-preview/page-shell', name: 'PageShell', kind: 'primitive' },
   { path: '/v2-preview/account-shell', name: 'AccountShell', kind: 'primitive' },
   // CC-31: the rail of a person with seats on several accounts.
@@ -379,6 +381,21 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/incidents/rules', name: 'Incidents, the rules', kind: 'screen' },
   { path: '/v2-preview/screens/incidents/sent', name: 'Incidents, the sent log', kind: 'screen' },
   { path: '/v2-preview/screens/incidents/incident', name: 'One incident', kind: 'screen' },
+  // Issue #717: the same screen with what a stored incident holds, and nothing else.
+  { path: '/v2-preview/screens/incidents/stored', name: 'A stored incident', kind: 'screen' },
+  // Issue #721: opened from the mail's "I'm on it", with that answer ready to confirm.
+  {
+    path: '/v2-preview/screens/incidents/stored/confirm',
+    name: 'A stored incident, to confirm',
+    kind: 'screen',
+  },
+  // Issue #726: who was told, a message in each state. It has recovered, so there is nothing to act on.
+  {
+    path: '/v2-preview/screens/incidents/stored/history',
+    name: 'A stored incident, who was told',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/reports', name: 'Final-Reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/agency',
@@ -863,7 +880,8 @@ export const PREVIEWS: PreviewEntry[] = [
 /**
  * The previews issue #423 added for live routes with no baseline: the visual harness draws these at
  * the six test widths (390, 800, 1024, 1180, 1280, 1440), light and dark, and runs its font, canvas,
- * reduced-motion and axe checks on each.
+ * reduced-motion and axe checks on each. Issue #726 added the stored incident's history, whose live
+ * page needs a session and a database too.
  */
 export const SAFETY_NET_PATHS: readonly string[] = [
   '/v2-preview/screens/unsubscribe',
@@ -874,4 +892,5 @@ export const SAFETY_NET_PATHS: readonly string[] = [
   '/v2-preview/screens/account/delete',
   '/v2-preview/screens/account/restore',
   '/v2-preview/screens/trial-ended',
+  '/v2-preview/screens/incidents/stored/history',
 ];

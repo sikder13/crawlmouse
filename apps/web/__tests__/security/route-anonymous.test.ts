@@ -89,6 +89,7 @@ const ANONYMOUS: Record<
   'api/fixes/[id]/packet': { status: 401, body: { code: 'auth_required' } },
   'api/fixes/[id]/retest': { status: 401, body: { code: 'auth_required' } },
   'api/fixes/[id]/state': { status: 401, body: { code: 'auth_required' } },
+  'api/incidents/[id]/state': { status: 401, body: { code: 'auth_required' } },
   // CC-33: the support console's actions answer anyone but an operator as an unknown address.
   'api/internal/accounts/[id]/sign-in-link': { status: 404, body: { code: 'not_found' } },
   'api/internal/checks/[id]/replay': { status: 404, body: { code: 'not_found' } },
@@ -152,6 +153,9 @@ beforeEach(() => {
   vi.stubEnv('V2_BILLING', '1');
   // A client's alert route answers 404 with V2_AGENCY_TODAY unset, before it reads the session.
   vi.stubEnv('V2_AGENCY_TODAY', '1');
+  // The incident state route answers 404 before the session while either of its switches is off.
+  vi.stubEnv('V2_MONITORING_ENGINE', '1');
+  vi.stubEnv('V2_INCIDENT_ALERTS', '1');
 });
 afterEach(() => vi.unstubAllEnvs());
 

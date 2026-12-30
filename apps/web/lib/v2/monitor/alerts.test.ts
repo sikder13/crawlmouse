@@ -726,6 +726,89 @@ describe('a failure stops neither the other seats nor the record (review r1 B2, 
   });
 });
 
+describe('what the incident engine tells is left out (issue #703)', () => {
+  const engineOn = (h: ReturnType<typeof harness>, ...ids: string[]): AlertDeps => ({
+    ...h.deps,
+    engineHas: async () => new Set(ids),
+  });
+  const HELD = { status: 'suppressed', reason: 'engine_on' };
+
+  it('sends nothing on a channel whose every change is the engine’s, and records why', async () => {
+    const h = harness();
+    const deps = engineOn(h, block.id, content.id);
+    for (const channel of ['email', 'slack'] as const) {
+      expect(await deliverAlert(deps, CHECK, channel)).toEqual(HELD);
+      // The step again answers and records the same.
+      expect(await deliverAlert(deps, CHECK, channel)).toEqual(HELD);
+    }
+    expect([h.sent, h.posts, h.captures, h.ledgerCalls]).toEqual([[], [], [], []]);
+    const rule = { confirmation: 'not_needed', confirmed_at: null };
+    expect(h.records.map((r) => [r.channel, r.status, r.reason, r.rules])).toEqual([
+      ...Array(2).fill([
+        'email',
+        'suppressed',
+        'engine_on',
+        [
+          { rule_id: RULE_BLOCK, change_ids: [block.id], ...rule },
+          { rule_id: RULE_ANY, change_ids: [block.id, content.id], ...rule },
+        ],
+      ]),
+      ...Array(2).fill([
+        'slack',
+        'suppressed',
+        'engine_on',
+        [{ rule_id: RULE_BLOCK, change_ids: [block.id], ...rule }],
+      ]),
+    ]);
+    expect(h.records[0]!.destination_hash).toBe(NO_DESTINATION);
+  });
+
+  it('sends the rest of a message without them, and records each rule as it went', async () => {
+    const h = harness();
+    const deps = engineOn(h, block.id);
+    expect(await deliverAlert(deps, CHECK, 'email')).toEqual({ status: 'sent', reason: null });
+    expect(h.sent).toHaveLength(2);
+    expect(h.sent[0]!.text).toContain(content.summary);
+    expect(h.sent[0]!.text).not.toContain('GPTBot');
+    expect(h.records.map((r) => [r.status, r.reason, r.rules.map((x) => x.change_ids)])).toEqual([
+      ['suppressed', 'engine_on', [[block.id]]],
+      ['sent', null, [[content.id]]],
+    ]);
+  });
+
+  it('is asked for the check, and only when a rule fired on the channel', async () => {
+    const asked: unknown[] = [];
+    const engineHas = async (c: { accountId: string; siteId: string; checkId: string }) => {
+      asked.push([c.accountId, c.siteId, c.checkId]);
+      return new Set<string>();
+    };
+    const h = harness();
+    await deliverAlert({ ...h.deps, engineHas }, CHECK, 'email');
+    expect(asked).toEqual([[ACCOUNT, SITE, CHECK]]);
+    const quiet = harness({ data: data({ changes: [] }) });
+    await deliverAlert({ ...quiet.deps, engineHas }, CHECK, 'email');
+    expect(asked).toHaveLength(1);
+  });
+
+  it('sends as without it when the engine has none of the changes', async () => {
+    const [plain, none] = [harness(), harness()];
+    for (const channel of ['email', 'slack'] as const) {
+      await deliverAlert(plain.deps, CHECK, channel);
+      await deliverAlert(engineOn(none), CHECK, channel);
+    }
+    expect(none.sent).toEqual(plain.sent);
+    expect(none.posts).toEqual(plain.posts);
+    expect(none.records).toEqual(plain.records);
+  });
+
+  it('sends nothing when the engine cannot be asked, so the step is tried again', async () => {
+    const h = harness();
+    const engineHas = async () => Promise.reject(new Error('incident store: 57P01'));
+    await expect(deliverAlert({ ...h.deps, engineHas }, CHECK, 'email')).rejects.toThrow(/57P01/);
+    expect([h.sent, h.records]).toEqual([[], []]);
+  });
+});
+
 describe('owner rule R4: what the second read changes in a delivery', () => {
   const AT = '2026-12-05T15:10:42.000Z';
   const agree = {

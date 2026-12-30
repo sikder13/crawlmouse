@@ -576,6 +576,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Field                                               | `/v2-preview/field`                                        | primitive |                                       |
 | Select                                              | `/v2-preview/select`                                       | primitive |                                       |
 | Switch                                              | `/v2-preview/switch`                                       | primitive |                                       |
+| IncidentConfirm                                     | `/v2-preview/incident-confirm`                             | primitive |                                       |
 | PageShell                                           | `/v2-preview/page-shell`                                   | primitive |                                       |
 | AccountShell                                        | `/v2-preview/account-shell`                                | primitive |                                       |
 | AccountSwitcher, two accounts                       | `/v2-preview/account-shell/switcher`                       | primitive |                                       |
@@ -672,6 +673,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Incidents, the rules                                | `/v2-preview/screens/incidents/rules`                      | screen    |                                       |
 | Incidents, the sent log                             | `/v2-preview/screens/incidents/sent`                       | screen    |                                       |
 | One incident                                        | `/v2-preview/screens/incidents/incident`                   | screen    |                                       |
+| A stored incident                                   | `/v2-preview/screens/incidents/stored`                     | screen    |                                       |
+| A stored incident, to confirm                       | `/v2-preview/screens/incidents/stored/confirm`             | screen    |                                       |
+| A stored incident, who was told                     | `/v2-preview/screens/incidents/stored/history`             | screen    |                                       |
 | Final-Reports                                       | `/v2-preview/screens/reports`                              | screen    |                                       |
 | Reports, Agency (Northwind, owner ruling 8)         | `/v2-preview/screens/reports/agency`                       | screen    |                                       |
 | Final-Settings                                      | `/v2-preview/screens/settings`                             | screen    |                                       |
