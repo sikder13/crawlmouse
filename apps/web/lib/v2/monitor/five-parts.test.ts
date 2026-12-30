@@ -5,6 +5,7 @@ import {
   fivePartLines,
   FivePartsSchema,
   howSeen,
+  MANUAL_LOOK_SEEN,
   PART_MAX_BYTES,
   type FiveParts,
 } from './five-parts';
@@ -76,7 +77,8 @@ describe('how it was seen', () => {
     ['deploy_look', 'Deploy check'],
     ['rival_look', 'Competitor check'],
     ['fix_retest', 'Fix retest'],
-  ])('is the change’s source in words: %s', (source, label) => {
+    ['manual_look', MANUAL_LOOK_SEEN],
+  ])('is the source in words: %s', (source, label) => {
     expect(howSeen({ source })).toBe(label);
     expect(fivePartLines(parts, source).at(-1)).toEqual({ label: 'How it was seen', text: label });
   });

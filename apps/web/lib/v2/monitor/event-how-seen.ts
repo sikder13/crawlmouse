@@ -7,7 +7,7 @@
  * a caller passes an event its viewer may read.
  */
 import type { Change } from '@crawlmouse/types/v2';
-import { howSeen } from './five-parts';
+import { howSeen, MANUAL_LOOK_SEEN } from './five-parts';
 import type { LookStore } from './look-store';
 
 export async function eventHowSeen(
@@ -18,5 +18,5 @@ export async function eventHowSeen(
   // A source with no label stays unsaid: only a missing one is read from the look.
   if (labelled !== null || event.source != null || !event.look_id) return labelled;
   const look = await looks.look(event.look_id);
-  return look?.kind === 'manual_look' ? 'You pressed Check now' : null;
+  return look?.kind === 'manual_look' ? MANUAL_LOOK_SEEN : null;
 }

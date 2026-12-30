@@ -79,7 +79,7 @@ export function slackAlertText(input: SlackAlertInput): string {
 export interface SlackIncidentInput {
   host: string;
   parts: FiveParts;
-  /** `changes.source`: how it was seen; null when nothing says. */
+  /** The incident's `seen_source`: how it was seen; null when it does not say. */
   source: string | null;
   openedAt: string;
   /** When it ended, for the recovery message; null for the urgent one. */

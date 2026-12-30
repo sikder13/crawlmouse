@@ -28,12 +28,13 @@ import { incidentSwitches } from '../sprint-flags';
 import { recordSighting, type ConfirmRead, type Sighting } from './confirm-read';
 import { OURS } from './daily-look';
 import type { Destination } from './delivery-rules';
-import type { FiveParts } from './five-parts';
+import type { FiveParts, SeenSource } from './five-parts';
 import {
   blocksCrawler,
   closedByRobots,
   decide,
   lostMostText,
+  sourceOf,
   type CheckFacts,
   type Condition,
   type Evidence,
@@ -91,6 +92,11 @@ export interface ConfirmRequested {
     sighting: Sighting & { cause: { level: 'urgent' } };
     condition: Condition;
     parts: FiveParts;
+    /**
+     * How the sighting was first seen, for the incident to store. Null when nothing said, and absent
+     * from an event sent before incidents stored it, which opens one with none.
+     */
+    seenSource?: SeenSource | null;
   };
 }
 export type ConfirmData = ConfirmRequested['data'];
@@ -214,6 +220,20 @@ function silent(t: PageTest): boolean {
   return t.raw_status === null || t.raw_status >= 500;
 }
 
+/**
+ * How each change of a site was seen. One that names no source is told by the kind of its own look,
+ * which can be an earlier one than the look being evaluated. Each look is read once.
+ */
+function sourcesOf(rows: Pick<EngineRows, 'look'>, siteId: string) {
+  const kinds = new Map<string, LookKind | null>();
+  return async (change: Change): Promise<SeenSource | null> => {
+    const id = change.source == null ? change.look_id : null;
+    if (id == null) return sourceOf(change, null);
+    if (!kinds.has(id)) kinds.set(id, (await rows.look(siteId, id))?.kind ?? null);
+    return sourceOf(change, kinds.get(id)!);
+  };
+}
+
 export function incidentWork(deps: IncidentDeps) {
   const iso = () => new Date(deps.now()).toISOString();
 
@@ -322,8 +342,10 @@ export function incidentWork(deps: IncidentDeps) {
       const may = await allowed(trigger.siteId);
       if ('skip' in may) return may;
       const accountId = may.site.account.id as string;
-      const evidence = await evidenceOf(trigger, may.site, deps.rows(accountId));
+      const rows = deps.rows(accountId);
+      const evidence = await evidenceOf(trigger, may.site, rows);
       if ('skip' in evidence) return evidence;
+      const seenSource = sourcesOf(rows, trigger.siteId);
       const store = deps.store(accountId);
       const plan = decide(evidence, await everyIncident(store, trigger.siteId));
 
@@ -335,8 +357,9 @@ export function incidentWork(deps: IncidentDeps) {
 
       let opened = 0;
       let confirming = 0;
-      for (const { cause, at, parts, condition } of plan.sight) {
-        const answer = await store.sighted(cause, at, parts);
+      for (const { cause, at, parts, condition, change } of plan.sight) {
+        const source = await seenSource(change);
+        const answer = await store.sighted(cause, at, parts, source);
         if (answer.step === 'off') return { skip: 'off' };
         if (answer.step === 'open') opened += 1;
         if (answer.step !== 'confirm' || condition === null) continue;
@@ -354,6 +377,7 @@ export function incidentWork(deps: IncidentDeps) {
             sighting: { ...sighting, cause: { ...cause, level: 'urgent' } },
             condition,
             parts,
+            seenSource: source,
           },
         });
         confirming += 1;
@@ -441,7 +465,7 @@ export function incidentWork(deps: IncidentDeps) {
   }
 
   async function settle(data: ConfirmData, read: Read): Promise<Confirmed> {
-    const { accountId, siteId, lookId, sighting, parts } = data;
+    const { accountId, siteId, lookId, sighting, parts, seenSource = null } = data;
     const failed = 'unread' in read;
     // Whatever stopped it, a read with no answer is told to the state machine as one with no response.
     const taken: ConfirmRead = {
@@ -450,7 +474,7 @@ export function incidentWork(deps: IncidentDeps) {
       status: failed ? null : 200,
       sees_condition: !failed && read.sees,
     };
-    const answer = await deps.store(accountId).confirmed(sighting, taken, parts);
+    const answer = await deps.store(accountId).confirmed(sighting, taken, parts, seenSource);
     switch (answer.outcome) {
       case 'off':
       case 'not_found':

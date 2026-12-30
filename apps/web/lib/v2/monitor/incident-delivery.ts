@@ -270,11 +270,14 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
   }
 
   return {
-    /** `source` is the `changes.source` of the change behind the incident: how it was seen. */
+    /**
+     * The messages say how the incident was seen from its own `seen_source`. `olderSource` is used only
+     * for an incident that stored none.
+     */
     async deliver(
       accountId: string,
       incidentId: string,
-      source: string | null = null,
+      olderSource: string | null = null,
     ): Promise<Delivered> {
       if (!deps.enabled() || !(await deps.on(accountId))) return { skip: 'off' };
       if (!deps.pageReady) return { skip: 'no_incident_page' };
@@ -286,6 +289,7 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
       if (incident.closed_at !== null && recoveredAt === null) return { skip: 'closed' };
       const what = whatOf(incident.cause_key);
       const parts = incident.five_part;
+      const source = incident.seen_source ?? olderSource;
       if (what === null || parts === null) return { skip: 'nothing_to_say' };
       const siteId = incident.site_id;
       const site = await live(accountId, siteId);

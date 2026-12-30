@@ -148,6 +148,7 @@ describe('how it was seen, in the alert and the digest', () => {
     ['deploy_look', 'Deploy check'],
     ['rival_look', 'Competitor check'],
     ['fix_retest', 'Fix retest'],
+    ['manual_look', 'You pressed Check now'],
   ])('shows %s in words, and not the stored value', (source, label) => {
     for (const mail of mailsSeenBy(source)) {
       expect(mail.text).toContain(`How it was seen: ${label}`);

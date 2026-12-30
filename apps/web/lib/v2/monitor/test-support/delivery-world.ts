@@ -109,8 +109,7 @@ export async function deliveryWorld(): Promise<DeliveryWorld> {
         ...over,
       };
     },
-    deliver: (incidentId, over) =>
-      incidentDelivery(w.deps(over)).deliver(w.accountId, incidentId, 'hourly_robots_read'),
+    deliver: (incidentId, over) => incidentDelivery(w.deps(over)).deliver(w.accountId, incidentId),
     async told(incidentId, kind = 'opened') {
       const rows = await base.rows(
         `select status, reason, channel from public.incident_deliveries

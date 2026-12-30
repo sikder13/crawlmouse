@@ -24,7 +24,7 @@ export const DIGEST_SITE_ITEMS = 10;
 export interface DigestItem {
   seenAt: string;
   parts: FiveParts;
-  /** `changes.source`: how it was seen; null when the change does not say. */
+  /** The incident's `seen_source`: how it was seen; null when it does not say. */
   source: string | null;
 }
 

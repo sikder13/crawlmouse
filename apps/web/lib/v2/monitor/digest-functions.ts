@@ -178,15 +178,15 @@ export function digestWork(deps: DigestDeps) {
         limit: MAX_PAGE,
         ...(after ? { after } : {}),
       });
-      for (const { level, site_id, opened_at, five_part } of page.incidents) {
+      for (const { level, site_id, opened_at, five_part, seen_source } of page.incidents) {
         const at = Date.parse(opened_at);
         if (LEVEL_DELIVERY[level] !== 'weekly_digest' || at < from || at >= to) continue;
         if (five_part === null) {
           withoutParts += 1;
           continue;
         }
-        // An incident does not say how it was seen, so the mail leaves that line out.
-        const item = { seenAt: opened_at, parts: five_part, source: null };
+        // How it was first seen, as the incident stored it. The mail leaves the line out for null.
+        const item = { seenAt: opened_at, parts: five_part, source: seen_source };
         bySite.set(site_id, [...(bySite.get(site_id) ?? []), item]);
       }
       // Newest first: past the start of the week there is nothing more to find.

@@ -1,14 +1,14 @@
 /** Issue #678: what each change comes to, when a condition has ended, and what an incident says. */
 import { describe, expect, it } from 'vitest';
 import type { Change, Verdict } from '@crawlmouse/types/v2';
-import { FIVE_PARTS } from './five-parts';
+import { FIVE_PARTS, MANUAL_LOOK_SEEN } from './five-parts';
 import {
   decide,
   levelsOf,
   lostMostText,
-  MANUAL_LOOK_SEEN,
   readCauseKey,
   seenBy,
+  sourceOf,
   type CauseKey,
   type CheckFacts,
   type Evidence,
@@ -456,6 +456,29 @@ describe('what a reader is told', () => {
     [{ source: 'weekly_look', look_id: LOOK }, 'manual_look', null],
   ] as const)('how %j of a %s was seen', (row, kind, text) => {
     expect(seenBy(row, kind)).toBe(text);
+  });
+
+  it.each([
+    [{ source: 'fix_retest' }, null, 'fix_retest'],
+    [{ source: 'hourly_robots_read', look_id: LOOK }, 'manual_look', 'hourly_robots_read'],
+    [{ source: null, look_id: LOOK }, 'daily_look', 'daily_look'],
+    [{ source: null, look_id: LOOK }, 'hourly_robots_day', 'hourly_robots_read'],
+    [{ source: null, look_id: LOOK }, 'deploy_look', 'deploy_look'],
+    [{ source: null, look_id: LOOK }, 'rival_look', 'rival_look'],
+    [{ source: null, look_id: LOOK }, 'manual_look', 'manual_look'],
+    [{ source: null, look_id: LOOK }, null, null],
+    [{ source: null, look_id: null }, 'daily_look', null],
+    [{ source: 'weekly_look', look_id: LOOK }, 'daily_look', null],
+  ] as const)('%j of a %s is stored as %s', (row, kind, source) => {
+    expect(sourceOf(row, kind)).toBe(source);
+  });
+
+  it('crawlers blocked together were first seen by the oldest of their changes', () => {
+    const first = robots('Googlebot', [], ['Disallow: /'], { detected_at: at(0) });
+    const later = robots('Bingbot', [], ['Disallow: /'], { detected_at: at(60), source: null });
+    const { sight } = decide(evidence([first, later]), []);
+    expect(sight).toHaveLength(1);
+    expect(sight[0]!.change.id).toBe(first.id);
   });
 
   it('calls it most of the text under a half, and reads no key it did not write', () => {

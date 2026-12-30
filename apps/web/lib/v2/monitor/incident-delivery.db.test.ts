@@ -9,7 +9,7 @@ import { htmlTargets } from '../mail/templates/inspect';
 import { incidentAlertTemplate } from '../mail/templates/incident-alert';
 import { incidentRecoveryTemplate } from '../mail/templates/incident-recovery';
 import { recordSighting } from './confirm-read';
-import { buildFiveParts, type FiveParts } from './five-parts';
+import { buildFiveParts, type FiveParts, type SeenSource } from './five-parts';
 import {
   incidentDelivery,
   incidentDeliveryDeps,
@@ -59,13 +59,19 @@ const wait = (minutes: number) => {
 };
 
 /** An urgent incident, opened now by its confirm read. */
-async function open(key: CauseKey = BLOCKED, parts: FiveParts = PARTS, siteId = w.siteId) {
+async function open(
+  key: CauseKey = BLOCKED,
+  parts: FiveParts = PARTS,
+  siteId = w.siteId,
+  source: SeenSource | null = 'hourly_robots_read',
+) {
   const cause = { site_id: siteId, cause_key: JSON.stringify(key), level: 'urgent' as const };
   const seen = new Date(w.clock - 120_000).toISOString();
   const answer = await store().confirmed(
     recordSighting(cause, '/', seen),
     { at: at(), timed_out: false, status: 200, sees_condition: true },
     parts,
+    source,
   );
   if (answer.outcome !== 'confirmed' || answer.answer.step !== 'open') throw new Error('not open');
   return answer.answer.incident.id;
@@ -332,6 +338,50 @@ describe('one incident state', () => {
     expect(await w.deliver(id)).toMatchObject({ sent: 2, failed: 1, again: null });
     expect(w.mails.map((m) => m.to)).toEqual([OWNER]);
     expect(await w.told(id)).toContain('failed address_suppressed email');
+  });
+});
+
+describe('how it was seen (issue #705)', () => {
+  const from = (source: SeenSource | null) => open(BLOCKED, PARTS, w.siteId, source);
+  const seenIn = (text: string) => /How it was seen: (.*)/.exec(text)?.[1] ?? null;
+  const told = () => [...w.mails, ...w.posts].map((m) => seenIn(m.text));
+
+  it('is the stored source, in each urgent message and in its retry', async () => {
+    w.mailAnswer = { ok: false, code: 'resend_500', retryable: true };
+    w.slackStatus = 503;
+    const id = await from('manual_look');
+    expect(await w.deliver(id)).toMatchObject({ sent: 0, failed: 3 });
+    w.mailAnswer = { ok: true, providerId: 'mem_2' };
+    w.slackStatus = 200;
+    wait(3);
+    expect(await w.deliver(id)).toMatchObject({ sent: 3, failed: 0 });
+    // Both tries of three messages.
+    expect(told()).toEqual(Array(6).fill('You pressed Check now'));
+    for (const mail of w.mails) expect(mail.html).toContain('>You pressed Check now</p>');
+    expect(JSON.stringify([w.mails, w.posts])).not.toContain('manual_look');
+  });
+
+  it('is the stored source when it recovers; the approved recovery email has no such line', async () => {
+    const id = await from('daily_look');
+    await w.deliver(id);
+    w.mails = [];
+    w.posts = [];
+    await store().recover(id, at());
+    await w.deliver(id);
+    expect(w.posts.map((p) => seenIn(p.text))).toEqual(['Daily watch']);
+    expect(w.mails.map((m) => seenIn(m.text))).toEqual([null, null]);
+  });
+
+  it.each<[string, SeenSource | null, string | undefined, string | null]>([
+    ['the stored one, whatever the caller passes', 'daily_look', 'rival_look', 'Daily watch'],
+    ['the caller’s, for a row that stored none', null, 'rival_look', 'Competitor check'],
+    ['left out when neither says', null, undefined, null],
+    ['left out for a value with no label', null, 'weekly_look', null],
+  ])('is %s', async (_what, stored, passed, label) => {
+    const id = await from(stored);
+    await incidentDelivery(w.deps()).deliver(w.accountId, id, passed);
+    expect(told()).toEqual([label, label, label]);
+    expect(JSON.stringify([w.mails, w.posts])).not.toContain('weekly_look');
   });
 });
 

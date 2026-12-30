@@ -26,7 +26,13 @@ import { CRAWLER_REGISTRY_V2, stableId } from '@crawlmouse/engine/v2/pipeline';
 import type { Change, Verdict } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import { OURS } from './daily-look';
-import { buildFiveParts, howSeen, type FiveParts } from './five-parts';
+import {
+  buildFiveParts,
+  howSeen,
+  knownSource,
+  type FiveParts,
+  type SeenSource,
+} from './five-parts';
 import type { Cause, Incident, Level } from './incidents';
 import type { LookKind } from './look-store';
 import { rulesOf } from './robots-hourly';
@@ -476,7 +482,7 @@ export interface Sight {
   parts: FiveParts;
   /** What the confirm read of an urgent one looks for; null for the other levels. */
   condition: Condition | null;
-  /** The newest change it rests on. */
+  /** The change that first showed it; of several crawlers blocked together, the oldest of theirs. */
   change: Change;
 }
 
@@ -588,7 +594,8 @@ export function decide(e: Evidence, incidents: readonly Incident[]): Plan {
       at: latest(group.map((f) => times.get(f)!))!,
       parts: partsOf(key, group, e),
       condition: conditionOf(key, group, e),
-      change: group[0]!.change,
+      // `history` is newest first, and so is the group.
+      change: group.at(-1)!.change,
     });
   }
   return plan;
@@ -729,20 +736,26 @@ function partsOf(key: CauseKey, group: readonly Found[], e: Evidence): FiveParts
   }
 }
 
-const SOURCE_OF_LOOK: Readonly<Record<Exclude<LookKind, 'manual_look'>, string>> = {
+const SOURCE_OF_LOOK: Readonly<Record<LookKind, SeenSource>> = {
   daily_look: 'daily_look',
   hourly_robots_day: 'hourly_robots_read',
   deploy_look: 'deploy_look',
   rival_look: 'rival_look',
+  manual_look: 'manual_look',
 };
-export const MANUAL_LOOK_SEEN = 'You pressed Check now';
 
 /**
- * How a change was seen, in words. A row with no source is told by its look's kind. Null, so the line
- * is left out, when neither says or the source has no label.
+ * What an incident stores of how its change was seen. A row with no source is told by its look's kind.
+ * Null when neither says, as for a check's change that names no source, or the source is not a known one.
  */
-export function seenBy(change: Pick<Change, 'source' | 'look_id'>, kind: LookKind | null) {
-  if (change.source != null) return howSeen(change);
-  if (change.look_id == null || kind === null) return null;
-  return kind === 'manual_look' ? MANUAL_LOOK_SEEN : howSeen({ source: SOURCE_OF_LOOK[kind] });
+export function sourceOf(
+  change: Pick<Change, 'source' | 'look_id'>,
+  kind: LookKind | null,
+): SeenSource | null {
+  if (change.source != null) return knownSource(change.source);
+  return change.look_id == null || kind === null ? null : SOURCE_OF_LOOK[kind];
 }
+
+/** `sourceOf` in words. Null, so the line is left out, when it is. */
+export const seenBy = (change: Pick<Change, 'source' | 'look_id'>, kind: LookKind | null) =>
+  howSeen({ source: sourceOf(change, kind) });
