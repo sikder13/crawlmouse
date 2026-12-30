@@ -4,7 +4,8 @@
  * stream is out of reach, and its two controls call the cancel and notify routes.
  */
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
+import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { frame } from '../../../api/checks/[id]/stream/serve';
 import {
@@ -178,6 +179,48 @@ describe('LiveCrawl', () => {
       root!.render(<LiveCrawl checkId={CHECK} host="shop.example" startedAt={startedAt} />),
     );
     expect(counts().time).toMatch(/^4:0[01]$/);
+  });
+
+  it('hydrates the times in the account’s zone with the server’s own text (#653)', () => {
+    const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
+    const page = (
+      <LiveCrawl
+        checkId={CHECK}
+        host="shop.example"
+        zone="America/Indiana/Indianapolis"
+        startedAt="2026-12-02T15:31:05.000Z"
+        jobs={{
+          crawl: {
+            state: 'now',
+            done: 0,
+            total: 50,
+            eta_at: '2026-12-02T15:42:10.000Z',
+            latest_at: '2026-12-02T15:58:00.000Z',
+          },
+          crawler_tests: next,
+          render: next,
+        }}
+      />
+    );
+    const box = document.createElement('div');
+    box.innerHTML = renderToString(page);
+    const said = () => [
+      box.querySelector('[data-v2-jobs] li')!.textContent,
+      [...box.querySelectorAll('span')].find((s) => s.textContent!.includes('2 Dec'))!.textContent,
+    ];
+    const want = [
+      'Crawl: running, 0 of 50 pages, expected between 10:40 EST and 10:50 EST',
+      'Wed 2 Dec 2026, 10:31 EST',
+    ];
+    expect(said()).toEqual(want);
+    const mismatch = vi.fn();
+    let live: Root;
+    act(() => {
+      live = hydrateRoot(box, page, { onRecoverableError: mismatch });
+    });
+    expect(mismatch).not.toHaveBeenCalled();
+    expect(said()).toEqual(want);
+    act(() => live.unmount());
   });
 
   it('ticks the clock between events', () => {

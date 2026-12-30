@@ -38,6 +38,7 @@ import {
 import { dashboardView } from '../view/dashboard';
 import { fixView } from '../view/fix';
 import { siteView } from '../view/site';
+import { fixesBefore, type OpenState } from '../fix-page';
 import { eventsOfFixes, fixesWithoutPackets } from './fix-rows';
 import { readAccount, sitePacketed, withComparedFixes, withSitePackets } from './pages';
 import { makePaid } from './sites-test-support';
@@ -273,10 +274,12 @@ describe('the before-and-after page of a client with 3,112 fixes', () => {
     return page;
   };
   /** As the page reads and draws it. */
-  const opened = async (page: number) => {
-    const account = await read({ page });
-    const { d, known } = await withComparedFixes(account, siteId);
-    const view = compared(clientBeforeAfterView(d, account.viewer, siteId, {}, { page, known }));
+  const opened = async (page: number, state: OpenState | null = null) => {
+    const account = await read(state ? undefined : { page });
+    const { d, known } = await withComparedFixes(account, siteId, { page, state });
+    const view = compared(
+      clientBeforeAfterView(d, account.viewer, siteId, {}, { page, state, known }),
+    );
     return { d, view };
   };
 
@@ -311,21 +314,40 @@ describe('the before-and-after page of a client with 3,112 fixes', () => {
       const all = compared(clientBeforeAfterView(whole, viewer, siteId, {}, { page }));
       expect(view, `page ${page}`).toEqual(all);
     }
+    // One status of them (S-653): its pages, one past its last, and statuses few or no findings have.
+    for (const [state, page] of [
+      ['open', 1],
+      ['open', 40],
+      ['open', last + 1],
+      ['reopened', 1],
+      ['reopened', 2],
+      ['marked_done', 1],
+    ] as const) {
+      const { d: some, view } = await opened(page, state);
+      const all = compared(clientBeforeAfterView(whole, viewer, siteId, {}, { page, state }));
+      expect(view, `${state}, page ${page}`).toEqual(all);
+      expect(some.fixes.length).toBeLessThan(200);
+    }
+    const again = (await opened(1, 'reopened')).view.open.rows;
+    expect(new Set(again.map((r) => r.status.label))).toEqual(new Set(['open again']));
   });
 
   it('sends the same few requests on any page, and none that pages through the fixes', async () => {
-    const sent = async (page: number) => {
+    const sent = async (page: number, state: OpenState | null = null) => {
       h.log.length = 0;
-      await opened(page);
+      await opened(page, state);
       const offsets = (h.log as Call[][])
         .filter((r) => r[0]![1] === 'site_fixes')
         .flatMap((r) => r.filter(([method]) => method === 'range').map(([, from]) => from));
-      expect(Math.max(...(offsets as number[]))).toBeLessThan(1000);
+      // The one page of a status is read by its place in the list, which is not paging through it.
+      const ofState = state ? [fixesBefore(page)] : [];
+      expect(offsets.filter((from) => (from as number) >= 1000)).toEqual(ofState);
       return forFixes().length;
     };
     const first = await sent(1);
     expect(first).toBeLessThan(20);
     expect(await sent(40)).toBeLessThanOrEqual(first + 2);
+    expect(await sent(40, 'open')).toBeLessThanOrEqual(first + 2);
   });
 
   it('is a document of under 300 KB, where every open finding made it 7 MB', async () => {

@@ -122,6 +122,20 @@ describe('webhooksAndDeployHooks (issue #659)', () => {
   });
 });
 
+describe('incidentSwitches', () => {
+  it.each([
+    ['1', '1', 'on'],
+    ['1', 'preview', 'preview'],
+    ['preview', '1', 'preview'],
+    ['', '1', 'off'],
+    ['1', '', 'off'],
+  ])('the engine at %j and incidents at %j are %s together', (engine, incidents, is) => {
+    expect(incidentSwitches({ V2_MONITORING_ENGINE: engine, V2_INCIDENT_ALERTS: incidents })).toBe(
+      is,
+    );
+  });
+});
+
 describe('sprintPreviewUsers', () => {
   it('names the listed users, and nobody when unset', () => {
     expect(sprintPreviewUsers({})).toEqual([]);

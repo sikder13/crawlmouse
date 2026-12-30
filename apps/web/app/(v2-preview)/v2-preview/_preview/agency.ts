@@ -6,7 +6,7 @@
  * `withOpenFindings`'s findings.
  */
 import type { FixtureDataset } from '@crawlmouse/types/v2';
-import { fixPageOf } from '../../../../lib/v2/fix-page';
+import { fixPageOf, openStateOf } from '../../../../lib/v2/fix-page';
 import { fixture } from '../../../../lib/v2/fixtures';
 import type { Viewer } from '../../../../lib/v2/view/account';
 import type { SwitcherAccount } from '../../../../lib/v2/view/account-shell';
@@ -237,7 +237,7 @@ export function beforeAfterPreview(
     { ...northwind(), seatId: ALEX_SEAT },
     GRANITEPEAK_SITE,
     {},
-    { page: fixPageOf(query) },
+    { page: fixPageOf(query), state: openStateOf(query) },
   );
   if (page === null || page.kind === 'first_check')
     throw new Error(`${path} has no page to render`);

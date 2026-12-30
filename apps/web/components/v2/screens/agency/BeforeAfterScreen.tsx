@@ -1,15 +1,46 @@
+import { Button } from '../../Button';
 import { Card } from '../../Card';
+import { Select } from '../../Select';
 import { StatusPill } from '../../StatusPill';
 import { BEFORE_AFTER_COPY as COPY } from '../../../../lib/v2/copy/client-before-after';
 import { OPEN_FINDINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
-import type { BeforeAfterView } from '../../../../lib/v2/view/client-before-after';
+import type { BeforeAfterView, PageJumpView } from '../../../../lib/v2/view/client-before-after';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead } from '../account/parts';
+import { FilterGroup } from '../changes-log/ChangesLogScreen';
 import shared from '../account/AccountScreen.module.css';
 import styles from './AgencyScreen.module.css';
 import { StackedTable } from './StackedTable';
+
+/** "Page [2] of 3" and Go: a GET form, so it opens the page without script. */
+function PageJump({ jump }: { jump: PageJumpView }) {
+  const J = COPY.open.jump;
+  return (
+    <form method="get" action={jump.action} className={styles.jump}>
+      {Object.entries(jump.fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <span aria-hidden="true">{J.page}</span>
+      <Select
+        id="open-findings-page"
+        label={J.label}
+        hideLabel
+        name="page"
+        options={Array.from({ length: jump.pages }, (_, i) => ({
+          value: String(i + 1),
+          label: String(i + 1),
+        }))}
+        defaultValue={String(jump.page)}
+      />
+      <span>{jump.of}</span>
+      <Button type="submit" size="sm">
+        {J.go}
+      </Button>
+    </form>
+  );
+}
 
 /**
  * A client's before-and-after page (issue #541): what its first and latest checks measured, the
@@ -126,6 +157,11 @@ export function BeforeAfterScreen({
         className={`${shared.panel} ${styles.openFindings}`}
       >
         <CardHead title={open.title} />
+        {open.filter ? (
+          <nav className={styles.filters} aria-label={COPY.open.filter.label}>
+            <FilterGroup name={open.filter.name} links={open.filter.links} />
+          </nav>
+        ) : null}
         {open.rows.length ? (
           <StackedTable
             label={COPY.open.label}
@@ -145,10 +181,11 @@ export function BeforeAfterScreen({
           <div className={shared.note}>{open.empty}</div>
         )}
         {open.pages ? (
-          <div className={shared.foot}>
+          <div className={`${shared.foot} ${styles.pager}`}>
             <span>{open.pages.shown}</span>
+            <PageJump jump={open.pages.jump} />
             <span className={shared.actions}>
-              {[open.pages.previous, open.pages.more].map((a) =>
+              {[open.pages.first, open.pages.previous, open.pages.more, open.pages.last].map((a) =>
                 a ? <ActionControl key={a.label} action={a} variant="quiet" /> : null,
               )}
             </span>

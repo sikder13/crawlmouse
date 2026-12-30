@@ -264,8 +264,11 @@ export interface RailEntry {
 /** What the Changes entry reads where V2_MONITORING_UI is on for the reader (account-shell.ts). */
 export const TIMELINE_LABEL = 'Timeline';
 
-/** Where Today leads once V2_AGENCY_TODAY is on for the reader; its screen comes with that switch. */
-export const TODAY_PATH = '/agency/today';
+/** Where Today leads once V2_AGENCY_TODAY is on for the reader: the board takes the agency's home. */
+export const TODAY_PATH = '/agency';
+
+/** Where the client matrix, with its grades and its add-client form, is read while the board is on. */
+export const EVERY_CLIENT_HREF = '/agency?view=clients';
 
 /**
  * The rail's entries, in the Menu board's order, as they read with the sprint's switches off; the
@@ -285,7 +288,7 @@ export const ACCOUNT_NAV = [
   { label: 'Plan & billing', href: '/settings/plan' },
 ] as const satisfies readonly RailEntry[];
 
-/** The rail of an account on the Agency tier, in the Menu board's order. Today has no page yet. */
+/** The rail of an account on the Agency tier, in the Menu board's order. With V2_AGENCY_TODAY off, Today has no page. */
 export const AGENCY_NAV = [
   { label: 'Clients', href: '/agency' },
   { label: 'Today', href: null, group: MONITORING_GROUP },

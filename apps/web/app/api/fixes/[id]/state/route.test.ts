@@ -98,4 +98,21 @@ describe('GET /api/fixes/[id]/state', () => {
       { code: 'upgrade_required', gate: 'fixesVisible' },
     ]);
   });
+
+  // Last: it leaves the fix reopened.
+  it('says a result’s time in the zone ?zone= names, and in UTC without one (#653)', async () => {
+    const fix = fw.ranked[0]!;
+    await h.db.query(`update public.site_fixes set status = 'reopened' where id = $1`, [fix]);
+    await h.db.query(
+      `insert into public.fix_events (fix_id, kind, check_id, at)
+         select $1, 'reopened', id, '2026-12-02T03:26:24Z' from public.checks
+          where site_id = $2 limit 1`,
+      [fix, fw.w.site1],
+    );
+    const line = async (query: string) =>
+      ((await (await get(fix, query)).json()) as { state: { line: string } }).state.line;
+    expect(await line('')).toContain('of 2 Dec, 03:26 UTC');
+    expect(await line('?zone=America%2FIndiana%2FIndianapolis')).toContain('of 1 Dec, 22:26 EST');
+    expect(await line('?zone=nowhere')).toContain('of 2 Dec, 03:26 UTC');
+  });
 });

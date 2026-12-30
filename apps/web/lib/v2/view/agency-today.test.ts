@@ -51,7 +51,7 @@ describe('the board’s fixture', () => {
     expect(
       v.table.rows
         .slice(0, 4)
-        .map((r) => [r.host, r.result.label, r.what, r.since, r.told, r.action.label]),
+        .map((r) => [r.host, r.result.label, r.what, r.since, r.told, r.action?.label]),
     ).toEqual([
       [
         'example-outfitter.com',
@@ -106,7 +106,7 @@ describe('the board’s fixture', () => {
     const quiet = v.table.rows.slice(4);
     for (const r of quiet) expect(r.what).toMatch(/^Nothing for \d+ days\.$/);
     expect(quiet.find((r) => r.host === 'example-clinic.com')!.what).toBe('Nothing for 6 days.');
-    expect(new Set(quiet.map((r) => r.action.label))).toEqual(new Set(['Open the timeline']));
+    expect(new Set(quiet.map((r) => r.action?.label))).toEqual(new Set(['Open the timeline']));
   });
 });
 
@@ -213,5 +213,118 @@ describe('the sentences in other mornings', () => {
     expect(v.headline.title).toBe('No client site is watched yet');
     expect(v.headline.actions).toMatchObject([{ href: '/agency?view=clients', primary: true }]);
     expect(v.table.rows).toEqual([]);
+  });
+});
+
+describe('rows from stored records', () => {
+  const recorded = (text: string) => ({ kind: 'recorded' as const, text, verdicts: [] });
+  const none = (why: 'paused' | 'first_soon' | 'none_yet' | 'stopped', last: string | null) => ({
+    ...clinic,
+    look: { outcome: 'none' as const, why, last },
+  });
+  const changed: TodayClient = {
+    ...clinic,
+    open: {
+      severity: 'changed',
+      since: '2026-12-28T02:00:00.000Z',
+      finding: recorded('robots.txt rules for GPTBot changed: 1 rule added, 0 removed.'),
+    },
+  };
+
+  it.each([
+    [none('first_soon', null), 'No look yet. The first runs within the hour.', 'None yet'],
+    [none('none_yet', null), 'No look yet.', 'None yet'],
+    [none('paused', null), 'This site is paused, so no look runs.', 'None yet'],
+    [
+      none('paused', TODAY_NOW),
+      'This site is paused, so no look runs. The last was Mon 28 Dec, 06:20 EST.',
+      'Mon 28 Dec, 06:20 EST',
+    ],
+    [
+      none('stopped', TODAY_NOW),
+      'No look has finished since Mon 28 Dec, 06:20 EST.',
+      'Mon 28 Dec, 06:20 EST',
+    ],
+  ])('a site with no look is not checked, and says why (%#)', (client, what, since) => {
+    const row = view([client]).table.rows[0]!;
+    expect([row.result.label, row.what, row.since]).toEqual(['Not checked', what, since]);
+  });
+
+  it('carries the site a look may be asked for, on a row that is not checked and no other', () => {
+    const looks = (c: TodayClient) => view([c]).table.rows[0]!.look;
+    const unread = { ...none('stopped', TODAY_NOW), id: 'site-1' };
+    expect(looks({ ...unread, mayLook: true })).toEqual({ siteId: 'site-1' });
+    expect(looks({ ...unread, mayLook: false })).toBeNull();
+    expect(looks(unread)).toBeNull();
+    for (const c of [clinic, bakery, dental, outfitter, { ...outfitter, look: unread.look }])
+      expect(looks({ ...c, mayLook: true })).toBeNull();
+    // The previews' rows ask for none.
+    expect(view(TODAY_CLIENTS).table.rows.every((r) => r.look === null)).toBe(true);
+  });
+
+  it('says a missed look’s tries and next look only where they are known', () => {
+    const at = '2026-12-28T11:00:00.000Z';
+    const what = (look: TodayClient['look']) => view([{ ...clinic, look }]).table.rows[0]!.what;
+    expect(what({ outcome: 'missed', at, status: 503 })).toBe(
+      'The site answered 503 at 06:00 EST.',
+    );
+    expect(what({ outcome: 'missed', at, why: 'timeout' })).toBe(
+      'The site did not answer in time at 06:00 EST.',
+    );
+  });
+
+  it('claims nothing of clients no look has read', () => {
+    const v = view([
+      none('first_soon', null),
+      { ...none('none_yet', null), id: 'b', host: 'b.co' },
+    ]);
+    expect(v.headline.title).toBe('No look has run for your 2 clients yet.');
+    expect(v.headline.lead).toBe('Each site shows what changed once its first look has run.');
+    expect(v.table.summary).toBe('2 not checked');
+    // One of them was read: the headline speaks of the others in its lead.
+    expect(view([none('first_soon', null), { ...clinic, id: 'b' }]).headline.lead).toBe(
+      'One client was not checked.',
+    );
+  });
+
+  it('a change with no level is counted as changed, and nobody is said to be left alone', () => {
+    const v = view([changed, { ...clinic, id: 'b', host: 'b.co' }]);
+    expect(v.headline.title).toBe('1 of 2 clients changed in the last day. 1 is unchanged.');
+    expect(v.headline.lead).toBe('What changed at each is in the list below.');
+    expect(v.table.summary).toBe('1 changed · 1 unchanged');
+    expect(v.table.rows[0]!.result).toEqual({ state: 'warn', label: 'Changed' });
+    // Under an urgent one it is told in the lead.
+    expect(view([changed, outfitter]).headline.lead).toMatch(/ One client changed\.$/);
+  });
+
+  it('writes a recorded sentence as it is, with the verdict it rests on', () => {
+    const row = view([
+      {
+        ...changed,
+        open: { ...changed.open!, finding: { ...recorded('A.'), verdicts: ['allowed'] } },
+      },
+    ]).table.rows[0]!;
+    expect([row.what, row.verdicts]).toEqual(['A.', ['allowed']]);
+    const over = view([
+      {
+        ...clinic,
+        recovery: {
+          at: '2026-12-28T11:00:00.000Z',
+          since: '2026-12-25T11:00:00.000Z',
+          finding: recorded('robots.txt allows GPTBot again.'),
+        },
+      },
+    ]).table.rows[0]!;
+    expect(over.what).toBe('robots.txt allows GPTBot again. It lasted 3 days.');
+  });
+
+  it('with no change recorded says so, and offers no control where there is none', () => {
+    const row = view([{ ...clinic, lastChangeAt: null, action: null }]).table.rows[0]!;
+    expect([row.what, row.since, row.action]).toEqual([
+      'No change recorded yet.',
+      'None yet',
+      null,
+    ]);
+    expect(view([{ ...outfitter, action: null }]).headline.actions).toEqual([]);
   });
 });
