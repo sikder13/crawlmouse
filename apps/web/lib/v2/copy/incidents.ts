@@ -1,0 +1,154 @@
+/**
+ * The words of the incidents list, the incident page, the rules and the sent log (issue #646). Every
+ * number, name and time is a parameter the view model works out.
+ */
+import { count, plural } from '../words';
+
+export const INCIDENTS_COPY = {
+  tabs: { incidents: 'Incidents', rules: 'Rules', sent: 'Sent log' },
+  levels: {
+    urgent: 'Urgent',
+    worthKnowing: 'Worth knowing',
+    forTheRecord: 'For the record',
+  },
+  states: { open: 'Open', recovered: 'Recovered', closed: 'Closed' },
+  results: {
+    waiting: 'Waiting to confirm',
+    opened: 'Opened',
+    delivered: 'Delivered',
+    bounced: 'Bounced',
+    stillOpen: 'Still open',
+  },
+  /** Said on the live pages while they are drawn from the boards' fixture. */
+  sample: 'Sample data. These incidents and messages are examples, not readings of your sites.',
+  urgentAtOnce: 'urgent alerts are sent at once, day or night',
+
+  // The incidents list
+  openCount: (n: number) => `${count(n)} ${plural(n, 'incident is', 'incidents are')} open.`,
+  noneOpen: 'No incident is open.',
+  noAnswerFor: (time: string) => `The urgent one has had no answer for ${time}.`,
+  noAnswerMany: (n: number) => `${count(n)} urgent ones have had no answer.`,
+  toldAndQuiet: (who: string, by: string, at: string) =>
+    `${who} was told by ${by} at ${at} and has not answered.`,
+  openLead: 'Open an incident to see what changed and the one next step.',
+  quietLead:
+    'An incident opens here when a change affects what crawlers can read on a watched site.',
+  openUrgent: 'Open the urgent incident',
+  openNewest: 'Open the newest incident',
+  onIt: 'I’m on it',
+  unanswered: 'Nobody has answered',
+  takenBy: (who: string, at: string) => `${who} is on it since ${at}`,
+  proven: (at: string) => `Proven ${at}`,
+  none: 'none',
+  openIncident: 'Open the incident',
+  openProof: 'Open the proof',
+  openChange: 'Open the change',
+  listEmpty: (days: number) => `No incident in the last ${days} days.`,
+  grouping:
+    'An incident groups every change with the same cause, so one problem is one line here and one message to you.',
+  showing: (shown: number, all: number, days: number) =>
+    `Showing ${count(shown)} of ${count(all)} in the last ${days} days.`,
+
+  // Controls whose routes are not built: each says that nothing was saved or sent
+  sendTest: 'Send a test alert',
+  testSaid: 'Nothing was sent. Test alerts are not connected yet.',
+  onItSaid: 'Marked on this screen only. Your answer is not saved yet.',
+  intended: 'This is intended',
+  intendedSaid: 'Marked as intended on this screen only. It is not saved yet.',
+
+  // The incident page
+  back: 'All incidents',
+  started: (at: string) => `It started ${at}.`,
+  told: (who: string, by: string, at: string) => `${who} was told by ${by} at ${at}.`,
+  unansweredYet: 'Nobody has answered yet.',
+  openFix: 'Open the fix',
+  partsTitle: 'What we know',
+  parts: {
+    changed: 'What changed',
+    where: 'Where',
+    cause: 'Likely cause',
+    next: 'One next step',
+    tested: 'What we tested',
+    seen: 'How it was seen',
+  },
+  noParts: 'The parts of this incident are not recorded yet.',
+  robotsTitle: 'robots.txt before and after',
+  before: 'Before',
+  after: 'After',
+  added: 'Added: ',
+  stepsTitle: 'Who was told, and when',
+  nobody: 'Nobody',
+  nobodyYet: 'Nobody yet',
+
+  // The rules
+  rulesTitle: (who: string, by: string) => `Urgent alerts reach ${who} at once, by ${by}.`,
+  rulesLead: 'Three levels decide what interrupts you.',
+  bouncedNote: (n: number, day: string) =>
+    n === 1
+      ? `One email bounced on ${day}, so check the address below.`
+      : `${count(n)} emails bounced, the last on ${day}, so check the address below.`,
+  checkEmail: 'Check the email address',
+  /** Settings holds the address change notes go to (ACCOUNT_ACTIONS `emailSettings`). */
+  emailHref: '/settings',
+  rulesListTitle: 'What sends an alert',
+  rules: {
+    urgent: {
+      trigger: 'A crawler loses access to watched pages, confirmed by a second read.',
+      how: (by: string) => `At once, by ${by}, day or night`,
+    },
+    worthKnowing: {
+      trigger: 'A watched page gives a crawler much less text than before.',
+      how: 'In the weekly digest',
+    },
+    forTheRecord: {
+      trigger: 'Something changed and no crawler lost access.',
+      how: 'Not sent. Timeline only.',
+    },
+    recovered: {
+      trigger: 'A later read proves that a problem you were told about is gone.',
+      how: 'Once, the way the alert was sent',
+      who: 'Whoever was told',
+    },
+  },
+  comingTitle: 'Not available yet',
+  coming: [
+    'A webhook',
+    'A second contact, when an urgent alert has no answer',
+    'A weekly note that all is quiet',
+  ],
+
+  // The sent log
+  sentTitle: 'Messages sent',
+  kinds: {
+    alert: 'Urgent alert',
+    digest: 'Weekly digest',
+    recovery: 'Recovered',
+    test: 'Test alert',
+  },
+  sentNone: 'No message has been sent yet.',
+  sentAll: (n: number) =>
+    n === 1 ? 'The one message sent was delivered.' : `All ${count(n)} messages were delivered.`,
+  sentFailed: (failed: number, all: number) =>
+    `${count(failed)} of ${count(all)} ${plural(all, 'message', 'messages')} did not arrive.`,
+  lastFailed: (by: string, who: string, at: string) =>
+    `The ${by} message to ${who} on ${at} bounced.`,
+  sentLead: 'Alerts, digests and tests are listed here, each with its result.',
+  failedNote: 'Failed, not delivered',
+  sentEmpty: 'The first alert, digest or test sent is listed here with its result.',
+  sentFoot: (days: number) =>
+    `Every message is listed with its result, so a missed alert is visible. Kept ${days} days on Pro.`,
+};
+
+/** The tables' names and column headers. */
+export const INCIDENTS_TABLES = {
+  incidents: {
+    label: 'Incidents',
+    columns: ['Opened', 'Level', 'What happened', 'State', 'Who was told', 'Lasted'],
+  },
+  steps: {
+    label: INCIDENTS_COPY.stepsTitle,
+    columns: ['When', 'What happened', 'To whom', 'Result'],
+  },
+  rules: { label: 'Alert rules', columns: ['Level', 'What triggers it', 'How it is sent', 'Who'] },
+  sent: { label: 'Sent messages', columns: ['Sent', 'Message', 'To', 'By', 'Result'] },
+} as const;

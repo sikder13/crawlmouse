@@ -38,6 +38,8 @@ import {
   type ResultPreview,
   alertsPreview,
   alertsSlackFailedPreview,
+  alertsTabPreview,
+  incidentPreview,
   changesLogPreview,
   competitorsPreview,
   reportsPreview,
@@ -61,6 +63,8 @@ import type {
 } from '../../../app/(v2-preview)/v2-preview/_preview/segments';
 import type { SegmentKey } from '../../../lib/v2/view/segment/frame';
 import { AlertsScreen } from '../../../components/v2/screens/alerts/AlertsScreen';
+import { AlertsTabs } from '../../../components/v2/screens/alerts/AlertsTabs';
+import { IncidentScreen } from '../../../components/v2/screens/alerts/IncidentScreen';
 import { ReportsScreen } from '../../../components/v2/screens/reports/ReportsScreen';
 import { SettingsScreen } from '../../../components/v2/screens/settings/SettingsScreen';
 import { DeleteScreen } from '../../../components/v2/screens/settings/DeleteScreen';
@@ -226,6 +230,17 @@ export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
     <IntegrationsScreen data={integrationsPreview()} />
   ),
   '/v2-preview/screens/settings/agency': () => <SettingsScreen data={settingsAgencyPreview()} />,
+};
+
+/** Issue #646: Alerts as incidents, rules and the sent log, and one incident, by registry path. */
+export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
+  '/v2-preview/screens/incidents': () => <AlertsTabs data={alertsTabPreview('incidents')} />,
+  '/v2-preview/screens/incidents/free': () => (
+    <AlertsTabs data={alertsTabPreview('incidents', 'clean')} />
+  ),
+  '/v2-preview/screens/incidents/rules': () => <AlertsTabs data={alertsTabPreview('rules')} />,
+  '/v2-preview/screens/incidents/sent': () => <AlertsTabs data={alertsTabPreview('sent')} />,
+  '/v2-preview/screens/incidents/incident': () => <IncidentScreen data={incidentPreview()} />,
 };
 
 /** CC-31 workstream B2: the proof page, by registry path. */

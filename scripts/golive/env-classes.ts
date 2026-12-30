@@ -75,6 +75,8 @@ export const OPTIONAL_ENV: Why = {
     'unset keeps the current /agency and Integrations; `preview` for the users in V2_SPRINT_PREVIEW_USERS only and `1` for every agency show the Today board, from fixtures until it is wired, and per-client routing, which saves (issue #647, lib/v2/screen-flags.ts)',
   V2_PROOF_REPORTS_V1:
     'unset keeps the current /reports; `1` shows the proof reports list and the proof report, from fixtures until they are wired (issue #647, lib/v2/screen-flags.ts)',
+  V2_MONITORING_UI:
+    'unset keeps /alerts as before and /alerts/[id] a 404; `1` draws incidents, rules and the sent log from sample data (issue #646, lib/auth/flags.ts); leave it off in production until the stores are wired',
   V2_MONITORING_ENGINE:
     'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:

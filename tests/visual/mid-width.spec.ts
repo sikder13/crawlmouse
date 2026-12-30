@@ -23,6 +23,10 @@ const WIDTHS = [768, 800, 900, 1024, 1100] as const;
 const PAGES = [
   ['Changes', '/v2-preview/screens/changes-log'],
   ['Alerts', '/v2-preview/screens/alerts'],
+  ['Incidents', '/v2-preview/screens/incidents'],
+  ['One incident', '/v2-preview/screens/incidents/incident'],
+  ['The rules', '/v2-preview/screens/incidents/rules'],
+  ['The sent log', '/v2-preview/screens/incidents/sent'],
   ['Pro dashboard', '/v2-preview/screens/dashboard-pro'],
   ['Pro dashboard, quiet', '/v2-preview/screens/dashboard-pro/quiet'],
   ['Dashboard', '/v2-preview/screens/dashboard'],
@@ -249,6 +253,18 @@ for (const width of WIDTHS) {
         expect(r.sideways).toBeLessThanOrEqual(0);
       });
     }
+
+    // Issue #646: at 768 the line this press shows cut the page's title to "Ale…".
+    test('Incidents, "Send a test alert" pressed: the page title is whole', async ({ page }) => {
+      await openPreview(page, '/v2-preview/screens/incidents');
+      const bar = page.locator('[data-v2-top-bar]');
+      await bar.getByRole('button', { name: 'Send a test alert' }).click();
+      await expect(bar.getByRole('status')).toHaveText(/^Nothing was sent\./);
+      const title = await bar
+        .locator('[data-v2-page-title]')
+        .evaluate((el) => ({ needs: el.scrollWidth, has: el.clientWidth }));
+      expect(title.needs, `the title's width at ${width}`).toBeLessThanOrEqual(title.has);
+    });
   });
 }
 

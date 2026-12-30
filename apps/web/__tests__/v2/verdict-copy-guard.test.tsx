@@ -16,6 +16,7 @@ import {
   BOARD_ELEMENTS,
   CC27_ELEMENTS,
   CC31_ELEMENTS,
+  MONITORING_ELEMENTS,
   SEGMENT_VARIANTS,
   changesHistoryElement,
   segmentElement,
@@ -177,7 +178,7 @@ describe('verdict copy guard', () => {
 
   it('covers every account screen in the preview registry, counted apart from the segments', () => {
     const paths = PREVIEWS.map((p) => p.path).filter((p) =>
-      /\/screens\/(dashboard|site|changes-log|competitors|alerts|reports|settings|trial-end|agency|fix-account)(\/|$)/.test(
+      /\/screens\/(dashboard|site|changes-log|competitors|alerts|incidents|reports|settings|trial-end|agency|fix-account)(\/|$)/.test(
         p,
       ),
     );
@@ -187,6 +188,7 @@ describe('verdict copy guard', () => {
         ...Object.keys(CC27_ELEMENTS),
         ...Object.keys(CC31_ELEMENTS),
         ...Object.keys(BOARD_ELEMENTS),
+        ...Object.keys(MONITORING_ELEMENTS),
       ].sort(),
     );
   });
@@ -196,6 +198,7 @@ describe('verdict copy guard', () => {
     ...CC27_ELEMENTS,
     ...CC31_ELEMENTS,
     ...BOARD_ELEMENTS,
+    ...MONITORING_ELEMENTS,
   };
   it.each(Object.keys(accountElements))(
     '%s: "blocked" only beside a blocking verdict, in what is seen and what is heard',
