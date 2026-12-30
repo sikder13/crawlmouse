@@ -46,6 +46,8 @@ vi.mock('next/navigation', () => ({
   redirect: (to: string) => {
     throw new Error(`redirect ${to}`);
   },
+  // The Today board's "Check now" reads the page again.
+  useRouter: () => ({ refresh: () => {} }),
 }));
 vi.mock('@/lib/supabase/server', () => ({
   supabaseServer: async () => sessionOver(h.db, h.user, h.asked),
@@ -331,6 +333,35 @@ describe('the Today board of a signed-in agency (issue #647)', () => {
     expect(scoped).not.toContain(w.site2.host);
     expect(scoped).not.toContain('OAI-SearchBot');
     expect(scoped).toContain('1 of 1 client changed in the last day.');
+  });
+
+  it('offers Check now on a row not checked, with both monitoring switches on and the site not paused', async () => {
+    await look(1, w.site1.id, { read_count: 3 });
+    await look(2, w.site2.id, { outcome: 'failed', reason: 'http_503', failed_count: 1 });
+    const offered = async () => {
+      const page = await html(AgencyPage);
+      return [w.site1, w.site2].map((s) => rowOf(page, s.host)?.includes('Check now') ?? null);
+    };
+    const none = [false, false];
+    expect(await offered()).toEqual(none);
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    expect(await offered()).toEqual(none);
+    vi.stubEnv('V2_MONITORING_ENGINE', '1');
+    expect(await offered()).toEqual([false, true]);
+    vi.stubEnv('V2_MONITORING_UI', '');
+    expect(await offered()).toEqual(none);
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    vi.stubEnv('CRAWL_PAUSED', '1');
+    expect(await offered()).toEqual(none);
+    vi.stubEnv('CRAWL_PAUSED', '');
+    await h.db.query(`update public.sites set paused_reason = 'user' where id = $1`, [w.site2.id]);
+    expect(await offered()).toEqual(none);
+    await h.db.query(`update public.sites set paused_reason = null where id = $1`, [w.site2.id]);
+
+    // Every role may ask for the sites its seat covers, as for a re-check; the rest are not listed.
+    await h.db.query(`delete from public.looks`);
+    as(w.developer);
+    expect(await offered()).toEqual([true, null]);
   });
 
   it('leaves out another account’s site, a removed one and a staging copy', async () => {

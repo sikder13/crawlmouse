@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { agencyTodayOn, incidentsOnFor, looksRunFor, proofReportsOn } from './screen-flags';
+import {
+  agencyTodayOn,
+  incidentsOnFor,
+  looksRunFor,
+  manualLooksFor,
+  proofReportsOn,
+} from './screen-flags';
 
 const ME = '6f1c2a8e-0000-4000-8000-000000000001';
 const OTHER = '6f1c2a8e-0000-4000-8000-000000000002';
@@ -53,5 +59,21 @@ describe('whether looks run for a caller’s account', () => {
     [{ V2_AGENCY_TODAY: '1' }, false],
   ])('%j answers %s', (env, on) => {
     expect(looksRunFor(ME, env)).toBe(on);
+  });
+});
+
+describe('whether the Today board offers a look', () => {
+  const env = { V2_MONITORING_UI: '1', V2_MONITORING_ENGINE: '1' };
+  it.each([
+    ['agency', env, true],
+    ['pro', env, true],
+    ['free', env, false],
+    ['agency', { ...env, V2_MONITORING_UI: '' }, false],
+    ['agency', { ...env, V2_MONITORING_ENGINE: '' }, false],
+    ['agency', { ...env, CRAWL_PAUSED: '1' }, false],
+    ['agency', { ...env, V2_MONITORING_ENGINE: 'preview' }, false],
+    ['agency', { ...env, V2_MONITORING_ENGINE: 'preview', V2_SPRINT_PREVIEW_USERS: ME }, true],
+  ] as const)('%s with %j answers %s', (tier, vars, on) => {
+    expect(manualLooksFor({ userId: ME, tier }, vars)).toBe(on);
   });
 });

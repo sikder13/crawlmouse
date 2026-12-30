@@ -81,6 +81,8 @@ export interface TodayClient {
    * is then disabled.
    */
   action: { label: string; href: string | null } | null;
+  /** Whether the reader may ask for a look of the site now; left out where nothing can be asked for. */
+  mayLook?: boolean;
 }
 
 /** A result pill's state: each one draws a glyph beside its word (rule 7). */
@@ -115,6 +117,8 @@ export interface TodayRowView {
   since: string;
   told: string;
   action: { label: string; href: string | null } | null;
+  /** The site a "Check now" on this row looks at; null where the row has none. */
+  look: { siteId: string } | null;
 }
 
 export interface TodayHeadline {
@@ -241,6 +245,7 @@ function rowOf(c: TodayClient, now: string, zone: string): TodayRowView {
           : dayDateTime(since, zone),
     told: c.told,
     action: c.action,
+    look: group === 'not_checked' && c.mayLook === true ? { siteId: c.id } : null,
   };
 }
 

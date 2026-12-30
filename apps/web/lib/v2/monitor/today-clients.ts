@@ -80,6 +80,8 @@ export interface TodayOptions {
   incidents: boolean;
   /** Whether /alerts/<id> is served. */
   incidentPages: boolean;
+  /** Whether the reader may ask for a look of a site that is not paused (`manualLooksFor`). */
+  manualLooks: boolean;
 }
 
 const at = (ts: string) => Date.parse(ts);
@@ -264,6 +266,7 @@ export function todayClients(
       told: COPY.told.nobody as string,
       // The changes page of a site with no change has nothing to open.
       action: changes.length > 0 ? timeline : null,
+      mayLook: options.manualLooks && !site.paused,
     } satisfies TodayClient;
     const incidentAction = (i: TodayIncident) =>
       options.incidentPages

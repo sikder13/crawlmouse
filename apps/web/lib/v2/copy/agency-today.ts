@@ -49,6 +49,14 @@ export const TODAY_COPY = {
     change: 'Open the change',
     timeline: 'Open the timeline',
   },
+  /** "Check now" on a row no look has read: what it says after the press. A refusal says the route's own. */
+  look: {
+    label: 'Check now',
+    // A look that finds nothing leaves the row as it is: the row reads the scheduled looks.
+    started: 'Looking now. If this look finds a change, this row shows it.',
+    refused: 'The look did not start. Try again in a minute.',
+    noAnswer: 'We got no answer. Check your connection, then try again.',
+  },
   /** Who was told, from the messages recorded as sent. */
   told: {
     nobody: 'Nobody',

@@ -12,7 +12,7 @@ import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readTodayClients } from '@/lib/v2/monitor/today-store';
-import { agencyTodayOn, incidentsOnFor, looksRunFor } from '@/lib/v2/screen-flags';
+import { agencyTodayOn, incidentsOnFor, looksRunFor, manualLooksFor } from '@/lib/v2/screen-flags';
 import { agencyHomeView } from '@/lib/v2/view/agency-matrix';
 import { agencyTodayView } from '@/lib/v2/view/agency-today';
 import { loginPath } from '@/lib/auth/login-path';
@@ -73,6 +73,7 @@ export default async function AgencyPage({
       looksRun: looksRunFor(r.viewer.userId),
       incidents: incidentsOnFor(r.viewer.userId),
       incidentPages: monitoringUiEnabled(),
+      manualLooks: manualLooksFor(r.viewer),
     });
     return (
       <LiveActions>

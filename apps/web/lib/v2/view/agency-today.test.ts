@@ -250,6 +250,18 @@ describe('rows from stored records', () => {
     expect([row.result.label, row.what, row.since]).toEqual(['Not checked', what, since]);
   });
 
+  it('carries the site a look may be asked for, on a row that is not checked and no other', () => {
+    const looks = (c: TodayClient) => view([c]).table.rows[0]!.look;
+    const unread = { ...none('stopped', TODAY_NOW), id: 'site-1' };
+    expect(looks({ ...unread, mayLook: true })).toEqual({ siteId: 'site-1' });
+    expect(looks({ ...unread, mayLook: false })).toBeNull();
+    expect(looks(unread)).toBeNull();
+    for (const c of [clinic, bakery, dental, outfitter, { ...outfitter, look: unread.look }])
+      expect(looks({ ...c, mayLook: true })).toBeNull();
+    // The previews' rows ask for none.
+    expect(view(TODAY_CLIENTS).table.rows.every((r) => r.look === null)).toBe(true);
+  });
+
   it('says a missed look’s tries and next look only where they are known', () => {
     const at = '2026-12-28T11:00:00.000Z';
     const what = (look: TodayClient['look']) => view([{ ...clinic, look }]).table.rows[0]!.what;

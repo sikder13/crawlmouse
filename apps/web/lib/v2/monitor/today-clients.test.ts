@@ -18,6 +18,7 @@ const options: TodayOptions = {
   looksRun: true,
   incidents: true,
   incidentPages: true,
+  manualLooks: true,
 };
 
 const data = fixture('bad-site');
@@ -200,6 +201,14 @@ describe('not checked', () => {
       group: 'not_checked',
       look: { why: 'paused', last: ago(0.4) },
     });
+  });
+});
+
+describe('a look the reader may ask for', () => {
+  it('needs manual looks on for the reader, and a site that is not paused', () => {
+    expect(row({ looks: [] })).toMatchObject({ id: site.id, mayLook: true });
+    expect(row({ looks: [], options: { manualLooks: false } }).mayLook).toBe(false);
+    expect(row({ looks: [], site: { paused: true } }).mayLook).toBe(false);
   });
 });
 

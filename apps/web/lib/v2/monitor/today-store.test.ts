@@ -50,6 +50,7 @@ const options = {
   looksRun: true,
   incidents: true,
   incidentPages: false,
+  manualLooks: false,
 };
 const read = (client: SupabaseClient, list: Site[]) =>
   readTodayClients(client, { sites: list, checks: [], changes: [] }, ACCOUNT, options);
