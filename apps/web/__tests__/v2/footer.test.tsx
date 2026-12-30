@@ -163,7 +163,7 @@ describe('footer-links.ts: the one map of header and footer links', () => {
         'Company and legal',
         [
           ['About', 'planned'],
-          ['Contact', 'planned'],
+          ['Contact', '/contact'],
           ['Help', 'checksPublic:/help'],
           ['Privacy', '/privacy'],
           ['Terms', '/terms'],
