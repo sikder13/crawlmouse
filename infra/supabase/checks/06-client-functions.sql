@@ -1,5 +1,5 @@
 -- In public, research and partitions, authenticated may execute exactly is_member, member_role, is_member_for_site,
--- is_member_for_fix, seat_may, member_covers_all and is_operator.
+-- is_member_for_fix, seat_may, member_covers_all, is_operator and account_frame.
 -- anon may execute none of their functions, and authenticated only the eight listed in `declared`.
 -- An existing listed function authenticated cannot execute is
 -- also a finding. Functions that belong to an extension are left out.
