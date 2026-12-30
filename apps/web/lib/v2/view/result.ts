@@ -29,7 +29,7 @@ import {
   NO_EFFECT_SHORT,
   pagesReadable,
 } from './effect-headline';
-import { groupByType, groupTitle } from './fix-groups';
+import { groupByType, groupTitle, placeRanges } from './fix-groups';
 import { openFixes, type FixPlan } from './free-fixes';
 import { checkShown } from './checks';
 import { listedChanges, withoutWithheldSeo } from './listed-changes';
@@ -186,7 +186,7 @@ export interface FixRowView {
   key: string;
   /**
    * The row's place in the list, by fix: "4", or "4–9" for a row that stands for the fixes at those
-   * places. A row whose fixes are not next to each other gives the place of its first.
+   * places. A row whose fixes are not next to each other gives each run of them: "1–4, 171–172".
    */
   place: string;
   title: string;
@@ -1368,11 +1368,8 @@ function fixesSummary(open: number, pro: number, plan: FixPlan): string {
 }
 
 /** The places of `fixes` in `listed`, as a row gives them (`FixRowView.place`). */
-function placeOf(fixes: readonly Fix[], listed: ReadonlyMap<string, number>): string {
-  const first = listed.get(fixes[0]!.id)!;
-  const last = listed.get(fixes.at(-1)!.id)!;
-  return fixes.length > 1 && last - first === fixes.length - 1 ? `${first}–${last}` : `${first}`;
-}
+const placeOf = (fixes: readonly Fix[], listed: ReadonlyMap<string, number>): string =>
+  placeRanges(fixes.map((f) => listed.get(f.id)!));
 
 function fixRows(
   fixes: readonly Fix[],

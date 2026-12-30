@@ -8,7 +8,7 @@ import { FixTypeSchema, type Fix, type FixType, type FixtureDataset } from '@cra
 import { findCheck, fixture } from '../fixtures';
 import { CHECKS } from '../recordings';
 import { buildPublicSnapshot } from '../reports/build-snapshot';
-import { groupByType, groupTitle } from './fix-groups';
+import { groupByType, groupTitle, placeRanges } from './fix-groups';
 import { resultView } from './result';
 
 const CHECK = CHECKS.badFirstAudit;
@@ -94,14 +94,14 @@ describe('the docs.github.com fix list', () => {
 });
 
 describe('a grouped row', () => {
-  it('stands where its first fix stood, and gives that place when the others are apart', () => {
+  it('stands where its first fix stood, and gives every place it holds when they are apart', () => {
     const d = withFixes([
       { type: 'orphan_pages', n: 1 },
       { type: 'hreflang_gap', n: 1 },
       { type: 'orphan_pages', n: 2 },
     ]);
     expect(rowsOf(d, 'pro').rows.map((r) => [r.place, r.title, r.count])).toEqual([
-      ['1', 'Link to 3 pages from another page', 3],
+      ['1, 3–4', 'Link to 3 pages from another page', 3],
       ['2', 'hreflang_gap 2', 1],
     ]);
   });
@@ -169,5 +169,26 @@ describe('groupByType', () => {
     const many = Array.from({ length: 1332 }, () => fix('orphan_pages'));
     expect(groupTitle(many)).toBe('Link to 1,332 pages from another page');
     expect(() => groupTitle([fix('edge_rule_blocks_crawler')])).toThrow('No grouped title');
+  });
+});
+
+describe('placeRanges', () => {
+  it('writes a consecutive run as one range', () => {
+    expect(placeRanges([6, 7, 8, 9, 10, 11, 12, 13])).toBe('6–13');
+    expect(placeRanges([4, 5])).toBe('4–5');
+  });
+
+  it('writes places that are apart one by one', () => {
+    expect(placeRanges([2, 5, 9])).toBe('2, 5, 9');
+  });
+
+  it('joins the runs and lists the gaps between them, in order', () => {
+    expect(placeRanges([1, 2, 3, 4, 171, 172, 180])).toBe('1–4, 171–172, 180');
+    expect(placeRanges([172, 3, 1, 171, 2])).toBe('1–3, 171–172');
+  });
+
+  it('writes one place as itself, and none as nothing', () => {
+    expect(placeRanges([7])).toBe('7');
+    expect(placeRanges([])).toBe('');
   });
 });
