@@ -15,6 +15,22 @@ function parts(ts: string, opts: Intl.DateTimeFormatOptions, timeZone = 'UTC') {
   return map;
 }
 
+/**
+ * `timeZone` when this runtime knows the name, else UTC. A browser's zone data can be older than the
+ * server's, and `Intl` throws a RangeError on a name it does not hold, which would take a client
+ * component's page down (#653). Used only where the text names its zone, so what falls back says UTC.
+ */
+function shownZone(timeZone: string): string {
+  if (timeZone === 'UTC') return timeZone;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone });
+    return timeZone;
+  } catch (error) {
+    if (error instanceof RangeError) return 'UTC';
+    throw error;
+  }
+}
+
 /** "25 Oct 2026, 02:34 UTC". */
 export function dateTimeUtc(ts: string): string {
   return dateTimeZoned(ts, 'UTC');
@@ -41,26 +57,21 @@ export function weekdayDateUtc(ts: string): string {
 
 /** "26 Oct, 02:34 UTC". */
 export function dayTimeUtc(ts: string): string {
-  const p = parts(ts, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  return `${p.day} ${p.month}, ${p.hour}:${p.minute} UTC`;
+  return dayTimeZoned(ts, 'UTC');
 }
 
-/** "25 Oct 2026 at 02:33 UTC": when the crawler tests ran (the segment pages). */
-export function testedAt(ts: string): string {
-  const p = parts(ts, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return `${p.day} ${p.month} ${p.year} at ${p.hour}:${p.minute} UTC`;
+/** "25 Oct 2026 at 02:33 UTC": when the crawler tests ran (the segment pages), in the given zone. */
+export function testedAt(ts: string, timeZone = 'UTC'): string {
+  const zone = shownZone(timeZone);
+  const p = parts(ts, { day: 'numeric', month: 'short', year: 'numeric' }, zone);
+  return `${p.day} ${p.month} ${p.year} at ${hourMinuteZoned(ts, zone)}`;
 }
 
-/** "02:33:07 UTC": when one response came back. */
-export function timeOfDay(ts: string): string {
-  const p = parts(ts, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  return `${p.hour}:${p.minute}:${p.second} UTC`;
+/** "02:33:07 UTC": when one response came back, in the given zone. */
+export function timeOfDay(ts: string, timeZone = 'UTC'): string {
+  const zone = shownZone(timeZone);
+  const p = parts(ts, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, zone);
+  return `${p.hour}:${p.minute}:${p.second} ${zoneName(ts, zone)}`;
 }
 
 /** "Fri 06:02", in the given zone: how the account's own clock reads it. */
@@ -121,23 +132,33 @@ export function zoneName(ts: string, timeZone: string): string {
 
 /** "06:02 EST": the time with its zone named, as the account pages show every time (D-17). */
 export function hourMinuteZoned(ts: string, timeZone: string): string {
-  return `${hourMinute(ts, timeZone)} ${zoneName(ts, timeZone)}`;
+  const zone = shownZone(timeZone);
+  return `${hourMinute(ts, zone)} ${zoneName(ts, zone)}`;
 }
 
 /** "Thu 14:12 EST": the weekday and time with its zone named (D-17). */
 export function weekdayTimeZoned(ts: string, timeZone: string): string {
-  return `${weekdayTime(ts, timeZone)} ${zoneName(ts, timeZone)}`;
+  const zone = shownZone(timeZone);
+  return `${weekdayTime(ts, zone)} ${zoneName(ts, zone)}`;
+}
+
+/** "25 Oct, 22:34 EDT", in the given zone, which it names (D-17). */
+export function dayTimeZoned(ts: string, timeZone: string): string {
+  const zone = shownZone(timeZone);
+  return `${dayMonth(ts, zone)}, ${hourMinuteZoned(ts, zone)}`;
 }
 
 /** "24 Oct 2026, 22:34 EDT", in the given zone, which it names (D-17). */
 export function dateTimeZoned(ts: string, timeZone: string): string {
-  const p = parts(ts, { day: 'numeric', month: 'short', year: 'numeric' }, timeZone);
-  return `${p.day} ${p.month} ${p.year}, ${hourMinuteZoned(ts, timeZone)}`;
+  const zone = shownZone(timeZone);
+  const p = parts(ts, { day: 'numeric', month: 'short', year: 'numeric' }, zone);
+  return `${p.day} ${p.month} ${p.year}, ${hourMinuteZoned(ts, zone)}`;
 }
 
 /** "Sat 24 Oct 2026, 22:31 EDT": the same with its weekday. */
 export function weekdayDateTimeZoned(ts: string, timeZone: string): string {
-  return `${dayDateYear(ts, timeZone)}, ${hourMinuteZoned(ts, timeZone)}`;
+  const zone = shownZone(timeZone);
+  return `${dayDateYear(ts, zone)}, ${hourMinuteZoned(ts, zone)}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -26,6 +26,7 @@ import {
   weekday,
   weekdayLong,
   dayTimeUtc,
+  dayTimeZoned,
   duration,
   listOf,
   listSome,
@@ -249,6 +250,41 @@ describe('times that name their zone', () => {
     expect(dateTimeZoned('2026-12-02T15:40:00Z', INDY)).toBe('2 Dec 2026, 10:40 EST');
     expect(weekdayDateTimeZoned('2026-10-25T02:31:00Z', INDY)).toBe('Sat 24 Oct 2026, 22:31 EDT');
   });
+  it('prints a page’s times in the zone, on the date it is there', () => {
+    const zone = 'America/Indiana/Indianapolis';
+    expect(dayTimeZoned('2026-10-26T02:34:00Z', zone)).toBe('25 Oct, 22:34 EDT');
+    expect(testedAt('2026-10-25T02:33:00Z', zone)).toBe('24 Oct 2026 at 22:33 EDT');
+    expect(testedAt('2026-12-01T00:00:00Z', zone)).toBe('30 Nov 2026 at 19:00 EST');
+    expect(timeOfDay('2026-12-01T04:00:09Z', zone)).toBe('23:00:09 EST');
+  });
+
+  // A browser's zone data can lack a name the server's has: Intl throws a RangeError on it.
+  it('gives the UTC text for a zone this runtime does not know, and never throws', () => {
+    const at = '2026-10-25T02:33:07Z';
+    const all = (zone: string) => [
+      hourMinuteZoned(at, zone),
+      weekdayTimeZoned(at, zone),
+      dayTimeZoned(at, zone),
+      dateTimeZoned(at, zone),
+      weekdayDateTimeZoned(at, zone),
+      testedAt(at, zone),
+      timeOfDay(at, zone),
+    ];
+    expect(() => new Intl.DateTimeFormat('en-GB', { timeZone: 'Mars/Olympus' })).toThrow(
+      RangeError,
+    );
+    for (const unknown of ['Mars/Olympus', '']) expect(all(unknown)).toEqual(all('UTC'));
+    expect(all('UTC')).toEqual([
+      '02:33 UTC',
+      'Sun 02:33 UTC',
+      '25 Oct, 02:33 UTC',
+      '25 Oct 2026, 02:33 UTC',
+      'Sun 25 Oct 2026, 02:33 UTC',
+      '25 Oct 2026 at 02:33 UTC',
+      '02:33:07 UTC',
+    ]);
+  });
+
   it('names UTC as UTC', () => {
     expect(zoneName('2026-11-25T06:32:00Z', 'UTC')).toBe('UTC');
     expect(hourMinuteZoned('2026-11-25T06:32:00Z', 'UTC')).toBe('06:32 UTC');

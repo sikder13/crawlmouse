@@ -127,6 +127,10 @@ describe('LiveCrawl on the server', () => {
     });
   });
 
+  it('gives the UTC text, and draws the page, for a zone the runtime does not know (#653)', () => {
+    expect(timed('Mars/Olympus', '12')).toEqual(timed(undefined, '12'));
+  });
+
   it('starts both page counts from the row’s stored one (issue #565)', () => {
     const next = { state: 'next' as const, done: 0, total: null, eta_at: null, latest_at: null };
     const html = renderToStaticMarkup(
