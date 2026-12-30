@@ -26,12 +26,16 @@ export interface IncidentSwitches {
 /**
  * The two switches as this process has them.
  *
- * `V2_INCIDENT_ALERTS` is NOT READ YET, so everything here is off whatever it is set to. The app may
- * read a variable only once scripts/golive/env-classes.ts classes it, which the incident storage
- * part does. `alerts` is then the environment's own value, and incident-state-switch.test.ts fails
- * from the day the class is there until it is.
+ * `V2_INCIDENT_ALERTS` is read now that scripts/golive/env-classes.ts classes it, which the incident
+ * storage part does. `alerts` is the environment's own value.
  */
-export const incidentSwitches = (env: Env): IncidentSwitches => ({ env, alerts: undefined });
+export const incidentSwitches = (env: Env): IncidentSwitches => ({
+  env,
+  // A getter, so a value changed while a request runs is seen by the check before its write.
+  get alerts() {
+    return env.V2_INCIDENT_ALERTS;
+  },
+});
 
 /** The environment with the incident switch where `sprint-flags` and `engineOn` read the engine's. */
 const asEngine = ({ env, alerts }: IncidentSwitches): Env => ({
