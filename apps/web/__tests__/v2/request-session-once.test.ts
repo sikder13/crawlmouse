@@ -1,0 +1,393 @@
+/**
+ * One request reads its session and its viewer once (issue #676). The layouts and pages here are the
+ * live ones, over PGlite with every migration applied: each request's client is the PostgREST
+ * stand-in as its signed-in user, so row security answers, and React's own per-request `cache()`
+ * runs (`helpers/request-scope.ts`). Every call a request makes is counted, with its round: a call's
+ * round is one more than the latest round that had answered when it was sent.
+ *
+ * Not counted: the middleware's own session refresh, which is another client, and the
+ * `is_internal_subject` lookup, which is kept for 60 seconds across requests.
+ */
+import { AsyncLocalStorage } from 'node:async_hooks';
+import type { PGlite } from '@electric-sql/pglite';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ReactElement, ReactNode } from 'react';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { inRequest } from '../helpers/request-scope';
+
+interface Sent {
+  name: string;
+  round: number;
+}
+/** One request: who asks, what their switcher names, and what the request sent. */
+interface Req {
+  user: { id: string; email: string } | null;
+  chosen: string | null;
+  sent: Sent[];
+  answered: number;
+}
+
+let db: PGlite;
+const requests = new AsyncLocalStorage<Req>();
+function current(): Req {
+  const r = requests.getStore();
+  if (!r) throw new Error('read outside a request');
+  return r;
+}
+
+async function track<T>(name: string, send: () => PromiseLike<T>): Promise<T> {
+  const r = current();
+  const round = r.answered + 1;
+  r.sent.push({ name, round });
+  try {
+    return await send();
+  } finally {
+    r.answered = Math.max(r.answered, round);
+  }
+}
+
+/**
+ * What a read is counted as: a count-only select is a HEAD request, and the viewer's list of the
+ * caller's own seats (`readViewer`) is told apart from the other reads of `seats` a page makes.
+ */
+function selected(table: string, [columns, options]: unknown[]): string {
+  if ((options as { head?: boolean } | undefined)?.head) return `HEAD ${table}`;
+  return table === 'seats' && columns === 'id, account_id, role, theme' ? 'viewer seats' : table;
+}
+
+/** A query whose sending is counted under `name`. */
+function metered<T extends object>(query: T, name: string): T {
+  return new Proxy(query, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop) as unknown;
+      if (typeof value !== 'function') return value;
+      if (prop === 'then') {
+        return (ok: (v: unknown) => unknown, no?: (e: unknown) => unknown) =>
+          track(
+            name,
+            () => new Promise((resolve, reject) => value.call(target, resolve, reject)),
+          ).then(ok, no);
+      }
+      return (...args: unknown[]) => {
+        return metered(
+          value.apply(target, args) as object,
+          prop === 'select' ? selected(name, args) : name,
+        );
+      };
+    },
+  });
+}
+
+const meteredClient = (client: SupabaseClient, who: string): SupabaseClient =>
+  ({
+    from: (table: string) => metered(client.from(table), `${who}${table}`),
+    rpc: (fn: string, args?: Record<string, unknown>) =>
+      metered(client.rpc(fn, args) as object, `${who}rpc ${fn}`),
+  }) as unknown as SupabaseClient;
+
+vi.mock('react', async (original) => ({
+  ...(await original<typeof import('react')>()),
+  cache: (await import('../helpers/request-scope')).cache,
+}));
+vi.mock('next/headers', async () => {
+  const { REWRITE_HEADER } = await import('@/lib/v2/rewrites');
+  return {
+    cookies: async () => {
+      const { chosen } = current();
+      return {
+        getAll: () => [],
+        get: (name: string) =>
+          name === 'cm_account' && chosen !== null ? { name, value: chosen } : undefined,
+      };
+    },
+    headers: async () => new Headers({ [REWRITE_HEADER]: '1' }),
+  };
+});
+vi.mock('@supabase/ssr', async () => {
+  const { postgrestOver } = await import('../helpers/postgrest-pglite');
+  return {
+    // As a real client does, it keeps the session it was made with.
+    createServerClient: () => {
+      const { user } = current();
+      const as = user ? { as: { userId: user.id } } : {};
+      return {
+        ...meteredClient(postgrestOver(db, as), ''),
+        auth: {
+          getUser: () => track('getUser', async () => ({ data: { user }, error: null })),
+        },
+      };
+    },
+  };
+});
+vi.mock('@/lib/supabase/admin', async () => {
+  const { postgrestOver } = await import('../helpers/postgrest-pglite');
+  return { supabaseAdmin: () => meteredClient(postgrestOver(db), 'admin ') };
+});
+vi.mock('@/lib/v2/ops/internal-marker', async (original) => ({
+  ...(await original<typeof import('@/lib/v2/ops/internal-marker')>()),
+  defaultInternalLookup: async () => false,
+}));
+
+import { IdentifyPerson } from '@/components/analytics/IdentifyPerson';
+import { IdentifyPersonMount } from '@/components/analytics/IdentifyPersonMount';
+import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
+import {
+  addSeat,
+  keptSite,
+  person,
+  removeSeat,
+  type Person,
+} from '@/lib/v2/account/sites-test-support';
+import { loadViewer } from '@/lib/v2/account/viewer';
+import AccountLayout from '@/app/(account)/layout';
+import SettingsPage from '@/app/(account)/settings/page';
+import AgencyLayout from '@/app/agency/layout';
+import ClientPage from '@/app/agency/clients/[siteId]/page';
+import ClientBeforeAfterPage from '@/app/agency/clients/[siteId]/before-after/page';
+import AlertsLayout from '@/app/alerts/layout';
+import AlertsPage from '@/app/alerts/page';
+import DashboardLayout from '@/app/dashboard/v2/layout';
+import DashboardPage from '@/app/dashboard/v2/page';
+import SitesLayout from '@/app/sites/layout';
+import SiteLayout from '@/app/sites/[id]/layout';
+import SitePage from '@/app/sites/[id]/page';
+import { applyAllMigrations, freshDb } from '../helpers/pglite-migrations';
+
+let ann: Person;
+let ben: Person;
+let annSite: string;
+let benSite: string;
+
+beforeAll(async () => {
+  db = await freshDb();
+  await applyAllMigrations(db);
+  ann = await person(db, 'ann');
+  ben = await person(db, 'ben');
+  annSite = (await keptSite(db, ann.accountId)).id;
+  benSite = (await keptSite(db, ben.accountId)).id;
+}, 300_000);
+afterAll(async () => {
+  await db?.close();
+});
+beforeEach(() => {
+  vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+  vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test');
+});
+afterEach(() => vi.unstubAllEnvs());
+
+/** Runs `render` as one request of `who`'s, and returns its answer with what it sent. */
+async function request<T>(
+  who: Person | null,
+  render: () => Promise<T>,
+  chosen: string | null = null,
+): Promise<{ out: T; sent: Sent[] }> {
+  const r: Req = {
+    user: who && { id: who.id, email: who.email },
+    chosen,
+    sent: [],
+    answered: 0,
+  };
+  const out = await requests.run(r, () => inRequest(render));
+  return { out, sent: r.sent };
+}
+
+const count = (sent: Sent[], name: string) => sent.filter((s) => s.name === name).length;
+const summary = (sent: Sent[]) => ({
+  calls: sent.length,
+  rounds: Math.max(0, ...sent.map((s) => s.round)),
+  getUser: count(sent, 'getUser'),
+  viewerSeats: count(sent, 'viewer seats'),
+});
+
+/** Renders the IdentifyPersonMount a layout returns, which the layout must hold. */
+async function mountIn(layout: ReactNode): Promise<ReactElement | null> {
+  const { children } = (layout as ReactElement<{ children: ReactElement[] }>).props;
+  const mount = [children].flat().find((c) => c?.type === IdentifyPersonMount);
+  if (!mount) throw new Error('the layout mounts no IdentifyPersonMount');
+  return (mount.type as typeof IdentifyPersonMount)() as Promise<ReactElement | null>;
+}
+const none = Promise.resolve({});
+
+const dashboard = () =>
+  Promise.all([
+    DashboardPage({ searchParams: none }),
+    mountIn(DashboardLayout({ children: null })),
+  ]);
+const alerts = () =>
+  Promise.all([AlertsPage({ searchParams: none }), mountIn(AlertsLayout({ children: null }))]);
+/** The site page: its own layout refuses before the page runs, beside the outer layout's mount. */
+const site = (id: string) => () =>
+  Promise.all([
+    Promise.resolve(SiteLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
+      SitePage({ params: Promise.resolve({ id }), searchParams: none }),
+    ),
+    mountIn(SitesLayout({ children: null })),
+  ]);
+const settings = () =>
+  Promise.all([
+    (SettingsPage as (p: object) => Promise<ReactNode>)({ searchParams: none }),
+    Promise.resolve(AccountLayout({ children: null })).then(mountIn),
+  ]);
+const client = (Page: typeof ClientPage) => (siteId: string) => () =>
+  Promise.all([
+    Page({ params: Promise.resolve({ siteId }), searchParams: none }),
+    mountIn(AgencyLayout({ children: null })),
+  ]);
+/** What a router prefetch of /alerts renders: the layout, with its loading skeleton for the page. */
+const alertsShell = () => mountIn(AlertsLayout({ children: null }));
+
+const PAGES: [string, () => Promise<unknown>][] = [
+  ['/dashboard/v2', dashboard],
+  ['/alerts', alerts],
+  ['/sites/[id]', () => site(annSite)()],
+  ['/settings', settings],
+  ['/agency/clients/[siteId]', () => client(ClientPage)(annSite)()],
+  ['/agency/clients/[siteId]/before-after', () => client(ClientBeforeAfterPage)(annSite)()],
+];
+
+describe('one request, one session read and one viewer read', () => {
+  it.each(PAGES)('%s', async (_path, render) => {
+    const { sent } = await request(ann, render);
+    expect(summary(sent)).toMatchObject({ getUser: 1, viewerSeats: 1 });
+    // The mount in the layout read the person's traits in the same request.
+    expect(count(sent, 'HEAD checks')).toBe(1);
+  });
+
+  // Every call of the request, the account's records included, for a Free account with one site and
+  // no check. A page that reads something new changes its number here.
+  it.each([
+    ['/dashboard/v2', dashboard, 28],
+    ['/sites/[id]', () => site(annSite)(), 33],
+  ] as [string, () => Promise<unknown>, number][])(
+    '%s makes a known number of calls',
+    async (_path, render, calls) => {
+      // The account's default alert rules are written on a first visit.
+      await request(ann, render);
+      expect(summary((await request(ann, render)).sent).calls).toBe(calls);
+    },
+  );
+
+  it('the shell of /alerts reads the entitlement and the switcher list in one round', async () => {
+    const { sent } = await request(ann, alertsShell);
+    expect(sent).toEqual([
+      { name: 'getUser', round: 1 },
+      { name: 'viewer seats', round: 2 },
+      { name: 'accounts', round: 3 },
+      { name: 'accounts', round: 3 },
+      { name: 'sites', round: 4 },
+      { name: 'HEAD checks', round: 5 },
+    ]);
+  });
+});
+
+describe('nothing is kept between requests', () => {
+  const identified = (el: unknown) =>
+    (el as ReactElement<{ traits: { userId: string; set: { account_id: string } } }>).props.traits;
+
+  it('two requests in a row, for two people, each get their own user, viewer and account', async () => {
+    for (const who of [ann, ben, ann]) {
+      const { out, sent } = await request(who, () =>
+        Promise.all([loadViewer(), mountIn(AlertsLayout({ children: null }))]),
+      );
+      const [viewer, mount] = out;
+      if (viewer.kind !== 'viewer') throw new Error(`expected a viewer, got ${viewer.kind}`);
+      expect(viewer.viewer).toMatchObject({
+        userId: who.id,
+        email: who.email,
+        account: { id: who.accountId },
+        seat: { id: who.seatId },
+      });
+      expect(viewer.viewer.accounts.map((a) => a.id)).toEqual([who.accountId]);
+      expect(mount!.type).toBe(IdentifyPerson);
+      expect(identified(mount)).toMatchObject({
+        userId: who.id,
+        set: { account_id: who.accountId },
+      });
+      expect(summary(sent)).toMatchObject({ getUser: 1, viewerSeats: 1 });
+    }
+  });
+
+  it('two requests at once stay apart', async () => {
+    const [a, b] = await Promise.all([request(ann, loadViewer), request(ben, loadViewer)]);
+    expect(a.out).toMatchObject({ kind: 'viewer', viewer: { userId: ann.id } });
+    expect(b.out).toMatchObject({ kind: 'viewer', viewer: { userId: ben.id } });
+  });
+
+  it('a seat removed between two requests is gone from the second', async () => {
+    const cat = await person(db, 'cat');
+    expect((await request(cat, loadViewer)).out.kind).toBe('viewer');
+    await removeSeat(db, cat.seatId);
+    expect((await request(cat, loadViewer)).out).toEqual({ kind: 'no_account', userId: cat.id });
+  });
+});
+
+describe('who is refused, and which account is read, are as they were', () => {
+  const toLogin = (path: string) => ({
+    digest: expect.stringContaining(`;/login?next=${encodeURIComponent(path)};`),
+  });
+  const notFoundError = { digest: expect.stringMatching(/404/) };
+
+  it('a signed-out request is sent to sign in, and reads no row', async () => {
+    for (const [path, render] of [
+      ['/dashboard', () => DashboardPage({ searchParams: none })],
+      ['/alerts', () => AlertsPage({ searchParams: none })],
+      [
+        `/sites/${annSite}`,
+        () => SitePage({ params: Promise.resolve({ id: annSite }), searchParams: none }),
+      ],
+      [
+        `/sites/${annSite}`,
+        () => SiteLayout({ children: null, params: Promise.resolve({ id: annSite }) }),
+      ],
+    ] as [string, () => Promise<unknown>][]) {
+      const sent: Sent[] = [];
+      const attempt = request(null, async () => {
+        try {
+          return await render();
+        } finally {
+          sent.push(...current().sent);
+        }
+      });
+      await expect(attempt, path).rejects.toMatchObject(toLogin(path));
+      expect(sent.map((s) => s.name)).toEqual(['getUser']);
+    }
+  });
+
+  it('a person with no active seat gets the account-state screen', async () => {
+    const dan = await person(db, 'dan');
+    await removeSeat(db, dan.seatId);
+    for (const render of [dashboard, alerts]) {
+      const { out } = await request(dan, render as () => Promise<unknown[]>);
+      const [page, mount] = out as [ReactElement<{ state: string }>, unknown];
+      expect(page.type).toBe(AccountStateScreen);
+      expect(page.props.state).toBe('no_account');
+      expect(mount).toBeNull();
+    }
+  });
+
+  it('the site layout and the site page each refuse a site the caller does not sit on, with a 404', async () => {
+    const params = () => Promise.resolve({ id: benSite });
+    await expect(
+      request(ann, () => SiteLayout({ children: null, params: params() }) as Promise<unknown>),
+    ).rejects.toMatchObject(notFoundError);
+    await expect(
+      request(ann, () => SitePage({ params: params(), searchParams: none })),
+    ).rejects.toMatchObject(notFoundError);
+    // Its own person opens it, so the refusal is the caller's and not the site's.
+    await expect(request(ben, site(benSite))).resolves.toBeDefined();
+  });
+
+  it('the switcher chooses among the caller’s own active seats and nothing else', async () => {
+    const eve = await person(db, 'eve');
+    const seat = await addSeat(db, ann.accountId, eve, 'developer');
+    const accountOf = async (chosen: string | null) => {
+      const { out } = await request(eve, loadViewer, chosen);
+      return out.kind === 'viewer' ? out.viewer.account.id : out.kind;
+    };
+    expect(await accountOf(null)).toBe(eve.accountId);
+    expect(await accountOf(ann.accountId)).toBe(ann.accountId);
+    expect(await accountOf(ben.accountId)).toBe(eve.accountId);
+    await removeSeat(db, seat);
+    expect(await accountOf(ann.accountId)).toBe(eve.accountId);
+  });
+});
