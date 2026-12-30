@@ -110,7 +110,7 @@ describe('an incident’s message (issue #697)', () => {
     expect(lines).toEqual([
       'Crawlmouse: Urgent on x&lt;!here&gt;.example',
       'A second read confirmed this on Fri 13 Nov at 11:00 UTC.',
-      'What happened, in five parts',
+      'What we know',
       '• What changed: &lt;!channel&gt; &lt;https://evil.example|your site&gt; &amp; co • Open: x',
       '• Where: /',
       '• Likely cause: A rule',

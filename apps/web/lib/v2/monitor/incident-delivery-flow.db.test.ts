@@ -93,18 +93,20 @@ it('shop.lab.crawlmouse.com blocks Googlebot, its people are told, and told agai
   await hour(12);
   expect(await w.deliver(incident!.id)).toMatchObject({ sent: 3 });
 
+  const recovered = `Googlebot is allowed again on ${HOST}, after 1 h 58 min`;
+  const urgent = `Urgent: Googlebot is blocked on ${HOST}`;
   expect(w.mails.map((m) => [m.to, m.subject]).sort()).toEqual([
-    [MANAGER, `Recovered: ${HOST}`],
-    [MANAGER, `Urgent: ${HOST}`],
-    [OWNER, `Recovered: ${HOST}`],
-    [OWNER, `Urgent: ${HOST}`],
+    [MANAGER, recovered],
+    [MANAGER, urgent],
+    [OWNER, recovered],
+    [OWNER, urgent],
   ]);
   const page = `https://crawlmouse.com/alerts/${incident!.id}`;
   expect(w.posts.map((p) => p.text.split('\n'))).toEqual([
     [
       `Crawlmouse: Urgent on ${HOST}`,
       'A second read confirmed this on Tue 1 Dec at 10:39 UTC.',
-      'What happened, in five parts',
+      'What we know',
       '• What changed: Googlebot is blocked by robots.txt',
       '• Where: /',
       '• Likely cause: robots.txt now says "Disallow: /" for Googlebot',
@@ -141,8 +143,8 @@ it('X6: robots.txt flips every hour for 24 hours, and the messages stay within t
   const said = (text: string) => w.posts.filter((p) => p.text.startsWith(`Crawlmouse: ${text}`));
   expect([said('Urgent').length, said('Recovered').length]).toEqual([3, 3]);
   expect(w.mails.map((m) => m.subject).sort()).toEqual([
-    ...Array(3).fill(`Recovered: ${HOST}`),
-    ...Array(3).fill(`Urgent: ${HOST}`),
+    ...Array(3).fill(`Googlebot is allowed again on ${HOST}, after 58 min`),
+    ...Array(3).fill(`Urgent: Googlebot is blocked on ${HOST}`),
   ]);
   expect(new Set(w.posts.map((p) => p.text)).size).toBe(6);
   expect(new Set(w.mails.map((m) => m.idempotencyKey)).size).toBe(6);
