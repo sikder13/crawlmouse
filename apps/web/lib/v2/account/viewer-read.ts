@@ -111,7 +111,18 @@ export async function readViewer(
   if (seat === null) return { kind: 'ambiguous', userId: user.id };
   if (seat === undefined) return { kind: 'no_account', userId: user.id };
 
-  const entitlement = await readEntitlement(deps.session, seat.account_id, deps.now());
+  // Read together: neither needs the other. A failed list is held until the entitlement has answered,
+  // so an account that is not there is still `no_account`, and the entitlement's own failure is still
+  // the one thrown when both fail.
+  const [entitlement, accounts] = await Promise.all([
+    readEntitlement(deps.session, seat.account_id, deps.now()),
+    seatAccounts(deps.session, mine, user.email).then(
+      (list) => () => list,
+      (cause: unknown) => () => {
+        throw cause;
+      },
+    ),
+  ]);
   if (entitlement === null) return { kind: 'no_account', userId: user.id };
   return {
     kind: 'viewer',
@@ -120,7 +131,7 @@ export async function readViewer(
       email: user.email,
       seat: { id: seat.id, role: seat.role, theme: seat.theme },
       ...entitlement,
-      accounts: await seatAccounts(deps.session, mine, user.email),
+      accounts: accounts(),
     },
   };
 }
