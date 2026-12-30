@@ -498,7 +498,7 @@ export function pricingView(
   const tiers: Tier[] = ['free', 'pro', 'agency'];
   return {
     signedIn: viewer.kind === 'signed_in',
-    h1: direct ? BUY_COPY.h1 : COPY.h1,
+    h1: COPY.h1,
     title: tagged(COPY.title),
     saveTag: COPY.saveTag(),
     lead: shown(COPY.lead().map(tagged)),
