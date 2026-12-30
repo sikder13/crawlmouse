@@ -92,11 +92,16 @@ async function settle() {
   });
 }
 
-async function draw(url: string | null = URL_, mintCheckId: string | null = CHECK, open = true) {
+async function draw(
+  url: string | null = URL_,
+  mintCheckId: string | null = CHECK,
+  timeZone = 'America/Indiana/Indianapolis',
+) {
   const control = (
     <PublicLinkControl
       link={{ url, mintCheckId }}
-      open={open && url ? action('publicReport', 'Open', { slug: 'a-link' }) : null}
+      open={url ? action('publicReport', 'Open', { slug: 'a-link' }) : null}
+      timeZone={timeZone}
     />
   );
   await act(async () => root.render(<LiveActions>{control}</LiveActions>));
@@ -196,7 +201,31 @@ describe('the first read of the link settings', () => {
   });
 });
 
-describe('the Link expires select', () => {
+describe('the expiry in the account’s time zone (issue #770)', () => {
+  // One instant, on 30 June in Indiana and 1 July in Tokyo. The browser has one zone, so at least
+  // one of the two accounts is in another.
+  it.each([
+    ['America/Indiana/Indianapolis', '2099-07-01T02:02:00Z', 'on 30 Jun 2099, 22:02 EDT'],
+    ['Asia/Tokyo', '2099-07-01T02:02:00Z', 'on 1 Jul 2099, 11:02 GMT+9'],
+    // Each side of a clock change, in one account's zone.
+    ['America/Indiana/Indianapolis', '2099-07-01T10:02:00Z', 'on 1 Jul 2099, 06:02 EDT'],
+    ['America/Indiana/Indianapolis', '2099-01-01T11:02:00Z', 'on 1 Jan 2099, 06:02 EST'],
+    ['America/Indiana/Indianapolis', '2026-10-30T10:02:00Z', 'expired on 30 Oct 2026, 06:02 EDT'],
+  ])('an account in %s reads %s as "%s"', async (zone, expiresAt, words) => {
+    vi.stubGlobal('fetch', server({ expiresAt, revokedAt: null }).fetcher);
+    await draw(URL_, CHECK, zone);
+    expect(shown()).toBe(words);
+  });
+});
+
+describe('the Public link expires select', () => {
+  it('is labelled "Public link expires", in sight and to a screen reader', async () => {
+    vi.stubGlobal('fetch', server().fetcher);
+    await draw();
+    expect(select().getAttribute('aria-label')).toBe('Public link expires');
+    expect(select().closest('label')!.firstChild!.textContent).toBe('Public link expires');
+  });
+
   it.each([
     ['1', 1],
     ['7', 7],

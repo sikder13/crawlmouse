@@ -6,8 +6,8 @@
 import { instant, type Check } from '@crawlmouse/types/v2';
 import { PRO_REPORTS_COPY as COPY } from '../copy/reports-pro';
 import { fixesAsOf } from '../dataset-lookups';
-import { hourMinute, weekdayLong } from '../format';
-import { longDate, provenHeadline, trialDay, type HeadlineView } from './dashboard-pro';
+import { hourMinuteZoned, weekdayLong } from '../format';
+import { checkMeta, longDate, provenHeadline, trialDay, type HeadlineView } from './dashboard-pro';
 import { PRO_DASHBOARD_COPY as DASH_COPY } from '../copy/dashboard-pro';
 import { TRIAL_DAYS } from '../copy/account';
 import {
@@ -164,7 +164,7 @@ function madeHeadline(v: AccountView, page: ReportsView): ReportsHeadlineView | 
   const open = fixesAsOf(v.d, check).filter((f) => f.status !== 'verified_resolved').length;
   return {
     situation: 'made',
-    meta: `${longDate(pdf.created_at, zone)} · ${hourMinute(pdf.created_at, zone)}`,
+    meta: `${longDate(pdf.created_at, zone)} · ${hourMinuteZoned(pdf.created_at, zone)}`,
     title: COPY.headline.pdfReady(weekdayLong(check.finished_at, zone)),
     lead: [
       pdf.made_by === 'scheduled_check' && cadence
@@ -189,7 +189,7 @@ function madeHeadline(v: AccountView, page: ReportsView): ReportsHeadlineView | 
   };
 }
 
-/** A fix proven in the past week: the dashboard's own proven card, so both pages say it alike. */
+/** A fix proven in the past week: the dashboard's own proven card, its time naming the zone. */
 function proofHeadline(v: AccountView): ReportsHeadlineView | null {
   const t = instant(v.now);
   for (const fix of v.d.fixes) {
@@ -198,7 +198,13 @@ function proofHeadline(v: AccountView): ReportsHeadlineView | null {
     const change = v.d.changes.find(
       (c) => c.kind === 'resolved' && c.fix_id === fix.id && c.check_id === proof.checkId,
     );
-    if (change) return { ...provenHeadline(v, change, fix), situation: 'proof' };
+    const check = v.d.checks.find((c) => c.id === proof.checkId);
+    if (change && check)
+      return {
+        ...provenHeadline(v, change, fix),
+        situation: 'proof',
+        meta: checkMeta(v, check, hourMinuteZoned),
+      };
   }
   return null;
 }

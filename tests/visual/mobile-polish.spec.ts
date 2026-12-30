@@ -118,7 +118,7 @@ for (const [name, path, address, copy, region, copied] of [
     'Pro reports',
     REPORTS,
     (page: Page) => page.getByText(/^crawlmouse\.com\/r\//).first(),
-    'Copy the link',
+    'Copy public link',
     (page: Page) => page.getByRole('region', { name: 'Public links' }),
     (shown: string) => `https://${shown}`,
   ],
@@ -171,7 +171,7 @@ test('a share link just made is one cut line at 390px and Copy takes all of it',
     })),
   ).toEqual({ cut: true, ellipsis: 'ellipsis', oneLine: true });
   const row = page.getByRole('row').filter({ has: code });
-  await row.getByRole('button', { name: 'Copy link' }).click();
+  await row.getByRole('button', { name: 'Copy share link' }).click();
   await expect(row.getByRole('status')).toHaveText('Copied');
   expect(await page.evaluate(() => (window as unknown as { copied: string[] }).copied)).toEqual([
     full,
