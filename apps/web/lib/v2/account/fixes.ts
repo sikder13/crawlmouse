@@ -226,12 +226,14 @@ const MARKABLE = new Set<Fix['status']>(['open', 'reopened', 'unable_to_verify']
  * page asks for again while a re-check runs. It reads none of an audit's pages or link edges, which
  * is what made drawing the whole fix page again take 23 s on a 2,000-page site. 402 `fixesVisible`
  * for a fix the tier does not see, as Mark done. The re-check's time is said only from `checkId`
- * when that is one of the site's own checks (the audit the page shows).
+ * when that is one of the site's own checks (the audit the page shows). A result's time is said in
+ * `zone`, the one the page shows its times in; UTC when it names none, or none that is known.
  */
 export async function fixState(
   deps: FixDeps,
   caller: FixCaller,
   checkId: string | null,
+  zone: string | null = null,
 ): Promise<Response> {
   const r = await reach(deps, caller);
   if (r === null) return notFound();
@@ -243,7 +245,7 @@ export async function fixState(
   const named = site.checkRows.find((row) => checkId !== null && row.id === checkId);
   const minutes = named ? recheckMinutes(checkFromRow(named)) : null;
   return Response.json({
-    state: fixStateLine(r.fix, site.events, recheck, minutes),
+    state: fixStateLine(r.fix, site.events, recheck, minutes, zone ?? undefined),
     markable: MARKABLE.has(r.fix.status),
   });
 }

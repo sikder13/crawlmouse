@@ -43,7 +43,15 @@ import {
 import { CRAWL_USER_AGENT } from '../help/pinned';
 import { ACCOUNT_ACTIONS, ACCOUNT_NAV } from './account-actions';
 import { SCREEN_SIGNALS, SIGNAL_NAMES, screenSignals, type ScreenSignal } from './screen-signals';
-import { dateTimeUtc, dayTimeUtc, listOf, listSome, percent, templateNoun } from '../format';
+import {
+  dateTimeUtc,
+  dateTimeZoned,
+  dayTimeZoned,
+  listOf,
+  listSome,
+  percent,
+  templateNoun,
+} from '../format';
 import { toneOf } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
@@ -939,7 +947,7 @@ const CHANGE_KINDS: readonly [Change['kind'], string][] = [
 ];
 
 /** The door of a check that has one before it: its own change rows, counted by kind. */
-function recheckDoor(d: ViewDataset, check: Check): DoorView {
+function recheckDoor(d: ViewDataset, check: Check, zone: string): DoorView {
   const changes = listedChanges(withoutWithheldSeo(d.changes, d.checks)).filter(
     (c) => c.check_id === check.id,
   );
@@ -985,7 +993,7 @@ function recheckDoor(d: ViewDataset, check: Check): DoorView {
       read: partial
         ? NOT_COMPARED.read(unfinished, nothing)
         : previous?.finished_at
-          ? `Compared with the check of ${dateTimeUtc(previous.finished_at)}`
+          ? `Compared with the check of ${dateTimeZoned(previous.finished_at, zone)}`
           : 'Compared with the check before it',
     },
     href: '#',
@@ -997,8 +1005,9 @@ function changesDoor(
   check: Check,
   kept: boolean,
   cadence: string | null,
+  zone: string,
 ): DoorView {
-  if (check.previous_check_id !== null) return recheckDoor(d, check);
+  if (check.previous_check_id !== null) return recheckDoor(d, check, zone);
   if (kept) {
     return {
       title: 'What changed since last time',
@@ -1644,6 +1653,8 @@ export interface ResultOptions {
   packeted?: ReadonlySet<string>;
   /** Neither the check nor `link_edges` can say how many pages' links are not all held. */
   linksUncounted?: boolean;
+  /** The time zone every time on the page is in, the reader's account's (#653). Omitted, UTC. */
+  zone?: string;
 }
 
 /**
@@ -1704,6 +1715,7 @@ export function resultView(
     intentional,
     packeted,
     linksUncounted = false,
+    zone = 'UTC',
   }: ResultOptions,
 ): ResultView {
   const stored = findCheck(d, checkId);
@@ -1817,7 +1829,7 @@ export function resultView(
     links: linksDoor(d, check, linksUncounted),
     content: contentDoor(check, fixes, isOpen),
     signals: signalsDoor(check, notServed),
-    changes: changesDoor(d, check, kept, cadence),
+    changes: changesDoor(d, check, kept, cadence, zone),
   };
   const doors = refused
     ? refusedDoors(d, check, checked, sampled, measured, (s) => fixCount(check, fixes, s, isOpen))
@@ -1854,8 +1866,8 @@ export function resultView(
     // "Is a competitor this readable?" would say how readable the site is, which a refusal left unknown.
     competitorPrompt:
       !refused && check.crawlers.filter(isAi).some((c) => c.verdict !== 'not_measured'),
-    crawledAt: dateTimeUtc(check.finished_at!),
-    keptUntil: keptUntil ? dayTimeUtc(keptUntil) : null,
+    crawledAt: dateTimeZoned(check.finished_at!, zone),
+    keptUntil: keptUntil ? dayTimeZoned(keptUntil, zone) : null,
     grades,
     decision: {
       ...(refused

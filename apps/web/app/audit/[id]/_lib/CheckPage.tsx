@@ -33,8 +33,8 @@ import { auditPage, viewOptions, type ReadyCheck } from './page-data';
 /** Where a reader of an audit that cannot be read any more starts another. */
 const NEW_AUDIT = { label: 'Start a new audit', href: '/' };
 
-/** The result of a ready check, as its overview shows it. */
-export function resultOf(read: ReadyCheck) {
+/** The result of a ready check, as its overview shows it, its times in `zone`; UTC when null. */
+export function resultOf(read: ReadyCheck, zone: string | null = null) {
   const { hrefs, plan } = viewOptions(read);
   return resultView(read.dataset, read.checkId, {
     map: read.map,
@@ -45,6 +45,7 @@ export function resultOf(read: ReadyCheck) {
     mapHref: read.map && !drawsMap(read.map) ? hrefs.map.all : hrefs.map.hubs,
     packeted: read.packeted,
     linksUncounted: read.linksUncounted,
+    ...(zone ? { zone } : {}),
   });
 }
 
@@ -252,8 +253,8 @@ export function CheckPage({
    */
   crumb?: CrawlCrumb;
   /**
-   * The time zone of the reader's account, which every time on the running and the stopped page is in
-   * (#653); null when signed out, and they are in UTC.
+   * The time zone of the reader's account, which every time on the page is in (#653); null when signed
+   * out, and they are in UTC.
    */
   zone?: string | null;
   /** Milliseconds since the epoch: whether a deferred check's resume time has passed. */
@@ -333,7 +334,7 @@ function checkBody(
       />
     );
   }
-  const data = resultOf(read);
+  const data = resultOf(read, zone);
   const siteId = read.dataset.checks.find((c) => c.id === read.checkId)?.site_id;
   const page = {
     ...auditPage(read.checkId, 'result'),

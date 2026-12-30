@@ -29,7 +29,7 @@ export default async function AuditOverviewPage({ params }: { params: Params }) 
   if (!checksPublicEnabled()) return notFound();
   // The theme is read beside the audit, and never fails the page (session-theme.ts). So is the
   // running and the stopped page's breadcrumb, which names a paid reader's own rail, with the time
-  // zone of the reader's account (crawl-crumb.ts, note 105, #653).
+  // zone of the reader's account, for every state's times (crawl-crumb.ts, note 105, #653).
   const [read, theme, reader] = await Promise.all([
     readAudit((await params).id, 'overview', 'overview'),
     sessionTheme(),

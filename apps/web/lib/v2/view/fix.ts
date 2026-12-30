@@ -13,7 +13,7 @@ import { FIX_PROOF_COPY } from '../copy/fix-proof';
 import type { Check, CrawlerResult, Fix, FixEvent } from '@crawlmouse/types/v2';
 import { instant } from '@crawlmouse/types/v2';
 import { findCheck, fixesShownAt, siteOf } from '../fixtures';
-import { dayTimeUtc, listOf, percent } from '../format';
+import { dayTimeZoned, listOf, percent } from '../format';
 import { count, numberWord, plural } from '../words';
 import { freeFixes, placeOrder, type FixPlan } from './free-fixes';
 import { noPacketLine } from './no-packet';
@@ -70,6 +70,8 @@ export interface FixOptions {
    * 6c, note 021): the fix page reads it apart from its own check, whose history ends before it.
    */
   recheck?: { id: string; status: Check['status']; queued_at: string } | null;
+  /** The time zone every time on the page is in, the reader's account's (#653). Omitted, UTC. */
+  zone?: string;
 }
 
 export interface FixFrame {
@@ -311,6 +313,7 @@ function proofOf(
   f: Omit<Fix, 'packet'>,
   verified: { check_id: string; at: string },
   plan: FixPlan,
+  zone: string,
 ): FixProofView {
   const allowed = GATES[plan === 'pro' ? 'pro' : 'free'].fixProofs;
   if (!proofShown(d, check, f.id, allowed)) {
@@ -325,7 +328,7 @@ function proofOf(
       action: { label: FIX_PROOF_COPY.upgrade, href: PRICING_HREF },
     };
   }
-  return { kind: 'shown', title: FIX_PROOF_COPY.title, lines: proofLines(d, f, verified) };
+  return { kind: 'shown', title: FIX_PROOF_COPY.title, lines: proofLines(d, f, verified, zone) };
 }
 
 function beforeAfterOf(
@@ -551,6 +554,7 @@ export function fixView(
     hrefs = NO_HREFS,
     rerun = true,
     recheck = null,
+    zone,
   }: FixOptions = {},
 ): FixView {
   const check = findCheck(d, checkId);
@@ -584,7 +588,7 @@ export function fixView(
     // reads as a place (F-276, CTO 081).
     position:
       at < 0 ? `Fix ${bare.number}, resolved` : `Fix ${bare.number} · ${at + 1} of ${live.length}`,
-    keptUntil: keptUntil === null ? null : dayTimeUtc(keptUntil),
+    keptUntil: keptUntil === null ? null : dayTimeZoned(keptUntil, zone ?? 'UTC'),
     keepHref,
     tabs: [
       { label: 'Overview', href: hrefs.overview, current: false },
@@ -614,8 +618,8 @@ export function fixView(
       head: headOf(bare, [], siteFixes),
       beforeAfter: null,
       keep: null,
-      resolved: `Verified resolved by the check of ${dayTimeUtc(verified.at)}.`,
-      proof: proofOf(d, check, bare, verified, plan),
+      resolved: `Verified resolved by the check of ${dayTimeZoned(verified.at, zone ?? 'UTC')}.`,
+      proof: proofOf(d, check, bare, verified, plan, zone ?? 'UTC'),
     };
   }
 
@@ -651,7 +655,7 @@ export function fixView(
   // takes the fix's id alone, which the page's address already carries, so no site id reaches it.
   const todo =
     fix.status === 'open' || fix.status === 'reopened' || fix.status === 'unable_to_verify';
-  const state = fixStateLine(fix, d.fix_events, recheck, minutes);
+  const state = fixStateLine(fix, d.fix_events, recheck, minutes, zone);
   // The site page's own Mark done (journey 6a): the route takes the fix's id alone.
   const mark = {
     action: action(
@@ -665,7 +669,8 @@ export function fixView(
   // The fix's own state, read again by an open page (note 023): its fix, events and the site's
   // checks, none of the audit's pages or edges.
   const liveState = {
-    stateHref: `/api/fixes/${fix.id}/state?check=${check.id}`,
+    // The page's zone goes with it, so the line read again gives its time as this page does (#653).
+    stateHref: `/api/fixes/${fix.id}/state?check=${check.id}${zone ? `&zone=${encodeURIComponent(zone)}` : ''}`,
     marking: MARKING_LINE,
     mark,
   };
@@ -768,13 +773,14 @@ const RECHECK_RUNNING = new Set<Check['status']>(['queued', 'running', 'deferred
  * The line the fix page says after Mark done (journey 6c, note 021), from the data only: the fix's
  * status, its last result event (`fixResultEvent`, which the proof card reads too), and the site's
  * re-check. Null for a fix never marked. A marked fix whose re-check is not running says the mark
- * stands and what verifies it.
+ * stands and what verifies it. A result's time is in `zone`.
  */
 export function fixStateLine(
   fix: Pick<Fix, 'id' | 'status'>,
   events: readonly FixEvent[],
   recheck: FixOptions['recheck'],
   minutes: number | null,
+  zone = 'UTC',
 ): FixState | null {
   if (fix.status === 'marked_done') {
     return recheck && RECHECK_RUNNING.has(recheck.status)
@@ -792,6 +798,6 @@ export function fixStateLine(
   if (fix.status === 'open') return null;
   const result = fixResultEvent(fix, events);
   return result
-    ? { line: RESULT_LINE[result.kind](dayTimeUtc(result.at)), link: null, running: false }
+    ? { line: RESULT_LINE[result.kind](dayTimeZoned(result.at, zone)), link: null, running: false }
     : null;
 }

@@ -312,7 +312,10 @@ export function signalsView(
       title: words.title,
       pill: { state: 'neutral', label: words.pill },
     },
-    body: [words.body, check.tested_at ? `Checked ${testedAt(check.tested_at)}.` : null]
+    body: [
+      words.body,
+      check.tested_at ? `Checked ${testedAt(check.tested_at, options.zone)}.` : null,
+    ]
       .filter(Boolean)
       .join(' '),
     tiles: [
