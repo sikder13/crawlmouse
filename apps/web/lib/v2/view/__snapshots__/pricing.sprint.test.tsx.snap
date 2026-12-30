@@ -1,0 +1,1785 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`Pricing with every sprint switch off > month: the view is the recorded one 1`] = `
+{
+  "after": {
+    "columns": [
+      "What",
+      "What happens",
+    ],
+    "lead": [
+      {
+        "capabilities": [],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "Nothing you can see is deleted.",
+      },
+      {
+        "capabilities": [
+          "trial_reminder",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "We email you three days before.",
+      },
+    ],
+    "rows": [
+      [
+        "Your first site",
+        {
+          "capabilities": [
+            "weekly_checks",
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Keeps monthly checks, three fixes per audit, and its full history on Free",
+        },
+      ],
+      [
+        "Other sites",
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Pause until you choose Pro or remove them; their history stays",
+        },
+      ],
+      [
+        "Fixes beyond the first three",
+        {
+          "capabilities": [
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Stay listed with their estimated effect; the packets reopen with Pro",
+        },
+      ],
+      [
+        "Agency trial",
+        {
+          "capabilities": [
+            "agency_trial",
+            "cancel",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Card on file is charged $99 on day 15 unless you cancel; from the Agency trial page, any day, two clicks, no call",
+        },
+      ],
+    ],
+    "title": "What happens when the 14 days end",
+  },
+  "agencyPlus": {
+    "form": true,
+    "formTitle": "Tell us about your agency",
+    "inbox": {
+      "address": "support@crawlmouse.com",
+      "after": "with your agency’s name and how many client sites you run.",
+      "before": "Write to",
+    },
+    "limits": {
+      "capabilities": [
+        "sites",
+        "seats",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "100 sites, 15 seats",
+    },
+    "link": "Send a request",
+    "name": "Agency Plus",
+    "price": "from $249 a month",
+    "reply": {
+      "capabilities": [
+        "agency_plus_reply",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "We reply from support@crawlmouse.com.",
+    },
+  },
+  "annual": [
+    {
+      "capabilities": [],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "Annual: Pro $190, Agency $990 — two months free, from Settings.",
+    },
+  ],
+  "cancel": null,
+  "close": {
+    "lead": "A few minutes, up to 500 pages, nothing to install.",
+    "title": "Start with the free audit.",
+  },
+  "comingLabel": "coming",
+  "compare": {
+    "groups": [
+      {
+        "name": "Sites and checks",
+        "rows": [
+          {
+            "cells": {
+              "agency": "25 client sites; $3 a month each from 26 to 50",
+              "free": "1",
+              "pro": "5",
+            },
+            "label": {
+              "capabilities": [
+                "sites",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Sites",
+            },
+          },
+          {
+            "cells": {
+              "agency": "up to 2,000",
+              "free": "up to 500",
+              "pro": "up to 2,000",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Pages per audit",
+            },
+          },
+          {
+            "cells": {
+              "agency": "weekly",
+              "free": "monthly",
+              "pro": "weekly",
+            },
+            "label": {
+              "capabilities": [
+                "weekly_checks",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Re-checks",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": true,
+            },
+            "label": {
+              "capabilities": [
+                "staging",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Staging audited before each deploy",
+            },
+          },
+          {
+            "cells": {
+              "agency": "30 a month",
+              "free": null,
+              "pro": "10 a month",
+            },
+            "label": {
+              "capabilities": [
+                "renders",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Full JavaScript renders",
+            },
+          },
+        ],
+      },
+      {
+        "name": "Fixes",
+        "rows": [
+          {
+            "cells": {
+              "agency": "every fix",
+              "free": "the three largest per audit",
+              "pro": "every fix",
+            },
+            "label": {
+              "capabilities": [
+                "fix_packets",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Fixes with copy-paste packets",
+            },
+          },
+          {
+            "cells": {
+              "agency": "every one",
+              "free": "one proven fix shown",
+              "pro": "every one",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Fixed, and proven (re-checked after you mark a fix done)",
+            },
+          },
+          {
+            "cells": {
+              "agency": "3 per site",
+              "free": null,
+              "pro": "1 per site",
+            },
+            "label": {
+              "capabilities": [
+                "competitors",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Competitors, audited the same way",
+            },
+          },
+        ],
+      },
+      {
+        "name": "Alerts and reports",
+        "rows": [
+          {
+            "cells": {
+              "agency": "every site",
+              "free": "first site",
+              "pro": "every site",
+            },
+            "label": {
+              "capabilities": [
+                "change_emails",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Email when a check finds a change",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": true,
+            },
+            "label": {
+              "capabilities": [
+                "slack_alerts",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Slack alerts",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": true,
+            },
+            "label": {
+              "capabilities": [
+                "exports",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "PDF, CSV and JSON export",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": null,
+            },
+            "label": {
+              "capabilities": [
+                "client_reports",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Client reports, weekly or monthly, sent for you",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": null,
+            },
+            "label": {
+              "capabilities": [
+                "client_report_page",
+                "sender_address",
+              ],
+              "coming": true,
+              "hidden": false,
+              "soon": false,
+              "text": "Reports on your domain, with your logo",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": null,
+            },
+            "label": {
+              "capabilities": [
+                "one_pagers",
+              ],
+              "coming": true,
+              "hidden": false,
+              "soon": false,
+              "text": "Client prospect one-pagers from any public audit",
+            },
+          },
+        ],
+      },
+      {
+        "name": "People and billing",
+        "rows": [
+          {
+            "cells": {
+              "agency": "5; $12 a seat a month beyond",
+              "free": "1",
+              "pro": "2",
+            },
+            "label": {
+              "capabilities": [
+                "seats",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Seats",
+            },
+          },
+          {
+            "cells": {
+              "agency": "14-day trial, card required",
+              "free": null,
+              "pro": "free for 14 days, no card",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Trial",
+            },
+          },
+          {
+            "cells": {
+              "agency": "$99 a month",
+              "free": "$0 a month",
+              "pro": "$19 a month",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Price",
+            },
+          },
+        ],
+      },
+    ],
+    "lead": "Every plan side by side.",
+    "title": "Compare every feature.",
+  },
+  "crawlers": [
+    {
+      "capabilities": [
+        "free_audit",
+        "ai_letter",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "Every plan tests the same AI crawlers on a sample of your pages: OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot count towards your grade; GPTBot and ClaudeBot are shown, and blocking them is your choice. Googlebot and Bingbot are shown by robots.txt.",
+    },
+  ],
+  "faq": {
+    "items": [
+      {
+        "a": {
+          "capabilities": [
+            "agency_trial",
+            "cancel",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "No. The 14 days start with your email. Agency’s trial takes a card at the start, and the plan is charged when the trial ends unless you cancel.",
+        },
+        "q": "Do I need a card for Pro?",
+      },
+      {
+        "a": {
+          "capabilities": [
+            "change_emails",
+            "trial_reminder",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Three kinds and no others: a sign-in link, a note when a check finds a change, and one reminder three days before the 14 days end. If you pay, Stripe sends the receipts.",
+        },
+        "q": "Which emails will I get?",
+      },
+      {
+        "a": {
+          "capabilities": [
+            "cancel",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Any day, with no call: from Settings, or for an agency account from the Agency trial page. The account goes back to Free; nothing you can see is deleted.",
+        },
+        "q": "Can I cancel?",
+      },
+    ],
+    "title": "Questions people ask before paying",
+  },
+  "footerComing": null,
+  "h1": "Every audit is free. Pay when you want it watched.",
+  "included": {
+    "items": [
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+            "ai_letter",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot count towards your grade; GPTBot and ClaudeBot are shown, and blocking them is your choice. Googlebot and Bingbot are shown by robots.txt.",
+        },
+        "title": "The full crawler matrix",
+      },
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+            "ai_letter",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Technical SEO and AI readability, from what was fetched and counted. No language model in the engine.",
+        },
+        "title": "Both grades, the same way",
+      },
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "What each crawler got back: status, headers and first bytes, kept with the audit.",
+        },
+        "title": "The evidence",
+      },
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Everything you can see stays. Only checks and packets beyond your plan pause.",
+        },
+        "title": "Nothing deleted when a trial ends",
+      },
+    ],
+    "title": "Included in every plan",
+  },
+  "interval": "month",
+  "intervals": [
+    {
+      "current": true,
+      "href": "/pricing",
+      "interval": "month",
+      "label": "Monthly",
+    },
+    {
+      "current": false,
+      "href": "/pricing?interval=year",
+      "interval": "year",
+      "label": "Yearly",
+    },
+  ],
+  "lead": [
+    {
+      "capabilities": [
+        "free_audit",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "The first audit of any site is free: every crawler, every page up to 500, the three fixes with the largest effect.",
+    },
+    {
+      "capabilities": [
+        "weekly_checks",
+        "change_emails",
+        "fix_packets",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "Pro and Agency add what one audit cannot do: checking again, telling you what changed, and every fix the audit finds.",
+    },
+  ],
+  "plans": [
+    {
+      "action": {
+        "href": "/signup",
+        "kind": "link",
+        "label": "Create a free account",
+        "note": "Includes 14 days of Pro",
+        "primary": false,
+      },
+      "buy": null,
+      "description": {
+        "capabilities": [
+          "sites",
+          "weekly_checks",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "One site you care about, re-checked monthly.",
+      },
+      "name": "Free",
+      "note": null,
+      "per": "a month",
+      "price": "$0",
+      "rows": [
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "1 site",
+          "soon": false,
+          "text": "Up to 500 pages per audit",
+        },
+        {
+          "capabilities": [
+            "weekly_checks",
+            "change_emails",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "monthly",
+          "soon": false,
+          "text": "Re-checked monthly; an email only if something changed",
+        },
+        {
+          "capabilities": [
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "3 fixes",
+          "soon": false,
+          "text": "The three largest fixes per audit, with copy-paste packets",
+        },
+        {
+          "capabilities": [
+            "free_audit",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "kept",
+          "soon": false,
+          "text": "Audits of the site you keep, with evidence and link map; audits from the earlier version last 30 days",
+        },
+      ],
+      "saved": null,
+      "sites": 1,
+      "tag": "no card, ever",
+      "tier": "free",
+      "who": "For a site owner who wants to know where they stand.",
+    },
+    {
+      "action": {
+        "href": "/signup",
+        "kind": "link",
+        "label": "Start with 14 days of Pro",
+        "note": "Same account; $19 a month only if you keep Pro",
+        "primary": true,
+      },
+      "buy": {
+        "href": "/signup",
+        "kind": "link",
+        "label": "Buy Pro monthly",
+        "note": "Sign up first, which starts the 14 days; then pay $19 a month from Plan & billing",
+        "primary": false,
+      },
+      "description": {
+        "capabilities": [
+          "sites",
+          "weekly_checks",
+          "seats",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "Freelancers and in-house developers watching up to 5 sites. Two seats.",
+      },
+      "name": "Pro",
+      "note": null,
+      "per": "a month",
+      "price": "$19",
+      "rows": [
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "5 sites",
+          "soon": false,
+          "text": "Up to 2,000 pages per audit",
+        },
+        {
+          "capabilities": [
+            "weekly_checks",
+            "change_emails",
+            "slack_alerts",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "weekly",
+          "soon": false,
+          "text": "Re-checked weekly; alerts by email and Slack",
+        },
+        {
+          "capabilities": [
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "all fixes",
+          "soon": false,
+          "text": "Every fix the audit finds, with step-by-step packets wherever the fix can be written",
+        },
+        {
+          "capabilities": [
+            "competitors",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "1 competitor",
+          "soon": false,
+          "text": "Per site, audited the same way",
+        },
+        {
+          "capabilities": [
+            "exports",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "export",
+          "soon": false,
+          "text": "PDF, CSV and JSON",
+        },
+        {
+          "capabilities": [
+            "staging",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "staging",
+          "soon": false,
+          "text": "Audit preview and staging URLs before you deploy",
+        },
+        {
+          "capabilities": [
+            "renders",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "10 renders",
+          "soon": false,
+          "text": "Full JavaScript renders a month",
+        },
+      ],
+      "saved": null,
+      "sites": 5,
+      "tag": "free for 14 days, no card",
+      "tier": "pro",
+      "who": "For freelancers and in-house developers who ship changes every week.",
+    },
+    {
+      "action": {
+        "href": "/agency-trial",
+        "kind": "link",
+        "label": "Start a 14-day trial",
+        "note": "Card required; nothing charged for 14 days",
+        "primary": false,
+      },
+      "buy": null,
+      "description": {
+        "capabilities": [
+          "client_reports",
+          "client_report_page",
+        ],
+        "coming": true,
+        "hidden": false,
+        "soon": false,
+        "text": "Agencies reporting to clients under their own name.",
+      },
+      "name": "Agency",
+      "note": null,
+      "per": "a month",
+      "price": "$99",
+      "rows": [
+        {
+          "capabilities": [
+            "sites",
+            "seats",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "25 sites",
+          "soon": false,
+          "text": "5 seats, $12 a seat a month beyond; $3 a month for each site from 26 to 50; up to 2,000 pages per audit",
+        },
+        {
+          "capabilities": [
+            "competitors",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "3 competitors",
+          "soon": false,
+          "text": "Per site",
+        },
+        {
+          "capabilities": [
+            "client_reports",
+            "weekly_checks",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "scheduled",
+          "soon": false,
+          "text": "Weekly or monthly client reports, sent for you",
+        },
+        {
+          "capabilities": [
+            "renders",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "30 renders",
+          "soon": false,
+          "text": "Full JavaScript renders a month",
+        },
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "everything",
+          "soon": false,
+          "text": "All of Pro, on every site",
+        },
+        {
+          "capabilities": [
+            "client_report_page",
+            "sender_address",
+          ],
+          "coming": true,
+          "hidden": false,
+          "label": "your brand",
+          "soon": false,
+          "text": "Reports on your domain with your logo; emails from your address",
+        },
+        {
+          "capabilities": [
+            "one_pagers",
+          ],
+          "coming": true,
+          "hidden": false,
+          "label": "one-pagers",
+          "soon": false,
+          "text": "Client prospect one-pagers from any public audit",
+        },
+      ],
+      "saved": null,
+      "sites": 25,
+      "tag": "14-day trial, card required",
+      "tier": "agency",
+      "who": "For agencies that report to clients.",
+    },
+  ],
+  "saveTag": "two months free",
+  "signedIn": false,
+  "startsAudit": true,
+  "title": {
+    "capabilities": [
+      "weekly_checks",
+      "change_emails",
+    ],
+    "coming": false,
+    "hidden": false,
+    "soon": false,
+    "text": "Every audit is free. Pay when you want it watched.",
+  },
+  "why": {
+    "text": [
+      {
+        "capabilities": [
+          "free_audit",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "A sample that hides the verdict is a sales pitch, not an audit. You see what each crawler got back and the three fixes that matter most, without an account.",
+      },
+      {
+        "capabilities": [
+          "weekly_checks",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "If the audit is useful, you will want it kept and checked again; that is what you pay for.",
+      },
+    ],
+    "title": "Why the first audit is free and complete",
+  },
+}
+`;
+
+exports[`Pricing with every sprint switch off > year: the view is the recorded one 1`] = `
+{
+  "after": {
+    "columns": [
+      "What",
+      "What happens",
+    ],
+    "lead": [
+      {
+        "capabilities": [],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "Nothing you can see is deleted.",
+      },
+      {
+        "capabilities": [
+          "trial_reminder",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "We email you three days before.",
+      },
+    ],
+    "rows": [
+      [
+        "Your first site",
+        {
+          "capabilities": [
+            "weekly_checks",
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Keeps monthly checks, three fixes per audit, and its full history on Free",
+        },
+      ],
+      [
+        "Other sites",
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Pause until you choose Pro or remove them; their history stays",
+        },
+      ],
+      [
+        "Fixes beyond the first three",
+        {
+          "capabilities": [
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Stay listed with their estimated effect; the packets reopen with Pro",
+        },
+      ],
+      [
+        "Agency trial",
+        {
+          "capabilities": [
+            "agency_trial",
+            "cancel",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Card on file is charged $990 on day 15 unless you cancel; from the Agency trial page, any day, two clicks, no call",
+        },
+      ],
+    ],
+    "title": "What happens when the 14 days end",
+  },
+  "agencyPlus": {
+    "form": true,
+    "formTitle": "Tell us about your agency",
+    "inbox": {
+      "address": "support@crawlmouse.com",
+      "after": "with your agency’s name and how many client sites you run.",
+      "before": "Write to",
+    },
+    "limits": {
+      "capabilities": [
+        "sites",
+        "seats",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "100 sites, 15 seats",
+    },
+    "link": "Send a request",
+    "name": "Agency Plus",
+    "price": "from $249 a month",
+    "reply": {
+      "capabilities": [
+        "agency_plus_reply",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "We reply from support@crawlmouse.com.",
+    },
+  },
+  "annual": [
+    {
+      "capabilities": [],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "Annual: Pro $190, Agency $990 — two months free, from Settings.",
+    },
+  ],
+  "cancel": null,
+  "close": {
+    "lead": "A few minutes, up to 500 pages, nothing to install.",
+    "title": "Start with the free audit.",
+  },
+  "comingLabel": "coming",
+  "compare": {
+    "groups": [
+      {
+        "name": "Sites and checks",
+        "rows": [
+          {
+            "cells": {
+              "agency": "25 client sites; $30 a year each from 26 to 50",
+              "free": "1",
+              "pro": "5",
+            },
+            "label": {
+              "capabilities": [
+                "sites",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Sites",
+            },
+          },
+          {
+            "cells": {
+              "agency": "up to 2,000",
+              "free": "up to 500",
+              "pro": "up to 2,000",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Pages per audit",
+            },
+          },
+          {
+            "cells": {
+              "agency": "weekly",
+              "free": "monthly",
+              "pro": "weekly",
+            },
+            "label": {
+              "capabilities": [
+                "weekly_checks",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Re-checks",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": true,
+            },
+            "label": {
+              "capabilities": [
+                "staging",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Staging audited before each deploy",
+            },
+          },
+          {
+            "cells": {
+              "agency": "30 a month",
+              "free": null,
+              "pro": "10 a month",
+            },
+            "label": {
+              "capabilities": [
+                "renders",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Full JavaScript renders",
+            },
+          },
+        ],
+      },
+      {
+        "name": "Fixes",
+        "rows": [
+          {
+            "cells": {
+              "agency": "every fix",
+              "free": "the three largest per audit",
+              "pro": "every fix",
+            },
+            "label": {
+              "capabilities": [
+                "fix_packets",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Fixes with copy-paste packets",
+            },
+          },
+          {
+            "cells": {
+              "agency": "every one",
+              "free": "one proven fix shown",
+              "pro": "every one",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Fixed, and proven (re-checked after you mark a fix done)",
+            },
+          },
+          {
+            "cells": {
+              "agency": "3 per site",
+              "free": null,
+              "pro": "1 per site",
+            },
+            "label": {
+              "capabilities": [
+                "competitors",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Competitors, audited the same way",
+            },
+          },
+        ],
+      },
+      {
+        "name": "Alerts and reports",
+        "rows": [
+          {
+            "cells": {
+              "agency": "every site",
+              "free": "first site",
+              "pro": "every site",
+            },
+            "label": {
+              "capabilities": [
+                "change_emails",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Email when a check finds a change",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": true,
+            },
+            "label": {
+              "capabilities": [
+                "slack_alerts",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Slack alerts",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": true,
+            },
+            "label": {
+              "capabilities": [
+                "exports",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "PDF, CSV and JSON export",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": null,
+            },
+            "label": {
+              "capabilities": [
+                "client_reports",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Client reports, weekly or monthly, sent for you",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": null,
+            },
+            "label": {
+              "capabilities": [
+                "client_report_page",
+                "sender_address",
+              ],
+              "coming": true,
+              "hidden": false,
+              "soon": false,
+              "text": "Reports on your domain, with your logo",
+            },
+          },
+          {
+            "cells": {
+              "agency": true,
+              "free": null,
+              "pro": null,
+            },
+            "label": {
+              "capabilities": [
+                "one_pagers",
+              ],
+              "coming": true,
+              "hidden": false,
+              "soon": false,
+              "text": "Client prospect one-pagers from any public audit",
+            },
+          },
+        ],
+      },
+      {
+        "name": "People and billing",
+        "rows": [
+          {
+            "cells": {
+              "agency": "5; $120 a seat a year beyond",
+              "free": "1",
+              "pro": "2",
+            },
+            "label": {
+              "capabilities": [
+                "seats",
+              ],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Seats",
+            },
+          },
+          {
+            "cells": {
+              "agency": "14-day trial, card required",
+              "free": null,
+              "pro": "free for 14 days, no card",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Trial",
+            },
+          },
+          {
+            "cells": {
+              "agency": "$990 a year",
+              "free": "$0 a year",
+              "pro": "$190 a year",
+            },
+            "label": {
+              "capabilities": [],
+              "coming": false,
+              "hidden": false,
+              "soon": false,
+              "text": "Price",
+            },
+          },
+        ],
+      },
+    ],
+    "lead": "Every plan side by side.",
+    "title": "Compare every feature.",
+  },
+  "crawlers": [
+    {
+      "capabilities": [
+        "free_audit",
+        "ai_letter",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "Every plan tests the same AI crawlers on a sample of your pages: OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot count towards your grade; GPTBot and ClaudeBot are shown, and blocking them is your choice. Googlebot and Bingbot are shown by robots.txt.",
+    },
+  ],
+  "faq": {
+    "items": [
+      {
+        "a": {
+          "capabilities": [
+            "agency_trial",
+            "cancel",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "No. The 14 days start with your email. Agency’s trial takes a card at the start, and the plan is charged when the trial ends unless you cancel.",
+        },
+        "q": "Do I need a card for Pro?",
+      },
+      {
+        "a": {
+          "capabilities": [
+            "change_emails",
+            "trial_reminder",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Three kinds and no others: a sign-in link, a note when a check finds a change, and one reminder three days before the 14 days end. If you pay, Stripe sends the receipts.",
+        },
+        "q": "Which emails will I get?",
+      },
+      {
+        "a": {
+          "capabilities": [
+            "cancel",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Any day, with no call: from Settings, or for an agency account from the Agency trial page. The account goes back to Free; nothing you can see is deleted.",
+        },
+        "q": "Can I cancel?",
+      },
+    ],
+    "title": "Questions people ask before paying",
+  },
+  "footerComing": null,
+  "h1": "Every audit is free. Pay when you want it watched.",
+  "included": {
+    "items": [
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+            "ai_letter",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "OAI-SearchBot, ChatGPT-User, PerplexityBot and Claude-SearchBot count towards your grade; GPTBot and ClaudeBot are shown, and blocking them is your choice. Googlebot and Bingbot are shown by robots.txt.",
+        },
+        "title": "The full crawler matrix",
+      },
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+            "ai_letter",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Technical SEO and AI readability, from what was fetched and counted. No language model in the engine.",
+        },
+        "title": "Both grades, the same way",
+      },
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "What each crawler got back: status, headers and first bytes, kept with the audit.",
+        },
+        "title": "The evidence",
+      },
+      {
+        "text": {
+          "capabilities": [
+            "free_audit",
+          ],
+          "coming": false,
+          "hidden": false,
+          "soon": false,
+          "text": "Everything you can see stays. Only checks and packets beyond your plan pause.",
+        },
+        "title": "Nothing deleted when a trial ends",
+      },
+    ],
+    "title": "Included in every plan",
+  },
+  "interval": "year",
+  "intervals": [
+    {
+      "current": false,
+      "href": "/pricing",
+      "interval": "month",
+      "label": "Monthly",
+    },
+    {
+      "current": true,
+      "href": "/pricing?interval=year",
+      "interval": "year",
+      "label": "Yearly",
+    },
+  ],
+  "lead": [
+    {
+      "capabilities": [
+        "free_audit",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "The first audit of any site is free: every crawler, every page up to 500, the three fixes with the largest effect.",
+    },
+    {
+      "capabilities": [
+        "weekly_checks",
+        "change_emails",
+        "fix_packets",
+      ],
+      "coming": false,
+      "hidden": false,
+      "soon": false,
+      "text": "Pro and Agency add what one audit cannot do: checking again, telling you what changed, and every fix the audit finds.",
+    },
+  ],
+  "plans": [
+    {
+      "action": {
+        "href": "/signup",
+        "kind": "link",
+        "label": "Create a free account",
+        "note": "Includes 14 days of Pro",
+        "primary": false,
+      },
+      "buy": null,
+      "description": {
+        "capabilities": [
+          "sites",
+          "weekly_checks",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "One site you care about, re-checked monthly.",
+      },
+      "name": "Free",
+      "note": null,
+      "per": "a year",
+      "price": "$0",
+      "rows": [
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "1 site",
+          "soon": false,
+          "text": "Up to 500 pages per audit",
+        },
+        {
+          "capabilities": [
+            "weekly_checks",
+            "change_emails",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "monthly",
+          "soon": false,
+          "text": "Re-checked monthly; an email only if something changed",
+        },
+        {
+          "capabilities": [
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "3 fixes",
+          "soon": false,
+          "text": "The three largest fixes per audit, with copy-paste packets",
+        },
+        {
+          "capabilities": [
+            "free_audit",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "kept",
+          "soon": false,
+          "text": "Audits of the site you keep, with evidence and link map; audits from the earlier version last 30 days",
+        },
+      ],
+      "saved": null,
+      "sites": 1,
+      "tag": "no card, ever",
+      "tier": "free",
+      "who": "For a site owner who wants to know where they stand.",
+    },
+    {
+      "action": {
+        "href": "/signup",
+        "kind": "link",
+        "label": "Start with 14 days of Pro",
+        "note": "Same account; $190 a year only if you keep Pro",
+        "primary": true,
+      },
+      "buy": {
+        "href": "/signup",
+        "kind": "link",
+        "label": "Buy Pro monthly",
+        "note": "Sign up first, which starts the 14 days; then pay $19 a month from Plan & billing",
+        "primary": false,
+      },
+      "description": {
+        "capabilities": [
+          "sites",
+          "weekly_checks",
+          "seats",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "Freelancers and in-house developers watching up to 5 sites. Two seats.",
+      },
+      "name": "Pro",
+      "note": null,
+      "per": "a year",
+      "price": "$190",
+      "rows": [
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "5 sites",
+          "soon": false,
+          "text": "Up to 2,000 pages per audit",
+        },
+        {
+          "capabilities": [
+            "weekly_checks",
+            "change_emails",
+            "slack_alerts",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "weekly",
+          "soon": false,
+          "text": "Re-checked weekly; alerts by email and Slack",
+        },
+        {
+          "capabilities": [
+            "fix_packets",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "all fixes",
+          "soon": false,
+          "text": "Every fix the audit finds, with step-by-step packets wherever the fix can be written",
+        },
+        {
+          "capabilities": [
+            "competitors",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "1 competitor",
+          "soon": false,
+          "text": "Per site, audited the same way",
+        },
+        {
+          "capabilities": [
+            "exports",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "export",
+          "soon": false,
+          "text": "PDF, CSV and JSON",
+        },
+        {
+          "capabilities": [
+            "staging",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "staging",
+          "soon": false,
+          "text": "Audit preview and staging URLs before you deploy",
+        },
+        {
+          "capabilities": [
+            "renders",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "10 renders",
+          "soon": false,
+          "text": "Full JavaScript renders a month",
+        },
+      ],
+      "saved": "$38 saved",
+      "sites": 5,
+      "tag": "free for 14 days, no card",
+      "tier": "pro",
+      "who": "For freelancers and in-house developers who ship changes every week.",
+    },
+    {
+      "action": {
+        "href": "/agency-trial?interval=year",
+        "kind": "link",
+        "label": "Start a 14-day trial",
+        "note": "Card required; nothing charged for 14 days",
+        "primary": false,
+      },
+      "buy": null,
+      "description": {
+        "capabilities": [
+          "client_reports",
+          "client_report_page",
+        ],
+        "coming": true,
+        "hidden": false,
+        "soon": false,
+        "text": "Agencies reporting to clients under their own name.",
+      },
+      "name": "Agency",
+      "note": null,
+      "per": "a year",
+      "price": "$990",
+      "rows": [
+        {
+          "capabilities": [
+            "sites",
+            "seats",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "25 sites",
+          "soon": false,
+          "text": "5 seats, $120 a seat a year beyond; $30 a year for each site from 26 to 50; up to 2,000 pages per audit",
+        },
+        {
+          "capabilities": [
+            "competitors",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "3 competitors",
+          "soon": false,
+          "text": "Per site",
+        },
+        {
+          "capabilities": [
+            "client_reports",
+            "weekly_checks",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "scheduled",
+          "soon": false,
+          "text": "Weekly or monthly client reports, sent for you",
+        },
+        {
+          "capabilities": [
+            "renders",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "30 renders",
+          "soon": false,
+          "text": "Full JavaScript renders a month",
+        },
+        {
+          "capabilities": [
+            "sites",
+          ],
+          "coming": false,
+          "hidden": false,
+          "label": "everything",
+          "soon": false,
+          "text": "All of Pro, on every site",
+        },
+        {
+          "capabilities": [
+            "client_report_page",
+            "sender_address",
+          ],
+          "coming": true,
+          "hidden": false,
+          "label": "your brand",
+          "soon": false,
+          "text": "Reports on your domain with your logo; emails from your address",
+        },
+        {
+          "capabilities": [
+            "one_pagers",
+          ],
+          "coming": true,
+          "hidden": false,
+          "label": "one-pagers",
+          "soon": false,
+          "text": "Client prospect one-pagers from any public audit",
+        },
+      ],
+      "saved": "$198 saved",
+      "sites": 25,
+      "tag": "14-day trial, card required",
+      "tier": "agency",
+      "who": "For agencies that report to clients.",
+    },
+  ],
+  "saveTag": "two months free",
+  "signedIn": false,
+  "startsAudit": true,
+  "title": {
+    "capabilities": [
+      "weekly_checks",
+      "change_emails",
+    ],
+    "coming": false,
+    "hidden": false,
+    "soon": false,
+    "text": "Every audit is free. Pay when you want it watched.",
+  },
+  "why": {
+    "text": [
+      {
+        "capabilities": [
+          "free_audit",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "A sample that hides the verdict is a sales pitch, not an audit. You see what each crawler got back and the three fixes that matter most, without an account.",
+      },
+      {
+        "capabilities": [
+          "weekly_checks",
+        ],
+        "coming": false,
+        "hidden": false,
+        "soon": false,
+        "text": "If the audit is useful, you will want it kept and checked again; that is what you pay for.",
+      },
+    ],
+    "title": "Why the first audit is free and complete",
+  },
+}
+`;

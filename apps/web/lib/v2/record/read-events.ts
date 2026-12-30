@@ -11,10 +11,10 @@ import { effectiveTier, type Tier } from '../../entitlement-v2';
 import { pagedRows } from '../monitor/paged';
 import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from '../pipeline/account-clock';
 import { changeFromRow } from '../pipeline/rows';
+import { AGENCY_HISTORY_MONTHS, PRO_HISTORY_DAYS } from '../watch-limits';
 
 const DAY_MS = 86_400_000;
-export const PRO_HISTORY_DAYS = 90;
-export const AGENCY_HISTORY_MONTHS = 12;
+export { AGENCY_HISTORY_MONTHS, PRO_HISTORY_DAYS };
 
 /** The oldest instant a tier reads at `now`, itself included; null when it reads no history. */
 export function historyStart(tier: Tier, now: Date): Date | null {
