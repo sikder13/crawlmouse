@@ -278,7 +278,7 @@ rows that matter here are reproduced below so this repository holds the basis of
 | route | `app/api/internal/checks/[id]/rerun/route.ts` | keep | the support console's re-run of a failed check (CC-33 D2) | apps/web/lib/security/route-policy.ts:173 |
 | route | `app/api/internal/checks/[id]/replay/route.ts` | keep | the operator's replay of a check whose save failed, from its stored built file (issue #492) | apps/web/lib/security/route-policy.ts:191 |
 | route | `app/api/internal/accounts/[id]/sign-in-link/route.ts` | keep | the support console's re-send of a sign-in link (CC-33 D2) | apps/web/lib/security/route-policy.ts:179 |
-| route | `app/api/incidents/[id]/state/route.ts` | keep | acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, through its own switch module rather than a flags reader | apps/web/lib/security/route-policy.ts:217 |
+| route | `app/api/incidents/[id]/state/route.ts` | keep | acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, by the switch the incident senders ask (lib/v2/sprint-flags.ts) | apps/web/lib/security/route-policy.ts:217 |
 <!-- /v1-inventory:rulings -->
 <!-- prettier-ignore-end -->
 
