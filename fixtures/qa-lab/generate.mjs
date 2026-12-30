@@ -41,6 +41,7 @@ import { HOSTS as DENSE_HOSTS } from './api/dense.mjs';
 import { HOSTS as FIXME_HOSTS } from './api/fixme.mjs';
 import { HOSTS as CRAWLER_THROTTLE_HOSTS } from './api/crawler-throttle.mjs';
 import { HOSTS as TEXT_DROP_HOSTS } from './api/text-drop.mjs';
+import { HOST as ROBOTS_FLIP_HOST } from './api/robots-flip.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const ZONE = 'lab.crawlmouse.com';
@@ -1597,6 +1598,12 @@ function vercelJson(sites) {
       dest: '/api/text-drop?path=/$1',
     });
   }
+  // robots-flip: robots.txt blocks OAI-SearchBot in odd UTC hours and allows it in even ones.
+  routes.push({
+    src: '/(.*)',
+    has: [{ type: 'host', value: ROBOTS_FLIP_HOST }],
+    dest: '/api/robots-flip?path=/$1',
+  });
   routes.push({ src: '/(.*)', status: 404, dest: '/404.html' });
   return `${JSON.stringify(
     {
@@ -1610,6 +1617,7 @@ function vercelJson(sites) {
         'api/fixme.mjs': { maxDuration: 10 },
         'api/crawler-throttle.mjs': { includeFiles: 'sites/slow/**', maxDuration: 10 },
         'api/text-drop.mjs': { maxDuration: 10 },
+        'api/robots-flip.mjs': { maxDuration: 10 },
       },
       routes,
     },
@@ -1690,6 +1698,7 @@ const SOURCES = [
   'api/fixme.mjs',
   'api/crawler-throttle.mjs',
   'api/text-drop.mjs',
+  'api/robots-flip.mjs',
 ];
 // `vercel link` writes .vercel/ and .env.local; both are gitignored and never uploaded.
 const generated = listed(ROOT).filter(
