@@ -101,6 +101,13 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/crawl/failed', name: 'Crawl, failed', kind: 'screen' },
   { path: '/v2-preview/screens/crawl/expired', name: 'Crawl, expired', kind: 'screen' },
   { path: '/v2-preview/screens/result', name: 'Final-Result', kind: 'screen' },
+  // S-653: fixes to make, and none that moves a grade: the page recommends none, so nothing is orange.
+  {
+    path: '/v2-preview/screens/result/no-gain',
+    name: 'Result, no fix moves a grade',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/result/clean', name: 'Result, clean bill', kind: 'screen' },
   { path: '/v2-preview/screens/result/challenged', name: 'Result, withheld', kind: 'screen' },
   {
@@ -759,7 +766,8 @@ export const PREVIEWS: PreviewEntry[] = [
   // screen's orange element is "Try again".
   { path: '/v2-preview/screens/help', name: 'Help', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/help-article', name: 'Help article', kind: 'screen', orange: 0 },
-  // Issue #665: links only, no primary action, so nothing on it is orange.
+  // Issues #664 and #665: words and links, no primary action, so nothing on either is orange.
+  { path: '/v2-preview/screens/about', name: 'About page', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/contact', name: 'Contact page', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/error', name: 'Error screen', kind: 'screen' },
   // U-1: a signed-in segment's error state (SegmentError), and its loading state in each of the

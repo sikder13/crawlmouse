@@ -2,6 +2,7 @@
  * What each screen preview renders, from the contract fixtures. Kept in one place so the preview
  * pages are one line each and the tests can render exactly what the pages render.
  */
+import type { FixtureDataset } from '@crawlmouse/types/v2';
 import type { SlackFailure } from '../../../../lib/v2/account/slack-failure';
 import { ALL_SHOWN, type Features } from '../../../../lib/v2/features';
 import { fixture } from '../../../../lib/v2/fixtures';
@@ -59,9 +60,40 @@ export const STATE_CHECKS = {
   error: 'c0000000-0000-4000-8000-0000000000cb',
 } as const;
 
+/**
+ * bad-site with every fix estimated to move neither grade, which no contract fixture holds (S-653). A
+ * stand-in built from the fixture, not a fixture record.
+ */
+function noGainDataset(): FixtureDataset {
+  const d = fixture('bad-site');
+  return {
+    ...d,
+    fixes: d.fixes.map((f) => ({
+      ...f,
+      effect: {
+        ...f.effect,
+        technical_seo: 0,
+        technical_seo_pending_on: [],
+        ai_readability: 0,
+        ai_readability_pending_on: [],
+        absorbed_by: null,
+      },
+    })),
+  };
+}
+
 export const RESULT_PREVIEWS = {
   'bad-site': () =>
     resultView(fixture('bad-site'), CHECKS.badFirstAudit, {
+      map: mapDrawing('bad-site'),
+      asFirstSeen: true,
+      segmentHref: segmentHrefs('bad-site').segment,
+      fixHref: fixHref(CHECKS.badFirstAudit),
+      mapHref: MAP_PATHS['bad-site'].hubs,
+    }),
+  // Fixes to make, and none that moves a grade: the first card and the verdict recommend none.
+  'no-gain': () =>
+    resultView(noGainDataset(), CHECKS.badFirstAudit, {
       map: mapDrawing('bad-site'),
       asFirstSeen: true,
       segmentHref: segmentHrefs('bad-site').segment,
