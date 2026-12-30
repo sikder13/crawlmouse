@@ -10,7 +10,8 @@ import styles from './Incidents.module.css';
 
 /**
  * The Rules tab: the three levels and Recovered, each with what triggers it, how it is sent and to
- * whom; then what is not built, marked coming and with no control.
+ * whom; the sites, where stored rules reach different people on them (issue #757); then what is not
+ * built, marked coming and with no control.
  */
 export function AlertRulesTab({ data }: { data: Extract<AlertsTabView, { tab: 'rules' }> }) {
   const T = INCIDENTS_TABLES.rules;
@@ -34,7 +35,32 @@ export function AlertRulesTab({ data }: { data: Extract<AlertsTabView, { tab: 'r
             ],
           }))}
         />
+        {data.notes ? (
+          <div className={styles.foot}>
+            <p>{data.notes}</p>
+          </div>
+        ) : null}
       </Card>
+      {data.bySite?.length ? (
+        <Card as="section" className={shared.panel}>
+          <CardHead title={COPY.storedRules.bySiteTitle} />
+          <StackedTable
+            label={INCIDENTS_TABLES.rulesBySite.label}
+            columns={INCIDENTS_TABLES.rulesBySite.columns}
+            rowHeader={0}
+            rows={data.bySite.map((s) => ({
+              key: s.key,
+              cells: [
+                <b key="h" className={styles.host}>
+                  {s.host}
+                </b>,
+                s.urgent,
+                s.digest,
+              ],
+            }))}
+          />
+        </Card>
+      ) : null}
       <Card as="section" className={shared.panel}>
         <CardHead title={COPY.comingTitle} />
         <ul className={styles.coming}>

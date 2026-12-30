@@ -70,7 +70,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: () => adminOver(h.db, h.log as Call[][]),
 }));
 
-import AgencyPage from '../../app/agency/page';
+import AgencyPage from '../../app/agency/(list)/page';
 import ClientPage from '../../app/agency/clients/[siteId]/page';
 import DashboardPage from '../../app/dashboard/v2/page';
 import SitePage from '../../app/sites/[id]/page';

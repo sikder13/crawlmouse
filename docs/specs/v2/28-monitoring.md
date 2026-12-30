@@ -150,7 +150,7 @@ mail pepper of the sorted recipient hashes (email) or of the URL (Slack).
 
 The six default rules (Q13) are seeded by the migration's backfill, for the accounts that exist when it runs, and
 again, for any kind missing, in four places: before alertFn evaluates a check that is not a site's first
-(`lib/v2/monitor/alerts.ts` `load`), before the Alerts page reads (`app/alerts/page.tsx`), before a site's page
+(`lib/v2/monitor/alerts.ts` `load`), before the Alerts page reads (`app/alerts/(list)/page.tsx`), before a site's page
 reads (`app/sites/[id]/page.tsx`), and before Settings and the trial screen read (`readSettingsPage`,
 `lib/v2/account/settings-pages.ts`). An account made after the migration that none of these has reached holds no
 rule yet. Verify:

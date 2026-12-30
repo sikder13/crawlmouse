@@ -1,4 +1,4 @@
-import '../../styles/v2/tokens.css';
+import '../../../styles/v2/tokens.css';
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';

@@ -10,30 +10,19 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Call } from '../../../__tests__/helpers/postgrest-pglite';
+import { newRequest } from '../../../__tests__/helpers/request-cache';
 
 const h = vi.hoisted(() => ({
   db: null as unknown,
   userId: null as string | null,
   chosen: null as string | null,
   log: [] as unknown[][],
-  memo: new Map<unknown, Map<string, unknown>>(),
   failOn: null as string | null,
 }));
 
-vi.mock('react', async (original) => {
-  const react = await original<typeof import('react')>();
-  return {
-    ...react,
-    cache: (fn: (...args: unknown[]) => unknown) =>
-      function cached(...args: unknown[]) {
-        const kept = h.memo.get(fn) ?? new Map<string, unknown>();
-        h.memo.set(fn, kept);
-        const key = JSON.stringify(args);
-        if (!kept.has(key)) kept.set(key, fn(...args));
-        return kept.get(key);
-      },
-  };
-});
+vi.mock('react', async (original) =>
+  (await import('../../../__tests__/helpers/request-cache')).withRequestCache(await original()),
+);
 vi.mock('next/headers', () => ({
   cookies: async () => ({
     get: (name: string) =>
@@ -105,7 +94,7 @@ afterEach(() => vi.unstubAllEnvs());
 
 /** A new request: nothing remembered, nothing logged. */
 const request = () => {
-  h.memo.clear();
+  newRequest();
   h.log.length = 0;
 };
 const layout = (id: string) => {

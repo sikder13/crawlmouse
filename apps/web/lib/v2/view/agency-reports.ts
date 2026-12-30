@@ -33,6 +33,7 @@ import {
 import type { ActionView } from './account-actions';
 import { accountShellView, type ShellView, type SwitcherAccount } from './account-shell';
 import { agencyGate, type AgencyGateView, type AgencyOpenView } from './agency-matrix';
+import { clientListHref } from './client-list';
 import type { FileState } from './reports';
 
 /** The routes this screen's forms post to; a form sends a verb HTML lacks as `_method`. */
@@ -48,8 +49,6 @@ type RouteKey = keyof typeof CLIENT_REPORT_ROUTES;
 
 /** Where a sent report's document is read by a member: `app/reports/[id]/page.tsx`. */
 const PROOF_ROUTE = '/reports/[id]';
-/** Clients, the agency's matrix, where a client site is added. */
-const CLIENTS_ROUTE = '/agency';
 
 /** How many sent reports the page lists; its line says how many there are. */
 export const SENT_SHOWN = 20;
@@ -520,7 +519,7 @@ function reportsView(
         ? null
         : scoped
           ? { text: COPY.noClientsInSeatNext, action: null }
-          : { text: COPY.noClientsNext, action: link(CLIENTS_ROUTE, COPY.addClient) },
+          : { text: COPY.noClientsNext, action: link(clientListHref(v.userId), COPY.addClient) },
     },
     change: chosen ? changeOf(v, chosen) : null,
     sent: {

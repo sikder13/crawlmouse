@@ -3,7 +3,8 @@
  * the rules and the sent log, as view models. Counts, durations, times and headings are worked out
  * here from the records given; the records' own sentences (what happened, the likely cause) are
  * printed as they are. The records come from the boards' fixture (`lib/fixtures/v2/monitoring-board.ts`);
- * stored incidents have views of their own (`stored-alerts.ts` and `stored-incident.ts`).
+ * stored incidents, messages and rules have views of their own (`stored-alerts.ts`,
+ * `stored-incident.ts`, `stored-sent.ts` and `stored-rules.ts`).
  */
 import type { Verdict } from '@crawlmouse/types/v2';
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
@@ -183,7 +184,15 @@ export type AlertsTabView = TabFrame &
         empty: string;
         foot: string;
       }
-    | { tab: 'rules'; rows: RuleView[]; coming: { label: string; mark: string }[] }
+    | {
+        tab: 'rules';
+        rows: RuleView[];
+        coming: { label: string; mark: string }[];
+        /** Stored rules (issue #757): who is told by site, where the sites differ; a sample has none. */
+        bySite?: { key: string; host: string; urgent: string; digest: string }[];
+        /** Stored rules: what the table does not show, or empty. */
+        notes?: string;
+      }
     | { tab: 'sent'; rows: SentRowView[]; empty: string; foot: string }
   );
 
@@ -193,6 +202,8 @@ export interface StepView {
   what: string;
   to: string;
   result: PillView;
+  /** Why a stored message was not sent (issue #762); a sample's steps have none. */
+  resultNote?: string | null;
 }
 
 export interface IncidentView {

@@ -81,11 +81,12 @@ export const FREE_AUDIT_CRUMB: CrawlCrumb = { label: 'Free audit', href: '/' };
 /**
  * The running page's breadcrumb for a reader's tier (CTO note 105): "Free audit" for a reader with
  * none or on Free; on a paid plan, the first link of the reader's own rail ("Sites" on Pro,
- * "Clients" on Agency), which names no plan.
+ * "Clients" on Agency), which names no plan. `clientList` is where this reader's Clients leads
+ * (`clientListHref`), given by the server: this module is in the browser's bundle too.
  */
-export function crawlCrumb(tier: Tier | null): CrawlCrumb {
+export function crawlCrumb(tier: Tier | null, clientList: string = AGENCY_NAV[0].href): CrawlCrumb {
   if (tier === 'pro') return { label: ACCOUNT_NAV[0].label, href: ACCOUNT_NAV[0].href };
-  if (tier === 'agency') return { label: AGENCY_NAV[0].label, href: AGENCY_NAV[0].href };
+  if (tier === 'agency') return { label: AGENCY_NAV[0].label, href: clientList };
   return FREE_AUDIT_CRUMB;
 }
 

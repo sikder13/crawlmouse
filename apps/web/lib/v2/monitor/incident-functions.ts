@@ -32,7 +32,7 @@ import { readEvents } from '../record/read-events';
 import { incidentSwitches } from '../sprint-flags';
 import { recordSighting, type ConfirmRead, type Sighting } from './confirm-read';
 import { OURS } from './daily-look';
-import type { Destination } from './delivery-rules';
+import type { Destination, Resolved } from './delivery-rules';
 import type { FiveParts } from './five-parts';
 import {
   blocksCrawler,
@@ -47,6 +47,7 @@ import {
   type Evidence,
   type WatchedState,
 } from './incident-engine';
+import type { Level } from './incidents';
 import {
   incidentsOn,
   incidentStore,
@@ -69,21 +70,47 @@ import { shownChanges } from './withheld-seo';
 type Env = Readonly<Record<string, string | undefined>>;
 type Row = Record<string, unknown>;
 
-/** What a webhook will be told. */
+/** What a webhook's message is made from. The sender chooses what of it is sent (incident-webhook.ts). */
 export interface WebhookPayload {
   incident: StoredIncident;
+  /** The site's host. */
+  host: string;
   /** How it was seen (`seenBy`); null when nothing says. */
   seen: string | null;
 }
 
-/** Where messages go and how a webhook is sent: later work. The defaults find nobody and send nothing. */
+/** The webhook of one claimed delivery row. */
+export interface WebhookTarget extends Destination {
+  account_id: string;
+  site_id: string;
+  /** The row's id, the same on each retry of one message. */
+  deliveryId: string;
+  /** The `webhook_destinations` row it goes to. */
+  webhookId: string;
+}
+
+/** How one attempt went, in short codes: no URL, secret or error text. */
+export type WebhookResult =
+  | { ok: true; httpStatus: number }
+  | { ok: false; reason: string; errorCode: string; retry: boolean };
+
+/** Where messages go and how a webhook is sent. The defaults find nobody and send nothing. */
 export interface DeliveryPorts {
-  resolveDestinations(accountId: string, siteId: string): Promise<Destination[]>;
-  sendWebhook(target: Destination, payload: WebhookPayload): Promise<void>;
+  /** `level` is the incident's, which a client's route may leave out; urgent when not given. */
+  resolveDestinations(accountId: string, siteId: string, level?: Level): Promise<Resolved[]>;
+  /** Makes one attempt. */
+  sendWebhook(target: WebhookTarget, payload: WebhookPayload): Promise<WebhookResult>;
+  /** Whether the account's webhooks are switched on; on when absent. */
+  webhooksOn?(accountId: string): Promise<boolean>;
 }
 export const NO_DELIVERY: DeliveryPorts = {
   resolveDestinations: async () => [],
-  sendWebhook: async () => undefined,
+  sendWebhook: async () => ({
+    ok: false,
+    reason: 'webhook_not_connected',
+    errorCode: 'webhook_not_connected',
+    retry: false,
+  }),
 };
 
 export interface ConfirmRequested {

@@ -6,7 +6,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { supabaseAdmin } from '../../supabase/admin';
-import { supabaseServer } from '../../supabase/server';
+import { sessionUser } from '../../supabase/session-user';
 import { loadViewer, type ViewerResult } from '../account/viewer';
 import { readIncidentForPage, type IncidentPageRead } from './incident-state';
 import { incidentsOpenTo } from './incident-state-switch';
@@ -28,7 +28,7 @@ export const openStoredIncident = cache(async (id: string): Promise<IncidentOpen
   if (!incidentsOpenTo(process.env, userId)) return { result, stored: undefined };
   const read = await readIncidentForPage(
     {
-      session: await supabaseServer(),
+      session: (await sessionUser()).session,
       admin: supabaseAdmin(),
       env: process.env,
       now: new Date(),

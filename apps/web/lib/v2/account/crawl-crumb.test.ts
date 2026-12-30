@@ -3,15 +3,21 @@
  * never fails the page: any error, and any reader who is not signed in to one account, reads as
  * "Free audit".
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
 import type { ViewerResult } from './viewer';
 import { crawlReaderOf } from './crawl-crumb';
 
+afterEach(() => vi.unstubAllEnvs());
+
+const ME = 'b0000000-0000-4000-8000-000000000001';
 const viewerIn = (timezone: string, tier: 'free' | 'pro' | 'agency' = 'pro') =>
-  ({ kind: 'viewer', viewer: { tier, account: { timezone } } }) as unknown as ViewerResult;
+  ({
+    kind: 'viewer',
+    viewer: { userId: ME, tier, account: { timezone } },
+  }) as unknown as ViewerResult;
 const crumbForViewer = async (load: () => Promise<ViewerResult>) =>
   (await crawlReaderOf(load)).crumb;
 const viewerOn = (tier: 'free' | 'pro' | 'agency') => viewerIn('America/New_York', tier);
@@ -40,6 +46,22 @@ describe('the crumb for this request’s reader', () => {
       label: 'Clients',
       href: '/agency',
     });
+  });
+
+  it('leads an Agency reader to the client list, beside the Today board where that is on for them', async () => {
+    const hrefs = async () =>
+      Promise.all(
+        (['agency', 'pro', 'free'] as const).map(
+          async (tier) => (await crumbForViewer(async () => viewerOn(tier))).href,
+        ),
+      );
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    expect(await hrefs()).toEqual(['/agency?view=clients', '/dashboard', '/']);
+    vi.stubEnv('V2_AGENCY_TODAY', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', ME);
+    expect(await hrefs()).toEqual(['/agency?view=clients', '/dashboard', '/']);
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', '');
+    expect(await hrefs()).toEqual(['/agency', '/dashboard', '/']);
   });
 
   it('is "Free audit" when reading the reader fails, and does not throw', async () => {

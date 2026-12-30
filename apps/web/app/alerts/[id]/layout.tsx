@@ -12,8 +12,9 @@ import { incidentSwitches } from '@/lib/v2/sprint-flags';
  * A signed-out caller is left to the page, which sends them to sign in: a layout is not given the
  * address's `?confirm=`, so a redirect here would lose it.
  *
- * `loading.tsx` in the folder above wraps this layout, so its skeleton may be sent with a 200 before
- * the refusal.
+ * No `loading.tsx` wraps this layout or the page (issue #733): the list's own is in `(list)/`, and this
+ * folder has none. So nothing is sent before the page has decided either, and what it refuses alone,
+ * an id the sample does not hold and a signed-out caller, is answered with its own status too.
  */
 export default async function IncidentLayout({
   children,

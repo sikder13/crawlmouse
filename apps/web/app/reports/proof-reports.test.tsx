@@ -68,7 +68,7 @@ vi.mock('@/lib/v2/pipeline/load', () => ({
 }));
 
 import ReportPage from './[id]/page';
-import ReportsPage from './page';
+import ReportsPage from './(list)/page';
 
 const NOW = '2026-12-10T15:00:00.000Z';
 const GRADED = fixture('bad-site').checks.find((c) => c.status === 'finished')!;

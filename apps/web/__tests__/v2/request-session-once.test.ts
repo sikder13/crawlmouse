@@ -9,6 +9,7 @@
  * `is_internal_subject` lookup, which is kept for 60 seconds across requests.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { buildCheck } from '@crawlmouse/engine/v2/pipeline';
 import type { BatchResult, CrawlPage } from '@crawlmouse/types/v2';
@@ -48,6 +49,16 @@ async function track<T>(name: string, send: () => PromiseLike<T>): Promise<T> {
     r.answered = Math.max(r.answered, round);
   }
 }
+
+/** The stored proof page, and what the report page recorded of its reader. */
+const PROOF = {
+  title: 'Before and after',
+  lines: ['client.example'],
+  sections: [],
+  notMeasured: [],
+  footer: { text: 'Checked with Crawlmouse', href: 'https://crawlmouse.com/' },
+};
+const captured = vi.fn(async (..._a: unknown[]) => undefined);
 
 /** A read of `site_fixes` that asks for the packets' bodies. */
 const PACKET_READ = 'site_fixes with packets';
@@ -129,8 +140,19 @@ vi.mock('@supabase/ssr', async () => {
 });
 vi.mock('@/lib/supabase/admin', async () => {
   const { postgrestOver } = await import('../helpers/postgrest-pglite');
-  return { supabaseAdmin: () => meteredClient(postgrestOver(db), 'admin ') };
+  // Every stored object here is the one proof page.
+  const storage = {
+    from: () => ({
+      download: () =>
+        track('download', async () => ({ data: new Blob([JSON.stringify(PROOF)]), error: null })),
+    }),
+  };
+  return { supabaseAdmin: () => ({ ...meteredClient(postgrestOver(db), 'admin '), storage }) };
 });
+vi.mock('@/lib/v2/agency/events', async (original) => ({
+  ...(await original<typeof import('@/lib/v2/agency/events')>()),
+  agencyCaptureFor: () => captured,
+}));
 vi.mock('@/lib/v2/ops/internal-marker', async (original) => ({
   ...(await original<typeof import('@/lib/v2/ops/internal-marker')>()),
   defaultInternalLookup: async () => false,
@@ -145,26 +167,40 @@ import {
   makePaid,
   person,
   removeSeat,
+  scopeWorld,
+  sessionOver,
   type Person,
+  type ScopeWorld,
 } from '@/lib/v2/account/sites-test-support';
 import { sessionCrawlReader } from '@/lib/v2/account/crawl-crumb';
 import { sessionSeat } from '@/lib/v2/account/session-theme';
+import { siteOfCaller } from '@/lib/v2/account/pages';
+import { openClient } from '@/lib/v2/agency/client-page';
+import { BOARD_INCIDENT_ID } from '@/lib/fixtures/v2/monitoring-board';
+import { openReport } from '@/lib/v2/reports/report-page';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { pageVantage, persistBuiltCheck } from '@/lib/v2/pipeline/persist';
 import { pglitePersistDb, seedRunningCheck } from '@/lib/v2/pipeline/test-support/pglite';
 import AccountLayout from '@/app/(account)/layout';
 import SettingsPage from '@/app/(account)/settings/page';
 import AgencyLayout from '@/app/agency/layout';
+import ClientLayout from '@/app/agency/clients/[siteId]/layout';
 import ClientPage from '@/app/agency/clients/[siteId]/page';
 import ClientBeforeAfterPage from '@/app/agency/clients/[siteId]/before-after/page';
 import AlertsLayout from '@/app/alerts/layout';
-import AlertsPage from '@/app/alerts/page';
+import AlertsPage from '@/app/alerts/(list)/page';
+import IncidentLayout from '@/app/alerts/[id]/layout';
+import IncidentPage from '@/app/alerts/[id]/page';
 import DashboardLayout from '@/app/dashboard/v2/layout';
 import DashboardPage from '@/app/dashboard/v2/page';
+import ReportsLayout from '@/app/reports/layout';
+import ReportLayout from '@/app/reports/[id]/layout';
+import ReportPage from '@/app/reports/[id]/page';
 import SitesLayout from '@/app/sites/layout';
 import SiteLayout from '@/app/sites/[id]/layout';
 import SitePage from '@/app/sites/[id]/page';
 import { applyAllMigrations, freshDb } from '../helpers/pglite-migrations';
+import { insertRow, ROWS } from '../helpers/v2-check-tables';
 
 let ann: Person;
 let ben: Person;
@@ -243,10 +279,27 @@ const settings = () =>
     (SettingsPage as (p: object) => Promise<ReactNode>)({ searchParams: none }),
     Promise.resolve(AccountLayout({ children: null })).then(mountIn),
   ]);
+/** A client's page, as the site page: its own layout first, beside the outer layout's mount. */
 const client = (Page: typeof ClientPage) => (siteId: string) => () =>
   Promise.all([
-    Page({ params: Promise.resolve({ siteId }), searchParams: none }),
+    Promise.resolve(ClientLayout({ children: null, params: Promise.resolve({ siteId }) })).then(
+      () => Page({ params: Promise.resolve({ siteId }), searchParams: none }),
+    ),
     mountIn(AgencyLayout({ children: null })),
+  ]);
+const report = (id: string) => () =>
+  Promise.all([
+    Promise.resolve(ReportLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
+      ReportPage({ params: Promise.resolve({ id }) }),
+    ),
+    mountIn(ReportsLayout({ children: null })),
+  ]);
+const incident = (id: string) => () =>
+  Promise.all([
+    Promise.resolve(IncidentLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
+      IncidentPage({ params: Promise.resolve({ id }), searchParams: none }),
+    ),
+    mountIn(AlertsLayout({ children: null })),
   ]);
 /** What a router prefetch of /alerts renders: the layout, with its loading skeleton for the page. */
 const alertsShell = () => mountIn(AlertsLayout({ children: null }));
@@ -418,6 +471,131 @@ describe('/sites/[id] of a checked site reads no packet', () => {
     expect(await counted({ fixes: 'all', page: '2' })).toEqual({
       load: { calls: 44, packets: 0 },
       within: { calls: 42, packets: 0 },
+    });
+  });
+});
+
+/**
+ * The three detail pages under the layouts that refuse them (issue #741): each layout and its page
+ * share the request's session, viewer and item, and what one session read is no other's answer.
+ */
+describe('a detail page, its layout and the mount share one request’s reads', () => {
+  let w: ScopeWorld;
+  const proof = randomUUID();
+
+  beforeAll(async () => {
+    w = await scopeWorld(db);
+    await insertRow(db, 'reports', {
+      ...ROWS.reports(proof, w.accountId, w.site1.id, w.site1.check),
+      kind: 'compare',
+      format: 'html',
+      storage_path: `${w.accountId}/${proof}`,
+      file_state: 'stored',
+    });
+  }, 300_000);
+  beforeEach(() => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    captured.mockClear();
+  });
+
+  /** Each page as it is served, then without the layout that refuses it. */
+  const details = (): [string, () => Promise<unknown>, () => Promise<unknown>][] => {
+    const siteId = w.site1.id;
+    const beside = (page: () => Promise<unknown>, outer: () => ReactNode) => () =>
+      Promise.all([page(), mountIn(outer())]);
+    const agency = (Page: typeof ClientPage) =>
+      beside(
+        () => Page({ params: Promise.resolve({ siteId }), searchParams: none }),
+        () => AgencyLayout({ children: null }),
+      );
+    const id = BOARD_INCIDENT_ID;
+    return [
+      ['/agency/clients/[siteId]', client(ClientPage)(siteId), agency(ClientPage)],
+      [
+        '/agency/clients/[siteId]/before-after',
+        client(ClientBeforeAfterPage)(siteId),
+        agency(ClientBeforeAfterPage),
+      ],
+      [
+        '/reports/[id]',
+        report(proof),
+        beside(
+          () => ReportPage({ params: Promise.resolve({ id: proof }) }),
+          () => ReportsLayout({ children: null }),
+        ),
+      ],
+      [
+        '/alerts/[id]',
+        incident(id),
+        beside(
+          () => IncidentPage({ params: Promise.resolve({ id }), searchParams: none }),
+          () => AlertsLayout({ children: null }),
+        ),
+      ],
+    ];
+  };
+
+  it('each asks the Auth server once and reads the viewer once', async () => {
+    for (const [path, render] of details()) {
+      const { sent } = await request(w.owner, render);
+      // The report page's theme reads the seats through the request's one read too.
+      expect(summary(sent), path).toMatchObject({ getUser: 1, viewerSeats: 1 });
+    }
+  });
+
+  // Every call of the request, for an Agency account with two checked sites; the incident is the
+  // sample, with the incident switches off. A page that reads something new changes its number here.
+  it('the layout adds no call to the page it refuses', async () => {
+    const counts: Record<string, number> = {};
+    // The account's default alert rules are written on a first visit.
+    await request(w.owner, client(ClientPage)(w.site1.id));
+    for (const [path, render, without] of details()) {
+      counts[path] = (await request(w.owner, render)).sent.length;
+      expect((await request(w.owner, without)).sent.length, path).toBe(counts[path]);
+    }
+    expect(counts).toEqual({
+      // Three more than its before-and-after page: today's monitoring status (issue #696).
+      '/agency/clients/[siteId]': 40,
+      '/agency/clients/[siteId]/before-after': 37,
+      '/reports/[id]': 10,
+      '/alerts/[id]': 34,
+    });
+  });
+
+  it('a report is recorded as viewed once a request, for its reader', async () => {
+    await request(w.owner, report(proof));
+    expect(captured.mock.calls).toEqual([
+      ['proof_viewed', { accountId: w.accountId, userId: w.owner.id }, { via: 'account' }],
+    ]);
+  });
+
+  it('two people at once: the one the item is not for is not given the other’s read', async () => {
+    const both = <T>(open: () => Promise<T>) =>
+      Promise.all([request(w.owner, open), request(w.stranger, open)]);
+    const [ours, theirs] = await both(() => openClient(w.site1.id));
+    expect(ours.out.site).toMatchObject({ accountId: w.accountId, seatId: w.owner.seatId });
+    expect(theirs.out).toMatchObject({ user: { id: w.stranger.id }, site: null });
+    const [read, refused] = await both(() => openReport(proof));
+    expect(read.out.proof).toMatchObject({ accountId: w.accountId });
+    expect(refused.out).toMatchObject({ user: { id: w.stranger.id }, proof: null });
+  });
+
+  it('within one render, the site read is kept for its own client, caller and site alone', async () => {
+    await inRequest(async () => {
+      const [owner, stranger] = [sessionOver(db, w.owner), sessionOver(db, w.stranger)];
+      const first = siteOfCaller(owner, w.owner.id, w.site1.id);
+      expect(siteOfCaller(owner, w.owner.id, w.site1.id)).toBe(first);
+      expect(await first).toEqual({
+        accountId: w.accountId,
+        seatId: w.owner.seatId,
+        tier: 'agency',
+        staging: false,
+      });
+      // Another client is refused, whichever caller it names; so is another caller on this client.
+      expect(await siteOfCaller(stranger, w.stranger.id, w.site1.id)).toBeNull();
+      expect(await siteOfCaller(stranger, w.owner.id, w.site1.id)).toBeNull();
+      expect(await siteOfCaller(owner, w.stranger.id, w.site1.id)).toBeNull();
+      expect(siteOfCaller(owner, w.owner.id, w.site2.id)).not.toBe(first);
     });
   });
 });

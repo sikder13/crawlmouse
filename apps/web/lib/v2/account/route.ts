@@ -10,6 +10,7 @@
  */
 import type { TierGates } from '../../entitlement-v2';
 import type { RequestBody } from '../../billing/request-body';
+import { EVERY_CLIENT_HREF } from '../view/account-actions';
 
 export { readBody, respond, type RequestBody } from '../../billing/request-body';
 
@@ -232,14 +233,19 @@ const toForm = (from: Request | RequestBody['kind']): boolean =>
 
 /**
  * A form's answer: a 303 to `back` with `notice` and, when given, the next-allowed time as `next`.
- * Only the code and that timestamp go into the address.
+ * Only the code and that timestamp go into the address. Beside the pages of `BACK`, `back` may be the
+ * client list's own address while the Today board is on (`clientListHref`), whose query it keeps.
  */
 export function noticeTo(back: string, code: NoticeCode, next?: string | null): Response {
-  if (!BACK.test(back)) throw new Error(`refuseTo: not a page to go back to: ${back}`);
+  if (!BACK.test(back) && back !== EVERY_CLIENT_HREF)
+    throw new Error(`refuseTo: not a page to go back to: ${back}`);
   if (!NOTICE_SET.has(code)) throw new Error(`refuseTo: ${code} has no notice`);
   const query = new URLSearchParams({ notice: code });
   if (isInstant(next)) query.set('next', next);
-  return new Response(null, { status: 303, headers: { location: `${back}?${query}` } });
+  return new Response(null, {
+    status: 303,
+    headers: { location: `${back}${back.includes('?') ? '&' : '?'}${query}` },
+  });
 }
 
 /**
