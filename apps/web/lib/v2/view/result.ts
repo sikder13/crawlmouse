@@ -30,6 +30,7 @@ import {
   pagesReadable,
 } from './effect-headline';
 import { groupByType, groupTitle, placeRanges } from './fix-groups';
+import { titleAmong } from './fix-title';
 import { openFixes, type FixPlan } from './free-fixes';
 import { checkShown } from './checks';
 import { listedChanges, withoutWithheldSeo } from './listed-changes';
@@ -1387,7 +1388,7 @@ function fixRows(
   const row = (f: Fix, isOpen: boolean): FixRowView => ({
     key: f.id,
     place: placeOf([f], listed),
-    title: f.title,
+    title: titleAmong(f, fixes),
     // A fix to a whole template says how many pages it affects, unless its title already counts them.
     scope:
       f.template_key && !statesCount(f.title, f.affected_pages)

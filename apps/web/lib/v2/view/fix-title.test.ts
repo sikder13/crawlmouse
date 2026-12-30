@@ -4,7 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
+import { CHECKS } from '../recordings';
 import { titleAmong } from './fix-title';
+import { resultView } from './result';
 import { siteView } from './site';
 
 const BAD_ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
@@ -50,5 +52,42 @@ describe('the site page’s fixes', () => {
       `${TITLE} · template /fruit-and-veg/potatoes/{slug}`,
       `${TITLE} · template /fruit-and-veg/{slug}`,
     ]);
+  });
+});
+
+describe('the audit result’s fixes', () => {
+  const PATHS = ['/products/{slug}', '/collections/{slug}', '/guides/{slug}'];
+  /** The bad site's first audit with its first fixes given one title, each on a template of `paths`. */
+  function titlesWith(paths: readonly string[]) {
+    const d = structuredClone(bad);
+    const rowsOf = () =>
+      resultView(d, CHECKS.badFirstAudit, { map: null, plan: 'pro' }).fixes!.rows;
+    const before = rowsOf();
+    const single = before.filter((r) => r.count === 1).slice(0, paths.length);
+    expect(single).toHaveLength(paths.length);
+    single.forEach((r, i) => {
+      const f = d.fixes.find((x) => x.id === r.key)!;
+      f.title = TITLE;
+      f.template_key = paths[i]!;
+    });
+    const titles = rowsOf().map((r) => r.title);
+    return { before: before.map((r) => r.title), titles };
+  }
+
+  it('keeps a title no other fix of the audit has', () => {
+    const { before } = titlesWith([]);
+    expect(new Set(before).size).toBe(before.length);
+    for (const t of before) expect(t).not.toContain('· template');
+    expect(titlesWith([PATHS[0]!]).titles.filter((t) => t.startsWith(TITLE))).toEqual([TITLE]);
+  });
+
+  it.each([2, 3])('names the template of each of %i fixes with one title', (n) => {
+    const { titles } = titlesWith(PATHS.slice(0, n));
+    expect(titles.filter((t) => t.startsWith(TITLE)).sort()).toEqual(
+      PATHS.slice(0, n)
+        .map((p) => `${TITLE} · template ${p}`)
+        .sort(),
+    );
+    expect(new Set(titles).size).toBe(titles.length);
   });
 });
