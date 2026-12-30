@@ -212,10 +212,19 @@ export interface HomeScreenProps {
   start?: boolean;
   /** Where the header's sign-up button goes; null, it is not shown. */
   signupHref: string | null;
+  /** Step five's sentence, in place of the copy's own. */
+  watched?: string;
 }
 
 /** The approved Home (note 057): the example audit as a demo, its story in steps, the plans. */
-export function HomeScreen({ story, plans, real, start = false, signupHref }: HomeScreenProps) {
+export function HomeScreen({
+  story,
+  plans,
+  real,
+  start = false,
+  signupHref,
+  watched,
+}: HomeScreenProps) {
   /** The site's mark: "Coming soon" while the switch marks a feature so, else "coming". */
   const mark = comingLabel(story.features);
   const map = linkMap(story.mapShape);
@@ -791,7 +800,7 @@ export function HomeScreen({ story, plans, real, start = false, signupHref }: Ho
                     </span>
                     <h2>{HOME_COPY.watched.h2}</h2>
                   </div>
-                  <p>{HOME_COPY.watched.sub}</p>
+                  <p>{watched ?? HOME_COPY.watched.sub}</p>
                 </div>
                 <div className={c('split2')}>
                   <div className={c('alert')} style={{ maxWidth: 'none', margin: '0' }}>
