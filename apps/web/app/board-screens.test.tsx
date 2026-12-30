@@ -57,7 +57,7 @@ import AgencyPage from './agency/page';
 import IntegrationsPage from './(account)/settings/integrations/page';
 import ReportPage from './reports/[id]/page';
 import ReportsPage from './reports/page';
-import { DECEMBER_PROOF_ID } from '@/lib/fixtures/v2/proof';
+import { DECEMBER_PROOF_ID, LISTED_REPORTS } from '@/lib/fixtures/v2/proof';
 
 let w: ScopeWorld;
 beforeAll(async () => {
@@ -95,7 +95,7 @@ const proof = async (id: string) =>
 
 const TODAY = 'aria-label="Clients today"';
 const ROUTES = 'Where each client’s alerts go';
-const PROOFS = 'The December proof report';
+const PROOFS = /The \w+ proof report for /;
 
 describe('with both switches off, each page is the screen it was', () => {
   it.each(['', '0', 'true'])('set to %j', async (value) => {
@@ -110,7 +110,7 @@ describe('with both switches off, each page is the screen it was', () => {
     expect(integrations).not.toContain(ROUTES);
     const reports = await html(ReportsPage);
     expect(reports).toContain('action="/api/reports"');
-    expect(reports).not.toContain(PROOFS);
+    expect(reports).not.toMatch(PROOFS);
     await expect(proof(DECEMBER_PROOF_ID)).rejects.toBeInstanceOf(NotFound);
     for (const page of [agency, integrations, reports])
       expect(page).not.toContain('example-dental');
@@ -372,26 +372,39 @@ describe('the Today board of a signed-in agency (issue #647)', () => {
   });
 });
 
+// The report itself, and who may open it: app/reports/proof-reports.test.tsx.
 describe('V2_PROOF_REPORTS_V1', () => {
+  // A check of this month, whatever month the test runs in.
+  beforeAll(async () => {
+    await h.db.query(`update public.checks set finished_at = now()`);
+  });
+
   it('shows the reports list and opens its proof report, and keeps making reports at ?view=files', async () => {
     const before = await html(ReportsPage);
     vi.stubEnv('V2_PROOF_REPORTS_V1', '1');
     const list = await html(ReportsPage);
-    expect(list).toContain(PROOFS);
-    expect(list).toContain(`href="/reports/${DECEMBER_PROOF_ID}"`);
-    // Every proof report the list opens is a page.
+    expect(list).toMatch(PROOFS);
+    // Every proof report the list opens is a page: one for each of the account's two sites.
     const ids = [...list.matchAll(/href="\/reports\/([\w-]+)"/g)].map((m) => m[1]!);
-    expect(new Set(ids).size).toBe(3);
+    expect(new Set(ids).size).toBe(2);
     for (const id of new Set(ids))
       expect(await proof(id)).toContain('What this report did not measure');
-    await expect(proof('example-bakery-audit')).rejects.toBeInstanceOf(NotFound);
     expect(await html(ReportsPage, { view: 'files' })).toBe(before);
+  });
+
+  it('shows nothing of the previews’ example, on the list or by its id', async () => {
+    vi.stubEnv('V2_PROOF_REPORTS_V1', '1');
+    const list = await html(ReportsPage);
+    for (const r of LISTED_REPORTS) {
+      expect(list).not.toContain(r.host);
+      await expect(proof(r.id)).rejects.toBeInstanceOf(NotFound);
+    }
   });
 
   it('answers the current page’s forms and filter on the current page', async () => {
     vi.stubEnv('V2_PROOF_REPORTS_V1', '1');
     for (const query of [{ notice: 'share_made' }, { site: w.site1.id }] as Query[]) {
-      expect(await html(ReportsPage, query)).not.toContain(PROOFS);
+      expect(await html(ReportsPage, query)).not.toMatch(PROOFS);
     }
   });
 
@@ -400,12 +413,12 @@ describe('V2_PROOF_REPORTS_V1', () => {
     const before = await html(ReportsPage);
     vi.stubEnv('V2_PROOF_REPORTS_V1', '1');
     expect(await html(ReportsPage)).toBe(before);
-    await expect(proof(DECEMBER_PROOF_ID)).rejects.toBeInstanceOf(NotFound);
+    await expect(proof(`${w.site1.id}-2026-12`)).rejects.toBeInstanceOf(NotFound);
   });
 
-  it('asks a signed-out caller to sign in before the fixture’s report', async () => {
+  it('asks a signed-out caller to sign in before a report', async () => {
     vi.stubEnv('V2_PROOF_REPORTS_V1', '1');
     h.user = null;
-    await expect(proof(DECEMBER_PROOF_ID)).rejects.toThrow('redirect /login?next=');
+    await expect(proof(`${w.site1.id}-2026-12`)).rejects.toThrow('redirect /login?next=');
   });
 });

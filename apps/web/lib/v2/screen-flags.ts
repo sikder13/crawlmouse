@@ -2,9 +2,8 @@
  * The switches of issue #647's screens, each off unless its variable is set, so a deploy that carries
  * the code shows the current screens until the owner sets it. Read per request.
  *
- * The proof reports' data is `lib/fixtures/v2` until their records are wired: its switch turned on
- * before that shows the board's example clients. The Today board and per-client routing read the
- * account's own records.
+ * The Today board, the proof reports and per-client routing read the account's own records, and routing
+ * saves them.
  */
 import { isCrawlPaused } from '../crawl-pause';
 import {
