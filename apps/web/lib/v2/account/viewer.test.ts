@@ -227,6 +227,9 @@ describe('the entitlement and the switcher list are read together (issue #676)',
   it('neither waits for the other: each is held until both have been sent', async () => {
     const owner = await person('together');
     const { accountId } = await personalAccount(db, owner.userId);
+    // The switcher's list is asked for only where there is more than one seat to list.
+    const other = await personalAccount(db, (await person('together-too')).userId);
+    await addSeat(other.accountId, owner, 'developer');
     let sent = 0;
     let release!: () => void;
     const both = new Promise<void>((resolve) => (release = resolve));
@@ -251,11 +254,35 @@ describe('the entitlement and the switcher list are read together (issue #676)',
     expect(r).toEqual(await read(owner));
   });
 
+  it('a person with one seat has their account read once, and listed as the switcher lists it', async () => {
+    const solo = await person('solo');
+    const { accountId } = await personalAccount(db, solo.userId);
+    const log: Call[][] = [];
+    const r = await readViewer(
+      {
+        session: postgrestOver(db, { as: { userId: solo.userId }, log }),
+        admin: postgrestOver(db, { log }),
+        now: () => NOW,
+      },
+      { id: solo.userId, email: solo.email },
+    );
+    expect(log.map(([from]) => from![1])).toEqual(['seats', 'accounts']);
+    if (r.kind !== 'viewer') throw new Error(r.kind);
+    expect(r.viewer.accounts).toEqual([
+      { id: accountId, kind: 'personal', name: null, ownerEmail: null, firstSite: null },
+    ]);
+  });
+
   type Answer = { data: unknown; error: { message: string } | null };
-  /** One owner's seat, and the answers of the two `accounts` reads: the entitlement asks for one row. */
+  /** An owner's seat and another, and the answers of the two `accounts` reads: the entitlement asks for one row. */
   const answering = (entitlement: Answer, list: Answer) => {
     const from = (table: string) => {
-      const seats = { data: [{ id: 's1', account_id: 'a1', role: 'owner', theme: 'system' }] };
+      const seats = {
+        data: [
+          { id: 's1', account_id: 'a1', role: 'owner', theme: 'system' },
+          { id: 's2', account_id: 'a2', role: 'developer', theme: 'system' },
+        ],
+      };
       let answer: unknown = table === 'seats' ? { ...seats, error: null } : list;
       const chain: Record<string, unknown> = {
         then: (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok),
@@ -264,10 +291,8 @@ describe('the entitlement and the switcher list are read together (issue #676)',
       for (const m of ['select', 'eq', 'in', 'is']) chain[m] = () => chain;
       return chain;
     };
-    return readViewer({ session: { from }, admin: { from }, now: () => NOW } as never, {
-      id: 'u1',
-      email: null,
-    });
+    const deps = { session: { from }, admin: { from }, now: () => NOW } as never;
+    return readViewer(deps, { id: 'u1', email: null }, 'a1');
   };
   const none: Answer = { data: null, error: null };
   const down = (message: string): Answer => ({ data: null, error: { message } });
