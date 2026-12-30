@@ -1119,3 +1119,43 @@
 .m2 .pc > form > .btn {
   width: 100%;
 }
+/* V2_DIRECT_BUY's line under the cards: cancelling on the left, the feature table's link on the right. */
+.m2 .cancelnote {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 14px;
+  font-size: 14px;
+}
+.m2 .cancelnote p {
+  max-width: 80ch;
+}
+.m2 .cancelnote a {
+  color: var(--v2-m2-sec);
+  font-weight: 600;
+}
+/* The rest of what V2_DIRECT_BUY changes, on the page's root so the page without it is as it was. */
+.m2.direct .pn,
+.m2.direct .ptab .btn {
+  font-size: 14px;
+}
+/* Three cards side by side are narrower than "Buy Agency, $99 a month" here, so they stack, Pro
+   first as on a phone; and what a finger presses is 44px tall. */
+@media (max-width: 900px) {
+  .m2.direct .cards3 {
+    grid-template-columns: 1fr;
+  }
+  .m2.direct .cards3 .pc.pro {
+    order: -1;
+  }
+  .m2.direct .bill a,
+  .m2.direct .btn.sm {
+    min-height: 44px;
+  }
+  .m2.direct .cancelnote a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

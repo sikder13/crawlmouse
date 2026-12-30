@@ -751,6 +751,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Report link, cannot be used                         | `/v2-preview/screens/report-link/gone`                     | screen    |                                       |
 | Final-Pricing                                       | `/v2-preview/screens/pricing`                              | screen    |                                       |
 | Pricing, signed in                                  | `/v2-preview/screens/pricing/signed-in`                    | screen    |                                       |
+| Pricing, with the buy buttons                       | `/v2-preview/screens/pricing/buy`                          | screen    |                                       |
+| Home, with the buy buttons                          | `/v2-preview/screens/home/buy`                             | screen    |                                       |
+| Refunds and cancelling                              | `/v2-preview/screens/refunds`                              | screen    |                                       |
 | Final-AgencyTrial                                   | `/v2-preview/screens/agency-trial`                         | screen    |                                       |
 | Agency trial, Checkout did not finish               | `/v2-preview/screens/agency-trial/returning`               | screen    |                                       |
 | Agency trial, used                                  | `/v2-preview/screens/agency-trial/used`                    | screen    |                                       |

@@ -28,6 +28,11 @@ export const pricingAgencyClosed = () => pricingView({ kind: 'signed_out' }, 'mo
 export const pricingAgencyClosedYear = () =>
   pricingView({ kind: 'signed_out' }, 'year', AT, CLOSED);
 
+/** Signed out with the buy buttons beside the trials (V2_DIRECT_BUY, S-644), monthly and yearly. */
+const BUY = { ...FLAGS, directBuy: true };
+export const pricingBuy = () => pricingView({ kind: 'signed_out' }, 'month', AT, BUY);
+export const pricingBuyYear = () => pricingView({ kind: 'signed_out' }, 'year', AT, BUY);
+
 /** Signed in on a Free account whose Pro trial was used: Pro is the paid checkout. */
 export const pricingSignedIn = () =>
   pricingView(

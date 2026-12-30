@@ -86,6 +86,8 @@ const INDEXABLE: {
     module: '../app/product/page',
     title: 'What each AI crawler gets from your site',
   },
+  // S-644: indexable once V2_DIRECT_BUY is on for everyone (refunds.test.tsx).
+  { route: '/refunds', module: '../app/refunds/page', title: 'Refunds and cancelling' },
   {
     route: '/developers',
     module: '../app/v2-developers/page',

@@ -38,6 +38,7 @@ export const MAIL_PREVIEW_INDEX = [
   { slug: 'founder-overflow', name: 'Founder notice, N more', kind: 'founder_event' },
   { slug: 'founder-digest-daily', name: 'Founder digest, daily', kind: 'founder_digest' },
   { slug: 'founder-digest-weekly', name: 'Founder digest, weekly', kind: 'founder_digest' },
+  { slug: 'yearly-renewal', name: 'Yearly renewal reminder, Pro', kind: 'renewal_reminder' },
 ] as const satisfies readonly { slug: string; name: string; kind: MailKind }[];
 
 export type MailPreviewSlug = (typeof MAIL_PREVIEW_INDEX)[number]['slug'];

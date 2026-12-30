@@ -48,6 +48,7 @@ import { checksPublicEnabled, pipelineEnabled } from '../../auth/flags';
 import {
   billingFunctions,
   billingHeartbeatFunctions,
+  renewalReminderFunctions,
   trialClockFunctions,
 } from '../../billing/inngest-functions';
 import { deletionFunctions } from '../account/deletion-ports';
@@ -159,6 +160,8 @@ export function inngestFunctions(
   // CC-33's founder notices, with V2_BILLING=1 or V2_CHECKS_PUBLIC=1, and its sign-in canary on
   // SIGNIN_CANARY_TO alone (lib/v2/ops/functions.ts).
   const ops = opsFunctions(env);
+  // The yearly renewal reminder, with V2_YEARLY_RENEWAL_EMAIL set (lib/v2/sprint-flags.ts).
+  const renewal = renewalReminderFunctions(env);
   if (!pipelineEnabled(env))
     return [
       ...v1,
@@ -169,6 +172,7 @@ export function inngestFunctions(
       ...mail,
       ...reports,
       ...ops,
+      ...renewal,
     ];
   // Built when a function runs, not when the route loads, so a missing variable cannot keep the
   // route from registering v1's functions.
@@ -221,6 +225,7 @@ export function inngestFunctions(
     ...(checksPublicEnabled(env) ? lookFunctions(env) : []),
     ...reports,
     ...ops,
+    ...renewal,
   ];
 }
 
