@@ -11,7 +11,7 @@ export const FIX_CHANGES: CopyChange[] = [
     locked: 'Copy as a prompt for your coding tool',
     rendered: 'Copy as a prompt',
     source:
-      'Issue #653 (#608): the button’s words are short; its accessible name keeps “for your coding tool”',
+      'Owner ruling, issue #653 (from #608): the button’s words are short; its accessible name keeps “for your coding tool”',
   },
   {
     screen: 'fix',
