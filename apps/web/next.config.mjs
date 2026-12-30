@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { withSentryConfig } from '@sentry/nextjs';
 import { skipBuildChecks } from './lib/build-checks.mjs';
 import { securityHeaders } from './lib/security/headers.mjs';
@@ -77,7 +78,7 @@ const nextConfig = {
     'puppeteer-core',
     'playwright',
   ],
-  webpack(config) {
+  webpack(config, { isServer, nextRuntime }) {
     // Allow webpack to resolve TypeScript source files imported with .js extensions
     // (ESM convention used by workspace packages like @crawlmouse/engine and inngest/).
     config.resolve.extensionAlias = {
@@ -114,6 +115,23 @@ const nextConfig = {
         callback();
       },
     ];
+
+    if (process.env.BUILD_PHASE_FILE) {
+      const phaseFile = process.env.BUILD_PHASE_FILE;
+      config.plugins = config.plugins || [];
+      config.plugins.push({
+        apply(compiler) {
+          compiler.hooks.compile.tap('BuildPhaseMemory', () => {
+            const phase = !isServer
+              ? 'client compile'
+              : nextRuntime === 'edge'
+                ? 'edge compile'
+                : 'server compile';
+            writeFileSync(phaseFile, phase);
+          });
+        },
+      });
+    }
 
     return config;
   },
