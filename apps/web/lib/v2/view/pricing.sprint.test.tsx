@@ -205,17 +205,17 @@ describe('Pricing with some of the sprint on', () => {
     [
       true,
       false,
-      `Six kinds and no others unless you ask for one: ${START}, ${TRIAL}, a message when a problem starts, a message when it is fixed, and weekly summaries. ${STRIPE}`,
+      `Only these, and no others unless you ask for one: ${START}, ${TRIAL}, a message when a problem starts, a message when it is fixed, and weekly summaries. ${STRIPE}`,
     ],
     [
       false,
       true,
-      `Five kinds and no others unless you ask for one: ${START}, ${TRIAL}, weekly summaries, and one reminder 30 days before a yearly plan renews. ${STRIPE}`,
+      `Only these, and no others unless you ask for one: ${START}, ${TRIAL}, weekly summaries, and one reminder 30 days before a yearly plan renews. ${STRIPE}`,
     ],
     [
       true,
       true,
-      `Seven kinds and no others unless you ask for one: ${START}, ${TRIAL}, a message when a problem starts, a message when it is fixed, weekly summaries, and one reminder 30 days before a yearly plan renews. ${STRIPE}`,
+      `Only these, and no others unless you ask for one: ${START}, ${TRIAL}, a message when a problem starts, a message when it is fixed, weekly summaries, and one reminder 30 days before a yearly plan renews. ${STRIPE}`,
     ],
   ])(
     'the emails answer with incidents %j and the yearly reminder %j',

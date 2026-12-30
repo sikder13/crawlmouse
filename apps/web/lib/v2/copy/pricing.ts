@@ -441,7 +441,8 @@ function emailsAnswer(on: SprintPublic): Tagged {
   ];
   const list = kinds.map((kind, i) => (i === kinds.length - 1 ? `and ${kind}` : kind)).join(', ');
   return {
-    text: `${capitalise(numberWord(kinds.length))} kinds and no others${more ? ' unless you ask for one' : ''}: ${list}. If you pay, Stripe sends the receipts.`,
+    // The count is said only for the original three: with more on, the list is the whole answer.
+    text: `${more ? 'Only these, and no others unless you ask for one' : `${capitalise(numberWord(kinds.length))} kinds and no others`}: ${list}. If you pay, Stripe sends the receipts.`,
     capabilities: [
       'change_emails',
       'trial_reminder',
