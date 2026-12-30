@@ -226,7 +226,7 @@ function mapView(
     caption:
       drawn === crawled
         ? `every page crawled, ${count(drawn)} of ${count(crawled)}`
-        : `${count(drawn)} of ${count(crawled)} pages crawled`,
+        : `${count(drawn)} of ${count(crawled)} pages shown`,
     label: `Link map of ${count(drawn)} pages: ${count(s.orphan_pages)} orphan, ${count(s.js_only_pages)} reachable only through JavaScript.`,
     explore: `Explore all ${count(crawled)}`,
     exploreHref,

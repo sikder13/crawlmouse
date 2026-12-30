@@ -96,8 +96,10 @@ describe('/audit/[id]/fix/[fixId], after a re-check later than the audit (issue 
       },
     } as unknown as CheckRead);
     const markup = await page({});
-    expect(markup).toContain('Still open: the re-check of 27 Dec, 23:43 UTC found it again.');
-    expect(markup).toContain('Not fixed yet: the re-check of 27 Dec, 23:43 UTC found it again.');
+    // The status line and the proof card, in one phrase.
+    expect(
+      markup.split('Still open: the re-check of 27 Dec, 23:43 UTC found it again.'),
+    ).toHaveLength(3);
     expect(markup).not.toContain('Nothing is proven yet');
     expect(markup).not.toContain('Shown after the retest');
     expect(checkPageRows).toHaveBeenCalledWith(RECHECK);

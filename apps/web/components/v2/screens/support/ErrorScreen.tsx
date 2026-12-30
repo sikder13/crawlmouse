@@ -40,7 +40,7 @@ export function emailRows(request: SupportRequest): ReasonCardRow[] {
 /**
  * The signed-in area's error screen (CC-33 D5; D2's v2-404.html, screens 5 and 6): what happened in
  * one sentence, a retry, the support link, the error's reference or where it will appear, and what
- * the support email already says. Its footer is left out, as on the door's pages, since a client
+ * the support email will include. Its footer is left out, as on the door's pages, since a client
  * screen cannot read the flags the footer's links follow.
  */
 export function ErrorScreen({ request, onRetry }: ErrorScreenProps) {

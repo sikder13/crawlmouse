@@ -43,6 +43,22 @@ const LABEL = { crawl: 'Crawl', crawler_tests: 'Crawler tests', render: 'Renderi
 const UNIT = { crawl: 'pages', crawler_tests: 'pages tested', render: 'pages rendered' } as const;
 
 /**
+ * A refused crawl's count (S-610): "6 read, 2 refused, of 2,473 found". Read and refused are split as
+ * the overview splits them (refused.ts `pagesRead`): a page that answered 429 was refused.
+ */
+function refusedCount(d: ViewDataset, check: Check): string {
+  const rows = d.page_results.filter((p) => p.check_id === check.id);
+  const refused = rows.filter((p) => p.status_code === 429).length;
+  return [
+    `${count(rows.length - refused)} read`,
+    refused ? `${count(refused)} refused` : null,
+    `of ${count(check.coverage!.pages_discovered)} found`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/**
  * The three jobs of a check, from what is stored, never from the stream (owner rule R2). A running
  * check reads `progress.jobs`; an ended one reads `coverage.jobs` (R3), so a job its check did not
  * finish says so, with the count its coverage kept. `clock` formats an instant for the reader.
@@ -75,14 +91,16 @@ export function jobLinesOf(
       job: 'crawl',
       label: LABEL.crawl,
       state: done.crawl ? 'done' : 'not finished',
-      count: `${c.pages_crawled - notFound} of ${c.pages_discovered - notFound} ${UNIT.crawl}`,
+      count: isRefused(check)
+        ? refusedCount(d, check)
+        : `${count(c.pages_crawled - notFound)} of ${count(c.pages_discovered - notFound)} ${UNIT.crawl}`,
       finish: null,
     },
     {
       job: 'crawler_tests',
       label: LABEL.crawler_tests,
       state: skipped ? 'not tested' : done.crawler_tests ? 'done' : 'not finished',
-      count: skipped ? null : `${tested} of ${c.pages_sampled} ${UNIT.crawler_tests}`,
+      count: skipped ? null : `${count(tested)} of ${count(c.pages_sampled)} ${UNIT.crawler_tests}`,
       finish: null,
     },
   ];
@@ -143,8 +161,8 @@ export function linesOfJobs(
       count: !started
         ? null
         : j.total === null
-          ? `${j.done} ${UNIT[job]}`
-          : `${j.done} of ${j.total} ${UNIT[job]}`,
+          ? `${count(j.done)} ${UNIT[job]}`
+          : `${count(j.done)} of ${count(j.total)} ${UNIT[job]}`,
       finish: paused ? null : finishOf(j, clock),
     };
   });
@@ -167,12 +185,17 @@ export function withPagesRead(
   };
 }
 
+/** Every row of the crawl's batches takes a place under the page cap, not only the pages read. */
+const LIMIT_COUNTS =
+  'the limit counts pages fetched, not-found addresses and addresses robots.txt excludes';
+
 /**
  * An ended check's job as one sentence. A crawl that stopped at its page cap did what the plan allows,
  * so it is neither "done" nor "not finished", whatever `coverage.jobs` recorded: "Crawl: stopped at
- * the 500-page limit, 500 of 12,901 pages", with the cap the check stored. A crawl the site refused
- * (S-610) says so and names no limit, whatever its record says of the cap or of the job: "Crawl: the
- * site refused our requests, 8 of 2,473 pages". One that ended at a stop we have no name
+ * the 500-page limit, 500 of 12,901 pages; the limit counts…", with the cap the check stored and what
+ * counts towards it (`LIMIT_COUNTS`). A crawl the site refused (S-610) says so and names no limit,
+ * whatever its record says of the cap or of the job: "Crawl: the site refused our requests, 6 read, 2
+ * refused, of 2,473 found". One that ended at a stop we have no name
  * for says that the site stopped it, and no more. Every other line reads as `jobSentence`.
  */
 export function endedJobSentence(
@@ -181,16 +204,13 @@ export function endedJobSentence(
     Partial<Pick<NonNullable<Check['coverage']>, 'jobs' | 'pages_discovered'>>,
 ): string {
   const { stopped } = coverage;
-  const because = (why: string) =>
-    [`${l.label}: ${why}`, l.count?.replace(/\d+/g, (n) => count(Number(n)))]
-      .filter(Boolean)
-      .join(', ');
+  const because = (why: string) => [`${l.label}: ${why}`, l.count].filter(Boolean).join(', ');
   if (l.job === 'crawl' && stopped?.refused) return because(SITE_REFUSED);
   if (l.job === 'crawl' && l.state === 'not finished' && stopped?.unknown_stop) {
     return `${jobSentence(l)}, ${SITE_STOPPED}`;
   }
   if (l.job !== 'crawl' || !stopped || !stoppedAtPageCap(coverage)) return jobSentence(l);
-  return because(`stopped at the ${count(stopped.page_cap)}-page limit`);
+  return `${because(`stopped at the ${count(stopped.page_cap)}-page limit`)}; ${LIMIT_COUNTS}`;
 }
 
 /** A job line as one sentence: "Crawl: running, 21 of 38 pages, expected by 15:42 UTC". */

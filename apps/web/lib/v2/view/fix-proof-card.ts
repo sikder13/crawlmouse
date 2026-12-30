@@ -18,7 +18,13 @@ import { GATES, type Tier } from '../../entitlement-v2';
 import { dayTimeUtc } from '../format';
 import { count } from '../words';
 import { provenAt } from './fix-proof-link';
-import { cameAfter, eventsOf, fixResultEvent, type FixResultEvent } from './fix-result-event';
+import {
+  cameAfter,
+  eventsOf,
+  fixResultEvent,
+  foundAgainLine,
+  type FixResultEvent,
+} from './fix-result-event';
 
 export type PageOutcome = 'passed' | 'failed' | 'unavailable';
 
@@ -56,7 +62,7 @@ export const PROOF_PAGE_LIMIT = 30;
 export const FIX_PROOF_CARD_COPY = {
   title: 'Fix proof',
   resolved: (at: string) => `Resolved: the re-check of ${at} confirmed the fix.`,
-  failed: (at: string) => `Not fixed yet: the re-check of ${at} found it again.`,
+  failed: foundAgainLine,
   unavailable: (at: string) =>
     `Not confirmed: the re-check of ${at} could not measure it, so it is not shown as resolved.`,
   pending: 'Pending: marked done, waiting for the re-check to answer.',
