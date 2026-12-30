@@ -1,10 +1,10 @@
 /**
  * The Today board as data (issue #647): every client site in one table, the ones that need the reader
- * first. Pure over `TodayClient` rows, which `lib/fixtures/v2/today.ts` fills until the look,
- * incident and delivery records are wired.
+ * first. Pure over `TodayClient` rows: the account's own (`lib/v2/monitor/today-clients.ts`), or the
+ * previews' from `lib/fixtures/v2/today.ts`.
  *
- * Every count and sentence is worked out from the rows. A site whose last look was missed is "Not
- * checked": it is never counted or shown as unchanged, whatever was true before.
+ * Every count and sentence is worked out from the rows. A site whose last look was missed, or that no
+ * look has read, is "Not checked": it is never counted or shown as unchanged, whatever was true before.
  */
 import type { Verdict } from '@crawlmouse/types/v2';
 import { TODAY_COPY as COPY } from '../copy/agency-today';
@@ -13,7 +13,10 @@ import { capitalise, count, numberWord, plural } from '../words';
 import type { ShellView } from './account-shell';
 import type { HeadlineAction } from './dashboard-pro';
 
-/** What a look found different: a crawler's access, or the words a page gave one. */
+/**
+ * What a look found different: a crawler's access, the words a page gave one, or a stored record's own
+ * sentence. The stored records do not hold the counts the first two are written from.
+ */
 export type TodayFinding =
   | {
       kind: 'access';
@@ -31,39 +34,70 @@ export type TodayFinding =
       crawler: string;
       before: { words: number; at: string };
       after: { words: number; at: string };
+    }
+  | {
+      kind: 'recorded';
+      text: string;
+      /** The verdicts a "blocked" in `text` rests on (FACTS I2); none where the record names none. */
+      verdicts: readonly Verdict[];
     };
+
+/** Why a look read nothing, where the site gave no status. */
+export type MissedWhy = keyof typeof COPY.missed;
+
+/** Why a site has no recent look that ended. */
+export type NoLookWhy = 'paused' | 'first_soon' | 'none_yet' | 'stopped';
 
 export interface TodayClient {
   id: string;
   host: string;
-  /** The last scheduled look: read, or missed after its tries. */
+  /**
+   * The last scheduled look: read, or missed; or none, because none has run or none runs now. `tries`
+   * and `next` are said only where they are known.
+   */
   look:
     | { outcome: 'read'; at: string }
-    | { outcome: 'missed'; at: string; status: number; tries: number; next: string };
-  /** The site's open change, if it has one. */
-  open: { severity: 'urgent' | 'worth_knowing'; since: string; finding: TodayFinding } | null;
+    | { outcome: 'missed'; at: string; status: number; tries?: number; next?: string }
+    | { outcome: 'missed'; at: string; why: MissedWhy }
+    | { outcome: 'none'; why: NoLookWhy; last: string | null };
+  /** The site's open change, if it has one; `changed` where nothing has decided its level. */
+  open: {
+    severity: 'urgent' | 'changed' | 'worth_knowing';
+    since: string;
+    finding: TodayFinding;
+  } | null;
   /** A change the last look saw end. */
   recovery: {
     at: string;
     since: string;
-    finding: Extract<TodayFinding, { kind: 'access' }>;
+    finding: Extract<TodayFinding, { kind: 'access' | 'recorded' }>;
   } | null;
-  /** When anything last changed on the site. */
-  lastChangeAt: string;
+  /** When anything last changed on the site; null where no change is recorded. */
+  lastChangeAt: string | null;
   /** Who was told, as a sentence. */
   told: string;
-  /** What the row offers; no `href` where its page is not built, and the control is then disabled. */
-  action: { label: string; href: string | null };
+  /**
+   * What the row offers, or null for nothing; no `href` where its page is not built, and the control
+   * is then disabled.
+   */
+  action: { label: string; href: string | null } | null;
 }
 
 /** A result pill's state: each one draws a glyph beside its word (rule 7). */
 type ResultState = 'ok' | 'warn' | 'bad' | 'unverified';
 
-export type TodayGroup = 'urgent' | 'worth_knowing' | 'recovered' | 'not_checked' | 'unchanged';
+export type TodayGroup =
+  | 'urgent'
+  | 'changed'
+  | 'worth_knowing'
+  | 'recovered'
+  | 'not_checked'
+  | 'unchanged';
 
 /** The board's order: what needs the reader, then what is worth knowing, then the quiet rows. */
 export const TODAY_ORDER: readonly TodayGroup[] = [
   'urgent',
+  'changed',
   'worth_knowing',
   'recovered',
   'not_checked',
@@ -80,7 +114,7 @@ export interface TodayRowView {
   verdicts: Verdict[];
   since: string;
   told: string;
-  action: { label: string; href: string | null };
+  action: { label: string; href: string | null } | null;
 }
 
 export interface TodayHeadline {
@@ -105,17 +139,18 @@ export const EVERY_CLIENT_HREF = '/agency?view=clients';
 
 /**
  * Which group a site is in. An open change stays first even when its last look was missed: it is not
- * known to be over. Then the missed look, before anything an earlier look had found.
+ * known to be over. Then the look that read nothing, before anything an earlier look had found.
  */
 export function todayGroup(c: TodayClient): TodayGroup {
   if (c.open) return c.open.severity;
-  if (c.look.outcome === 'missed') return 'not_checked';
+  if (c.look.outcome !== 'read') return 'not_checked';
   if (c.recovery) return 'recovered';
   return 'unchanged';
 }
 
 const PILL: Record<TodayGroup, { state: ResultState; label: string }> = {
   urgent: { state: 'bad', label: COPY.results.changed },
+  changed: { state: 'warn', label: COPY.results.changed },
   worth_knowing: { state: 'warn', label: COPY.results.changed },
   recovered: { state: 'ok', label: COPY.results.recovered },
   not_checked: { state: 'unverified', label: COPY.results.not_checked },
@@ -130,6 +165,7 @@ const RULE = {
 const days = (n: number) => `${count(n)} ${plural(n, 'day', 'days')}`;
 
 function findingText(f: TodayFinding, zone: string): string {
+  if (f.kind === 'recorded') return f.text;
   if (f.kind === 'access') {
     const are = plural(f.crawlers.length, 'is', 'are');
     return `${listOf(f.crawlers)} ${are} ${RULE[f.verdict]} on ${count(f.pages)} of ${count(f.watched)} watched pages.`;
@@ -137,33 +173,54 @@ function findingText(f: TodayFinding, zone: string): string {
   return `${f.path} gave ${f.crawler} ${count(f.before.words)} words on ${dayDate(f.before.at, zone)} and ${count(f.after.words)} on ${dayDate(f.after.at, zone)}.`;
 }
 
+/** What the last scheduled look says of a site it did not read; null where it read it. */
+function unreadText({ look }: TodayClient, zone: string): string | null {
+  if (look.outcome === 'read') return null;
+  if (look.outcome === 'none')
+    return COPY.noLook[look.why](look.last === null ? null : dayDateTime(look.last, zone));
+  const at = hourMinuteZoned(look.at, zone);
+  if ('why' in look) return COPY.missed[look.why](at);
+  const { status, tries, next } = look;
+  const to =
+    tries === undefined
+      ? ''
+      : ` to ${tries === 1 ? 'our one try' : `all ${count(tries)} of our tries`}`;
+  const then = next === undefined ? '' : ` Next look ${hourMinuteZoned(next, zone)}.`;
+  return `The site answered ${status}${to} at ${at}.${then}`;
+}
+
 function whatText(c: TodayClient, group: TodayGroup, now: string, zone: string): string {
   const { look } = c;
+  const unread = unreadText(c, zone);
   if (c.open) {
     const missed =
-      look.outcome === 'missed' ? ` The ${hourMinuteZoned(look.at, zone)} look was missed.` : '';
-    return findingText(c.open.finding, zone) + missed;
+      look.outcome === 'missed' ? `The ${hourMinuteZoned(look.at, zone)} look was missed.` : unread;
+    return [findingText(c.open.finding, zone), missed].filter(Boolean).join(' ');
   }
-  if (look.outcome === 'missed') {
-    const tries = look.tries === 1 ? 'our one try' : `all ${count(look.tries)} of our tries`;
-    return `The site answered ${look.status} to ${tries} at ${hourMinuteZoned(look.at, zone)}. Next look ${hourMinuteZoned(look.next, zone)}.`;
-  }
+  if (unread !== null) return unread;
   if (group === 'recovered') {
     const { finding: f, since, at } = c.recovery!;
-    const are = plural(f.crawlers.length, 'is', 'are');
     const lasted = calendarDays(since, at, zone);
-    return `${listOf(f.crawlers)} ${are} allowed on ${count(f.pages)} of ${count(f.watched)} watched pages again. Blocked for ${lasted < 1 ? 'less than a day' : days(lasted)}.`;
+    const time = lasted < 1 ? 'less than a day' : days(lasted);
+    if (f.kind === 'recorded') return `${f.text} It lasted ${time}.`;
+    const are = plural(f.crawlers.length, 'is', 'are');
+    return `${listOf(f.crawlers)} ${are} allowed on ${count(f.pages)} of ${count(f.watched)} watched pages again. Blocked for ${time}.`;
   }
+  if (c.lastChangeAt === null) return COPY.noChange;
   const quiet = calendarDays(c.lastChangeAt, now, zone);
   return quiet < 1 ? 'Nothing since yesterday.' : `Nothing for ${days(quiet)}.`;
 }
 
-function sinceOf(c: TodayClient, group: TodayGroup): string {
+/** When the row's state began; null where there is no such time: no look yet, or no change yet. */
+function sinceOf(c: TodayClient, group: TodayGroup): string | null {
   if (c.open) return c.open.since;
-  if (group === 'not_checked') return c.look.at;
+  if (group === 'not_checked') return c.look.outcome === 'none' ? c.look.last : c.look.at;
   if (group === 'recovered') return c.recovery!.at;
   return c.lastChangeAt;
 }
+
+const verdictsOf = (f: TodayFinding | null): Verdict[] =>
+  f?.kind === 'access' ? [f.verdict] : f?.kind === 'recorded' ? [...f.verdicts] : [];
 
 function rowOf(c: TodayClient, now: string, zone: string): TodayRowView {
   const group = todayGroup(c);
@@ -175,8 +232,13 @@ function rowOf(c: TodayClient, now: string, zone: string): TodayRowView {
     host: c.host,
     result: PILL[group],
     what: whatText(c, group, now, zone),
-    verdicts: finding?.kind === 'access' ? [finding.verdict] : [],
-    since: group === 'unchanged' ? dayDate(since, zone) : dayDateTime(since, zone),
+    verdicts: verdictsOf(finding),
+    since:
+      since === null
+        ? COPY.noSince
+        : group === 'unchanged'
+          ? dayDate(since, zone)
+          : dayDateTime(since, zone),
     told: c.told,
     action: c.action,
   };
@@ -188,6 +250,7 @@ const CLAUSES = new Intl.ListFormat('en-US', { style: 'long', type: 'conjunction
 /** "One client has a smaller change, one recovered, and one was not checked." */
 function restSentence(n: Record<TodayGroup, number>): string | null {
   const said: [number, string][] = [
+    [n.changed, 'changed'],
     [n.worth_knowing, plural(n.worth_knowing, 'has a smaller change', 'have a smaller change')],
     [n.recovered, 'recovered'],
     [n.not_checked, plural(n.not_checked, 'was not checked', 'were not checked')],
@@ -216,13 +279,27 @@ export function partOfDay(now: string, zone: string): string {
   return hour < 12 ? 'this morning' : hour < 18 ? 'this afternoon' : 'this evening';
 }
 
-function titleOf(total: number, n: Record<TodayGroup, number>, when: string): string {
+/**
+ * What needs the reader. Where nothing is urgent, it says so only when each change has a level and at
+ * least one site was looked at: a change with no level may be urgent.
+ */
+function titleOf(
+  total: number,
+  n: Record<TodayGroup, number>,
+  when: string,
+  neverLooked: boolean,
+): string {
   const clients = `${count(total)} ${plural(total, 'client', 'clients')}`;
+  if (neverLooked) return COPY.neverLooked(total === 1 ? 'your client' : `your ${clients}`);
+  const quiet =
+    total === 1
+      ? `Your client does not need you ${when}.`
+      : `None of your ${clients} needs you ${when}.`;
   const need =
     n.urgent === 0
-      ? total === 1
-        ? `Your client does not need you ${when}.`
-        : `None of your ${clients} needs you ${when}.`
+      ? n.changed > 0
+        ? `${count(n.changed)} of ${clients} changed in the last day.`
+        : quiet
       : `${count(n.urgent)} of ${clients} ${plural(n.urgent, 'needs', 'need')} you ${when}.`;
   const same = n.unchanged
     ? ` ${count(n.unchanged)} ${plural(n.unchanged, 'is', 'are')} unchanged.`
@@ -255,7 +332,11 @@ export function agencyTodayView(
     };
   }
 
-  const at = (c: TodayClient) => Date.parse(sinceOf(c, todayGroup(c)));
+  // A site with no time to sort by goes last in its group.
+  const at = (c: TodayClient) => {
+    const since = sinceOf(c, todayGroup(c));
+    return since === null ? Number.MAX_SAFE_INTEGER : Date.parse(since);
+  };
   const sorted = [...clients].sort((a, b) => {
     const [ga, gb] = [todayGroup(a), todayGroup(b)];
     return (
@@ -272,22 +353,34 @@ export function agencyTodayView(
   const rows = sorted.map((c) => rowOf(c, now, zone));
   const summary: [TodayGroup, string][] = [
     ['urgent', 'urgent'],
+    ['changed', 'changed'],
     ['worth_knowing', 'worth knowing'],
     ['recovered', 'recovered'],
     ['not_checked', 'not checked'],
     ['unchanged', 'unchanged'],
   ];
-  const lead = [urgent ? firstSentence(urgent, zone) : null, restSentence(n)].filter(Boolean);
+  // The title already counts the changes with no level when nothing is urgent.
+  const rest = restSentence(urgent ? n : { ...n, changed: 0 });
+  const lead = [urgent ? firstSentence(urgent, zone) : null, rest].filter(Boolean);
+  const neverLooked = clients.every(
+    (c) => !c.open && c.look.outcome === 'none' && c.look.last === null,
+  );
 
   return {
     shell,
     headline: {
       situation: urgent ? 'today-urgent' : 'today-quiet',
       meta,
-      title: titleOf(clients.length, n, partOfDay(now, zone)),
-      lead: lead.length ? lead.join(' ') : 'Every client site was looked at, and nothing changed.',
+      title: titleOf(clients.length, n, partOfDay(now, zone), neverLooked),
+      lead: neverLooked
+        ? COPY.neverLookedLead
+        : lead.length
+          ? lead.join(' ')
+          : n.changed > 0
+            ? COPY.changedLead
+            : 'Every client site was looked at, and nothing changed.',
       actions:
-        urgent?.action.href != null
+        urgent?.action?.href != null
           ? [
               {
                 label: urgent.action.label,

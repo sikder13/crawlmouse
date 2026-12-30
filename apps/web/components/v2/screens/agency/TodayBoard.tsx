@@ -69,9 +69,11 @@ export function TodayBoard({ data }: { data: TodayView }) {
                 <span key="t" className={board.short}>
                   {r.told}
                 </span>,
-                <span key="a" className={board.keep}>
-                  <RowButton {...r.action} context={`for ${r.host}`} />
-                </span>,
+                r.action && (
+                  <span key="a" className={board.keep}>
+                    <RowButton {...r.action} context={`for ${r.host}`} />
+                  </span>
+                ),
               ],
             }))}
           />
