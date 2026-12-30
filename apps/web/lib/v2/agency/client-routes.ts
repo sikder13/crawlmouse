@@ -427,8 +427,8 @@ export interface StoredDestinations extends Destinations {
 /**
  * Where one site's alerts go: its own route, else its client's group route, else the account's
  * default, each only when it is on and of the site's own account. A route with no Slack and no
- * webhook uses the account's default channel, and its contacts are told besides. Pure, and called by
- * no sender yet.
+ * webhook uses the account's default channel, and its contacts are told besides. Pure; the incident
+ * sender asks it for each message (monitor/incident-delivery.ts, `destinationsOf`).
  */
 export function resolveDestinations(
   site: { id: string; accountId: string; clientName: string | null },

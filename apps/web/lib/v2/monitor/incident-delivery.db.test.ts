@@ -487,12 +487,14 @@ describe('a webhook', () => {
   } as const;
   const resolveDestinations = async () => [HOOK];
 
-  it('is left alone, with no row, while no sender is connected', async () => {
+  it('is stored as not sent, once, while no sender is connected', async () => {
     const id = await open();
     const { sendWebhook } = w.deps().delivery;
     const delivery = { resolveDestinations, sendWebhook };
-    expect(await w.deliver(id, { delivery })).toMatchObject({ sent: 0, failed: 0 });
-    expect(await rowCount()).toBe(0);
+    expect(await w.deliver(id, { delivery })).toMatchObject({ sent: 0, failed: 0, suppressed: 1 });
+    expect(await w.deliver(id, { delivery })).toMatchObject({ sent: 0, failed: 0, suppressed: 0 });
+    expect(await w.told(id)).toEqual(['suppressed webhook_not_connected webhook']);
+    expect([messages(), await rowCount()]).toEqual([0, 1]);
   });
 
   it('is told once it opens and once it ends when one is', async () => {
