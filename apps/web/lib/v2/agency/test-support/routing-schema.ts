@@ -1,8 +1,7 @@
 /**
- * The per-client routing schema for tests (issue #647). `ROUTING_TABLES` is the part of the sprint's
- * webhook and routing migrations these tests need, whose files reach main apart from this code; each
- * statement stands down when a migration already made its object. `ADDRESS_FUNCTION` is the function a
- * save with an address calls: no migration has it yet, and this text is the proposal for one.
+ * The per-client routing tables for a page test (issue #647): the part of the sprint's webhook and
+ * routing migrations it needs. The save's own tests run on the migrations themselves, whose functions
+ * and triggers this text does not have (app/api/sites/[id]/alert-route/route.test.ts).
  */
 export const ROUTING_TABLES = `
 create table if not exists public.webhook_destinations (
@@ -101,87 +100,4 @@ create policy client_alert_routes_member_read on public.client_alert_routes
   for select to authenticated using (
     case when site_id is not null then public.is_member_for_site(site_id)
          else public.is_member(account_id) end);
-`;
-
-export const ADDRESS_FUNCTION = `
-create or replace function public.set_client_route_addresses(
-  p_account uuid, p_site uuid, p_slack_url text, p_webhook_url text, p_clear_slack boolean)
-returns void
-language plpgsql
-security definer
-set search_path = pg_catalog, public, pg_temp
-as $$
-declare
-  v_route public.client_alert_routes;
-  v_hook public.webhook_destinations;
-  v_secret uuid;
-begin
-  if p_slack_url is not null and (length(p_slack_url) > 500
-     or p_slack_url !~ '^https://hooks\\.slack\\.com/services/[A-Za-z0-9_/-]+$') then
-    raise exception 'set_client_route_addresses: not a Slack incoming-webhook URL' using errcode = '22023';
-  end if;
-  if p_webhook_url is not null and (length(p_webhook_url) > 2048
-     or p_webhook_url !~ '^https://[a-z0-9.-]+(:[0-9]+)?/') then
-    raise exception 'set_client_route_addresses: not a webhook URL' using errcode = '22023';
-  end if;
-  perform 1 from public.sites s
-    where s.id = p_site and s.account_id = p_account and s.removed_at is null for update;
-  if not found then
-    raise exception 'set_client_route_addresses: no such site' using errcode = 'P0002';
-  end if;
-
-  select * into v_route from public.client_alert_routes r
-    where r.account_id = p_account and r.site_id = p_site;
-  if not found then
-    -- Off until the caller's own write sets its switch. The table's trigger refuses a tier below Agency.
-    insert into public.client_alert_routes (account_id, site_id, enabled)
-      values (p_account, p_site, false) returning * into v_route;
-  end if;
-
-  if p_clear_slack or p_slack_url is not null then
-    v_secret := v_route.slack_vault_secret_id;
-    if p_slack_url is null then
-      update public.client_alert_routes set slack_vault_secret_id = null, slack_last4 = null
-        where id = v_route.id;
-      delete from vault.secrets where id = v_secret;
-    else
-      if v_secret is null then
-        v_secret := vault.create_secret(p_slack_url, 'client_slack_webhook:' || v_route.id, '');
-      else
-        perform vault.update_secret(v_secret, p_slack_url);
-      end if;
-      update public.client_alert_routes
-         set slack_vault_secret_id = v_secret, slack_last4 = right(p_slack_url, 4)
-       where id = v_route.id;
-    end if;
-  end if;
-
-  if p_webhook_url is not null then
-    select * into v_hook from public.webhook_destinations w
-      where w.account_id = p_account and w.site_id = p_site;
-    if found then
-      perform vault.update_secret(v_hook.url_vault_secret_id, p_webhook_url);
-      update public.webhook_destinations
-         set url_host = substring(p_webhook_url from '^https://([a-z0-9.-]+)'),
-             url_last4 = right(p_webhook_url, 4), updated_at = now()
-       where id = v_hook.id;
-    else
-      v_hook.id := gen_random_uuid();
-      insert into public.webhook_destinations
-        (id, account_id, site_id, label, url_vault_secret_id, signing_vault_secret_id, url_host, url_last4)
-      values (v_hook.id, p_account, p_site, 'Client webhook',
-        vault.create_secret(p_webhook_url, 'webhook_url:' || v_hook.id, ''),
-        vault.create_secret(replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
-                            'webhook_signing:' || v_hook.id, ''),
-        substring(p_webhook_url from '^https://([a-z0-9.-]+)'), right(p_webhook_url, 4));
-    end if;
-    update public.client_alert_routes set webhook_destination_id = v_hook.id where id = v_route.id;
-  end if;
-end;
-$$;
-alter function public.set_client_route_addresses(uuid, uuid, text, text, boolean) owner to postgres;
-revoke all on function public.set_client_route_addresses(uuid, uuid, text, text, boolean)
-  from public, anon, authenticated;
-grant execute on function public.set_client_route_addresses(uuid, uuid, text, text, boolean)
-  to service_role;
 `;
