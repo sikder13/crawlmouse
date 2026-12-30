@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  accountFrameFn,
   directBuyFor,
   directBuyPublic,
   incidentAlerts,
@@ -178,4 +179,10 @@ describe('V2_RUNNING_FIRST_RESULTS', () => {
     expect(runningFirstResultsFor(null, env)).toBe(false);
     expect(runningFirstResultsFor(LAB, { V2_RUNNING_FIRST_RESULTS: 'preview' })).toBe(false);
   });
+});
+
+it('V2_ACCOUNT_FRAME_FN is on at `1` alone, with no preview', () => {
+  const on = (value?: string) => accountFrameFn({ ...USERS, V2_ACCOUNT_FRAME_FN: value });
+  expect([undefined, '', '0', 'true', 'on', 'preview'].map(on)).toEqual(Array(6).fill(false));
+  expect(['1', ' 1\n'].map(on)).toEqual([true, true]);
 });

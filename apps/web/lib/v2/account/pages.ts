@@ -13,6 +13,7 @@ import { supabaseCheckReader } from '../pipeline/load';
 import { resultChecks, viewAt, type AccountDataset, type Viewer } from '../view/account';
 import { checksKnownTo, type KnownFixes } from '../view/client-before-after';
 import { todo } from '../view/site';
+import { accountFrameFn } from '../sprint-flags';
 import { loadAccountDataset } from './dataset';
 import {
   countFirstSeenBy,
@@ -25,6 +26,7 @@ import {
   withPackets,
   type FixesAsked,
 } from './fix-rows';
+import { readHeldAccount } from './frame';
 import { readEntitlement } from './viewer';
 
 export interface AccountRead {
@@ -47,7 +49,12 @@ export async function readAccount(
 ): Promise<AccountRead> {
   const admin = supabaseAdmin();
   const d = await loadAccountDataset(
-    { session, admin, records: supabaseCheckReader(admin, { counted: true }) },
+    {
+      session,
+      admin,
+      records: supabaseCheckReader(admin, { counted: true }),
+      ...(accountFrameFn() ? { frame: await readHeldAccount(session, accountId) } : {}),
+    },
     accountId,
     now,
     asked,

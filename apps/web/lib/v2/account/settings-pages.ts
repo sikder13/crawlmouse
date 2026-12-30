@@ -5,14 +5,17 @@
  * is the session's own `member_role`, read before any service-role read of the account's records.
  */
 import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { ownPersonalAccountId } from '../../billing/owner';
 import { supabaseAdmin } from '../../supabase/admin';
 import { sessionUser } from '../../supabase/session-user';
 import { hashMailAddress, mailPepper } from '../mail/address-hash';
 import { seedDefaultAlertRules } from '../monitor/alert-defaults';
 import { supabaseCheckReader } from '../pipeline/load';
+import { accountFrameFn } from '../sprint-flags';
 import type { Viewer } from '../view/account';
 import type { Undeliverable } from '../view/settings';
+import { readHeldAccount } from './frame';
 import type { SeatRole } from './profile';
 import { loadSettingsDataset, viewInput } from './settings-dataset';
 import { viewerFor, type AccountViewer } from './viewer';
@@ -54,8 +57,9 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
   const found = await viewerFor(session, user);
   if (found.kind !== 'viewer') return { kind: 'none' };
   const accountId = found.viewer.account.id;
-  const { data: role, error } = await session.rpc('member_role', { p_account: accountId });
-  if (error) throw new Error(`settings page: member_role failed: ${error.message}`);
+  // With the frame on, the same `member_role` answer, from the call that read the viewer.
+  const frame = accountFrameFn() ? await readHeldAccount(session, accountId) : undefined;
+  const role = frame === undefined ? await memberRole(session, accountId) : frame?.member_role;
   if (role !== 'owner' && role !== 'account_manager' && role !== 'developer')
     return { kind: 'none' };
   const own = found.viewer.account.kind === 'personal' && role === 'owner';
@@ -66,7 +70,14 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
     own ? null : ownPersonalAccountId(session, user.id),
     rulesReady,
     loadSettingsDataset(
-      { session, admin, records: supabaseCheckReader(admin, { counted: true }), role, rulesReady },
+      {
+        session,
+        admin,
+        records: supabaseCheckReader(admin, { counted: true }),
+        role,
+        rulesReady,
+        ...(frame === undefined ? {} : { frame }),
+      },
       accountId,
       now,
     ),
@@ -94,6 +105,12 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
     tier: found.viewer.tier,
     accountKind: found.viewer.account.kind,
   };
+}
+
+async function memberRole(session: SupabaseClient, accountId: string): Promise<unknown> {
+  const { data, error } = await session.rpc('member_role', { p_account: accountId });
+  if (error) throw new Error(`settings page: member_role failed: ${error.message}`);
+  return data;
 }
 
 /**

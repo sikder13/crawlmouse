@@ -178,6 +178,7 @@ import { siteOfCaller } from '@/lib/v2/account/pages';
 import { openClient } from '@/lib/v2/agency/client-page';
 import { BOARD_INCIDENT_ID } from '@/lib/fixtures/v2/monitoring-board';
 import { openReport } from '@/lib/v2/reports/report-page';
+import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { pageVantage, persistBuiltCheck } from '@/lib/v2/pipeline/persist';
 import { pglitePersistDb, seedRunningCheck } from '@/lib/v2/pipeline/test-support/pglite';
@@ -199,6 +200,7 @@ import ReportPage from '@/app/reports/[id]/page';
 import SitesLayout from '@/app/sites/layout';
 import SiteLayout from '@/app/sites/[id]/layout';
 import SitePage from '@/app/sites/[id]/page';
+import SeatsPage from '@/app/seats/page';
 import { applyAllMigrations, freshDb } from '../helpers/pglite-migrations';
 import { insertRow, ROWS } from '../helpers/v2-check-tables';
 
@@ -206,6 +208,9 @@ let ann: Person;
 let ben: Person;
 let annSite: string;
 let benSite: string;
+/** The one Agency account of this database: its rows' ids are fixed, so it is made once. */
+let world: Promise<ScopeWorld> | undefined;
+const theWorld = () => (world ??= scopeWorld(db));
 
 beforeAll(async () => {
   db = await freshDb();
@@ -301,6 +306,7 @@ const incident = (id: string) => () =>
     ),
     mountIn(AlertsLayout({ children: null })),
   ]);
+const seats = () => SeatsPage({ searchParams: none });
 /** What a router prefetch of /alerts renders: the layout, with its loading skeleton for the page. */
 const alertsShell = () => mountIn(AlertsLayout({ children: null }));
 
@@ -449,6 +455,39 @@ describe('/sites/[id] of a checked site reads no packet', () => {
     });
   }, 300_000);
 
+  /**
+   * V2_ACCOUNT_FRAME_FN on: the caller's own reads are one call, and the service role reads after it.
+   * `sites` and `HEAD checks` are the layout's mount, reading the person's traits. The site's fix
+   * events are counted a round after `HEAD checks` but do not wait for it: they wait for the fixes.
+   */
+  const framed = async () => {
+    const off = (await request(gus, settings)).sent;
+    vi.stubEnv('V2_ACCOUNT_FRAME_FN', '1');
+    const on = (await request(gus, settings)).sent;
+    const names = (sent: Sent[], round: number) =>
+      sent.filter((s) => s.round === round).map((s) => s.name);
+    const pro = off.some((s) => s.name === 'subscriptions');
+    expect(summary(off)).toMatchObject({ calls: pro ? 23 : 22, rounds: 8 });
+    expect(summary(on)).toMatchObject({ calls: 15, rounds: 5, getUser: 1, viewerSeats: 0 });
+    expect([1, 2].map((round) => names(on, round))).toEqual([['getUser'], ['rpc account_frame']]);
+    expect(names(on, 3).sort()).toEqual([
+      'admin accounts',
+      'admin changes',
+      'admin checks',
+      'admin report_schedules',
+      'admin rpc seed_default_alert_rules',
+      'admin site_fixes',
+      'admin sites',
+      'admin users',
+      'alert_rules',
+      'reports',
+      'sites',
+    ]);
+    // The service role is asked for nothing it was not asked for before.
+    const service = (sent: Sent[]) => sent.map((s) => s.name).filter((n) => n.startsWith('admin '));
+    expect(service(on).sort()).toEqual(service(off).sort());
+  };
+
   const counted = async (search: Record<string, string> = {}) => {
     const within = () =>
       SitePage({
@@ -471,6 +510,8 @@ describe('/sites/[id] of a checked site reads no packet', () => {
     });
   });
 
+  it('on Free, /settings with and without the frame’s one call', framed);
+
   it('on Pro, for a site whose fixes fit one page', async () => {
     await makePaid(db, gus.accountId, 'pro');
     expect(await counted()).toEqual({
@@ -478,6 +519,8 @@ describe('/sites/[id] of a checked site reads no packet', () => {
       within: { calls: 36, packets: 0 },
     });
   });
+
+  it('on Pro, /settings with and without the frame’s one call', framed);
 
   it('on Pro, on the second page of a site’s fixes', async () => {
     await db.query(
@@ -509,7 +552,7 @@ describe('a detail page, its layout and the mount share one request’s reads', 
   const proof = randomUUID();
 
   beforeAll(async () => {
-    w = await scopeWorld(db);
+    w = await theWorld();
     await insertRow(db, 'reports', {
       ...ROWS.reports(proof, w.accountId, w.site1.id, w.site1.check),
       kind: 'compare',
@@ -749,5 +792,124 @@ describe('who is refused, and which account is read, are as they were', () => {
     expect(await accountOf(ben.accountId)).toBe(eve.accountId);
     await removeSeat(db, seat);
     expect(await accountOf(ann.accountId)).toBe(eve.accountId);
+  });
+});
+
+/** `value` as data: elements as their type, key and props, functions by name, instants to the ms. */
+function asData(value: unknown): unknown {
+  if (typeof value === 'function') return `function ${value.name}`;
+  // The stand-in's own timestamps are Dates, which keep milliseconds; a JSON answer keeps them all.
+  if (typeof value === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(value))
+    return new Date(value).toISOString();
+  if (value === null || typeof value !== 'object' || value instanceof Date) return value;
+  if (value instanceof Map || value instanceof Set) return [...value].map(asData);
+  if (Array.isArray(value)) return value.map(asData);
+  const { type, key, props } = value as Partial<ReactElement>;
+  const entries = '$$typeof' in value ? { type, key, props } : value;
+  return Object.fromEntries(
+    Object.entries(entries)
+      .filter(([, v]) => v !== undefined)
+      .map(([k, v]) => [k, asData(v)]),
+  );
+}
+
+describe('V2_ACCOUNT_FRAME_FN: the same pages from one call', () => {
+  let w: ScopeWorld;
+  beforeAll(async () => {
+    w = await theWorld();
+  }, 300_000);
+  // One clock for the requests compared; the database keeps its own.
+  beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 }));
+  afterEach(() => vi.useRealTimers());
+
+  const read = async (who: Person, page: () => Promise<unknown>, on: boolean, chosen?: string) => {
+    vi.stubEnv('V2_ACCOUNT_FRAME_FN', on ? '1' : '');
+    const { out, sent } = await request(who, page, chosen);
+    return { data: asData(out), sent };
+  };
+  const PAGES: [string, () => Promise<unknown>][] = [
+    ['/settings', settings],
+    ['/seats', seats],
+    ['/dashboard/v2', dashboard],
+  ];
+
+  it.each(PAGES)('%s has the same data for every role', async (path, page) => {
+    const readers: [string, Person, string | undefined][] = [
+      ['the owner', w.owner, undefined],
+      ['an account manager', w.manager, w.accountId],
+      ['a developer of one site', w.developer, w.accountId],
+      ['a person with two seats and no choice', w.manager, undefined],
+      ['a Free owner', ann, undefined],
+    ];
+    for (const [who, reader, chosen] of readers) {
+      // The account's default alert rules are written on a first visit.
+      await read(reader, settings, false, chosen);
+      const off = await read(reader, page, false, chosen);
+      const on = await read(reader, page, true, chosen);
+      expect(on.data, `${path} for ${who}`).toEqual(off.data);
+      const account = chosen ?? reader.accountId;
+      // Not the same because both are empty: the page names the account, or the reader's address.
+      const text = JSON.stringify(on.data);
+      expect(text.includes(account) || text.includes(reader.email), `${path} for ${who}`).toBe(
+        true,
+      );
+      expect(count(on.sent, 'viewer seats') + count(on.sent, 'rpc member_role')).toBe(0);
+      expect(count(off.sent, 'rpc account_frame')).toBe(0);
+      expect(on.sent.length).toBeLessThan(off.sent.length);
+      // No choice among several seats: the frame of the seat picked is a second call.
+      const second = who === 'a person with two seats and no choice';
+      expect(count(on.sent, 'rpc account_frame'), who).toBe(second ? 2 : 1);
+    }
+  });
+
+  it('a first visit shows the default alert rules it has just stored', async () => {
+    const ivy = await person(db, 'ivy');
+    const rules = async () =>
+      (await db.query(`select 1 from alert_rules where account_id = $1`, [ivy.accountId])).rows;
+    expect(await rules()).toHaveLength(0);
+    const first = await read(ivy, settings, true);
+    expect(await rules()).toHaveLength(6);
+    expect(count(first.sent, 'alert_rules')).toBe(1);
+    const again = await read(ivy, settings, true);
+    expect(count(again.sent, 'alert_rules')).toBe(0);
+    expect(first.data).toEqual(again.data);
+    expect(first.data).toEqual((await read(ivy, settings, false)).data);
+  });
+
+  it('a person with no active seat is refused after the one call, and so is a signed-out one', async () => {
+    const jan = await person(db, 'jan');
+    await removeSeat(db, jan.seatId);
+    vi.stubEnv('V2_ACCOUNT_FRAME_FN', '1');
+    const sentBy = async (who: Person | null) => {
+      const sent: Sent[] = [];
+      const attempt = request(who, async () => {
+        try {
+          return await readSettingsPage();
+        } finally {
+          sent.push(...current().sent);
+        }
+      });
+      return { kind: (await attempt).out.kind, sent: sent.map((s) => s.name) };
+    };
+    expect(await sentBy(jan)).toEqual({ kind: 'none', sent: ['getUser', 'rpc account_frame'] });
+    expect(await sentBy(null)).toEqual({ kind: 'signed_out', sent: ['getUser'] });
+  });
+
+  it('two requests at once, and one after a seat is removed, each get their own answer', async () => {
+    vi.stubEnv('V2_ACCOUNT_FRAME_FN', '1');
+    const [a, b] = await Promise.all([request(ann, loadViewer), request(ben, loadViewer)]);
+    expect(a.out).toMatchObject({ viewer: { userId: ann.id, account: { id: ann.accountId } } });
+    expect(b.out).toMatchObject({ viewer: { userId: ben.id, account: { id: ben.accountId } } });
+    const kim = await person(db, 'kim');
+    expect((await request(kim, loadViewer)).out.kind).toBe('viewer');
+    await removeSeat(db, kim.seatId);
+    expect((await request(kim, loadViewer)).out).toEqual({ kind: 'no_account', userId: kim.id });
+  });
+
+  it('the switcher naming an account the caller has no seat on is not followed', async () => {
+    vi.stubEnv('V2_ACCOUNT_FRAME_FN', '1');
+    const { out } = await request(w.stranger, readSettingsPage, w.accountId);
+    expect(out).toMatchObject({ kind: 'account', viewer: { accountId: w.stranger.accountId } });
+    expect(JSON.stringify(out)).not.toContain(w.accountId);
   });
 });

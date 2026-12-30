@@ -34,6 +34,7 @@ import { changeFromRow, checkFromRow, instantFromDb, siteFromRow } from '../pipe
 import type { CheckReader } from '../pipeline/types';
 import { cardFor, type CardsOnFile } from './card';
 import { eventsOfFixes, fixesWithoutPackets } from './fix-rows';
+import { settledRules, type HeldAccount } from './frame';
 import { sitesInScope } from '../agency/guard';
 import { agencyTrialConsentAt } from './trial-consent';
 import { accountFromRow, seatsFromRows } from './rows';
@@ -49,6 +50,11 @@ export interface SettingsDatasetDeps {
   role?: SeatRole;
   /** Settles once the account's default alert rules are stored: its rules are not read before. */
   rulesReady?: Promise<void>;
+  /**
+   * The account's rows as the caller's session reads them, where the request has them in one call
+   * (frame.ts): null when the account is not there for the caller. Left out, each is read here.
+   */
+  frame?: HeldAccount | null;
 }
 
 /**
@@ -133,36 +139,40 @@ function reportFromRow(r: Row): Report {
  * named the owner and the site ids, and for those alone.
  */
 async function heldBy(
-  { session, admin, records, rulesReady }: SettingsDatasetDeps,
+  { session, admin, records, rulesReady, frame }: SettingsDatasetDeps,
   accountId: string,
   accountRow: Row,
 ) {
-  const [seatRows, scopeRows, siteIds, accountRules] = await Promise.all([
-    rows(
-      'seats read',
+  const readRules = async () => {
+    await rulesReady;
+    return rows(
+      'alert_rules read',
       session
-        .from('seats')
-        .select(SEAT_COLUMNS)
+        .from('alert_rules')
+        .select(ALERT_COLUMNS)
         .eq('account_id', accountId)
-        .not('status', 'eq', 'removed'),
-    ),
-    rows(
-      'seat_sites read',
-      session.from('seat_sites').select('seat_id, site_id').eq('account_id', accountId),
-    ),
-    sitesInScope(session, accountId),
-    (async () => {
-      await rulesReady;
-      return rows(
-        'alert_rules read',
-        session
-          .from('alert_rules')
-          .select(ALERT_COLUMNS)
-          .eq('account_id', accountId)
-          .is('site_id', null),
-      );
-    })(),
-  ]);
+        .is('site_id', null),
+    );
+  };
+  // A frame names the owner and the sites: what it leaves out is read beside their records.
+  const [seatRows, scopeRows, siteIds, ownRules] = frame
+    ? [frame.account_seats, frame.seat_sites, frame.site_ids, settledRules(frame)]
+    : await Promise.all([
+        rows(
+          'seats read',
+          session
+            .from('seats')
+            .select(SEAT_COLUMNS)
+            .eq('account_id', accountId)
+            .not('status', 'eq', 'removed'),
+        ),
+        rows(
+          'seat_sites read',
+          session.from('seat_sites').select('seat_id, site_id').eq('account_id', accountId),
+        ),
+        sitesInScope(session, accountId),
+        readRules(),
+      ]);
   const owner = seatRows.find((s) => s.role === 'owner' && s.status === 'active');
   if (!owner) throw new Error(`loadSettingsDataset: account ${accountId} has no active owner`);
 
@@ -177,6 +187,7 @@ async function heldBy(
     siteRules,
     reportRows,
     { fixes, fixEvents },
+    accountRules,
   ] = await Promise.all([
     row(
       'users read',
@@ -201,6 +212,7 @@ async function heldBy(
       ? rows('reports read', session.from('reports').select(REPORT_COLUMNS).in('site_id', siteIds))
       : [],
     some ? fixesAndEvents(records, siteIds) : { fixes: [], fixEvents: [] },
+    ownRules ?? readRules(),
   ]);
   if (ownerUser === null) throw new Error(`loadSettingsDataset: no user for ${accountId}'s owner`);
   return {
@@ -232,27 +244,33 @@ export async function loadSettingsDataset(
   accountId: string,
   now: Date,
 ): Promise<SettingsDataset> {
-  const { session, admin, role } = deps;
-  const accountRow = await row(
-    'accounts read',
-    session.from('accounts').select(ACCOUNT_COLUMNS).eq('id', accountId).maybeSingle(),
-  );
+  const { session, admin, role, frame } = deps;
+  // A copy: the card is added below, and the frame is the request's.
+  const accountRow: Row | null =
+    frame === undefined
+      ? await row(
+          'accounts read',
+          session.from('accounts').select(ACCOUNT_COLUMNS).eq('id', accountId).maybeSingle(),
+        )
+      : frame && { ...frame.account };
   if (accountRow === null) throw new Error(`loadSettingsDataset: no account ${accountId}`);
   // The account's row has answered, so what hangs on it is read together: the card, the subscription
   // it names, and the caller's own reads with, once those name the owner and the sites, the rest.
   const [card, subscription, held] = await Promise.all([
     // Not in ACCOUNT_COLUMNS: the session may not read it (Q25); `cardFor` gives the owner alone the digits.
     cardFor(session, admin, accountId, role),
-    accountRow.current_subscription_id === null
-      ? null
-      : row(
-          'subscriptions read',
-          session
-            .from('subscriptions')
-            .select(SUBSCRIPTION_COLUMNS)
-            .eq('id', accountRow.current_subscription_id as string)
-            .maybeSingle(),
-        ),
+    frame
+      ? frame.subscription
+      : accountRow.current_subscription_id === null
+        ? null
+        : row(
+            'subscriptions read',
+            session
+              .from('subscriptions')
+              .select(SUBSCRIPTION_COLUMNS)
+              .eq('id', accountRow.current_subscription_id as string)
+              .maybeSingle(),
+          ),
     heldBy(deps, accountId, accountRow),
   ]);
   accountRow.card_last4 = card.last4;

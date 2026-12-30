@@ -6,6 +6,7 @@ import { AccountStateSchema, SeatRoleSchema, ThemeSchema } from '@crawlmouse/typ
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { siteLimitAt } from '../../auth/site-limit';
+import type { AccountFrame } from './frame';
 import { pickSeat, SeatRow } from './seat-pick';
 import { effectiveTier, GATES, type Tier, type TierGates } from '../../entitlement-v2';
 
@@ -15,6 +16,8 @@ export interface ViewerDeps {
   /** The service role, for the caller's own `users.default_account_id` only. */
   admin: SupabaseClient;
   now(): Date;
+  /** The caller's seats and account in one call (frame.ts), where V2_ACCOUNT_FRAME_FN is on. */
+  frame?: (chosen: string | null) => Promise<AccountFrame>;
 }
 
 export interface AccountViewer {
@@ -100,13 +103,8 @@ export async function readViewer(
   user: { id: string; email: string | null },
   chosen: string | null = null,
 ): Promise<ViewerResult> {
-  const seats = await deps.session
-    .from('seats')
-    .select('id, account_id, role, theme')
-    .eq('user_id', user.id)
-    .eq('status', 'active');
-  if (seats.error) failed('seats read', seats.error);
-  const mine = z.array(SeatRow).parse(seats.data);
+  const frame = await deps.frame?.(chosen);
+  const mine = frame ? frame.seats : await ownSeats(deps.session, user.id);
   const seat = await pickSeat(deps, user.id, mine, chosen);
   if (seat === null) return { kind: 'ambiguous', userId: user.id };
   if (seat === undefined) return { kind: 'no_account', userId: user.id };
@@ -115,7 +113,9 @@ export async function readViewer(
   // so an account that is not there is still `no_account`, and the entitlement's own failure is still
   // the one thrown when both fail.
   const [entitlement, accounts] = await Promise.all([
-    readEntitlement(deps.session, seat.account_id, deps.now()),
+    frame
+      ? framedEntitlement(deps, frame, seat.account_id)
+      : readEntitlement(deps.session, seat.account_id, deps.now()),
     mine.length === 1
       ? null
       : seatAccounts(deps.session, mine, user.email).then(
@@ -138,6 +138,31 @@ export async function readViewer(
       accounts: accounts?.() ?? [{ id, kind, name, ownerEmail: null, firstSite: null }],
     },
   };
+}
+
+/** The caller's own active seats, read with their own client. */
+async function ownSeats(session: SupabaseClient, userId: string) {
+  const seats = await session
+    .from('seats')
+    .select('id, account_id, role, theme')
+    .eq('user_id', userId)
+    .eq('status', 'active');
+  if (seats.error) failed('seats read', seats.error);
+  return z.array(SeatRow).parse(seats.data);
+}
+
+/**
+ * `readEntitlement` from the caller's frame. It holds no account for a person with several seats and no
+ * choice among them: the frame of the seat picked for them is then asked for.
+ */
+async function framedEntitlement(
+  deps: ViewerDeps,
+  frame: AccountFrame,
+  accountId: string,
+): Promise<Entitlement | null> {
+  const holds = (f: AccountFrame | undefined) => (f?.account?.id === accountId ? f.account : null);
+  const account = holds(frame) ?? holds(await deps.frame?.(accountId));
+  return account === null ? null : entitlementOf(account, deps.now());
 }
 
 const SwitcherRow = z.object({
@@ -222,7 +247,12 @@ export async function readEntitlement(
     .maybeSingle();
   if (account.error) failed('accounts read', account.error);
   if (account.data === null) return null;
-  const row = AccountRow.parse(account.data);
+  return entitlementOf(account.data, now);
+}
+
+/** What an `accounts` row allows at `now`. */
+function entitlementOf(account: unknown, now: Date): Entitlement {
+  const row = AccountRow.parse(account);
 
   const clock = {
     state: row.state,

@@ -91,6 +91,8 @@ export const OPTIONAL_ENV: Why = {
     'unset, /api/integrations/webhook answers 404 and no outgoing webhook is sent or retried; `preview` opens them to the lab users only, `1` to every Pro and Agency account (issue #659, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
     'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
+  V2_ACCOUNT_FRAME_FN:
+    'unset, a signed-in page reads the caller’s seats and account a table at a time; `1` reads them in one `account_frame` call, for everyone (lib/v2/sprint-flags.ts, lib/v2/account/frame.ts); leave it off where migration 20261230000002 is not applied: every signed-in page fails there',
   V2_STAGING_SUPABASE_COUNTER:
     'unset counts nothing; `1` or `preview` logs the Supabase calls of each request the two lab users make, on the staging environment only, and production refuses it in code (issue #699, lib/supabase/call-recorder.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
