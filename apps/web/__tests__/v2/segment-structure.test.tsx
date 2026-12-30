@@ -49,13 +49,30 @@ describe('the orphan table on a phone (#608)', () => {
     const cells = [...row.querySelectorAll('td')];
     expect(cells).toHaveLength(headers.length);
     cells.slice(1).forEach((td, i) => {
-      const [name, value] = [...td.firstElementChild!.children];
-      expect(name!.className).toBe(own.cellName);
-      expect(name!.getAttribute('aria-hidden')).toBe('true');
-      expect(name!.textContent).toBe(headers[i + 1]);
-      expect(value!.textContent).not.toBe('');
+      const cell = td.firstElementChild!;
+      expect(cell.className).toBe(own.orphanCell);
+      expect(cell.getAttribute('data-label')).toBe(headers[i + 1]);
     });
-    expect(cells[2]!.lastElementChild!.lastElementChild!.textContent).toBe('sitemap.xml');
+  });
+
+  it('keeps the column names out of the row’s text: they are drawn by the stylesheet', () => {
+    const { rows } = SEGMENT_PREVIEWS.structure('bad-site').orphans;
+    expect(rows.length).toBeGreaterThan(0);
+    const drawn = [...table.querySelectorAll('tbody tr')].map((tr) =>
+      [...tr.querySelectorAll('td')].map((td) => td.textContent),
+    );
+    expect(drawn).toEqual(
+      rows.map((r) =>
+        [r.page, r.linksIn, r.foundVia, r.parent, r.reading, r.lastChanged].map(String),
+      ),
+    );
+    const css = readFileSync(
+      join(WEB_ROOT, 'components/v2/screens/segment/StructureScreen.module.css'),
+      'utf8',
+    );
+    expect(css.slice(css.indexOf('@media (max-width: 760px)'))).toMatch(
+      /\.orphanCell::before \{\s*content: attr\(data-label\);/,
+    );
   });
 
   it('stacks a row’s cells at 760px and below, so no column runs past the card', () => {

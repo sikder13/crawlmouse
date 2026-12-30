@@ -161,13 +161,13 @@ const ORPHAN_COLUMNS = [
   { header: 'Last changed', numeric: true, mono: true, muted: true },
 ];
 
-/** An orphan's value, with its column's name beside it on a phone, where the header is not drawn. */
+/**
+ * An orphan's value. On a phone, where the header is not drawn, the stylesheet draws its column's
+ * name beside it from `data-label`, so the row's own text holds the values alone.
+ */
 function OrphanCell({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <div className={own.orphanCell}>
-      <span className={own.cellName} aria-hidden="true">
-        {name}
-      </span>
+    <div className={own.orphanCell} data-label={name}>
       <span>{children}</span>
     </div>
   );

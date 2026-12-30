@@ -193,9 +193,15 @@
     text-align: right;
   }
 
-  .orphans .cellName {
+  /* The empty alternative keeps the name from being read twice: the header row already gives it. A
+     browser that does not know the alternative takes the first line. */
+  .orphanCell::before {
+    content: attr(data-label);
+    content: attr(data-label) / '';
     flex: none;
     font-family: var(--v2-font-body);
+    font-size: var(--v2-text-micro);
+    color: var(--v2-mut);
   }
 
   /* A row with no next step draws nothing for it: no label, no dash. */

@@ -280,6 +280,10 @@ const INVENTORY: [entry: string, why: string][] = [
       '(CC-20a). No string is indexed.',
   ],
   [
+    'apps/web/app/sites/[id]/OpenAtHash.tsx :: const id = window.location.hash.slice(1);',
+    'NOT crawled text: drops the leading ASCII `#` of the address bar’s own hash, so the cut cannot split a surrogate pair. The result only looks up an element by its id; never persisted or rendered (#653).',
+  ],
+  [
     'apps/web/app/audit/[id]/_lib/failure-copy.ts :: const named = hosts.slice(0, HOSTS_NAMED);',
     'ARRAY slice of whole host names a failed check redirected to: the first three are named in the ' +
       'sentence and the rest are COUNTED in it ("and 2 other hosts", CTO note 068), so nothing is ' +
