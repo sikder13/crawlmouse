@@ -54,13 +54,6 @@ export type Outcome = Pick<
 export interface WebhookStore {
   /** The account's destinations: its account-wide one and each site's. */
   destinations(accountId: string): Promise<WebhookDestination[]>;
-  /** Changes what is not secret; false when the account has no such destination. */
-  updateSettings(
-    accountId: string,
-    destinationId: string,
-    values: Pick<WebhookDestination, 'label' | 'enabled' | 'min_level' | 'include_recovery'>,
-    at: string,
-  ): Promise<boolean>;
   /** Deletes the row; the database's trigger deletes its two secrets. False when there is none. */
   remove(accountId: string, destinationId: string): Promise<boolean>;
   /** Records how the last attempt went. It leaves `enabled` alone. */
@@ -111,17 +104,6 @@ export function supabaseWebhookStore(sb: SupabaseClient): WebhookStore {
         .eq('account_id', accountId);
       if (error) failed('reading destinations', error);
       return z.array(DestinationSchema).parse(data);
-    },
-
-    async updateSettings(accountId, destinationId, values, at) {
-      const { data, error } = await sb
-        .from('webhook_destinations')
-        .update({ ...values, updated_at: at })
-        .eq('id', destinationId)
-        .eq('account_id', accountId)
-        .select('id');
-      if (error) failed('updating a destination', error);
-      return (data ?? []).length === 1;
     },
 
     async remove(accountId, destinationId) {

@@ -125,20 +125,16 @@ async function webhook(
     accountId,
     siteId,
     destinationId: null,
-    url: {
-      value: `https://r.lab.crawlmouse.com/${randomUUID()}`,
-      host: 'r.lab.crawlmouse.com',
-      last4: 'abcd',
-    },
+    url: `https://r.lab.crawlmouse.com/${randomUUID()}`,
     signingSecret,
     label: 'Ops channel',
-    enabled: true,
-    minLevel: 'worth_knowing',
-    includeRecovery: true,
+    enabled: null,
+    minLevel: null,
+    includeRecovery: null,
     ...over,
   });
-  expect(saved).toBe('saved');
-  const row = (await depsOver().store.destinations(accountId)).find((d) => d.site_id === siteId)!;
+  expect(saved.created).toBe(true);
+  const row = (await depsOver().store.destinations(accountId)).find((d) => d.id === saved.id)!;
   return {
     row,
     signingSecret,
@@ -250,7 +246,7 @@ describe('signing', () => {
     answers = [DOWN];
     await deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
     const fresh = newSigningSecret();
-    mem.secrets.set(w.row.id, { url: w.url, signingSecret: fresh });
+    await mem.vault.rotate(a.accountId, w.row.id, fresh);
     clock += BACKOFF_MS[0]!;
     await retryWebhook(depsOver(), retries[0]!);
     expect(verifies(fresh, posts[1]!)).toBe(true);
@@ -473,6 +469,26 @@ describe('what is read again at every attempt', () => {
       reason: 'destination_gone',
     });
     expect(posts).toHaveLength(1);
+  });
+
+  it('a site’s message goes to the webhook it was planned for, and never to the account’s instead', async () => {
+    const a = await account();
+    await webhook(a.accountId, null);
+    const own = await webhook(a.accountId, a.siteId);
+    const reads: string[][] = [];
+    const vault = {
+      ...mem.vault,
+      read: async (...ids: [string, string]) => (reads.push(ids), mem.vault.read(...ids)),
+    };
+    const send = () =>
+      deliverWebhook(depsOver({ vault }), opened(incident(a.siteId), a.accountId, own.to), MESSAGE);
+    expect(await send()).toEqual({ outcome: 'sent' });
+    expect(reads).toEqual([[a.accountId, own.row.id]]);
+    await run(`update public.webhook_destinations set enabled = false where id = $1`, [own.row.id]);
+    expect(await send()).toEqual({ outcome: 'not_sent', reason: 'destination_off' });
+    await depsOver().store.remove(a.accountId, own.row.id);
+    expect(await send()).toEqual({ outcome: 'not_sent', reason: 'destination_gone' });
+    expect(posts.map((p) => p.url)).toEqual([own.url]);
   });
 
   it('X9: with the switch off, or in preview for an unlisted user, nothing is sent or written', async () => {

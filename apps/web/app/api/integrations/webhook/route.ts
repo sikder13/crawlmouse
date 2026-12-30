@@ -18,7 +18,7 @@ import { planTest } from '@/lib/v2/monitor/delivery-rules';
 import { deliverWebhook, destinationFor, type WebhookDeps } from '@/lib/v2/monitor/webhook';
 import { hostResolver } from '@/lib/v2/monitor/webhook-post';
 import type { WebhookDestination } from '@/lib/v2/monitor/webhook-store';
-import { WebhookVaultUnavailable } from '@/lib/v2/monitor/webhook-vault';
+import { WebhookVaultRefused, WebhookVaultUnavailable } from '@/lib/v2/monitor/webhook-vault';
 import { webhookDeps } from '@/lib/v2/monitor/webhook-wiring';
 import { onForUser, webhooksAndDeployHooks } from '@/lib/v2/sprint-flags';
 
@@ -63,7 +63,7 @@ async function authorise(): Promise<Response | Caller> {
   });
   if (error) throw new Error(`seat_may failed: ${error.message}`);
   if (allowed !== true) return refuse(403, 'role_refused');
-  if (tier === 'free') return refuse(402, 'upgrade_required', { gate: 'webhook' });
+  if (tier === 'free') return upgradeRequired();
 
   const scope = await sb.from('seats').select('client_scope_all').eq('id', seat.id).maybeSingle();
   if (scope.error) throw new Error(`seats read failed: ${scope.error.message}`);
@@ -118,14 +118,20 @@ async function jsonOf(req: Request): Promise<Readonly<Record<string, unknown>> |
 const answer = (body: unknown, status = 200): Response =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-/** A write or a send that needs Vault, answered plainly while nothing here can reach it. */
+const upgradeRequired = () => refuse(402, 'upgrade_required', { gate: 'webhook' });
+
+/** A write or a send that needs Vault, with the database's refusal of it answered plainly. */
 async function withVault(run: () => Promise<Response>): Promise<Response> {
   try {
     return await run();
   } catch (e) {
+    if (e instanceof WebhookVaultRefused) {
+      if (e.why === 'not_found') return notFound();
+      return e.why === 'invalid' ? refuse(400, 'invalid') : upgradeRequired();
+    }
     if (!(e instanceof WebhookVaultUnavailable)) throw e;
     return refuse(503, 'webhook_storage_unavailable', {
-      message: 'Webhooks cannot be saved or sent yet. Nothing was changed.',
+      message: 'Webhooks cannot be saved or sent right now. Try again later.',
     });
   }
 }
@@ -172,8 +178,10 @@ export async function GET(req: Request) {
 
 /**
  * Creates or changes a webhook: `url`, `label`, `enabled`, `minLevel`, `includeRecovery`, and
- * `rotateSecret: true` for a new signing secret. `signing_secret` is in the answer to a creation or a
- * rotation, and in no other.
+ * `rotateSecret: true` for a new signing secret. A scope has one webhook, so saving where there is one
+ * changes it: 200, where a new one is 201. `signing_secret` is in the answer that put it in place, by
+ * creation or rotation, and in no other. Of two first saves at the same moment, the one whose secret
+ * was kept has it.
  */
 export async function PUT(req: Request) {
   if (!checksPublicEnabled()) return notFound();
@@ -198,16 +206,14 @@ export async function PUT(req: Request) {
         const { reason } = saved;
         return refuse(400, 'webhook_url_refused', { reason, message: URL_REFUSAL_LINES[reason] });
       }
-      if (saved.why === 'url_needed') return refuse(400, 'invalid', { field: 'url' });
-      return saved.why === 'gone' ? notFound() : refuse(409, 'conflict');
+      return refuse(400, 'invalid', { field: 'url' });
     }
-    const now = (await deps.store.destinations(caller.accountId)).find((d) => d.site_id === siteId);
     return answer(
       {
-        webhook: now ? viewOf(now) : null,
+        webhook: saved.webhook,
         ...(saved.signingSecret === null ? {} : { signing_secret: saved.signingSecret }),
       },
-      destination === null ? 201 : 200,
+      saved.created ? 201 : 200,
     );
   });
 }

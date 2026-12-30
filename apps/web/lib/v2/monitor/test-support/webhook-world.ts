@@ -5,7 +5,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
-import type { WebhookSecrets, WebhookVault } from '../webhook-vault';
+import {
+  WebhookVaultRefused,
+  type SavedDestination,
+  type WebhookSecrets,
+  type WebhookVault,
+} from '../webhook-vault';
 
 const WEBHOOK_SCHEMA = `
 create table if not exists public.webhook_destinations (
@@ -61,61 +66,82 @@ grant select, insert, update, delete
 
 export const addWebhookTables = (db: PGlite) => db.exec(WEBHOOK_SCHEMA);
 
-/** The Vault functions the sender waits for, as docs/ops/outgoing-webhooks.md describes them. */
+const RETURNED = 'id, site_id, label, url_host, url_last4, enabled, min_level, include_recovery';
+type Returned = Omit<SavedDestination, 'created' | 'signing_changed'>;
+
+/**
+ * The three Vault functions as docs/ops/outgoing-webhooks.md describes them, but for the plan check,
+ * which the route and the sender make too. A save or a rotation is one transaction, as a function call
+ * is, and PGlite runs one at a time, as the function's lock on the account has it.
+ */
 export function memoryVault(db: () => PGlite) {
   const secrets = new Map<string, WebhookSecrets>();
+  const shown = (url: string | null) =>
+    url === null ? [null, null] : [new URL(url).hostname, url.slice(-4)];
+
   const vault: WebhookVault = {
-    async save(s) {
-      if (s.destinationId === null) {
-        const { rows } = await db().query<{ id: string }>(
-          `insert into public.webhook_destinations (account_id, site_id, label, url_host, url_last4,
-             enabled, min_level, include_recovery, url_vault_secret_id, signing_vault_secret_id)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-           on conflict (account_id, site_id) do nothing returning id`,
-          [
-            s.accountId,
-            s.siteId,
-            s.label,
-            s.url!.host,
-            s.url!.last4,
-            s.enabled,
-            s.minLevel,
-            s.includeRecovery,
-            randomUUID(),
-            randomUUID(),
-          ],
+    save: (s) =>
+      db().transaction(async (tx) => {
+        const held = await tx.query<{ id: string }>(
+          `select id from public.webhook_destinations
+            where account_id = $1 and site_id is not distinct from $2`,
+          [s.accountId, s.siteId],
         );
-        if (!rows[0]) return 'conflict';
-        secrets.set(rows[0].id, { url: s.url!.value, signingSecret: s.signingSecret! });
-        return 'saved';
-      }
-      const { rows } = await db().query(
-        `update public.webhook_destinations
-            set label = $3, enabled = $4, min_level = $5, include_recovery = $6,
-                url_host = coalesce($7, url_host), url_last4 = coalesce($8, url_last4)
-          where id = $1 and account_id = $2 returning id`,
-        [
-          s.destinationId,
-          s.accountId,
-          s.label,
-          s.enabled,
-          s.minLevel,
-          s.includeRecovery,
-          s.url?.host ?? null,
-          s.url?.last4 ?? null,
-        ],
-      );
-      if (rows.length === 0) return 'conflict';
-      const had = secrets.get(s.destinationId)!;
-      secrets.set(s.destinationId, {
-        url: s.url?.value ?? had.url,
-        signingSecret: s.signingSecret ?? had.signingSecret,
-      });
-      return 'saved';
-    },
+        const id = held.rows[0]?.id;
+        if (s.destinationId !== null && s.destinationId !== id) {
+          throw new WebhookVaultRefused('not_found');
+        }
+        if (id === undefined) {
+          if (s.url === null || s.signingSecret === null) throw new WebhookVaultRefused('invalid');
+          const { rows } = await tx.query<Returned>(
+            `insert into public.webhook_destinations (account_id, site_id, label, url_host, url_last4,
+               enabled, min_level, include_recovery, url_vault_secret_id, signing_vault_secret_id)
+             values ($1, $2, $3, $4, $5, coalesce($6, true), coalesce($7, 'worth_knowing'),
+               coalesce($8, true), $9, $10)
+             returning ${RETURNED}`,
+            [
+              s.accountId,
+              s.siteId,
+              s.label,
+              ...shown(s.url),
+              s.enabled,
+              s.minLevel,
+              s.includeRecovery,
+              randomUUID(),
+              randomUUID(),
+            ],
+          );
+          secrets.set(rows[0]!.id, { url: s.url, signingSecret: s.signingSecret });
+          return { ...rows[0]!, created: true, signing_changed: true };
+        }
+        const { rows } = await tx.query<Returned>(
+          `update public.webhook_destinations
+              set label = $2, url_host = coalesce($3, url_host), url_last4 = coalesce($4, url_last4),
+                  enabled = coalesce($5, enabled), min_level = coalesce($6, min_level),
+                  include_recovery = coalesce($7, include_recovery)
+            where id = $1 returning ${RETURNED}`,
+          [id, s.label, ...shown(s.url), s.enabled, s.minLevel, s.includeRecovery],
+        );
+        const had = secrets.get(id)!;
+        const signingSecret = s.signingSecret ?? had.signingSecret;
+        secrets.set(id, { url: s.url ?? had.url, signingSecret });
+        const signing_changed = signingSecret !== had.signingSecret;
+        return { ...rows[0]!, created: false, signing_changed };
+      }),
+
+    rotate: (accountId, destinationId, signingSecret) =>
+      db().transaction(async (tx) => {
+        const { rows } = await tx.query(
+          `select 1 from public.webhook_destinations where id = $1 and account_id = $2`,
+          [destinationId, accountId],
+        );
+        if (rows.length === 0) throw new WebhookVaultRefused('not_found');
+        secrets.set(destinationId, { ...secrets.get(destinationId)!, signingSecret });
+      }),
+
     async read(accountId, destinationId) {
       const { rows } = await db().query(
-        `select 1 from public.webhook_destinations where id = $1 and account_id = $2`,
+        `select 1 from public.webhook_destinations where id = $1 and account_id = $2 and enabled`,
         [destinationId, accountId],
       );
       return rows.length === 1 ? (secrets.get(destinationId) ?? null) : null;

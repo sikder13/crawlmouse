@@ -11,7 +11,7 @@ import { onForAccount } from '../sprint-preview';
 import type { WebhookDeps, WebhookScheduler } from './webhook';
 import { webhookPoster } from './webhook-post';
 import { supabaseWebhookStore } from './webhook-store';
-import { closedWebhookVault } from './webhook-vault';
+import { supabaseWebhookVault } from './webhook-vault';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -30,7 +30,7 @@ export const inngestScheduler: WebhookScheduler = {
 export const webhookDeps = (env: Env, sb: SupabaseClient): WebhookDeps => ({
   on: (accountId) => onForAccount(webhooksAndDeployHooks(env), env, sb, accountId),
   store: supabaseWebhookStore(sb),
-  vault: closedWebhookVault,
+  vault: supabaseWebhookVault(sb),
   post: webhookPoster(),
   scheduler: inngestScheduler,
   // Incident delivery adds its own messages here when it is connected.

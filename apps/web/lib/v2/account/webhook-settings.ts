@@ -49,7 +49,12 @@ export interface WebhookView {
   status: 'on' | 'off' | 'failing';
 }
 
-export const viewOf = (d: WebhookDestination): WebhookView => ({
+export const viewOf = (
+  d: Pick<
+    WebhookDestination,
+    'url_host' | 'url_last4' | 'label' | 'enabled' | 'consecutive_failures'
+  >,
+): WebhookView => ({
   url_host: d.url_host,
   url_last4: d.url_last4,
   label: d.label,
@@ -71,58 +76,89 @@ export const URL_REFUSAL_LINES: Readonly<Record<UrlRefusal, string>> = {
 };
 
 export type SaveOutcome =
-  | { ok: true; signingSecret: string | null }
-  | { ok: false; why: 'url_needed' | 'conflict' | 'gone' }
+  | { ok: true; created: boolean; webhook: WebhookView; signingSecret: string | null }
+  | { ok: false; why: 'url_needed' }
   | { ok: false; why: 'url_refused'; reason: UrlRefusal };
 
 export interface SaveDeps {
-  store: Pick<WebhookStore, 'updateSettings'>;
-  vault: Pick<WebhookVault, 'save'>;
+  store: Pick<WebhookStore, 'destinations'>;
+  vault: WebhookVault;
   resolveHost: ResolveHost;
-  now(): Date;
+}
+
+/** Whether the request asks for a new signing secret and changes nothing else. */
+const onlyRotates = ({ siteId: _s, destinationId: _d, rotateSecret, ...rest }: SaveInput) =>
+  rotateSecret === true && Object.keys(rest).length === 0;
+
+/**
+ * Whether a save made at the same moment has already put another secret in place of this one. A webhook
+ * that is off cannot be read, and a failed read says nothing: both answer false, since the secret is
+ * shown now or not at all.
+ */
+async function replaced(vault: WebhookVault, accountId: string, id: string, secret: string) {
+  try {
+    const stored = await vault.read(accountId, id);
+    return stored !== null && stored.signingSecret !== secret;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Creates the scope's destination, or changes `current`. The URL is checked and its host resolved
- * before anything is written. `signingSecret` is a new one, on creation or rotation, else null.
+ * Creates the scope's destination, or changes the one it has; `found` is what the caller read. The URL
+ * is checked and its host resolved before anything is written. A field the request leaves out goes to
+ * the database as null, which keeps the stored value; the label alone is always needed.
+ * `signingSecret` is the new one after a creation or a rotation, else null.
  */
 export async function saveWebhook(
   deps: SaveDeps,
   scope: { accountId: string; siteId: string | null },
-  current: WebhookDestination | null,
+  found: WebhookDestination | null,
   input: SaveInput,
 ): Promise<SaveOutcome> {
-  if (current === null && input.url === undefined) return { ok: false, why: 'url_needed' };
-  let url: { value: string; host: string; last4: string } | null = null;
+  if (found === null && input.url === undefined) return { ok: false, why: 'url_needed' };
+  if (found !== null && onlyRotates(input)) {
+    const signingSecret = newSigningSecret();
+    await deps.vault.rotate(scope.accountId, found.id, signingSecret);
+    return { ok: true, created: false, webhook: viewOf(found), signingSecret };
+  }
+  let url: { value: string; host: string } | null = null;
   if (input.url !== undefined) {
     const checked = checkWebhookUrl(input.url);
     if (!checked.ok) return { ok: false, why: 'url_refused', reason: checked.reason };
     const refused = await deps.resolveHost(checked.url);
     if (refused !== null) return { ok: false, why: 'url_refused', reason: refused };
     const host = new URL(checked.url).hostname.replace(/\.+$/, '');
-    url = { value: checked.url, host, last4: checked.url.slice(-4) };
+    url = { value: checked.url, host };
   }
-  const settings = {
-    label: input.label ?? current?.label ?? url!.host.slice(0, 120),
-    enabled: input.enabled ?? current?.enabled ?? true,
-    min_level: input.minLevel ?? current?.min_level ?? 'worth_knowing',
-    include_recovery: input.includeRecovery ?? current?.include_recovery ?? true,
-  };
-  const signingSecret = current === null || input.rotateSecret ? newSigningSecret() : null;
-  if (current !== null && url === null && signingSecret === null) {
-    const at = deps.now().toISOString();
-    const found = await deps.store.updateSettings(scope.accountId, current.id, settings, at);
-    return found ? { ok: true, signingSecret: null } : { ok: false, why: 'gone' };
-  }
+  // Resolving the host takes a while, and another save may have made the destination meanwhile. Read
+  // again, that one keeps its secret.
+  const current =
+    found ??
+    (await deps.store.destinations(scope.accountId)).find((d) => d.site_id === scope.siteId) ??
+    null;
+  const secret = current === null || input.rotateSecret ? newSigningSecret() : null;
+
   const saved = await deps.vault.save({
     ...scope,
     destinationId: current?.id ?? null,
-    url,
-    signingSecret,
-    label: settings.label,
-    enabled: settings.enabled,
-    minLevel: settings.min_level,
-    includeRecovery: settings.include_recovery,
+    label: input.label ?? current?.label ?? url!.host.slice(0, 120),
+    url: url?.value ?? null,
+    signingSecret: secret,
+    enabled: input.enabled ?? null,
+    minLevel: input.minLevel ?? null,
+    includeRecovery: input.includeRecovery ?? null,
   });
-  return saved === 'saved' ? { ok: true, signingSecret } : { ok: false, why: 'conflict' };
+  let signingSecret = saved.created || saved.signing_changed ? secret : null;
+  // Two first saves can still meet in the database, where the second replaces the first one's secret.
+  if (current === null && signingSecret !== null) {
+    if (await replaced(deps.vault, scope.accountId, saved.id, signingSecret)) signingSecret = null;
+  }
+  const consecutive_failures = current?.consecutive_failures ?? 0;
+  return {
+    ok: true,
+    created: saved.created,
+    webhook: viewOf({ ...saved, consecutive_failures }),
+    signingSecret,
+  };
 }
