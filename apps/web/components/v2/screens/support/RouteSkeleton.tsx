@@ -153,6 +153,28 @@ function Body({ shape }: { shape: SkeletonShape }) {
 }
 
 /**
+ * The lower part of a page that is already drawn, while its records are read (issue #773): the same
+ * still bars as the page's own placeholder, in two table cards, read as "Loading {label}".
+ */
+export function SectionsSkeleton({ label }: { label: string }) {
+  return (
+    <div
+      className={styles.status}
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      data-v2-skeleton="sections"
+    >
+      <VisuallyHidden>{`Loading ${label}`}</VisuallyHidden>
+      <div className={styles.body} aria-hidden="true">
+        <TableCard />
+        <TableCard />
+      </div>
+    </div>
+  );
+}
+
+/**
  * A signed-in page while it loads. What does not depend on the page's data stays real, so the
  * reader keeps the way out and the brand while the page arrives: in the account frame the skip
  * link, the brand link (rail and top bar), the phone menu, Feedback and Log out, all as

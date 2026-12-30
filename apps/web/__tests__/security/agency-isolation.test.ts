@@ -16,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, asRole, freshDb } from '../helpers/pglite-migrations';
+import { settled } from '../helpers/settled';
 import { insertRow, ROWS } from '../helpers/v2-check-tables';
 import {
   addSeat,
@@ -277,7 +278,8 @@ async function outcomeOf(run: () => Promise<Response | unknown>): Promise<Outcom
   try {
     const r = await run();
     if (r instanceof Response) return { kind: 'status', status: r.status, text: await r.text() };
-    return { kind: 'status', status: 200, text: treeStrings(r).join('\n') };
+    // With what the page streams after its first screen.
+    return { kind: 'status', status: 200, text: treeStrings(await settled(r)).join('\n') };
   } catch (e) {
     const digest = (e as { digest?: string }).digest;
     if (!digest) throw e;
