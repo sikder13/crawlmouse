@@ -1079,6 +1079,14 @@ const INVENTORY: [entry: string, why: string][] = [
     'apps/web/lib/v2/reports/pdf.ts :: parseInt(hex.slice(5, 7), 16) / 255,',
     'NOT crawled text: `fromHex` reads the blue pair of a `#rrggbb` colour, and its only callers pass the `PDF_TOKENS` constants (`--v2-fg`, `--v2-mut`, `--v2-line`) defined beside it, ASCII hex the module wrote. Nothing cut is persisted or rendered as text (S-426).',
   ],
+  [
+    'apps/web/lib/v2/account/webhook-settings.ts :: label: input.label ?? current?.label ?? url!.host.slice(0, 120),',
+    'STRING slice of the parsed host of a webhook URL a member saved, never crawled text: ASCII (punycode), so no surrogate pair can be split. It is the label when none is given, within its column (issue #659).',
+  ],
+  [
+    'apps/web/lib/v2/monitor/webhook.ts :: const shown = message.incidents.slice(0, DIGEST_MAX);',
+    'ARRAY slice of the incidents a webhook digest lists: whole incidents, no string is cut; the body says how many there are in all (issue #659).',
+  ],
 ];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

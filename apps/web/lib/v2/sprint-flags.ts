@@ -42,6 +42,19 @@ export function incidentSwitches(env: Env = process.env): SprintSwitch {
   return both.includes('preview') ? 'preview' : 'on';
 }
 
+/**
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS: outgoing webhooks (issue #659), their settings route and their sender.
+ * Off, the route answers 404, no retry function is registered and nothing is sent.
+ */
+export function webhooksAndDeployHooks(env: Env = process.env): SprintSwitch {
+  return read(env.V2_WEBHOOKS_AND_DEPLOY_HOOKS);
+}
+
+/** Whether a switch is on for a signed-in user: in preview, only one listed by id. */
+export function onForUser(state: SprintSwitch, userId: string, env: Env = process.env): boolean {
+  return state === 'preview' ? sprintPreviewUsers(env).includes(userId) : state === 'on';
+}
+
 /** The user ids `preview` is on for; none when the variable is unset. */
 export function sprintPreviewUsers(env: Env = process.env): string[] {
   return (env.V2_SPRINT_PREVIEW_USERS ?? '')

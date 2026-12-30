@@ -79,6 +79,8 @@ export const OPTIONAL_ENV: Why = {
     'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
   V2_INCIDENT_ALERTS:
     'unset stores no incident and no delivery; `preview` or `1` does so only where V2_MONITORING_ENGINE is on too (issue #662, docs/ops/incident-storage-switch.md)',
+  V2_WEBHOOKS_AND_DEPLOY_HOOKS:
+    'unset, /api/integrations/webhook answers 404 and no outgoing webhook is sent or retried; `preview` opens them to the lab users only, `1` to every Pro and Agency account (issue #659, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
     'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',

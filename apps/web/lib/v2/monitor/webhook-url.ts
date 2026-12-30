@@ -1,6 +1,6 @@
 /**
  * Which URLs a webhook may be sent to (S-645): one rule for saving a webhook and for sending to it.
- * Pure: it resolves no name and sends nothing. Called by nothing yet.
+ * Pure: it resolves no name and sends nothing.
  *
  * `checkWebhookUrl` reads the URL. A public name can still resolve to a private address, so a sender
  * also checks each address the name resolved to with `isPublicIp`, and connects to one it checked.
