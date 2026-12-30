@@ -71,11 +71,8 @@ import { DeleteScreen } from '../../../components/v2/screens/settings/DeleteScre
 import { TrialEndScreen } from '../../../components/v2/screens/trial-end/TrialEndScreen';
 import { ChangesLogScreen } from '../../../components/v2/screens/changes-log/ChangesLogScreen';
 import { CompetitorsScreen } from '../../../components/v2/screens/competitors/CompetitorsScreen';
-import { TimelineScreen } from '../../../components/v2/screens/timeline/TimelineScreen';
-import {
-  TIMELINE_PREVIEWS,
-  timelinePreview,
-} from '../../../app/(v2-preview)/v2-preview/_preview/timeline';
+import { TIMELINE_PREVIEWS } from '../../../app/(v2-preview)/v2-preview/_preview/timeline';
+import { TimelinePreviewScreen } from '../../../app/(v2-preview)/v2-preview/_preview/timeline-screen';
 import { InviteScreen } from '../../../components/v2/screens/invite/InviteScreen';
 import { SeatsScreen } from '../../../components/v2/screens/seats/SeatsScreen';
 import { ProofScreen } from '../../../components/v2/screens/proof/ProofScreen';
@@ -239,7 +236,7 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
   ...Object.fromEntries(
     Object.entries(TIMELINE_PREVIEWS).map(([path, state]) => [
       path,
-      () => <TimelineScreen data={timelinePreview(state)} />,
+      () => <TimelinePreviewScreen state={state} />,
     ]),
   ),
 };

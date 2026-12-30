@@ -11,6 +11,7 @@ import {
   timelineView,
   type TimelineEvent,
   type TimelineInput,
+  type TimelineLook,
   type TimelineView,
 } from './timeline';
 
@@ -24,7 +25,32 @@ export interface TimelineScreenView {
   incident: { text: string; href: string } | null;
   /** Null for an account with no site. */
   view: TimelineView | null;
+  /** The site's manual looks of the last 24 hours, for "Check now" to find its own in. */
+  manualLooks: ManualLookSeen[];
 }
+
+/** A manual look as the page last read it. */
+export interface ManualLookSeen {
+  id: string;
+  /** `reading` until the look has ended; one the site refused reads as `failed`. */
+  state: 'reading' | 'changed' | 'unchanged' | 'failed';
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * A look is stored as failed, ended the moment it started, and written again when it ends
+ * (`openManual` and `settle` in ../monitor/look-store.ts).
+ */
+const seen = (l: TimelineLook): ManualLookSeen['state'] => {
+  if (l.outcome === 'changed' || l.outcome === 'unchanged') return l.outcome;
+  return l.finished_at === null || l.finished_at === l.started_at ? 'reading' : 'failed';
+};
+
+export const manualLooks = (looks: readonly TimelineLook[], now: string): ManualLookSeen[] =>
+  looks
+    .filter((l) => l.kind === 'manual_look' && Date.parse(l.started_at) > Date.parse(now) - DAY_MS)
+    .map((l) => ({ id: l.id, state: seen(l) }));
 
 type Reader = FrameViewer & { tier: Tier; limits: { sites: number } };
 
@@ -64,6 +90,7 @@ export const noSiteTimeline = (viewer: Reader): TimelineScreenView => ({
   site: null,
   incident: null,
   view: null,
+  manualLooks: [],
 });
 
 export function timelineScreenView(
@@ -86,5 +113,6 @@ export function timelineScreenView(
     // Free is not watched, and shows no history.
     incident: input.plan === 'free' ? null : incidentShown(incidents, input.events),
     view: timelineView(input),
+    manualLooks: manualLooks(input.looks, input.now),
   };
 }

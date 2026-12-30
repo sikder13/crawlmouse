@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
+import { ManualLookButton } from '@/components/v2/screens/timeline/ManualLookButton';
 import { TimelineScreen } from '@/components/v2/screens/timeline/TimelineScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
@@ -43,10 +44,16 @@ export default async function TimelinePage({
   if (Array.isArray(site)) return notFound();
   const read = await readTimeline(await supabaseServer(), viewer, site, new Date());
   if (read.kind === 'not_found') return notFound();
+  const data = read.kind === 'no_site' ? noSiteTimeline(viewer) : timelineScreenView(viewer, read);
   return (
     <LiveActions>
       <TimelineScreen
-        data={read.kind === 'no_site' ? noSiteTimeline(viewer) : timelineScreenView(viewer, read)}
+        data={data}
+        checkNow={
+          data.site ? (
+            <ManualLookButton key={data.site.id} siteId={data.site.id} looks={data.manualLooks} />
+          ) : null
+        }
       />
     </LiveActions>
   );

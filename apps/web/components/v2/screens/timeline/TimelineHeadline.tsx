@@ -1,18 +1,12 @@
-import type { ReactNode } from 'react';
 import { TIMELINE_COPY as COPY } from '../../../../lib/v2/copy/timeline';
 import type { TimelineScreenView } from '../../../../lib/v2/view/timeline-screen';
 import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 
-/**
- * What the reader is told first: the open incident and the way to it, else how today went.
- * `children` is a place for "Check now", which is not wired yet.
- */
+/** What the reader is told first: the open incident and the way to it, else how today went. */
 export function TimelineHeadline({
   data: { site, incident, view },
-  children,
 }: {
   data: Pick<TimelineScreenView, 'site' | 'incident' | 'view'>;
-  children?: ReactNode;
 }) {
   const head = view?.head ?? COPY.noSite;
   return (
@@ -28,8 +22,6 @@ export function TimelineHeadline({
           : [],
         evidence: null,
       }}
-    >
-      {children}
-    </HeadlineCard>
+    />
   );
 }

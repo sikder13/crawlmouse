@@ -9,6 +9,10 @@ import {
   timelinePreview,
   type TimelinePreview,
 } from '../../app/(v2-preview)/v2-preview/_preview/timeline';
+import {
+  LIMIT_SAID,
+  TimelinePreviewScreen,
+} from '../../app/(v2-preview)/v2-preview/_preview/timeline-screen';
 import { NEWEST_DAYS, TimelineScreen } from '../../components/v2/screens/timeline/TimelineScreen';
 import type { OpenIncident } from '../../lib/v2/account/timeline-read';
 import {
@@ -19,7 +23,11 @@ import {
   type TimelineInput,
   type TimelineLook,
 } from '../../lib/v2/view/timeline';
-import { incidentShown, type TimelineScreenView } from '../../lib/v2/view/timeline-screen';
+import {
+  incidentShown,
+  manualLooks,
+  type TimelineScreenView,
+} from '../../lib/v2/view/timeline-screen';
 
 const draw = (data: TimelineScreenView) =>
   new JSDOM(renderToStaticMarkup(<TimelineScreen data={data} />)).window.document.querySelector(
@@ -275,18 +283,83 @@ describe('text from the site', () => {
   });
 });
 
-describe('what the screen leaves out', () => {
-  it.each(['incident', 'unchanged', 'first', 'unchecked', 'free'] as const)(
-    'on %s: no "Send to my developer", no "Check now" and no button but the site picker’s',
-    (state) => {
-      const el = preview(state);
-      expect(text(el)).not.toMatch(/send to my developer/i);
-      expect([...el.querySelectorAll('button')].map((b) => text(b))).toEqual(
-        state === 'free' ? [] : ['Show'],
-      );
-    },
-  );
+describe('"Check now"', () => {
+  const withControl = (state: TimelinePreview) =>
+    new JSDOM(
+      renderToStaticMarkup(<TimelinePreviewScreen state={state} />),
+    ).window.document.querySelector('main')!;
 
+  it.each([
+    ['incident', ['Show', 'Check now']],
+    ['unchanged', ['Show', 'Check now']],
+    ['first', ['Show', 'Check now']],
+    ['unchecked', ['Show', 'Check now']],
+    ['limit', ['Show', 'Check now']],
+    ['checking', ['Show', 'Checking…']],
+    // Handed the control all the same: Free is not watched, and is not offered it.
+    ['free', []],
+  ] as const)('on %s: the buttons are %j, and no "Send to my developer"', (state, buttons) => {
+    const el = withControl(state);
+    expect(text(el)).not.toMatch(/send to my developer/i);
+    expect([...el.querySelectorAll('button')].map((b) => text(b))).toEqual(buttons);
+    expect(el.querySelectorAll('[data-v2-manual-look]')).toHaveLength(state === 'free' ? 0 : 1);
+  });
+
+  it('stands beside the site picker, above the headline', () => {
+    const el = withControl('unchecked');
+    const control = el.querySelector('[data-v2-manual-look]')!;
+    expect(control.parentElement).toBe(el.querySelector('form')!.parentElement);
+    expect(
+      control.compareDocumentPosition(el.querySelector('h1')!) & 4, // DOCUMENT_POSITION_FOLLOWING
+    ).toBe(4);
+  });
+
+  it('is there for an account with one site, which has no picker', () => {
+    const data = timelinePreview('unchecked');
+    const one = { ...data, site: { ...data.site!, options: data.site!.options.slice(0, 1) } };
+    const html = renderToStaticMarkup(<TimelineScreen data={one} checkNow={<b>control</b>} />);
+    const el = new JSDOM(html).window.document.querySelector('main')!;
+    expect(el.querySelector('form')).toBeNull();
+    expect(text(el.querySelector('b'))).toBe('control');
+  });
+
+  it('says what it is doing, and that the day’s looks are used, in its status line', () => {
+    const line = (state: TimelinePreview) =>
+      text(withControl(state).querySelector('[role=status]'));
+    expect(line('unchecked')).toBe('');
+    expect(line('checking')).toBe('Checking your site now.');
+    expect(line('limit')).toBe(LIMIT_SAID);
+  });
+
+  it('finds the state of each manual look of the last 24 hours', () => {
+    const at = '2026-12-27T19:00:00.000Z';
+    const later = '2026-12-27T19:00:04.000Z';
+    const manual = (n: number, over: Partial<TimelineLook>) =>
+      look({ id: id(n), kind: 'manual_look', started_at: at, finished_at: later, ...over });
+    expect(
+      manualLooks(
+        [
+          manual(1, { outcome: 'failed', finished_at: at }),
+          manual(2, { outcome: 'failed' }),
+          manual(3, { outcome: 'refused' }),
+          manual(4, { outcome: 'changed' }),
+          manual(5, { outcome: 'unchanged' }),
+          manual(6, { started_at: '2026-12-26T19:00:00.000Z' }),
+          look({ id: id(7), started_at: at }),
+        ],
+        NOW,
+      ),
+    ).toEqual([
+      { id: id(1), state: 'reading' },
+      { id: id(2), state: 'failed' },
+      { id: id(3), state: 'failed' },
+      { id: id(4), state: 'changed' },
+      { id: id(5), state: 'unchanged' },
+    ]);
+  });
+});
+
+describe('the site picker', () => {
   it('lists the account’s sites in the picker, the one shown chosen', () => {
     const select = preview('unchanged').querySelector('form select')!;
     expect([...select.querySelectorAll('option')].map((o) => text(o))).toEqual([

@@ -1,10 +1,40 @@
 /* The Timeline. Colours, type and space are the tokens'. */
 
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
 .pick {
   display: flex;
   align-items: flex-end;
   gap: 8px;
+  min-width: 0;
   margin: 0;
+}
+
+/* "Check now" and what it says, beside the button where there is room and under it where not. */
+.check {
+  display: flex;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.said {
+  flex: 1 1 220px;
+  max-width: 64ch;
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.said:empty {
+  flex: 0 0 0;
 }
 
 /* A host longer than a phone is wide does not push the button off the page. */
@@ -135,7 +165,7 @@
 }
 
 @media (max-width: 1023px) {
-  .pick :is(select, button) {
+  .top :is(select, button) {
     min-height: 44px;
   }
 }

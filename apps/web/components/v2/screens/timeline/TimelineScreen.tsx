@@ -25,29 +25,39 @@ export function TimelineScreen({
   checkNow,
 }: {
   data: TimelineScreenView;
-  /** The "Check now" control, once it acts. */
+  /**
+   * The "Check now" control, drawn on a watched site only. It keeps one place in every state, so the
+   * refresh that follows a look does not take away the line it is announcing.
+   */
   checkNow?: ReactNode;
 }) {
   const { site, view } = data;
   const earlier = view?.rows.slice(NEWEST_DAYS) ?? [];
+  const picker = site !== null && site.options.length > 1;
+  const check = view && view.state !== 'free' ? checkNow : null;
   return (
     <AccountFrame shell={data.shell}>
-      {site && site.options.length > 1 ? (
-        <form method="get" action={TIMELINE_PATH} className={styles.pick}>
-          <Select
-            id="timeline-site"
-            label={COPY.site.label}
-            name="site"
-            options={site.options}
-            defaultValue={site.id}
-          />
-          <Button type="submit" variant="quiet">
-            {COPY.site.show}
-          </Button>
-        </form>
+      {picker || check ? (
+        <div className={styles.top}>
+          {picker ? (
+            <form method="get" action={TIMELINE_PATH} className={styles.pick}>
+              <Select
+                id="timeline-site"
+                label={COPY.site.label}
+                name="site"
+                options={site.options}
+                defaultValue={site.id}
+              />
+              <Button type="submit" variant="quiet">
+                {COPY.site.show}
+              </Button>
+            </form>
+          ) : null}
+          {check}
+        </div>
       ) : null}
 
-      <TimelineHeadline data={data}>{checkNow}</TimelineHeadline>
+      <TimelineHeadline data={data} />
 
       {site && view && view.state !== 'free' ? (
         <>

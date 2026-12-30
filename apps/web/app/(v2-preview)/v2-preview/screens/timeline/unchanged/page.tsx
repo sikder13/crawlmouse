@@ -1,8 +1,7 @@
-import { TimelineScreen } from '../../../../../../components/v2/screens/timeline/TimelineScreen';
 import { previewOnly } from '../../../_preview/guard';
-import { timelinePreview } from '../../../_preview/timeline';
+import { TimelinePreviewScreen } from '../../../_preview/timeline-screen';
 
 export default function TimelineUnchangedPreview() {
   previewOnly();
-  return <TimelineScreen data={timelinePreview('unchanged')} />;
+  return <TimelinePreviewScreen state="unchanged" />;
 }

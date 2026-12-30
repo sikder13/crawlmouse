@@ -61,6 +61,24 @@ export const TIMELINE_COPY = {
     title: 'There is no site to show a timeline of.',
     body: 'Add a site under Sites, and its timeline starts here.',
   },
+  /** "Check now", and what it says. A refusal's own sentence comes from the route. */
+  manual: {
+    busy: 'Checking…',
+    checking: 'Checking your site now.',
+    reading: 'Your watched pages are still being read. This page updates when they are done.',
+    stillReading:
+      'Your watched pages are still being read. Reload this page in a few minutes to see the result.',
+    ended: {
+      changed: 'The check found a change.',
+      unchanged: 'The check found no change.',
+      failed: 'The check could not finish, so we cannot say whether anything changed.',
+    },
+    notSeen: 'The check has started. Reload this page to see its result.',
+    signedOut: 'You are signed out, so nothing was started. Sign in and try again.',
+    notFound: 'This site could not be found in your account, so nothing was started.',
+    noAnswer:
+      'We got no clear answer, so the check may not have started. Reload this page before you try again.',
+  },
   /** Said of an open incident whose parts and change are not recorded. */
   incidentOpen: 'An incident is open on this site.',
   strip: {

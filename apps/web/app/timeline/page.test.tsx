@@ -256,6 +256,26 @@ describe('/timeline on Free', () => {
   });
 });
 
+describe('"Check now" on /timeline', () => {
+  it('is offered on Pro and Agency, also on a day not checked, and drawing it starts no look', async () => {
+    const looks = async () =>
+      (await h.db.query<{ n: number }>('select count(*)::int as n from public.looks')).rows[0]!.n;
+    const before = await looks();
+    for (const [p, query] of [
+      [pro, {}],
+      [pro, { site: second.id }],
+      [agency, {}],
+    ] as const) {
+      expect((await open(p, query)).html).toMatch(/<button[^>]*>Check now<\/button>/);
+    }
+    expect(await looks()).toBe(before);
+  });
+
+  it('is not offered on Free, nor where there is no site', async () => {
+    for (const p of [free, bare]) expect((await open(p)).text).not.toContain('Check now');
+  });
+});
+
 describe('/timeline when a read fails', () => {
   it.each(['sites', ...HISTORY])(
     'throws to the error page when %s cannot be read',
