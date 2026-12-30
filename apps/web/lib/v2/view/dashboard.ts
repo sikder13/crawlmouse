@@ -17,6 +17,7 @@ import { ALL_SHOWN, isSoon, type Features } from '../features';
 import { formatPlanPrice } from '../copy/plan-price';
 import { TRIAL_DAYS } from '../copy/account';
 import { DASHBOARD_COPY as COPY, SETUP_COPY } from '../copy/dashboard';
+import { SITE_COPY } from '../copy/site';
 import { fixesAsOf } from '../dataset-lookups';
 import {
   calendarDays,
@@ -454,7 +455,8 @@ function lastCheck(v: AccountView, site: Site): string {
   // named here, because the record does not hold one.
   if (result?.status === 'partial') parts.push('partial');
   if (ended && ended !== result && ended.status === 'failed') parts.push('latest check failed');
-  for (const f of v.inFlight.filter((x) => x.siteId === site.id)) parts.push(`check ${f.status}`);
+  for (const f of v.inFlight.filter((x) => x.siteId === site.id))
+    parts.push(SITE_COPY.underWay[f.status]);
   return parts.join(' · ');
 }
 
@@ -1166,7 +1168,9 @@ export function dashboardView(
   // runs monthly, Q4), so it is named without one; the preview's stand-in is weekly by construction.
   const nextText = nextAt ? `${next ? 'next check' : 'next weekly check'} ${nextAt}` : null;
   const trialEnds = trial ? `trial ends ${dayDate(v.account.trial_ends_at!, zone)}` : null;
-  const flight = v.inFlight.filter((f) => f.siteId === primary.id).map((f) => `check ${f.status}`);
+  const flight = v.inFlight
+    .filter((f) => f.siteId === primary.id)
+    .map((f) => SITE_COPY.underWay[f.status]);
   // The sites that hold a slot: a staging copy is not a sixth site (F-097).
   const slotsHeld = primarySites(v).length;
   // The rows the table lists that hold no slot, counted from the same records as the slots.
