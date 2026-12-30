@@ -1,10 +1,13 @@
 /**
- * /api/sites/[id]/alert-route (issue #647) on PGlite with every migration and the routing schema
- * applied. The name lookup is a stand-in, so nothing here reaches a network, and an assertion on a
- * stored address compares inside the database or as a boolean, so no address is printed.
+ * /api/sites/[id]/alert-route (issues #647 and #713) on PGlite with every migration applied, the
+ * Vault delivery functions among them. The name lookup is a stand-in, so nothing here reaches a
+ * network, and an assertion on a stored address compares inside the database or as a boolean, so no
+ * address is printed.
  */
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -13,6 +16,9 @@ const h = vi.hoisted(() => ({
   admins: 0,
   resolved: ['93.184.215.14'] as string[],
   fetched: 0,
+  /** Each request of the caller's session and of the service role, as the calls that built it. */
+  asked: [] as [method: string, ...args: unknown[]][][],
+  sent: [] as [method: string, ...args: unknown[]][][],
 }));
 
 vi.mock('server-only', () => ({}));
@@ -26,14 +32,14 @@ vi.mock('node:dns', async (original) => {
 });
 vi.mock('@/lib/supabase/server', async () => {
   const { sessionOver } = await import('@/lib/v2/account/sites-test-support');
-  return { supabaseServer: async () => sessionOver(h.db, h.user) };
+  return { supabaseServer: async () => sessionOver(h.db, h.user, h.asked) };
 });
 vi.mock('@/lib/supabase/admin', async () => {
   const { adminOver } = await import('@/lib/v2/account/sites-test-support');
   return {
     supabaseAdmin: () => {
       h.admins += 1;
-      return adminOver(h.db);
+      return adminOver(h.db, h.sent);
     },
   };
 });
@@ -46,12 +52,15 @@ import {
   person,
   type Person,
 } from '@/lib/v2/account/sites-test-support';
-import { ADDRESS_FUNCTION, ROUTING_TABLES } from '@/lib/v2/agency/test-support/routing-schema';
+import { ClientRouteForm } from '@/components/v2/screens/integrations/ClientRouteForm';
+import { clientRouteFormView } from '@/lib/v2/view/client-routing';
 import { GET, POST, PUT } from './route';
 
 const ORIGIN = 'https://crawlmouse.com';
 const SLACK = 'https://hooks.slack.com/services/T0/B0/test1234';
 const HOOK = 'https://hooks.client.example/in/abcd';
+const SLACK_2 = 'https://hooks.slack.com/services/T0/B0/other5678';
+const HOOK_2 = 'https://second.client.example/in/efgh';
 
 let owner: Person;
 let stranger: Person;
@@ -61,6 +70,8 @@ let theirs: { id: string; host: string };
 const as = (p: Pick<Person, 'id' | 'email'> | null) => {
   h.user = p && { id: p.id, email: p.email };
   h.admins = 0;
+  h.asked.length = 0;
+  h.sent.length = 0;
 };
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const url = (id: string) => `${ORIGIN}/api/sites/${id}/alert-route`;
@@ -95,22 +106,74 @@ const rows = async (id: string) =>
 const count = async (sql: string) =>
   (await h.db.query<{ n: number }>(`select count(*)::int n from ${sql}`)).rows[0]!.n;
 
-/** A stored webhook of an account; its two secrets are in the Vault stand-in. */
+/** A stored webhook of an account, as the database's own function stores one. */
 async function webhook(accountId: string, siteId: string | null): Promise<string> {
   const { rows: made } = await h.db.query<{ id: string }>(
-    `insert into public.webhook_destinations
-       (account_id, site_id, label, url_vault_secret_id, signing_vault_secret_id, url_host, url_last4)
-     values ($1, $2, 'w', vault.create_secret('stored-a'), vault.create_secret('stored-b'),
-             'hooks.stored.example', 'wxyz') returning id`,
-    [accountId, siteId],
+    `select public.save_webhook_destination($1, $2, 'w', 'https://hooks.stored.example/in/wxyz',
+                                            $3) ->> 'id' as id`,
+    [accountId, siteId, 's'.repeat(43)],
   );
   return made[0]!.id;
+}
+
+/** The functions and tables the service role was asked for, in order. */
+const sent = () => h.sent.map(([first]) => String(first![1]));
+
+/** What the Vault holds for a site's route and its linked webhook, against the addresses expected. */
+async function held(siteId: string, slack: string | null, hook: string | null) {
+  const { rows: found } = await h.db.query<{
+    slack: boolean;
+    hook: boolean;
+    signing: string | null;
+  }>(
+    `select (select s.secret from vault.secrets s where s.id = r.slack_vault_secret_id)
+              is not distinct from $2 as slack,
+            (select s.secret from vault.secrets s where s.id = w.url_vault_secret_id)
+              is not distinct from $3 as hook,
+            (select s.secret from vault.secrets s where s.id = w.signing_vault_secret_id) as signing
+       from public.client_alert_routes r
+       left join public.webhook_destinations w on w.id = r.webhook_destination_id
+      where r.site_id = $1`,
+    [siteId, slack, hook],
+  );
+  return found[0]!;
+}
+
+/** Whether either table holds `text` in any column of any row. */
+const inTables = async (text: string) =>
+  (await count(`(select to_jsonb(r)::text t from public.client_alert_routes r
+                 union all select to_jsonb(w)::text from public.webhook_destinations w) x
+                where position('${text}' in t) > 0`)) > 0;
+
+/** Runs `body` while the database lacks the function. */
+async function without(fn: string, body: () => Promise<void>) {
+  await h.db.exec(`alter function public.${fn} rename to ${fn}_away`);
+  try {
+    await body();
+  } finally {
+    await h.db.exec(`alter function public.${fn}_away rename to ${fn}`);
+  }
+}
+
+/** The fields a browser sends for the client's form as the page draws it, with `typed` typed in. */
+async function submitted(id: string, typed: Record<string, string> = {}) {
+  const page = renderToStaticMarkup(
+    createElement(ClientRouteForm, { form: clientRouteFormView(await (await get(id)).json()) }),
+  );
+  const attr = (tag: string, name: string) => tag.match(new RegExp(` ${name}="([^"]*)"`))?.[1];
+  const fields: Record<string, string> = {};
+  for (const [tag] of page.matchAll(/<input[^>]*>/g)) {
+    const name = attr(tag, 'name')!;
+    if (attr(tag, 'type') !== 'checkbox') fields[name] = attr(tag, 'value') ?? '';
+    else if (/ checked=/.test(tag)) fields[name] = 'on';
+  }
+  expect(page).toContain(`action="/api/sites/${id}/alert-route"`);
+  return { ...fields, ...typed };
 }
 
 beforeAll(async () => {
   h.db = await freshDb();
   await applyAllMigrations(h.db);
-  await h.db.exec(ROUTING_TABLES);
   owner = await person(h.db, 'owner');
   await makePaid(h.db, owner.accountId, 'agency');
   stranger = await person(h.db, 'stranger');
@@ -128,7 +191,6 @@ beforeEach(async () => {
     h.fetched += 1;
     throw new Error('no request is made here');
   });
-  await h.db.exec(ADDRESS_FUNCTION);
   site = await keptSite(h.db, owner.accountId);
   as(owner);
 });
@@ -288,7 +350,7 @@ describe('what is refused', () => {
     expect((await put(site.id, { webhookDestinationId: shared })).status).toBe(200);
     expect((await put(site.id, { clearWebhook: true })).status).toBe(200);
     expect((await rows(site.id))[0]).toMatchObject({ webhook_destination_id: null });
-    // Unlinked, and still the account's.
+    // Unlinked, and still the account's, with its secrets.
     expect(await count(`public.webhook_destinations where id = '${shared}'`)).toBe(1);
   });
 
@@ -361,33 +423,232 @@ describe('addresses', () => {
     }
   });
 
-  it('disconnecting removes the client’s own addresses and their secrets', async () => {
+  it('keeps, replaces and clears each address, in the Vault alone and in one secret each', async () => {
     const before = await count('vault.secrets');
-    await put(site.id, { enabled: true, slackWebhookUrl: SLACK, webhookUrl: HOOK });
+    const logged: string[] = [];
+    for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const)
+      vi.spyOn(console, m).mockImplementation((...a) => void logged.push(a.map(String).join(' ')));
+    const answers: string[] = [];
+    const save = async (body: Record<string, unknown>) => {
+      const res = await put(site.id, body);
+      expect(res.status).toBe(200);
+      answers.push(await res.text());
+      return JSON.parse(answers.at(-1)!).route as Record<string, unknown>;
+    };
+
+    await save({ enabled: true, slackWebhookUrl: SLACK, slackLabel: '#one', webhookUrl: HOOK });
+    const first = await held(site.id, SLACK, HOOK);
+    expect([first.slack, first.hook]).toEqual([true, true]);
+    expect(/^[\w-]{43}$/.test(first.signing!)).toBe(true);
+    const [row] = await rows(site.id);
     expect(await count('vault.secrets')).toBe(before + 3);
-    const res = await form(site.id, { enabled: 'on', clearSlack: 'on', clearWebhook: 'on' });
+
+    // Kept: neither address is sent.
+    expect(await save({ contacts: ['a@b.example'] })).toEqual({
+      enabled: true,
+      contacts: ['a@b.example'],
+      slackLast4: '1234',
+      slackLabel: '#one',
+      webhookHost: 'hooks.client.example',
+    });
+    const kept = await held(site.id, SLACK, HOOK);
+    expect([kept.slack, kept.hook, kept.signing === first.signing]).toEqual([true, true, true]);
+
+    // Replaced: the same destination and secrets, with new text; the signing secret stays.
+    expect(
+      await save({ slackWebhookUrl: SLACK_2, slackLabel: '#two', webhookUrl: HOOK_2 }),
+    ).toEqual({
+      enabled: true,
+      contacts: ['a@b.example'],
+      slackLast4: '5678',
+      slackLabel: '#two',
+      webhookHost: 'second.client.example',
+    });
+    const second = await held(site.id, SLACK_2, HOOK_2);
+    expect([second.slack, second.hook, second.signing === first.signing]).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    expect((await rows(site.id))[0]!.webhook_destination_id).toBe(row!.webhook_destination_id);
+    expect(await count('vault.secrets')).toBe(before + 3);
+    for (const text of [SLACK, SLACK_2, HOOK, HOOK_2, first.signing!])
+      expect(await inTables(text)).toBe(false);
+
+    // Cleared one at a time: each takes its own secrets and leaves the other's.
+    expect(await save({ clearSlack: true })).toMatchObject({
+      slackLast4: null,
+      slackLabel: null,
+      webhookHost: 'second.client.example',
+    });
+    expect(await count('vault.secrets')).toBe(before + 2);
+    expect(await save({ clearWebhook: true })).toMatchObject({ webhookHost: null });
+    expect(await count('vault.secrets')).toBe(before);
+
+    vi.restoreAllMocks();
+    for (const text of [...answers, ...logged])
+      for (const secret of [SLACK, SLACK_2, HOOK, HOOK_2, first.signing!, '/services/', '/in/'])
+        expect(text.includes(secret)).toBe(false);
+  });
+
+  it('the form’s two ticks clear both, with a stored channel name still in its field', async () => {
+    const before = await count('vault.secrets');
+    await put(site.id, {
+      enabled: true,
+      slackWebhookUrl: SLACK,
+      slackLabel: '#client',
+      webhookUrl: HOOK,
+    });
+    const fields = await submitted(site.id, { clearSlack: 'on', clearWebhook: 'on' });
+    expect(fields).toMatchObject({ enabled: 'on', slackLabel: '#client' });
+    const res = await form(site.id, fields);
     expect(res.headers.get('location')).toBe('/settings/integrations?saved=1');
     expect((await rows(site.id))[0]).toMatchObject({
       enabled: true,
       slack_last4: null,
+      slack_channel_label: null,
       webhook_destination_id: null,
     });
     expect(await count('vault.secrets')).toBe(before);
   });
 
-  it('without the database function, a save with an address is a 503 and changes nothing', async () => {
-    await h.db.exec(
-      `drop function public.set_client_route_addresses(uuid, uuid, text, text, boolean)`,
-    );
-    const res = await put(site.id, {
-      enabled: true,
-      contacts: ['a@b.example'],
-      slackWebhookUrl: SLACK,
-    });
-    expect(res.status).toBe(503);
-    expect(await res.json()).toEqual({ code: 'address_unavailable' });
+  it('a client’s own webhook takes the place of the account’s, which stays as it was', async () => {
+    const shared = await webhook(owner.accountId, null);
+    await put(site.id, { enabled: true, webhookDestinationId: shared });
+    expect((await put(site.id, { webhookUrl: HOOK })).status).toBe(200);
+    const own = (await rows(site.id))[0]!.webhook_destination_id;
+    expect(own === null || own === shared).toBe(false);
+    expect(
+      await count(
+        `public.webhook_destinations where id = '${shared}' and url_host = 'hooks.stored.example'`,
+      ),
+    ).toBe(1);
+  });
+
+  it('a channel name needs a Slack address: without one the save is a 400 and writes nothing', async () => {
+    const res = await put(site.id, { enabled: true, slackLabel: '#client', webhookUrl: HOOK });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ code: 'invalid' });
     expect(await rows(site.id)).toEqual([]);
-    expect((await put(site.id, { enabled: true, contacts: ['a@b.example'] })).status).toBe(200);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('an emptied channel name stays: the function has no way to clear one alone', async () => {
+    await put(site.id, { enabled: true, slackWebhookUrl: SLACK, slackLabel: '#client' });
+    expect((await form(site.id, await submitted(site.id, { slackLabel: '' }))).status).toBe(303);
+    expect((await rows(site.id))[0]).toMatchObject({ slack_channel_label: '#client' });
+  });
+
+  it('a webhook address only the database refuses is a 400, and nothing is saved', async () => {
+    const res = await put(site.id, { enabled: true, webhookUrl: 'https://a!b.client.example/in' });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ code: 'webhook_address_refused' });
+    expect(sent()).toEqual(['save_webhook_destination']);
+    expect(await rows(site.id)).toEqual([]);
+  });
+});
+
+describe('without a database function', () => {
+  const counts = async () => [
+    await count('public.client_alert_routes'),
+    await count('public.webhook_destinations'),
+    await count('vault.secrets'),
+  ];
+
+  it.each([
+    ['contacts alone', { contacts: ['a@b.example'] }],
+    ['a Slack address', { slackWebhookUrl: SLACK }],
+    ['a new webhook address', { webhookUrl: HOOK }],
+  ])('save_client_alert_route: %s is a 503 and leaves nothing behind', async (_name, body) => {
+    const before = await counts();
+    await without('save_client_alert_route', async () => {
+      const res = await put(site.id, { enabled: true, ...body });
+      expect(res.status).toBe(503);
+      expect(await res.json()).toEqual({ code: 'address_unavailable' });
+    });
+    expect(await counts()).toEqual(before);
+  });
+
+  it('save_webhook_destination: a webhook address is a 503, and the route is not written', async () => {
+    const before = await counts();
+    await without('save_webhook_destination', async () => {
+      const res = await form(site.id, { enabled: 'on', webhookUrl: HOOK });
+      expect(res.headers.get('location')).toContain('error=address_unavailable');
+    });
+    expect(sent()).toEqual(['save_webhook_destination']);
+    expect(await counts()).toEqual(before);
+  });
+});
+
+describe('every save is save_client_alert_route', () => {
+  it('from the live form and from a JSON PUT, and the reloaded form holds what was saved', async () => {
+    const typed = {
+      enabled: 'on',
+      contacts: 'a@b.example, c@d.example',
+      slackWebhookUrl: SLACK,
+      slackLabel: '#client',
+      webhookUrl: HOOK,
+    };
+    const first = await submitted(site.id, typed);
+    expect(first).toMatchObject({ _method: 'PUT' });
+    as(owner);
+    expect((await form(site.id, first)).status).toBe(303);
+    expect(sent()).toEqual(['save_webhook_destination', 'save_client_alert_route']);
+    expect(await submitted(site.id)).toEqual({
+      _method: 'PUT',
+      ...typed,
+      slackWebhookUrl: '',
+      webhookUrl: '',
+    });
+
+    as(owner);
+    expect((await put(site.id, { enabled: false, contacts: [] })).status).toBe(200);
+    expect(sent()).toEqual(['save_client_alert_route']);
+    expect(await submitted(site.id)).not.toHaveProperty('enabled');
+    expect(await rows(site.id)).toHaveLength(1);
+  });
+
+  it('asks 5 database requests for a form’s contacts alone, and 7 or 8 with a webhook address', async () => {
+    const asks = async (save: () => Promise<Response>) => {
+      as(owner);
+      const res = await save();
+      expect([200, 303]).toContain(res.status);
+      return { session: h.asked.length, service: h.sent.length };
+    };
+    const typed = (over: Record<string, string>) => ({
+      enabled: 'on',
+      contacts: 'a@b.example',
+      slackWebhookUrl: '',
+      slackLabel: '',
+      webhookUrl: '',
+      ...over,
+    });
+    // The site, the seat, the role and the plan are four of the session's.
+    expect(await asks(() => form(site.id, typed({})))).toEqual({ session: 4, service: 1 });
+    expect(await asks(() => form(site.id, typed({ slackWebhookUrl: SLACK })))).toEqual({
+      session: 4,
+      service: 1,
+    });
+    expect(
+      await asks(() => form(site.id, typed({ slackWebhookUrl: SLACK, webhookUrl: HOOK }))),
+    ).toEqual({ session: 5, service: 2 });
+    // A name sent with no address is checked against the stored route first.
+    expect(await asks(() => form(site.id, typed({ slackLabel: '#client' })))).toEqual({
+      session: 5,
+      service: 1,
+    });
+    expect(
+      await asks(() => form(site.id, typed({ slackLabel: '#client', webhookUrl: HOOK_2 }))),
+    ).toEqual({ session: 6, service: 2 });
+    expect(await asks(() => form(site.id, typed({ clearWebhook: 'on' })))).toEqual({
+      session: 5,
+      service: 2,
+    });
+    // A JSON save also answers with the route it reads back.
+    expect(await asks(() => put(site.id, { enabled: true, contacts: [] }))).toEqual({
+      session: 5,
+      service: 1,
+    });
   });
 });
 

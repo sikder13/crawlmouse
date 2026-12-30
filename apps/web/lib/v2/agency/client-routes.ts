@@ -3,13 +3,15 @@
  * and the reads and writes of `client_alert_routes`.
  *
  * Reads go through the caller's own session, whose column grants leave out the Vault secret ids. A
- * webhook's address is stored by `set_client_route_addresses`, which keeps it in the Vault; no
- * migration has made that function yet, so until one does a save that carries an address answers
- * `address_unavailable` and changes nothing. Saving sends nothing to anyone.
+ * save is `save_client_alert_route`, after `save_webhook_destination` when it carries a webhook
+ * address (docs/ops/vault-delivery-functions.md): the two keep each address in the Vault and give
+ * back no secret. Where a function is missing the save answers `address_unavailable`. Saving sends
+ * nothing to anyone.
  */
 import { promises as dns } from 'node:dns';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { newToken } from '../account/tokens';
 import { isSlackWebhook } from '../monitor/slack';
 import { checkWebhookUrl, isPublicIp, WEBHOOK_URL_MAX } from '../monitor/webhook-url';
 
@@ -217,12 +219,19 @@ export async function readClientRoute(
 
 // ── The save, as the service role ────────────────────────────────────────────────────────────────
 
-export type SaveOutcome =
-  | { ok: true }
-  | { ok: false; code: 'webhook_unknown' | 'address_unavailable' | 'agency_required' };
+export type SaveRefusal =
+  | 'webhook_unknown'
+  | 'webhook_address_refused'
+  | 'address_unavailable'
+  | 'agency_required'
+  | 'invalid';
+type Refused = { ok: false; code: SaveRefusal };
+export type SaveOutcome = { ok: true } | Refused;
 
 /** PostgREST's and Postgres's codes for a function that does not exist. */
 const NO_FUNCTION = new Set(['PGRST202', '42883']);
+/** The name a client's own webhook is stored under; the form does not ask for one. */
+const WEBHOOK_LABEL = 'Client webhook';
 
 /** Addresses that passed `storableSlack` and `storableAddress`; null where none was given. */
 export interface CheckedAddresses {
@@ -230,20 +239,42 @@ export interface CheckedAddresses {
   webhook: string | null;
 }
 
+/** The caller's session, for reads, and the service role, for the two functions and the deletes. */
+export interface SaveClients {
+  session: SupabaseClient;
+  admin: SupabaseClient;
+}
+
+/** What a function's error means to the caller; null for one that is a fault. */
+function refusalOf(code: string, badInput: SaveRefusal): SaveRefusal | null {
+  if (NO_FUNCTION.has(code)) return 'address_unavailable';
+  if (code === '23514') return 'agency_required';
+  return code === '22023' ? badInput : null;
+}
+
+/** A function's error as an outcome. Its message is left out: a database's text could quote an address. */
+function refused(what: string, code: string, refusal: SaveRefusal | null): Refused {
+  if (refusal === null) throw new Error(`client routes: ${what} failed: ${code}`);
+  return { ok: false, code: refusal };
+}
+
 /**
  * Saves `change` as the site's route. The caller has established that the seat may change this
- * site's alerts and that the site is `accountId`'s; each statement here names both. The addresses go
- * first: a new route they make is off until the last write sets its switch.
+ * site's alerts and that the site is `accountId`'s; each statement here names both.
+ *
+ * A webhook address is stored first, because the route links the destination it becomes. When the
+ * route is then not saved, a destination this save made is deleted; an address that replaced a stored
+ * one stays replaced.
  */
 export async function saveClientRoute(
-  admin: SupabaseClient,
+  { session, admin }: SaveClients,
   accountId: string,
   siteId: string,
   change: RouteChange,
   addresses: CheckedAddresses,
 ): Promise<SaveOutcome> {
   if (change.webhookDestinationId !== undefined) {
-    const own = await admin
+    const own = await session
       .from('webhook_destinations')
       .select('id, site_id')
       .eq('id', change.webhookDestinationId)
@@ -256,97 +287,125 @@ export async function saveClientRoute(
       return { ok: false, code: 'webhook_unknown' };
   }
 
-  const before = await storedRoute(admin, accountId, siteId);
-  const clearSlack = change.clearSlack === true && before?.slack_last4 != null;
-  if (addresses.slack !== null || addresses.webhook !== null || clearSlack) {
-    const { error } = await admin.rpc('set_client_route_addresses', {
-      p_account: accountId,
-      p_site: siteId,
-      p_slack_url: addresses.slack,
-      p_webhook_url: addresses.webhook,
-      p_clear_slack: clearSlack,
-    });
-    if (error) {
-      if (NO_FUNCTION.has(error.code)) return { ok: false, code: 'address_unavailable' };
-      if (error.code === '23514') return { ok: false, code: 'agency_required' };
-      // The message is left out: a database's own text could quote the address.
-      throw new Error(`client routes: storing an address failed: ${error.code}`);
-    }
+  const clearSlack = change.clearSlack === true;
+  // The function reads null as "keep", so an emptied name stays until its Slack address goes.
+  const label = clearSlack ? null : change.slackLabel || null;
+  let enabled = change.enabled ?? null;
+  let linked: string | null = null;
+  const labelAlone = label !== null && addresses.slack === null;
+  if (enabled === null || labelAlone || change.clearWebhook) {
+    const before = await storedRoute(session, accountId, siteId);
+    // The function refuses a channel's name without its address; here that is before any write.
+    if (labelAlone && before?.slack_last4 == null) return { ok: false, code: 'invalid' };
+    // A first save that does not say leaves client alerts off; the function would turn them on.
+    if (before === null) enabled ??= false;
+    linked = before?.webhook_destination_id ?? null;
   }
 
-  const columns: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (change.enabled !== undefined) columns.enabled = change.enabled;
-  if (change.contacts !== undefined) columns.email_recipients = change.contacts;
-  if (change.clearSlack) columns.slack_channel_label = null;
-  else if (change.slackLabel !== undefined) columns.slack_channel_label = change.slackLabel || null;
-  if (change.webhookDestinationId !== undefined)
-    columns.webhook_destination_id = change.webhookDestinationId;
-  if (change.clearWebhook) columns.webhook_destination_id = null;
+  let hook: SavedWebhook | null = null;
+  if (addresses.webhook !== null) {
+    const saved = await saveWebhook({ session, admin }, accountId, siteId, addresses.webhook);
+    if (!saved.ok) return saved;
+    hook = saved.hook;
+  }
 
-  const written = await writeRoute(admin, accountId, siteId, columns);
-  if (!written.ok) return written;
-  if (change.clearWebhook && before?.webhook_destination_id != null) {
+  const { error } = await admin.rpc('save_client_alert_route', {
+    p_account: accountId,
+    p_site: siteId,
+    p_client_label: null,
+    p_slack_url: addresses.slack,
+    p_slack_channel_label: label,
+    p_clear_slack: clearSlack,
+    p_enabled: enabled,
+    p_email_recipients: change.contacts ?? null,
+    p_webhook_destination_id: hook?.id ?? change.webhookDestinationId ?? null,
+    p_clear_webhook: change.clearWebhook === true,
+  });
+  if (error) {
+    if (hook?.created) await deleteWebhook(admin, accountId, siteId, hook.id);
+    const gone = error.code === 'P0002' && change.webhookDestinationId !== undefined;
+    return refused(
+      'saving a route',
+      error.code,
+      gone ? 'webhook_unknown' : refusalOf(error.code, 'invalid'),
+    );
+  }
+
+  if (change.clearWebhook && linked !== null) {
     // This site's own webhook goes with its secrets; the account's default is only unlinked.
-    const { error } = await admin
-      .from('webhook_destinations')
-      .delete()
-      .eq('id', before.webhook_destination_id)
-      .eq('account_id', accountId)
-      .eq('site_id', siteId);
-    if (error) failed('webhook delete', error);
+    const { error: left } = await deleteWebhook(admin, accountId, siteId, linked);
+    if (left) failed('webhook delete', left);
   }
-  return written;
+  return { ok: true };
 }
 
-interface StoredRoute {
+interface SavedWebhook {
   id: string;
+  created: boolean;
+}
+const SavedWebhookRow = z.object({ id: z.string(), created: z.boolean() });
+
+/**
+ * Stores `url` as the site's own webhook. A new one gets a signing secret made here and given to
+ * nobody; a stored one keeps its secret, its name and its switch.
+ */
+async function saveWebhook(
+  { session, admin }: SaveClients,
+  accountId: string,
+  siteId: string,
+  url: string,
+): Promise<{ ok: true; hook: SavedWebhook } | Refused> {
+  const own = await session
+    .from('webhook_destinations')
+    .select('label')
+    .eq('account_id', accountId)
+    .eq('site_id', siteId)
+    .maybeSingle();
+  if (own.error) failed('webhook read', own.error);
+  const stored = own.data as { label: string } | null;
+  const { data, error } = await admin.rpc('save_webhook_destination', {
+    p_account: accountId,
+    p_site: siteId,
+    p_label: stored?.label ?? WEBHOOK_LABEL,
+    p_url: url,
+    p_signing_secret: stored ? null : newToken(),
+  });
+  if (error)
+    return refused(
+      'storing a webhook',
+      error.code,
+      refusalOf(error.code, 'webhook_address_refused'),
+    );
+  return { ok: true, hook: SavedWebhookRow.parse(data) };
+}
+
+/** Deletes a webhook of this site's own; the table's trigger removes its two secrets. */
+const deleteWebhook = (admin: SupabaseClient, accountId: string, siteId: string, id: string) =>
+  admin
+    .from('webhook_destinations')
+    .delete()
+    .eq('id', id)
+    .eq('account_id', accountId)
+    .eq('site_id', siteId);
+
+interface StoredRoute {
   slack_last4: string | null;
   webhook_destination_id: string | null;
 }
 
 async function storedRoute(
-  admin: SupabaseClient,
+  session: SupabaseClient,
   accountId: string,
   siteId: string,
 ): Promise<StoredRoute | null> {
-  const { data, error } = await admin
+  const { data, error } = await session
     .from('client_alert_routes')
-    .select('id, slack_last4, webhook_destination_id')
+    .select('slack_last4, webhook_destination_id')
     .eq('account_id', accountId)
     .eq('site_id', siteId)
     .maybeSingle();
   if (error) failed('route read', error);
   return data as StoredRoute | null;
-}
-
-/**
- * Updates the site's row, or inserts it. The table's unique index is partial, which an upsert cannot
- * name, so a row another save inserted in between is updated on a second pass.
- */
-async function writeRoute(
-  admin: SupabaseClient,
-  accountId: string,
-  siteId: string,
-  columns: Record<string, unknown>,
-): Promise<SaveOutcome> {
-  for (let pass = 0; pass < 2; pass++) {
-    const row = await storedRoute(admin, accountId, siteId);
-    const { error } = row
-      ? await admin
-          .from('client_alert_routes')
-          .update(columns)
-          .eq('id', row.id)
-          .eq('account_id', accountId)
-      : await admin
-          .from('client_alert_routes')
-          // A first save that does not say leaves client alerts off.
-          .insert({ enabled: false, ...columns, account_id: accountId, site_id: siteId });
-    if (!error) return { ok: true };
-    if (error.code === '23514') return { ok: false, code: 'agency_required' };
-    if (error.code === '23503') return { ok: false, code: 'webhook_unknown' };
-    if (error.code !== '23505') failed('route write', error);
-  }
-  throw new Error('client routes: the route was written twice at once');
 }
 
 // ── Where an alert goes ──────────────────────────────────────────────────────────────────────────
