@@ -1,7 +1,7 @@
 /**
- * /refunds (S-644) says what section 8 of the Terms says and promises nothing more: each sentence of
- * the page is listed here with the Terms' words it stands on, so a sentence added to the page fails
- * until it has them.
+ * /refunds (S-644) says what section 8 of the Terms says, plus one line on what the product does when
+ * the paid period ends: each paragraph of the page is listed here with the Terms' words it stands on,
+ * or with the reason it has none, so a paragraph added to the page fails until it is listed.
  */
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -12,11 +12,14 @@ const main = (el: React.ReactElement) =>
   new JSDOM(renderToStaticMarkup(el)).window.document.querySelector('main')!;
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** The page's sentence, then the words of the Terms it stands on; null for one about the page. */
-const SENTENCES: [string, string | null][] = [
+/** Why a paragraph has no words of the Terms behind it. */
+type NotFromTerms = { notFromTerms: string };
+
+/** The page's paragraph, then the words of the Terms it stands on, or why it has none. */
+const SENTENCES: [string, string | NotFromTerms][] = [
   [
     'This page repeats what section 8 of our Terms of Service says about paid plans. If the two ever differ, the Terms apply.',
-    null,
+    { notFromTerms: 'about the page itself' },
   ],
   [
     'A paid plan renews automatically each term until you cancel. You can cancel anytime, from Plan & billing in Settings.',
@@ -25,6 +28,13 @@ const SENTENCES: [string, string | null][] = [
   [
     'Your access continues until the end of the period you’ve already paid for.',
     'access continues until the end of the period you’ve already paid for.',
+  ],
+  [
+    'Then your account becomes Free. Nothing is deleted.',
+    {
+      notFromTerms:
+        'asked for in the owner’s review of the pictures: how the product behaves after the paid period ends',
+    },
   ],
   [
     'We don’t refund partial periods except where the law requires it.',
@@ -42,7 +52,7 @@ afterEach(() => {
 });
 
 describe('/refunds', () => {
-  it('says only what the Terms say', async () => {
+  it('says what the Terms say, and what happens when the paid period ends', async () => {
     const { default: Page } = await import('./page');
     const page = main(<Page />);
     expect(page.querySelector('h1')!.textContent).toBe('Refunds and cancelling');
@@ -50,7 +60,9 @@ describe('/refunds', () => {
       SENTENCES.map(([s]) => s),
     );
     const terms = clean(main(<TermsScreen />).textContent!);
-    for (const [, basis] of SENTENCES) if (basis !== null) expect(terms).toContain(basis);
+    for (const [, basis] of SENTENCES)
+      if (typeof basis === 'string') expect(terms).toContain(basis);
+    expect(SENTENCES.filter(([, basis]) => typeof basis !== 'string')).toHaveLength(2);
     expect(terms).toContain('you cancel anytime from the billing portal');
   });
 

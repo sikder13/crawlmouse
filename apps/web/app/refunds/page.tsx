@@ -19,7 +19,8 @@ export const metadata: Metadata = {
 
 /**
  * `/refunds` (S-644): the refund and cancelling policy of section 8 of the Terms, in its words, and
- * nothing it does not say. `refunds.test.tsx` holds each sentence to the Terms.
+ * one line on what the product does when the paid period ends. `refunds.test.tsx` lists each
+ * sentence with what it stands on.
  */
 export default function RefundsPage() {
   return (
@@ -43,6 +44,7 @@ export default function RefundsPage() {
               <p>
                 Your access continues until the end of the period you&rsquo;ve already paid for.
               </p>
+              <p>Then your account becomes Free. Nothing is deleted.</p>
             </>
           ),
         },
