@@ -74,6 +74,17 @@ Then, in this order:
 
 What a v2 user sees after a rollback is in [After a rollback](#after-a-rollback).
 
+## Sprint switches — each supports `preview`
+
+A sprint switch is no step's flag. Unset, it is off; `1` is on for everyone; `preview` is on for the
+user ids in `V2_SPRINT_PREVIEW_USERS` (comma-separated ids, not emails) and for nobody when that list
+is unset; any other value is off. In preview a signed-out visitor, and a public page, metadata or
+sitemap built for no one, get what they get with it off, and background work runs for an account with
+an active seat held by a listed user. The helpers are in `apps/web/lib/v2/sprint-flags.ts`. A new
+switch is registered in the sweep, which fails on one that is not or that lacks `preview`:
+`pnpm --filter @crawlmouse/web exec vitest run lib/v2/sprint-preview-sweep.test.ts`. The billing
+switches (`V2_BILLING`, `V2_AGENCY_SALES`, `V2_BILLING_ONLY_USER`) are the owner's and are outside it.
+
 ## Step 0 — the check passes for step 1
 
 `pnpm golive:check -- --step 1` exits 0, with every manual box for step 1 ticked. Do the runbook's
