@@ -211,6 +211,14 @@ export type Delivered =
 
 type Skip = { skip: string };
 
+/** A Pro account's own webhook could not be read, so who is told is not all known. */
+class WebhookUnread extends Error {
+  /** `others`: those who can be told without it. */
+  constructor(readonly others: Resolved[] = []) {
+    super('incident delivery: reading the account webhook');
+  }
+}
+
 /** The incident's page, and the two links that ask its reader to confirm. They carry no token. */
 export function incidentLinks(incidentId: string) {
   const page = mailUrl(`/alerts/${incidentId}`);
@@ -370,13 +378,22 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
       let resolved: Resolved[] = [];
       let full = false;
       let held: NotSent | undefined;
+      // One destination that throws stops no other; the first error is the caller's once all were tried.
+      const errors: unknown[] = [];
       /** Why a planned message is stored and not sent; undefined for one to send. */
       const notSent = (plan: PlannedDelivery): NotSent | undefined =>
         resolved.find((d) => sameDestination(d, plan))?.notSent ??
         (plan.channel === 'webhook' ? held : undefined);
       if (recoveredAt === null) {
         const { resolveDestinations } = deps.delivery;
-        resolved = await resolveDestinations(accountId, siteId, incident.level);
+        try {
+          resolved = await resolveDestinations(accountId, siteId, incident.level);
+        } catch (e) {
+          // No row can name a webhook that was not read, so the caller hears of it and calls again.
+          if (!(e instanceof WebhookUnread) || e.others.length === 0) throw e;
+          errors.push(e);
+          resolved = e.others;
+        }
         if (resolved.length === 0) return done;
         resolved = asStored(resolved, await stored());
         plans = planOf(resolved.filter((d) => !d.ifUntold));
@@ -405,7 +422,11 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
       const { zone, everyone, client, webhookUnread } = await deps.reach(accountId, siteId);
       /** Why a destination the reach does not hold is not told: gone, or not read this time. */
       const unreachable = ({ channel }: PlannedDelivery): NotSent => {
-        if (webhookUnread && channel === 'webhook') return WEBHOOK_UNREADABLE;
+        if (webhookUnread && channel === 'webhook') {
+          // An opening is not stored as failed, which would keep the next call from sending it.
+          if (recoveredAt === null) throw new WebhookUnread();
+          return WEBHOOK_UNREADABLE;
+        }
         if (!client?.unread.has(channel)) return RECIPIENT_GONE;
         // A webhook is tried again only after its receiver's own answer.
         if (channel === 'webhook') return ROUTE_UNREADABLE;
@@ -511,12 +532,6 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
         return null;
       }
 
-      // One destination that throws stops no other; the first error is the caller's once all were tried.
-      const errors: unknown[] = [];
-      // No row can name a webhook that was not read, so the caller hears of it and calls again.
-      if (webhookUnread && recoveredAt === null) {
-        errors.push(new Error('incident delivery: reading the account webhook'));
-      }
       for (const plan of plans) {
         try {
           const stop = await make(plan);
@@ -674,12 +689,13 @@ export function siteReach(
 /**
  * The default `resolveDestinations`: everyone of the account's who can be told, on a channel set for
  * the site, and for an Agency account what the client's route adds and which channel it names. The
- * account's own webhook needs no rule to name it: one that is on, naming any channel, is enough.
+ * account's own webhook needs no rule to name it: one that is on, naming any channel, is enough. When
+ * a Pro account's webhook would be told and could not be read, it throws `WebhookUnread`.
  */
 export const destinationsOf =
   (reach: IncidentDeliveryDeps['reach']): DeliveryPorts['resolveDestinations'] =>
   async (accountId, siteId, level = 'urgent') => {
-    const { everyone, channels, client } = await reach(accountId, siteId);
+    const { everyone, channels, client, webhookUnread } = await reach(accountId, siteId);
     if (client !== null) {
       const { site, routes, accountDefault } = client;
       const chosen = chooseRoute(site, routes, accountDefault);
@@ -690,13 +706,15 @@ export const destinationsOf =
           : chosen;
       return routedDestinations({ everyone, channels }, client, used);
     }
-    return everyone
+    const told = everyone
       .filter((r) => (r.channel === 'webhook' ? channels.size > 0 : channels.has(r.channel)))
       .map(({ channel, destination_hash, destination_label }) => ({
         channel,
         destination_hash,
         destination_label,
       }));
+    if (webhookUnread && channels.size > 0) throw new WebhookUnread(told);
+    return told;
   };
 
 /**

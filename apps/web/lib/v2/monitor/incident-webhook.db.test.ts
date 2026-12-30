@@ -604,13 +604,22 @@ describe('a Pro account’s own webhook (issue #776)', () => {
     expect(mailed()).toEqual([MANAGER, OWNER]);
     expect(w.posts.map((p) => p.url)).toEqual([SLACK_URL]);
   };
-  /** A client on which reading `webhook_destinations` fails. */
-  const unreadable = () =>
-    w.client({
+  /** A client on which reading `webhook_destinations` fails: each time, or the nth time alone. */
+  const unreadable = (nth?: number) => {
+    let reads = 0;
+    return w.client({
       before: async (call) => {
-        if (call[0]![1] === 'webhook_destinations') throw new Error('not answering');
+        if (call[0]![1] !== 'webhook_destinations') return;
+        reads += 1;
+        if (nth === undefined || reads === nth) throw new Error('not answering');
       },
     });
+  };
+  /** No seat takes alert email and no rule names Slack, so the webhook is the only destination. */
+  const alone = async () => {
+    await w.rows(`update public.alert_rules set channels = '{email}'`);
+    await w.rows(`update public.seats set alert_channels = '{}'`);
+  };
   beforeEach(() => w.tier('pro'));
 
   it('is told of the problem and of its end, signed, once each however often it is called', async () => {
@@ -776,6 +785,52 @@ describe('a Pro account’s own webhook (issue #776)', () => {
     await deliver(id);
     expect(events()).toEqual(['opened']);
     expect(await w.told(id, 'recovered')).toContain('failed destination_unreadable webhook');
+  });
+
+  // An opening reads the webhook twice: to choose who is told, and for what their rows do not hold.
+  it.each<[string, number | undefined, string[]]>([
+    ['either time', undefined, []],
+    ['the first time', 1, []],
+    ['the second time', 2, ['pending webhook']],
+  ])(
+    'that is the only destination and cannot be read %s: rejects, and is told when called again',
+    async (_, nth, stored) => {
+      await webhook(null);
+      await alone();
+      const id = await open();
+      await expect(deliver(id, unreadable(nth))).rejects.toThrow('reading the account webhook');
+      expect([dialled, mailed(), w.posts]).toEqual([0, [], []]);
+      expect(await w.told(id)).toEqual(stored);
+      expect(await deliver(id)).toEqual({ sent: 1, failed: 0, suppressed: 0, again: null });
+      expect(events()).toEqual(['opened']);
+      expect(await w.told(id)).toEqual(['sent webhook']);
+    },
+  );
+
+  it.each([1, 2])(
+    'that cannot be read on read %i alone: the others are told, and it is when called again',
+    async (nth) => {
+      await webhook(null);
+      const id = await open();
+      await expect(deliver(id, unreadable(nth))).rejects.toThrow('reading the account webhook');
+      asTold();
+      expect(dialled).toBe(0);
+      expect(await deliver(id)).toEqual({ sent: 1, failed: 0, suppressed: 0, again: null });
+      asTold();
+      expect(await w.told(id)).toEqual([...TOLD, 'sent webhook']);
+    },
+  );
+
+  it('that is missing, off or set for no rule is no failure when nobody else is told', async () => {
+    const nothing = { sent: 0, failed: 0, suppressed: 0, again: null };
+    await alone();
+    const id = await open();
+    expect(await deliver(id)).toEqual(nothing);
+    await set(await webhook(null), 'enabled', false);
+    expect(await deliver(id)).toEqual(nothing);
+    await w.rows(`update public.alert_rules set enabled = false`);
+    expect(await deliver(id, unreadable())).toEqual(nothing);
+    expect(await w.told(id)).toEqual([]);
   });
 });
 

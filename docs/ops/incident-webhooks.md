@@ -39,8 +39,9 @@ row for the incident. It is not sent if that webhook is saved with `include_reco
 who was told of the opening still gets the recovery.
 
 If a Pro account's webhook row cannot be read when an incident opens, email and Slack are sent and the
-delivery then fails, so that it is called again for the webhook. At a recovery the webhook's row is
-stored `failed`, `destination_unreadable`, and is not repeated.
+delivery then fails, so that it is called again for the webhook. It fails in the same way when the webhook
+is the only destination. At a recovery the webhook's row is stored `failed`, `destination_unreadable`, and
+is not repeated.
 
 ## A request
 
