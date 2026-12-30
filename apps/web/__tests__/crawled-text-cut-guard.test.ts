@@ -411,6 +411,18 @@ const INVENTORY: [entry: string, why: string][] = [
     'display-only, never persisted',
   ],
   [
+    'apps/web/app/(v2-preview)/v2-preview/_preview/timeline.ts :: sites: free ? SITES.slice(0, 1) : SITES,',
+    'array slice — selects the first whole site object from the preview fixture array; no string is cut',
+  ],
+  [
+    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: const earlier = view?.rows.slice(NEWEST_DAYS) ?? [];',
+    'array slice — selects whole Timeline day rows after the newest 14, shown under "Show earlier days"; no string is cut',
+  ],
+  [
+    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: <TimelineTable days={view.rows.slice(0, NEWEST_DAYS)} label={COPY.daysTitle} />',
+    'array slice — selects the newest 14 whole Timeline day rows for display; the remaining rows are shown under "Show earlier days" and no string is cut',
+  ],
+  [
     'apps/web/components/audit/ActivityFeed.tsx :: const visible = events.slice(-DISPLAY_CAP);',
     'array slice \u2014 cannot split a surrogate pair',
   ],
