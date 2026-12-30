@@ -46,6 +46,7 @@ const S_PAGES_TEST = 'app/s/confirm/page.test.tsx';
 const V1_ROUTES_TEST = '__tests__/security/access-proof-v1.test.ts';
 const PAGES_TEST = '__tests__/security/access-proof-pages.test.ts';
 const MATRIX_TEST = '__tests__/security/access-matrix.test.ts';
+const STORED_INCIDENT_TEST = 'app/alerts/[id]/stored.db.test.tsx';
 const PUBLIC_TEST = '__tests__/security/access-proof-public.test.ts';
 const CALLERS_ARE_ROWS = 'every chain of importers from a caller row ends at a gated row';
 const KEPT_TEST = 'app/(v2-kept)/kept-access.test.tsx';
@@ -687,6 +688,21 @@ const ROUTES: readonly Spec[] = [
     proof: by(
       'app/api/fixes/[id]/retest/route.test.ts',
       'the same 404 for another account’s fix, no such fix and a malformed id, with no service-role client',
+    ),
+    calls: 1,
+  },
+  {
+    path: 'api/incidents/[id]/state',
+    v2: true,
+    identity: 'signed-in owner or account manager covering the incident’s site, on Pro or Agency',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Acknowledges or accepts a stored incident. The incident’s site is read through the caller’s session and `is_member_for_site` asked first, so another account’s incident and one outside the seat’s sites are the 404 of a missing one; then the owner and an account manager may (`edit_account_alerts`), and a developer or any other role is 403. A Free account is 402; an active trial is not. A 404 unless V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS are both on for the account, and in preview for the signed-in user too. The write is conditional on the incident still being open.',
+    check: at('app/api/incidents/[id]/state/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/incidents/[id]/state/route.db.test.ts',
+      'a developer seat is 403 role_refused and writes nothing',
     ),
     calls: 1,
   },
@@ -1559,11 +1575,24 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'One incident (issue #646), a 404 with V2_MONITORING_UI off. The incident is sample data, the same for everyone; only the page’s shell reads the account, for the sites the seat covers.',
-    check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
+      'One incident, a 404 with V2_MONITORING_UI off. With the incident switches on for the caller (issue #717) it is the stored one: `readIncidentForPage` asks `is_member_for_site` through the session, and an incident outside the seat’s sites or of an account other than the one acted in is a 404. Otherwise it is sample data (issue #646), the same for everyone, and only the page’s shell reads the account.',
+    check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
     proof: by(
-      'app/alerts/[id]/page.test.tsx',
-      'reads the account for the caller’s own seat, and draws the incident the id names',
+      STORED_INCIDENT_TEST,
+      'an incident that is not the caller’s to open is a 404 in the layout and in the page',
+    ),
+  },
+  {
+    path: 'apps/web/app/alerts/[id]/layout.tsx',
+    v2: true,
+    identity: 'signed-in seat covering the incident’s site, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'The incident page’s refusal (issue #717), from the page’s own read. It reads nothing with either incident switch off.',
+    check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
+    proof: by(
+      STORED_INCIDENT_TEST,
+      'an incident that is not the caller’s to open is a 404 in the layout and in the page',
     ),
   },
   {
@@ -1992,6 +2021,20 @@ const LIBS: readonly Spec[] = [
     calls: 3,
   },
   {
+    path: 'apps/web/lib/v2/monitor/incident-page.ts',
+    v2: true,
+    identity: 'signed-in seat covering the incident’s site, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'The incident page’s one read (issue #717): the site by `is_member_for_site` and the incident through the session; the service role then reads the switches’ preview seat and the incident’s events. It writes nothing.',
+    check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
+    proof: by(
+      STORED_INCIDENT_TEST,
+      'an incident that is not the caller’s to open is a 404 in the layout and in the page',
+    ),
+    calls: 1,
+  },
+  {
     path: 'apps/web/lib/v2/account/settings-pages.ts',
     v2: true,
     identity: 'a seat of the viewer account',
@@ -2363,6 +2406,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/fixes/[id]/retest/route.ts',
       'apps/web/app/api/fixes/[id]/state/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/incidents/[id]/state/route.ts',
       'apps/web/app/api/me/route.ts',
       'apps/web/app/api/report-files/[id]/download/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',
@@ -2430,6 +2474,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/lib/v2/account/session-theme.ts',
       'apps/web/lib/v2/account/settings-pages.ts',
       'apps/web/lib/v2/account/viewer.ts',
+      'apps/web/lib/v2/monitor/incident-page.ts',
       'apps/web/lib/v2/ops/operator.ts',
       'apps/web/lib/v2/pipeline/fix-verified.ts',
       'apps/web/lib/v2/pipeline/public-deps.ts',

@@ -40,6 +40,9 @@ import {
   alertsSlackFailedPreview,
   alertsTabPreview,
   incidentPreview,
+  STORED_INCIDENT_ID,
+  storedIncidentHistoryPreview,
+  storedIncidentPreview,
   changesLogPreview,
   competitorsPreview,
   reportsPreview,
@@ -64,6 +67,7 @@ import type {
 import type { SegmentKey } from '../../../lib/v2/view/segment/frame';
 import { AlertsScreen } from '../../../components/v2/screens/alerts/AlertsScreen';
 import { AlertsTabs } from '../../../components/v2/screens/alerts/AlertsTabs';
+import { IncidentConfirm } from '../../../components/v2/screens/alerts/IncidentConfirm';
 import { IncidentScreen } from '../../../components/v2/screens/alerts/IncidentScreen';
 import { ReportsScreen } from '../../../components/v2/screens/reports/ReportsScreen';
 import { SettingsScreen } from '../../../components/v2/screens/settings/SettingsScreen';
@@ -241,6 +245,16 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/incidents/rules': () => <AlertsTabs data={alertsTabPreview('rules')} />,
   '/v2-preview/screens/incidents/sent': () => <AlertsTabs data={alertsTabPreview('sent')} />,
   '/v2-preview/screens/incidents/incident': () => <IncidentScreen data={incidentPreview()} />,
+  '/v2-preview/screens/incidents/stored': () => <IncidentScreen data={storedIncidentPreview()} />,
+  '/v2-preview/screens/incidents/stored/confirm': () => (
+    <IncidentScreen
+      data={storedIncidentPreview()}
+      confirm={<IncidentConfirm incidentId={STORED_INCIDENT_ID} action="acknowledge" />}
+    />
+  ),
+  '/v2-preview/screens/incidents/stored/history': () => (
+    <IncidentScreen data={storedIncidentHistoryPreview()} />
+  ),
 };
 
 /** CC-31 workstream B2: the proof page, by registry path. */

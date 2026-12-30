@@ -80,7 +80,7 @@ export const OPTIONAL_ENV: Why = {
   V2_MONITORING_ENGINE:
     'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
   V2_INCIDENT_ALERTS:
-    'unset reads no incident on the Today board; `preview` or `1`, with V2_MONITORING_ENGINE on as well, shows the stored ones (issue #647, lib/v2/sprint-flags.ts)',
+    'unset stores no incident and no delivery, and reads none on the Today board; `preview` or `1` does so only where V2_MONITORING_ENGINE is on too (issues #662 and #647, docs/ops/incident-storage-switch.md, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
     'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
