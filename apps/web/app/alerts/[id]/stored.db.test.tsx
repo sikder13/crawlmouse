@@ -143,11 +143,7 @@ describe('a stored incident', () => {
     ).toEqual(Object.values(FIVE_PART));
     expect(html).not.toContain(INCIDENTS_COPY.sample);
     expect(html).not.toContain('example-outfitter.com');
-    for (const absent of [
-      INCIDENTS_COPY.parts.seen,
-      INCIDENTS_COPY.robotsTitle,
-      INCIDENTS_COPY.stepsTitle,
-    ])
+    for (const absent of [INCIDENTS_COPY.parts.seen, INCIDENTS_COPY.robotsTitle])
       expect(text).not.toContain(absent);
     expect(main.querySelectorAll('button')).toHaveLength(0);
   });
@@ -180,6 +176,211 @@ describe('a stored incident', () => {
     h.failOn = 'incidents';
     await expect(layout(id)).rejects.toThrow('the database is away');
     await expect(page(id)).rejects.toThrow('the database is away');
+  });
+});
+
+/** Stores a message about an incident, as the delivery would; the world's own site by default. */
+let sent = 0;
+const HASH = 'ab12'.repeat(16);
+const tell = async (incident_id: string, fields: Record<string, unknown> = {}) => {
+  const { error } = await w.sb.from('incident_deliveries').insert({
+    incident_id,
+    site_id: w.siteId,
+    account_id: w.accountId,
+    idempotency_key: `opened:key-not-shown:${++sent}`,
+    message_kind: 'opened',
+    level: 'urgent',
+    channel: 'email',
+    destination_hash: HASH,
+    destination_label: 'o…@example.test',
+    status: 'pending',
+    created_at: '2026-12-29T08:01:00.000Z',
+    ...fields,
+  });
+  if (error) throw new Error(error.message);
+};
+/** The rows of "Who was told, and when", each cell without its column's phone label. */
+const steps = (main: Element) =>
+  [...main.querySelectorAll('tbody tr')].map((r) =>
+    [...r.querySelectorAll('td, th')].map((c) => {
+      const cell = c.cloneNode(true) as Element;
+      cell.querySelectorAll('[aria-hidden="true"]').forEach((n) => n.remove());
+      return cell.textContent!.trim();
+    }),
+  );
+const historyReads = () =>
+  h.log.filter((request) => (request[0] as Call)[1] === 'incident_deliveries') as Call[][];
+
+describe('who was told, and when', () => {
+  const zoned = async (timezone: string) =>
+    w.rows(`update public.accounts set timezone = $2 where id = $1`, [w.accountId, timezone]);
+  beforeEach(() => zoned('UTC'));
+  const H = INCIDENTS_COPY.history;
+
+  it('lists its messages, each as it went, among its own times, oldest first', async () => {
+    const id = await w.open({
+      acknowledged_at: '2026-12-29T08:30:00.000Z',
+      acknowledged_by: w.seatId,
+      closed_at: '2026-12-29T09:00:00.000Z',
+      close_reason: 'recovered',
+    });
+    await tell(id, { message_kind: 'recovered', created_at: '2026-12-29T09:01:00.000Z' });
+    await tell(id, { status: 'sent', sent_at: '2026-12-29T08:02:00.000Z' });
+    await tell(id, {
+      channel: 'slack',
+      destination_label: '#alerts',
+      status: 'failed',
+      reason: 'slack_404',
+      created_at: '2026-12-29T08:03:00.000Z',
+    });
+    await tell(id, {
+      destination_label: 'm…@example.test',
+      status: 'failed',
+      reason: 'bounced',
+      created_at: '2026-12-29T08:04:00.000Z',
+    });
+    await tell(id, {
+      channel: 'webhook',
+      destination_label: null,
+      status: 'suppressed',
+      reason: 'daily_cap',
+      created_at: '2026-12-29T08:05:00.000Z',
+    });
+    const { main, text } = await drawn(id);
+    expect(steps(main)).toEqual([
+      ['Tue 29 Dec, 08:00', H.opened, H.notAMessage, 'Warning: Opened'],
+      ['Tue 29 Dec, 08:02', H.messages.opened, 'o…@example.test, by email', 'OK: Sent'],
+      ['Tue 29 Dec, 08:03', H.messages.opened, '#alerts, by Slack', 'Problem: Failed'],
+      ['Tue 29 Dec, 08:04', H.messages.opened, 'm…@example.test, by email', 'Problem: Bounced'],
+      ['Tue 29 Dec, 08:05', H.messages.opened, 'A webhook', 'Warning: Not sent'],
+      ['Tue 29 Dec, 08:30', H.acknowledged, H.notAMessage, 'OK: Acknowledged'],
+      ['Tue 29 Dec, 09:00', H.closed, H.notAMessage, 'OK: Recovered'],
+      [
+        'Tue 29 Dec, 09:01',
+        H.messages.recovered,
+        'o…@example.test, by email',
+        'Unverified: Waiting',
+      ],
+    ]);
+    expect(text).not.toMatch(/deliver(ed|y)/i);
+  });
+
+  it('gives the times in the account’s time zone', async () => {
+    const id = await w.open();
+    await zoned('Asia/Tokyo');
+    expect(steps((await drawn(id)).main)[0]![0]).toBe('Tue 29 Dec, 17:00');
+  });
+
+  it('marked as intended, it says so and that it closed, and names nobody', async () => {
+    const at = '2026-12-29T09:00:00.000Z';
+    const id = await w.open({
+      accepted_at: at,
+      accepted_by: w.seatId,
+      closed_at: at,
+      close_reason: 'accepted',
+    });
+    expect(steps((await drawn(id)).main).map((r) => r[1])).toEqual([
+      H.opened,
+      H.accepted,
+      H.closed,
+    ]);
+  });
+
+  it('with no message stored, lists its own times alone', async () => {
+    const { main, text } = await drawn(await w.open());
+    expect(steps(main).map((r) => r[1])).toEqual([H.opened]);
+    expect(text).not.toContain(H.unread);
+  });
+
+  it('shows no message of another incident, site or account', async () => {
+    const id = await w.open();
+    const beside = await w.open();
+    await tell(beside, { destination_label: 'beside' });
+    const elsewhere = await w.addSite('blog.lab.crawlmouse.com');
+    // Stored under this incident by mistake: the site and the account are asked for too.
+    await tell(id, { site_id: elsewhere, destination_label: 'elsewhere' });
+    await tell(id, {
+      site_id: w.other.siteId,
+      account_id: w.other.accountId,
+      destination_label: 'theirs',
+    });
+    await tell(id, { destination_label: 'mine' });
+    const { main } = await drawn(id);
+    expect(steps(main).map((r) => r[2])).toEqual([H.notAMessage, 'mine, by email']);
+
+    const theirs = await w.open({ site_id: w.other.siteId });
+    await expect(page(theirs)).rejects.toMatchObject(NOT_FOUND);
+    expect(historyReads()).toEqual([]);
+  });
+
+  it('asks once, as the caller, for granted columns alone, and shows no hash or key', async () => {
+    const id = await w.open();
+    await tell(id);
+    const { html } = await drawn(id);
+    expect(historyReads()).toEqual([
+      [
+        ['from', 'incident_deliveries'],
+        [
+          'select',
+          'id, message_kind, channel, destination_label, status, reason, created_at, sent_at',
+        ],
+        ['eq', 'incident_id', id],
+        ['eq', 'site_id', w.siteId],
+        ['eq', 'account_id', w.accountId],
+        ['order', 'created_at', { ascending: false }],
+        ['order', 'id', { ascending: false }],
+        ['limit', 101],
+      ],
+    ]);
+    expect(html).not.toContain(HASH);
+    expect(html).not.toContain('key-not-shown');
+  });
+
+  it('lists the newest 100 messages, and says when older ones are left out', async () => {
+    const id = await w.open();
+    const many = (n: number) =>
+      w.rows(
+        `insert into public.incident_deliveries (incident_id, site_id, account_id, idempotency_key,
+           message_kind, level, channel, destination_hash, destination_label, status, created_at)
+         select $1::uuid, $2::uuid, $3::uuid, 'many:' || g, 'opened', 'urgent', 'email', $4::text,
+                'n' || g, 'pending', timestamptz '2026-12-29T08:01:00Z' + g * interval '1 second'
+           from generate_series($5::int, $6::int) g`,
+        [id, w.siteId, w.accountId, HASH, n, n === 1 ? 100 : n],
+      );
+    await many(1);
+    const whole = await drawn(id);
+    expect(steps(whole.main)).toHaveLength(101);
+    expect(whole.text).not.toContain(H.newest(100));
+    await many(101);
+    const cut = await drawn(id);
+    const to = steps(cut.main).map((r) => r[2]);
+    expect(to).toHaveLength(101);
+    expect(to[1]).toBe('n2, by email');
+    expect(to.at(-1)).toBe('n101, by email');
+    expect(cut.text).toContain(H.newest(100));
+  });
+
+  it('a read that fails says so, and keeps the rest of the page', async () => {
+    const id = await w.open();
+    await tell(id);
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    h.failOn = 'incident_deliveries';
+    const { main, text } = await drawn(id);
+    expect(text).toContain(H.unread);
+    expect(steps(main).map((r) => r[1])).toEqual([H.opened]);
+    expect(text).toContain(FIVE_PART.what_changed);
+    expect(asks(main).links).toHaveLength(2);
+    expect(logged).toHaveBeenCalledWith('[incident-history] read failed', { code: 'Error' });
+    logged.mockRestore();
+  });
+
+  it('draws a label’s markup as text', async () => {
+    const id = await w.open();
+    const label = '<img src=y onerror=alert(1)>';
+    await tell(id, { destination_label: label });
+    const { main } = await drawn(id);
+    expect(main.querySelector('img[src="y"]')).toBeNull();
+    expect(steps(main)[1]![2]).toBe(`${label}, by email`);
   });
 });
 
@@ -270,9 +471,12 @@ describe('answering it', () => {
     let host: HTMLElement;
 
     beforeEach(() => {
-      const { window } = new JSDOM('<div></div>', { url: ORIGIN });
+      const { window } = new JSDOM('<div></div>', { url: ORIGIN, pretendToBeVisual: true });
       vi.stubGlobal('window', window);
       vi.stubGlobal('document', window.document);
+      // The table of who was told scrolls in its own frame, which measures on an animation frame.
+      vi.stubGlobal('requestAnimationFrame', window.requestAnimationFrame);
+      vi.stubGlobal('cancelAnimationFrame', window.cancelAnimationFrame);
       vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
       host = window.document.querySelector('div')!;
       posts.length = 0;
@@ -399,7 +603,7 @@ describe('the switches', () => {
       await expect(layout(id)).resolves.toBe('the page');
       expect(h.log).toEqual([]);
       await expect(page(id)).rejects.toMatchObject(NOT_FOUND);
-      expect(h.log.filter((c) => (c[0] as Call)[1] === 'incidents')).toEqual([]);
+      expect(h.log.filter((c) => /^incident/.test(String((c[0] as Call)[1])))).toEqual([]);
       const sample = (await drawn(BOARD_INCIDENT_ID)).html;
       expect(sample).toContain(INCIDENTS_COPY.sample);
       // A confirmation link changes nothing of the sample, which has no link of its own.
@@ -424,6 +628,9 @@ describe('the switches', () => {
 describe('what one request asks of the database', () => {
   it.each([undefined, 'acknowledge', 'intended'])('?confirm=%s writes nothing', async (confirm) => {
     const id = await w.open();
+    await tell(id);
+    const messages = () => w.rows(`select * from public.incident_deliveries order by id`, []);
+    const told = await messages();
     const before = await w.incident(id);
     await layout(id);
     const seen = [...h.log];
@@ -434,6 +641,7 @@ describe('what one request asks of the database', () => {
     const asked = seen.flat().flatMap((c) => ((c as Call)[0] === 'rpc' ? [(c as Call)[1]] : []));
     expect([...new Set(asked)].sort()).toEqual(['is_member_for_site', 'member_role']);
     expect(await w.incident(id)).toEqual(before);
+    expect(await messages()).toEqual(told);
   });
 
   it('counts the calls, and the page reads the incident from the layout’s read', async () => {
@@ -445,7 +653,9 @@ describe('what one request asks of the database', () => {
     const table = (name: string) => h.log.filter((c) => (c[0] as Call)[1] === name).length;
     // Its site, then the row; asked once for the two of them.
     expect(table('incidents')).toBe(2);
-    // Opening: 3 for the viewer and 7 for the incident. The page adds the account's 21.
-    expect({ opening, whole: h.log.length }).toEqual({ opening: 10, whole: 31 });
+    expect(table('incident_deliveries')).toBe(1);
+    // Opening: 3 for the viewer and 7 for the incident. The page adds the account's 21, and the
+    // incident's messages.
+    expect({ opening, whole: h.log.length }).toEqual({ opening: 10, whole: 32 });
   });
 });

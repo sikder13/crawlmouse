@@ -19,6 +19,11 @@ import {
   type AlertsTab,
 } from '../../../../lib/v2/view/incidents';
 import { storedIncidentView } from '../../../../lib/v2/view/stored-incident';
+import type {
+  IncidentDelivery,
+  IncidentHistory,
+  StoredIncident,
+} from '../../../../lib/v2/monitor/incident-stored';
 import { BOARD_INCIDENT_ID, boardFor } from '../../../../lib/fixtures/v2/monitoring-board';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
 import { competitorsView } from '../../../../lib/v2/view/competitors';
@@ -182,8 +187,10 @@ export const incidentPreview = () => {
 
 export const STORED_INCIDENT_ID = '1c000000-0000-4000-8000-000000000001';
 
-/** A stored incident, open and unanswered, as its row holds it (issue #717). */
-export const storedIncidentPreview = () =>
+/** A stored incident, open and unanswered, as its row holds it (issue #717); `more` changes it. */
+export const storedIncidentPreview = (
+  more: { incident?: Partial<StoredIncident>; history?: IncidentHistory } = {},
+) =>
   storedIncidentView(
     fixture(DATASET.home),
     ACCOUNT_VIEWERS.home(),
@@ -215,10 +222,74 @@ export const storedIncidentPreview = () =>
           next_step: 'Remove the Disallow line for GPTBot.',
           what_tested: 'We read robots.txt twice, 2 minutes apart.',
         },
+        ...more.incident,
       },
+      history: more.history,
     },
     { ...INCIDENTS_LINKS, incident: () => '/v2-preview/screens/incidents/stored/confirm' },
   );
+
+/** One message of the preview's history: sent a minute after it was recorded, or not at all. */
+const message = (
+  n: number,
+  created_at: string,
+  over: Pick<IncidentDelivery, 'channel' | 'destination_label' | 'status'> &
+    Partial<IncidentDelivery>,
+): IncidentDelivery => ({
+  id: `1d000000-0000-4000-8000-00000000000${n}`,
+  message_kind: 'opened',
+  reason: null,
+  created_at,
+  sent_at: null,
+  ...over,
+});
+
+/** The stored incident taken, recovered, and told of: a message in each state (issue #726). */
+export const storedIncidentHistoryPreview = () =>
+  storedIncidentPreview({
+    incident: {
+      acknowledged_by: '5ea70000-0000-4000-8000-000000000001',
+      acknowledged_at: '2026-10-29T14:21:00.000Z',
+      closed_at: '2026-10-29T18:05:00.000Z',
+      close_reason: 'recovered',
+    },
+    history: {
+      read: true,
+      more: false,
+      deliveries: [
+        message(5, '2026-10-29T18:06:00.000Z', {
+          message_kind: 'recovered',
+          channel: 'email',
+          destination_label: 'm…@example-outfitter.com',
+          status: 'pending',
+        }),
+        message(4, '2026-10-29T14:03:00.000Z', {
+          channel: 'webhook',
+          destination_label: null,
+          status: 'suppressed',
+          reason: 'daily_cap',
+        }),
+        message(3, '2026-10-29T14:03:00.000Z', {
+          channel: 'slack',
+          destination_label: '#site-alerts',
+          status: 'failed',
+          reason: 'slack_404',
+        }),
+        message(2, '2026-10-29T14:03:00.000Z', {
+          channel: 'email',
+          destination_label: 'd…@example-outfitter.com',
+          status: 'failed',
+          reason: 'bounced',
+        }),
+        message(1, '2026-10-29T14:03:00.000Z', {
+          channel: 'email',
+          destination_label: 'm…@example-outfitter.com',
+          status: 'sent',
+          sent_at: '2026-10-29T14:04:00.000Z',
+        }),
+      ],
+    },
+  });
 
 /** Competitors on bad-site: one site compared, the others with no competitor named (issue #500). */
 export const competitorsPreview = () =>

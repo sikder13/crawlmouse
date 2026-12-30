@@ -204,6 +204,8 @@ export interface IncidentView {
   parts: { key: string; label: string; text: string }[];
   robots: { label: string; at: string; lines: readonly { text: string; added: boolean }[] }[];
   steps: StepView[];
+  /** Said above the steps when they are not all there: the read failed, or it was cut (issue #726). */
+  stepsNote?: string | null;
   /** Said in place of the parts while none is recorded; null when they are. */
   empty: string | null;
 }
@@ -257,13 +259,13 @@ export const LEVELS: Record<IncidentLevel, PillView> = {
   for_the_record: { state: 'neutral', label: COPY.levels.forTheRecord },
 };
 
-const STATES: Record<IncidentState['kind'], PillView> = {
+export const STATES: Record<IncidentState['kind'], PillView> = {
   open: { state: 'warn', label: COPY.states.open },
   recovered: { state: 'ok', label: COPY.states.recovered },
   closed: { state: 'neutral', label: COPY.states.closed },
 };
 
-const RESULTS: Record<StepResult, PillView> = {
+export const RESULTS: Record<StepResult, PillView> = {
   waiting: { state: 'unverified', label: COPY.results.waiting },
   opened: { state: 'warn', label: COPY.results.opened },
   delivered: { state: 'ok', label: COPY.results.delivered },

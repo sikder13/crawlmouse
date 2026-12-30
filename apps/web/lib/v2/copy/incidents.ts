@@ -87,6 +87,37 @@ export const INCIDENTS_COPY = {
   stepsTitle: 'Who was told, and when',
   nobody: 'Nobody',
   nobodyYet: 'Nobody yet',
+  // A stored incident's history (issue #726): its own times, and the messages about it. What a message
+  // is says nothing of whether it went: its result does, and "Sent" is not "Delivered".
+  history: {
+    opened: 'The incident opened.',
+    acknowledged: 'Someone said they are on it.',
+    accepted: 'Someone marked it as intended.',
+    closed: 'The incident closed.',
+    /** In "To whom" of the incident's own times: "Nobody" would say that nobody was told. */
+    notAMessage: 'Not a message',
+    messages: {
+      opened: 'Alert that it opened',
+      escalated: 'Alert that nobody had answered',
+      recovered: 'Message that it recovered',
+      reminder: 'Reminder that it is open',
+    },
+    channels: { email: 'email', slack: 'Slack', webhook: 'webhook' },
+    /** Said for a destination with no label of its own. */
+    unnamed: { email: 'An email address', slack: 'Slack', webhook: 'A webhook' },
+    to: (label: string, by: string) => `${label}, by ${by}`,
+    results: {
+      acknowledged: 'Acknowledged',
+      accepted: 'Intended',
+      pending: 'Waiting',
+      sent: 'Sent',
+      failed: 'Failed',
+      suppressed: 'Not sent',
+    },
+    unread:
+      'The delivery history could not be read, so this list does not show who was told. Reload the page to try again.',
+    newest: (n: number) => `Only the newest ${count(n)} messages are listed.`,
+  },
 
   // The rules
   rulesTitle: (who: string, by: string) => `Urgent alerts reach ${who} at once, by ${by}.`,

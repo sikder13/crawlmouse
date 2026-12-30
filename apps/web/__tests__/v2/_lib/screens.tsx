@@ -41,6 +41,7 @@ import {
   alertsTabPreview,
   incidentPreview,
   STORED_INCIDENT_ID,
+  storedIncidentHistoryPreview,
   storedIncidentPreview,
   changesLogPreview,
   competitorsPreview,
@@ -248,6 +249,9 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
       data={storedIncidentPreview()}
       confirm={<IncidentConfirm incidentId={STORED_INCIDENT_ID} action="acknowledge" />}
     />
+  ),
+  '/v2-preview/screens/incidents/stored/history': () => (
+    <IncidentScreen data={storedIncidentHistoryPreview()} />
   ),
 };
 
