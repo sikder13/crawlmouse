@@ -10,7 +10,7 @@ import type { Call } from '../../../__tests__/helpers/postgrest-pglite';
 import type { BatchPost, PollResult, WorkerClient } from '../../worker-client/types';
 import { WorkerError } from '../../worker-client/types';
 import { recordEvent } from '../record/record-event';
-import { FIVE_PARTS } from './five-parts';
+import { FIVE_PARTS, howSeen } from './five-parts';
 import { readCauseKey } from './incident-engine';
 import {
   incidentDeps,
@@ -323,6 +323,93 @@ describe('an urgent change in robots.txt', () => {
   });
 });
 
+describe('how an incident was first seen (issue #705)', () => {
+  const GPT = { path: '/pricing', before: ['GPTBot allowed'], after: ['GPTBot blocked'] };
+
+  it('is daily_look for one a daily look found, by its change or by its kind', async () => {
+    await w.watch('/pricing');
+    const looks = supabaseLookStore(w.sb);
+    for (const [day, source] of [
+      ['2026-12-01', 'daily_look'],
+      ['2026-12-02', null],
+    ] as const) {
+      clock = Date.parse(`${day}T06:00:00.000Z`);
+      const at = new Date(clock).toISOString();
+      const lookId = await looks.openDaily(w.siteId, day, at);
+      await recordEvent(w.sb, {
+        siteId: w.siteId,
+        lookId,
+        source,
+        detectedAt: at,
+        subject: 'page_state',
+        summary: '/pricing changed',
+        where: '/pricing',
+        pagesAffected: 1,
+        ua: null,
+        cause: null,
+        before: GPT.before,
+        after: [source === null ? 'GPTBot challenged' : 'GPTBot blocked'],
+      });
+      await looks.settle(lookId, { outcome: 'changed' }, at);
+      expect(await work().evaluate({ siteId: w.siteId, lookId })).toMatchObject({ opened: 1 });
+    }
+    expect((await incidents()).map((i) => i.seen_source)).toEqual(['daily_look', 'daily_look']);
+  });
+
+  it('is manual_look for one Check now found, told as "You pressed Check now"', async () => {
+    await w.watch('/pricing');
+    expect(await work().evaluate(await pagesLook([GPT]))).toMatchObject({ opened: 1 });
+    const [i] = await incidents();
+    expect(i!.seen_source).toBe('manual_look');
+    expect(howSeen({ source: i!.seen_source })).toBe('You pressed Check now');
+  });
+
+  it('is carried by the confirm event of an urgent one, and stored when it opens', async () => {
+    await hourly(10);
+    site = { status: 200, body: shutTo('Googlebot') };
+    await hourly(11);
+    expect(sent[0]!.data.seenSource).toBe('hourly_robots_read');
+    await confirm();
+    expect(await incidents()).toMatchObject([{ seen_source: 'hourly_robots_read' }]);
+    // Let in again: the recovery keeps it.
+    site = { status: 200, body: OPEN };
+    await hourly(12);
+    expect(await incidents()).toMatchObject([
+      { close_reason: 'recovered', seen_source: 'hourly_robots_read' },
+    ]);
+  });
+
+  it('is the first look’s when a later look of another kind has it confirmed', async () => {
+    await hourly(10);
+    site = { status: 200, body: shutTo('Googlebot') };
+    const started = await startManualLook(
+      { ...lookDeps(), pages: supabaseWatchedPages(w.sb) },
+      w.siteId,
+    );
+    if (!started.started) throw new Error(started.why);
+    await work().evaluate({ siteId: w.siteId, lookId: started.lookId });
+    // Its confirm read gets no answer, so the hourly read asks for another.
+    site = new Error('socket hang up');
+    expect(await confirm()).toMatchObject({ outcome: 'failed_look' });
+    site = { status: 200, body: shutTo('Googlebot') };
+    const { trigger, answer } = await hourly(11);
+    expect(answer).toMatchObject({ confirming: 1 });
+    expect(sent.at(-1)!.data).toMatchObject({ lookId: trigger.lookId, seenSource: 'manual_look' });
+    expect(await confirm()).toEqual({ outcome: 'opened' });
+    expect(await incidents()).toMatchObject([{ seen_source: 'manual_look' }]);
+  });
+
+  it('is null for an event sent before it was carried, which still opens its incident', async () => {
+    await hourly(10);
+    site = { status: 200, body: shutTo('Googlebot') };
+    await hourly(11);
+    const data = { ...sent[0]!.data };
+    delete data.seenSource;
+    expect(await confirm({ ...sent[0]!, data })).toEqual({ outcome: 'opened' });
+    expect(await incidents()).toMatchObject([{ level: 'urgent', seen_source: null }]);
+  });
+});
+
 describe('the switch', () => {
   it.each<[string, Record<string, string>]>([
     ['unset', {}],
@@ -589,6 +676,19 @@ describe('a check that finished', () => {
     expect(await work().evaluate(trigger())).toMatchObject({ opened: 0 });
     expect(await incidents()).toHaveLength(2);
     expect(sent).toEqual([]);
+  });
+
+  it('stores the source its change names, and none for a change that names none', async () => {
+    const access = { subject: 'crawler_access', kind: 'opened', severity: 'warn', ua: 'GPTBot' };
+    const delta = { from_score: 85, to_score: 70, from_grade: 'B', to_grade: 'C' };
+    await change({ ...access, source: 'fix_retest' });
+    await change({ grade_deltas: JSON.stringify([{ grade: 'ai_readability', ...delta }]) });
+    expect(await work().evaluate(trigger())).toMatchObject({ opened: 2 });
+    const sources = (await incidents()).map((i) => [i.level, i.seen_source]).sort();
+    expect(sources).toEqual([
+      ['for_the_record', 'fix_retest'],
+      ['worth_knowing', null],
+    ]);
   });
 
   it('confirms a blocked search crawler, and keeps no look for a read that failed', async () => {

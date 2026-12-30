@@ -28,7 +28,7 @@ import {
 import { incidentSwitches } from '../sprint-flags';
 import { decideConfirm, type ConfirmAnswer, type ConfirmRead, type Sighting } from './confirm-read';
 import { bounced, deliveryRow, type Outcome, type PlannedDelivery } from './delivery-rules';
-import { FivePartsSchema, type FiveParts } from './five-parts';
+import { FivePartsSchema, SEEN_SOURCES, type FiveParts, type SeenSource } from './five-parts';
 import {
   accept,
   acknowledge,
@@ -82,6 +82,8 @@ const StoredIncidentSchema = z.strictObject({
   accepted_at: TimestampSchema.nullable(),
   accepted_note: z.string().nullable(),
   five_part: FivePartsSchema.nullable(),
+  /** How it was first seen, as it was when it opened; null when nothing said. No update sets it. */
+  seen_source: z.enum(SEEN_SOURCES).nullable(),
 });
 export type StoredIncident = z.infer<typeof StoredIncidentSchema>;
 
@@ -141,13 +143,25 @@ export const MAX_ATTEMPTS = 5;
 export type TryOutcome = Extract<Outcome, { status: 'sent' | 'failed' }>;
 
 export interface IncidentStore {
-  /** A look saw a cause. An urgent one that would open answers `confirm`, and nothing is stored. */
-  sighted(cause: Cause, at: string, parts: FiveParts | null): Promise<SightingAnswer | Refused>;
-  /** The 2-minute confirm read of a sighting: the way an urgent incident opens. */
+  /**
+   * A look saw a cause. An urgent one that would open answers `confirm`, and nothing is stored.
+   * `source` is stored only when this opens the incident; null when absent.
+   */
+  sighted(
+    cause: Cause,
+    at: string,
+    parts: FiveParts | null,
+    source?: SeenSource | null,
+  ): Promise<SightingAnswer | Refused>;
+  /**
+   * The 2-minute confirm read of a sighting: the way an urgent incident opens. `source` is the
+   * sighting's, and not the confirm read's.
+   */
   confirmed(
     sighting: Sighting,
     read: ConfirmRead,
     parts: FiveParts | null,
+    source?: SeenSource | null,
   ): Promise<ConfirmAnswer | { outcome: Refused['step'] }>;
   /** "I'm on it". */
   acknowledge(incidentId: string, act: Act): Promise<IncidentChange>;
@@ -281,6 +295,7 @@ export function incidentStore(
   async function see(
     cause: Cause,
     parts: FiveParts | null,
+    seen_source: SeenSource | null,
     decide: (incidents: readonly Incident[], id: string) => SightingAnswer | null,
   ): Promise<SightingAnswer | Refused | null> {
     if (!(await on())) return { step: 'off' };
@@ -294,7 +309,8 @@ export function incidentStore(
       if (!(await on())) return { step: 'off' };
 
       if (answer.step === 'open') {
-        const { error } = await sb.from('incidents').insert({ ...answer.incident, five_part });
+        const row = { ...answer.incident, five_part, seen_source };
+        const { error } = await sb.from('incidents').insert(row);
         if (error?.code === UNIQUE_VIOLATION) continue;
         check('opening an incident', error);
         // Opened and accepted by others since the read: this one would repeat an accepted cause.
@@ -407,16 +423,16 @@ export function incidentStore(
   }
 
   return {
-    async sighted(cause, at, parts) {
-      const answer = await see(cause, parts, (incidents, id) =>
+    async sighted(cause, at, parts, source = null) {
+      const answer = await see(cause, parts, source, (incidents, id) =>
         onSighting(incidents, cause, at, id),
       );
       return answer!;
     },
 
-    async confirmed(sighting, read, parts) {
+    async confirmed(sighting, read, parts, source = null) {
       let decided: ConfirmAnswer | undefined;
-      const answer = await see(sighting.cause, parts, (incidents, id) => {
+      const answer = await see(sighting.cause, parts, source, (incidents, id) => {
         decided = decideConfirm(sighting, read, incidents, id);
         return decided.outcome === 'confirmed' ? decided.answer : null;
       });

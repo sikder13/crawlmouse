@@ -2,7 +2,8 @@
  * A database for the incident store's tests (issue #662): the looks' world, then the incident tables as
  * migrations 20261229000001 and 20261229000004 make them. Those files reach main apart from this code
  * (#638; read at d704d298db13bb9a2e73f66f721d967376feed59). Each statement stands down when a migration
- * already made its object.
+ * already made its object. `seen_source` (issue #705) is added here until its own migration is in the
+ * tree; the table may be there without it.
  */
 import {
   postgrestOver,
@@ -59,6 +60,12 @@ create table if not exists public.incidents (
       and octet_length(five_part ->> 'what_tested') between 1 and 1000
       and octet_length(five_part ->> 'next_step') between 1 and 1000))
 );
+alter table public.incidents add column if not exists seen_source text;
+alter table public.incidents drop constraint if exists incidents_seen_source_check;
+alter table public.incidents add constraint incidents_seen_source_check check (
+  seen_source is null or seen_source in (
+    'full_audit', 'daily_look', 'hourly_robots_read', 'deploy_look',
+    'rival_look', 'fix_retest', 'manual_look'));
 create unique index if not exists incidents_site_cause_open_uq
   on public.incidents (site_id, cause_key) where closed_at is null;
 create table if not exists public.incident_deliveries (

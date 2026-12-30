@@ -39,7 +39,13 @@ it('a week of lab-site checks becomes one email per account, once', async () => 
   let clock = Date.parse('2026-11-03T15:00:00.000Z');
 
   /** A finished check of a site whose AI readability moved, then the engine over it. */
-  async function checked(siteId: string, at: string, from: string, to: string) {
+  async function checked(
+    siteId: string,
+    at: string,
+    from: string,
+    to: string,
+    source: string | null = null,
+  ) {
     const [row] = await w.rows(
       `insert into public.checks (site_id, status, trigger, grade_version, started_at, finished_at,
          failure_reason, crawlers)
@@ -50,9 +56,9 @@ it('a week of lab-site checks becomes one email per account, once', async () => 
     const delta = { from_score: 85, to_score: 70, from_grade: from, to_grade: to };
     await w.rows(
       `insert into public.changes (site_id, check_id, detected_at, kind, subject, summary, "where",
-         pages_affected, grade_deltas)
-       values ($1, $2, $3, 'changed', 'grade', 'A grade moved', 'all pages', 12, $4)`,
-      [siteId, checkId, at, JSON.stringify([{ grade: 'ai_readability', ...delta }])],
+         pages_affected, grade_deltas, source)
+       values ($1, $2, $3, 'changed', 'grade', 'A grade moved', 'all pages', 12, $4, $5)`,
+      [siteId, checkId, at, JSON.stringify([{ grade: 'ai_readability', ...delta }]), source],
     );
     clock = Date.parse(at);
     const engine = incidentWork({
@@ -62,9 +68,17 @@ it('a week of lab-site checks becomes one email per account, once', async () => 
     });
     expect(await engine.evaluate({ siteId, checkId })).toMatchObject({ opened: 1 });
   }
-  await checked(w.siteId, '2026-11-03T15:00:00.000Z', 'B', 'C');
-  await checked(blog, '2026-11-04T15:00:00.000Z', 'A', 'B');
+  await checked(w.siteId, '2026-11-03T15:00:00.000Z', 'B', 'C', 'full_audit');
+  await checked(blog, '2026-11-04T15:00:00.000Z', 'A', 'B', 'fix_retest');
+  // As a check's changes are written today: with no source.
   await checked(w.other.siteId, '2026-11-05T15:00:00.000Z', 'C', 'D');
+  expect(
+    await w.rows(`select site_id, seen_source from public.incidents order by opened_at`),
+  ).toEqual([
+    { site_id: w.siteId, seen_source: 'full_audit' },
+    { site_id: blog, seen_source: 'fix_retest' },
+    { site_id: w.other.siteId, seen_source: null },
+  ]);
 
   const events: DigestRequested[] = [];
   const sent: OutgoingMail[] = [];
@@ -120,6 +134,13 @@ it('a week of lab-site checks becomes one email per account, once', async () => 
   expect(theirs.subject).toBe('Worth knowing this week: 1 change on 1 site');
   expect(theirs.text).toContain('AI readability moved from C to D');
   expect(theirs.text).not.toMatch(/shop\.lab|blog\.lab/);
+  // Sites are listed by host: the blog, then the shop.
+  expect(mine.text.match(/How it was seen: .*/g)).toEqual([
+    'How it was seen: Fix retest',
+    'How it was seen: Full audit',
+  ]);
+  for (const label of ['Fix retest', 'Full audit']) expect(mine.html).toContain(`>${label}</p>`);
+  expect(theirs.text + theirs.html).not.toContain('How it was seen');
 
   const rowsOf = (accountId: string, siteId: string) =>
     readDeliveries(supabaseDeliveryRows({ env, engineOn }, w.sb, accountId), { siteId });

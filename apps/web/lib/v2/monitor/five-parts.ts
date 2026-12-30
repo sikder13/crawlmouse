@@ -3,7 +3,8 @@
  *
  * The object holds the five keys of `FIVE_PARTS` and no other: a missing key, an empty part or any
  * other key is refused, so a message written under older key names fails. How the change was seen is
- * not a sixth part. It is read from `changes.source` when the message is shown (`howSeen`).
+ * not a sixth part. An incident stores it beside them (`seen_source`), and `howSeen` puts it in words
+ * when the message is shown.
  */
 import { toPersistableText } from '@crawlmouse/engine';
 import { crawledText, type Change } from '@crawlmouse/types/v2';
@@ -46,7 +47,7 @@ export function buildFiveParts(input: Readonly<Record<FivePart, string>>): FiveP
 }
 
 export const FIVE_PARTS_COPY = {
-  title: 'What happened, in five parts',
+  title: 'What we know',
   labels: {
     what_changed: 'What changed',
     where: 'Where',
@@ -57,22 +58,45 @@ export const FIVE_PARTS_COPY = {
   howSeen: 'How it was seen',
 };
 
-/** The values of `public.changes.source`, each as a reader is told it. */
-export const SOURCE_LABELS: Readonly<Record<string, string>> = {
+/**
+ * The values of `public.incidents.seen_source`: those of `public.changes.source`, and `manual_look`,
+ * which a change does not store (its look's kind says it).
+ */
+export const SEEN_SOURCES = [
+  'full_audit',
+  'daily_look',
+  'hourly_robots_read',
+  'deploy_look',
+  'rival_look',
+  'fix_retest',
+  'manual_look',
+] as const;
+export type SeenSource = (typeof SEEN_SOURCES)[number];
+
+export const MANUAL_LOOK_SEEN = 'You pressed Check now';
+
+/** Each source as a reader is told it. */
+export const SOURCE_LABELS: Readonly<Record<SeenSource, string>> = {
   full_audit: 'Full audit',
   daily_look: 'Daily watch',
   hourly_robots_read: 'Hourly robots.txt read',
   deploy_look: 'Deploy check',
   rival_look: 'Competitor check',
   fix_retest: 'Fix retest',
+  manual_look: MANUAL_LOOK_SEEN,
 };
 
+/** The source, when it is one with a label; null for none and for any other value. */
+export const knownSource = (source: string | null | undefined): SeenSource | null =>
+  SEEN_SOURCES.find((s) => s === source) ?? null;
+
 /**
- * How the change was seen, in words: the label of `changes.source`. Null when the row does not say,
- * and for a value with no label, so a stored token is not shown to a reader.
+ * How the change was seen, in words: the label of its source. Null when the row does not say, and for
+ * a value with no label, so a stored token is not shown to a reader.
  */
 export function howSeen({ source }: Pick<Change, 'source'>): string | null {
-  return source != null && Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source]! : null;
+  const known = knownSource(source);
+  return known === null ? null : SOURCE_LABELS[known];
 }
 
 /** The five parts as labelled lines in order, then how it was seen when `howSeen` can say. */

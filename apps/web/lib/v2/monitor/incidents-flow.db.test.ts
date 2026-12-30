@@ -13,6 +13,7 @@ import { recordEvent } from '../record/record-event';
 import { recordSighting } from './confirm-read';
 import { planOpened, planRecovered } from './delivery-rules';
 import { buildFiveParts } from './five-parts';
+import { sourceOf } from './incident-engine';
 import { incidentStore } from './incidents-store';
 import { supabaseLookStore } from './look-store';
 import { engineOn } from './look-wiring';
@@ -80,6 +81,7 @@ it('a lab site blocks GPTBot, its owner is told once a channel, and it recovers'
     recordSighting(cause, '/robots.txt', seenAt),
     { at: confirmAt, timed_out: false, status: 200, sees_condition: true },
     parts,
+    sourceOf(event!, null),
   );
   if (confirmed.outcome !== 'confirmed' || confirmed.answer.step !== 'open') {
     throw new Error('the confirm read opened no incident');
@@ -133,6 +135,7 @@ it('a lab site blocks GPTBot, its owner is told once a channel, and it recovers'
       accepted_at: null,
       accepted_note: null,
       five_part: parts,
+      seen_source: 'hourly_robots_read',
     },
   ]);
   const told = await readDeliveries(supabaseDeliveryRows({ env, engineOn }, w.sb, w.accountId), {

@@ -1782,6 +1782,62 @@
       "evidence": "infra/supabase/migrations/20261224123154_e2_staged_persist.sql:151"
     },
     {
+      "kind": "table",
+      "path": "public.fix_originals",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the frozen failing URLs of a fix, by generation",
+      "evidence": "infra/supabase/migrations/20261227165854_reporting_t1_fix_originals.sql:104"
+    },
+    {
+      "kind": "table",
+      "path": "public.fix_rechecks",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: each re-check result of a fix",
+      "evidence": "infra/supabase/migrations/20261227165854_reporting_t1_fix_originals.sql:135"
+    },
+    {
+      "kind": "table",
+      "path": "public.incidents",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the incidents that group a site's changes",
+      "evidence": "infra/supabase/migrations/20261229000001_ticket_0b_shared_record.sql:98"
+    },
+    {
+      "kind": "table",
+      "path": "public.looks",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the monitoring looks of a site",
+      "evidence": "infra/supabase/migrations/20261229000002_sprint_looks_and_watched_pages.sql:17"
+    },
+    {
+      "kind": "table",
+      "path": "public.watched_pages",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the pages a site watches between full checks",
+      "evidence": "infra/supabase/migrations/20261229000002_sprint_looks_and_watched_pages.sql:75"
+    },
+    {
+      "kind": "table",
+      "path": "public.incident_deliveries",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the delivery ledger of incident alerts",
+      "evidence": "infra/supabase/migrations/20261229000004_sprint_incidents_and_delivery.sql:88"
+    },
+    {
+      "kind": "table",
+      "path": "public.webhook_destinations",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the outgoing webhook destinations of an account",
+      "evidence": "infra/supabase/migrations/20261229000005_sprint_webhooks_and_deploy_hooks.sql:16"
+    },
+    {
+      "kind": "table",
+      "path": "public.client_alert_routes",
+      "ruling": "keep",
+      "reason": "kept; a v2 table, listed because its migration's file name has no _v2_: the per-client alert routes of an Agency account",
+      "evidence": "infra/supabase/migrations/20261229000006_sprint_agency_client_routing.sql:17"
+    },
+    {
       "kind": "page",
       "path": "app/internal/page.tsx",
       "url": "/internal",

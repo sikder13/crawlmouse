@@ -18,7 +18,7 @@ import {
   type DigestDeps,
   type DigestRequested,
 } from './digest-functions';
-import { buildFiveParts } from './five-parts';
+import { buildFiveParts, type SeenSource } from './five-parts';
 import type { Level } from './incidents';
 import { incidentStore } from './incidents-store';
 import { engineOn } from './look-wiring';
@@ -112,6 +112,7 @@ interface Seen {
   level?: Level;
   accountId?: string;
   where?: string;
+  source?: SeenSource | null;
 }
 /** Stores one incident, told apart by what changed. */
 async function seen(siteId: string, what: string, o: Seen = {}) {
@@ -127,6 +128,7 @@ async function seen(siteId: string, what: string, o: Seen = {}) {
     { site_id: siteId, cause_key: what, level },
     at,
     parts,
+    o.source,
   );
   if (answer.step !== 'open') throw new Error(answer.step);
 }
@@ -288,6 +290,26 @@ describe('what is sent', () => {
     await work().sendDigest(due());
     // Seven days hold 336 half hours, both ends counted once.
     expect(sent[0]!.subject).toBe('Worth knowing this week: 336 changes on 1 site');
+  });
+
+  it('says how each was seen, as its incident stored it, and nothing for one that stored none', async () => {
+    const hour = (n: number) => new Date(Date.parse(TUESDAY) - n * 3_600_000).toISOString();
+    await seen(w.siteId, 'the first', { at: hour(0), source: 'manual_look' });
+    await seen(w.siteId, 'the second', { at: hour(1), source: null });
+    await seen(w.siteId, 'the third', { at: hour(2), source: 'daily_look' });
+    await work().sendDigest(due());
+    const [{ text, html }] = sent as [OutgoingMail];
+    // Newest first: each item runs to the next one's change.
+    const items = (body: string) => body.split(/the (?:first|second|third)/).slice(1);
+    expect(items(text).map((t) => /How it was seen: (.*)/.exec(t)?.[1] ?? null)).toEqual([
+      'You pressed Check now',
+      null,
+      'Daily watch',
+    ]);
+    expect(
+      items(html).map((t) => /How it was seen<\/p><p[^>]*>([^<]*)</.exec(t)?.[1] ?? null),
+    ).toEqual(['You pressed Check now', null, 'Daily watch']);
+    expect(text + html).not.toMatch(/manual_look|daily_look/);
   });
 
   it('escapes what the site controls', async () => {

@@ -131,6 +131,17 @@ type Events = {
         next_step: string;
         what_tested: string;
       };
+      // Issue #705: how the sighting was first seen, for the incident to store. Absent from an event
+      // sent before that.
+      seenSource?:
+        | 'full_audit'
+        | 'daily_look'
+        | 'hourly_robots_read'
+        | 'deploy_look'
+        | 'rival_look'
+        | 'fix_retest'
+        | 'manual_look'
+        | null;
     };
   };
   // CC-26b: a member asked for a fix's packet to be emailed to a developer

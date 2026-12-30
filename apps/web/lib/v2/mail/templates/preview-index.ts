@@ -38,6 +38,12 @@ export const MAIL_PREVIEW_INDEX = [
   { slug: 'founder-overflow', name: 'Founder notice, N more', kind: 'founder_event' },
   { slug: 'founder-digest-daily', name: 'Founder digest, daily', kind: 'founder_digest' },
   { slug: 'founder-digest-weekly', name: 'Founder digest, weekly', kind: 'founder_digest' },
+  { slug: 'incident-alert', name: 'Incident alert', kind: 'alert' },
+  { slug: 'incident-recovery', name: 'Incident recovery', kind: 'alert' },
+  { slug: 'weekly-digest', name: 'Weekly digest', kind: 'weekly_summary' },
 ] as const satisfies readonly { slug: string; name: string; kind: MailKind }[];
+
+/** The lab site the incident previews name when opened with `?site=lab` (S-660). */
+export const LAB_PREVIEW_HOST = 'sentinel.lab.crawlmouse.com';
 
 export type MailPreviewSlug = (typeof MAIL_PREVIEW_INDEX)[number]['slug'];

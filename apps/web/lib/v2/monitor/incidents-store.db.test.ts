@@ -9,7 +9,7 @@ import { supabaseDeliveryRows } from '../record/delivery-rows';
 import { DeliverySchema, readDeliveries, type Delivery } from '../record/read-deliveries';
 import { recordSighting } from './confirm-read';
 import { planDigest, planOpened, planTest, type PlannedDelivery } from './delivery-rules';
-import type { FiveParts } from './five-parts';
+import { SEEN_SOURCES, type FiveParts, type SeenSource } from './five-parts';
 import type { Cause, Level } from './incidents';
 import {
   incidentsOn,
@@ -221,6 +221,7 @@ describe('a sighting', () => {
       accepted_at: null,
       accepted_note: null,
       five_part: PARTS,
+      seen_source: null,
     });
     expect(opened.opened_at).toMatch(/Z$/);
     // No event is written for it: `recordEvent` has none that names an incident.
@@ -412,6 +413,67 @@ describe('a transition', () => {
       acknowledged_note: null,
       accepted_note: 'x'.repeat(500),
     });
+  });
+});
+
+describe('how an incident was first seen (issue #705)', () => {
+  const stored = async (id: string) => (await store.incident(id))!.seen_source;
+  /** Opens one of a level, seen by a source. */
+  async function seenBy(source: SeenSource | null, level: Level = 'worth_knowing') {
+    const c = cause({ level, cause_key: `${level} ${source}` });
+    const read = { at: at(2), timed_out: false, status: 200, sees_condition: true };
+    if (level === 'urgent') {
+      await store.confirmed(recordSighting(c, '/', at(0)), read, PARTS, source);
+    } else await store.sighted(c, at(2), PARTS, source);
+    const { incidents } = await store.incidents();
+    return { c, id: incidents.find((i) => i.cause_key === c.cause_key)!.id };
+  }
+
+  it('is each value the column takes, or null, and is in the insert that opens it', async () => {
+    const log: Call[][] = [];
+    const s = incidentStore(gate(ON), w.client({ log }), w.accountId);
+    for (const source of [...SEEN_SOURCES, null]) {
+      const got = await s.sighted(cause({ cause_key: `from ${source}` }), at(0), PARTS, source);
+      if (got.step !== 'open') throw new Error(got.step);
+      expect(await stored(got.incident.id)).toBe(source);
+    }
+    expect(log.filter(writes('incidents', 'update'))).toEqual([]);
+    const refused = cause({ cause_key: 'x' });
+    await expect(store.sighted(refused, at(0), PARTS, 'weekly_look' as SeenSource)).rejects.toThrow(
+      '23514',
+    );
+  });
+
+  it.each(['worth_knowing', 'urgent'] as const)(
+    'stays through a later sighting by another source and every transition: %s',
+    async (level) => {
+      const act = { seatId: w.seatId, at: at(5) };
+      const { c, id } = await seenBy('daily_look', level);
+      expect(await store.sighted(c, at(3), PARTS, 'rival_look')).toMatchObject({
+        step: 'still_open',
+      });
+      expect(await stored(id)).toBe('daily_look');
+      await store.acknowledge(id, act);
+      expect(await stored(id)).toBe('daily_look');
+      expect(await store.recover(id, at(6))).toMatchObject({
+        step: 'changed',
+        incident: { seen_source: 'daily_look' },
+      });
+      expect(await stored(id)).toBe('daily_look');
+
+      const accepted = await seenBy('manual_look', level);
+      await store.accept(accepted.id, act);
+      expect(await store.incident(accepted.id)).toMatchObject({
+        close_reason: 'accepted',
+        seen_source: 'manual_look',
+      });
+    },
+  );
+
+  it('is not filled in later for one that stored none', async () => {
+    const { c, id } = await seenBy(null);
+    await store.sighted(c, at(3), PARTS, 'daily_look');
+    expect(await stored(id)).toBeNull();
   });
 });
 
