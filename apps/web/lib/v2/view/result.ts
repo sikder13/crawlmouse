@@ -1532,6 +1532,10 @@ export function drawsMap(map: Pick<NonNullable<ResultOptions['map']>, 'nodes' | 
  */
 export const NOT_FOUND_STATUSES: readonly number[] = [404, 410];
 
+/** How many of a check's addresses answered that they have no page. */
+const notFoundIn = (statuses: readonly (number | null)[]): number =>
+  statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
+
 /**
  * "All 214 pages crawled", or "96 of 140 pages crawled" when the crawl stopped short, counting only
  * pages: an address that answered 404 or 410 is crawled and found, but it is not a page, so it comes
@@ -1546,7 +1550,7 @@ function crawledLine(
   const { pages_crawled, pages_discovered } = check.coverage!;
   if (answeredIfNoneServed !== null)
     return `${count(answeredIfNoneServed)} ${plural(answeredIfNoneServed, 'page', 'pages')} answered, none served`;
-  const notFound = statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
+  const notFound = notFoundIn(statuses);
   const crawled = pages_crawled - notFound;
   const found = pages_discovered - notFound;
   const pages =
@@ -1670,7 +1674,7 @@ export function resultView(
   // Readable-point grade version measures pages outside the crawler sample; note 110).
   const measuredWithoutJs = pageRows.filter((p) => p.without_js);
   const statuses = pageRows.map((p) => p.status_code);
-  const notFound = statuses.filter((s) => s !== null && NOT_FOUND_STATUSES.includes(s)).length;
+  const notFound = notFoundIn(statuses);
   const noFix = noFixKind({
     pagesAnswered: pageRows.length,
     pagesServed: statuses.filter((status) => status === 200).length,
@@ -1856,17 +1860,30 @@ export function resultView(
  * finished check. The parts: pages found and not crawled, AI crawlers with no measurement, and
  * sampled pages with a crawler test that measured nothing. Text without JavaScript is not one: a
  * finished check can lack it too, so it is not why a check is partial.
+ *
+ * The pages found are counted as the crawled line above it counts them (`crawledLine`): an address that
+ * answered 404 or 410 is off the total and is named after it. A refused audit's line keeps every address
+ * found (refused.ts `readLine`), so its notice does too.
  */
 export function partialNotice(d: ViewDataset, checkId: string): string | null {
   const check = findCheck(d, checkId);
   if (check.status !== 'partial' || !check.coverage) return null;
-  const { pages_crawled: crawled, pages_discovered: found } = check.coverage;
+  const { pages_crawled, pages_discovered } = check.coverage;
+  const notFound = isRefused(check)
+    ? 0
+    : notFoundIn(d.page_results.filter((p) => p.check_id === check.id).map((p) => p.status_code));
+  const uncrawled = pages_discovered - pages_crawled;
+  const found = pages_discovered - notFound;
   const unmeasured = check.crawlers.filter(isAi).filter((c) => c.verdict === 'not_measured');
   const sampled = d.page_results.filter((p) => p.check_id === check.id && p.sampled);
   const untested = sampled.filter((p) => p.crawlers_reached === null).length;
   const parts = [
-    crawled < found
-      ? `${count(found - crawled)} of the ${count(found)} ${plural(found, 'page', 'pages')} found ${plural(found - crawled, 'was', 'were')} not crawled`
+    uncrawled > 0
+      ? `${count(uncrawled)} of the ${count(found)} ${plural(found, 'page', 'pages')} found ${plural(uncrawled, 'was', 'were')} not crawled${
+          notFound
+            ? `, and ${count(notFound)} ${plural(notFound, 'address', 'addresses')} that answered not found or gone ${plural(notFound, 'is', 'are')} not in this total`
+            : ''
+        }`
       : null,
     unmeasured.length
       ? `${listOf(unmeasured.map((c) => c.ua))} ${plural(unmeasured.length, 'was', 'were')} not measured`
