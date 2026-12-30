@@ -21,7 +21,7 @@ describe('Final-Segment (Crawler access), the bad site', () => {
   it('has one orange element: the open fix’s "Copy as a prompt" (FACTS orange convention)', () => {
     const primaries = html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]).toMatch(/>Copy as a prompt for your coding tool$/);
+    expect(primaries[0]).toMatch(/>Copy as a prompt$/);
   });
 });
 

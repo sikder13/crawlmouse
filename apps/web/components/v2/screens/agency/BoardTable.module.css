@@ -1,0 +1,117 @@
+/* What the Today board, per-client routing and the proof reports (issue 647) add to the account
+   screens' shared sheet: a sentence's width in a table cell, and a note at a readable size. */
+
+.text {
+  display: inline-block;
+  min-width: 160px;
+  max-width: 56ch;
+  overflow-wrap: anywhere;
+}
+
+.short {
+  display: inline-block;
+  min-width: 100px;
+  overflow-wrap: anywhere;
+}
+
+.host {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+  overflow-wrap: anywhere;
+}
+
+/* A host in a wide table keeps one line; a phone's stacked row breaks it (below). */
+.keep {
+  white-space: nowrap;
+}
+
+.controls {
+  display: inline-flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* 64ch of this face is at most about 90 characters a line: its digits are wider than its letters. */
+.note {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-small);
+}
+
+/* The line under a card's heading, at a readable size. */
+.sub {
+  font-size: var(--v2-text-small);
+}
+
+.panelNote {
+  composes: note;
+  padding: 12px 16px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px 16px;
+  list-style: none;
+}
+
+.list li {
+  max-width: 64ch;
+  font-size: var(--v2-text-ui);
+}
+
+.chart {
+  padding: 8px 0 0;
+}
+
+/* The two lines' names, drawn as the chart draws them. */
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 8px 16px 16px;
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-small);
+  list-style: none;
+}
+
+.key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.line {
+  width: 24px;
+  border-top: 2px solid var(--v2-fg);
+}
+
+.dashed {
+  composes: line;
+  border-top: 2px dashed var(--v2-fg2);
+}
+
+/* The page's button goes to this row: it stops below the sticky top bar. */
+.anchor {
+  scroll-margin-top: 96px;
+}
+
+@media (max-width: 760px) {
+  .text,
+  .short {
+    min-width: 0;
+  }
+
+  .keep {
+    white-space: normal;
+  }
+
+  .controls {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+}

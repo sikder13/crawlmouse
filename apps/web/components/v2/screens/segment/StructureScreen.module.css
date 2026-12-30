@@ -141,9 +141,9 @@
     min-width: 720px;
   }
 
-  /* Each check is a block, its cells one under another: sentences do not scroll sideways. The header
-     row is read, not drawn, as the dashboard's sites table has it. */
-  .indexing table thead {
+  /* Each check, and each orphan page, is a block, its cells one under another: nothing scrolls
+     sideways. The header row is read, not drawn, as the dashboard's sites table has it. */
+  .stacked table thead {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -152,7 +152,7 @@
     white-space: nowrap;
   }
 
-  .indexing table tbody tr {
+  .stacked table tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     row-gap: 6px;
@@ -160,18 +160,46 @@
     border-bottom: 1px solid var(--v2-line2);
   }
 
-  .indexing table tbody tr:last-child {
+  .stacked table tbody tr:last-child {
     border-bottom: 0;
   }
 
-  .indexing table tbody td {
+  .stacked table tbody td {
     min-width: 0;
     padding: 0;
     border-bottom: 0;
   }
 
-  .indexing .cellName {
+  .stacked .cellName {
     display: block;
+    font-size: var(--v2-text-micro);
+    color: var(--v2-mut);
+  }
+
+  /* An orphan's address, then each value on a line with its column's name. */
+  .orphans table tbody td {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  .orphanCell {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .orphanCell > :last-child {
+    text-align: right;
+  }
+
+  /* The empty alternative keeps the name from being read twice: the header row already gives it. A
+     browser that does not know the alternative takes the first line. */
+  .orphanCell::before {
+    content: attr(data-label);
+    content: attr(data-label) / '';
+    flex: none;
+    font-family: var(--v2-font-body);
     font-size: var(--v2-text-micro);
     color: var(--v2-mut);
   }

@@ -45,7 +45,7 @@ export function emailRows(request: SupportRequest): ReasonCardRow[] {
 /**
  * The signed-in area's error screen (CC-33 D5; D2's v2-404.html, screens 5 and 6): what happened in
  * one sentence, a retry, the support link, the error's reference or where it will appear, and what
- * the support email already says. It stands in the account's frame, the failed page's menu entry
+ * the support email will include. It stands in the account's frame, the failed page's menu entry
  * marked, so the menu and the account switcher stay in reach.
  */
 export function ErrorScreen({ request, onRetry, shell, known = true }: ErrorScreenProps) {

@@ -260,14 +260,14 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
   });
 
   // The card says what the support email carries, from the values the mailto is built from.
-  it('lists what the support email already says, and only what it says', async () => {
+  it('lists what the support email will include, and only that', async () => {
     const { default: Boundary } = await load();
     nav.path = path;
     for (const id of [EVENT, '']) {
       sentry.id = id;
       const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
       const card = host.querySelector('section[aria-labelledby]')!;
-      expect(card.querySelector('h2')!.textContent).toBe('What the support email already says');
+      expect(card.querySelector('h2')!.textContent).toBe('What your email to support will include');
       const rows = [...card.querySelectorAll('dt')].map((d) => [
         d.textContent,
         d.nextElementSibling!.textContent,
@@ -276,7 +276,7 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
         ['Page', path],
         ...(path.startsWith('/sites/') ? [['Site', SITE]] : []),
         ...(id ? [['Reference', 'The one above, so we can find the error’s report.']] : []),
-        ['First line for you', 'What were you doing when it happened?'],
+        ['Add one line of your own', 'What were you doing when it happened?'],
       ]);
       const mail = decodeURIComponent(
         [...host.querySelectorAll('a')]

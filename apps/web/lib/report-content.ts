@@ -1,4 +1,5 @@
 import type { PublicReportSnapshot, FindingCategory } from '@crawlmouse/types';
+import { count as grouped } from '@/lib/v2/words';
 import { findingMeta, type FindingMeta } from '@/components/audit/finding-meta';
 
 // SPEC 04 §4 — the client-ready report's DETERMINISTIC, template-assembled content (no LLM, D3).
@@ -20,7 +21,7 @@ function issuePhrase(meta: FindingMeta, count: number): string {
   // A site-level category is emitted once for the whole site, so "1 x" states a quantity that does not
   // exist. Use its uncounted phrase instead.
   if (meta.siteWide) return meta.siteWide;
-  return `${count} ${count === 1 ? meta.countable.one : meta.countable.other}`;
+  return `${grouped(count)} ${count === 1 ? meta.countable.one : meta.countable.other}`;
 }
 
 /**
@@ -40,35 +41,47 @@ export function buildExecutiveSummary(s: PublicReportSnapshot): string[] {
       `This grade is a partial estimate — we could only reach part of the site, so treat it as a starting point.`,
     );
   } else {
-    const ofM = s.estimatedTotal != null ? ` of an estimated ${s.estimatedTotal}` : '';
-    out.push(`It reflects the ${s.pageCount}${ofM} pages we crawled.`);
+    const ofM = s.estimatedTotal != null ? ` of an estimated ${grouped(s.estimatedTotal)}` : '';
+    out.push(`It reflects the ${grouped(s.pageCount)}${ofM} pages we crawled.`);
   }
 
   // S3 — the biggest issues, or an honest positive when the site is clean. Orphans use the true
   // headline count; other categories use their finding counts. Sorted by count desc (deterministic).
   const issues: Array<{ phrase: string; count: number }> = [];
-  if (s.orphanCount > 0) issues.push({ phrase: issuePhrase(findingMeta('orphan'), s.orphanCount), count: s.orphanCount });
+  if (s.orphanCount > 0)
+    issues.push({
+      phrase: issuePhrase(findingMeta('orphan'), s.orphanCount),
+      count: s.orphanCount,
+    });
   const perCat = new Map<string, number>();
   for (const f of s.findings) {
     if (f.category === 'orphan') continue; // headline-counted above
     perCat.set(f.category, (perCat.get(f.category) ?? 0) + 1);
   }
-  for (const [cat, count] of perCat) issues.push({ phrase: issuePhrase(findingMeta(cat), count), count });
+  for (const [cat, count] of perCat)
+    issues.push({ phrase: issuePhrase(findingMeta(cat), count), count });
   // Code-unit order, NOT localeCompare: the phrases now carry capitals ('JavaScript-…'), and
   // collation ordering is ICU-dependent where code-unit ordering is not. This output is frozen
   // into a permanent report, so its tie-break must not vary with the runtime's locale data.
-  issues.sort((a, b) => b.count - a.count || (a.phrase < b.phrase ? -1 : a.phrase > b.phrase ? 1 : 0));
+  issues.sort(
+    (a, b) => b.count - a.count || (a.phrase < b.phrase ? -1 : a.phrase > b.phrase ? 1 : 0),
+  );
   if (issues.length === 0) {
-    out.push(`No structural internal-linking issues stood out — the site’s internal linking is in good shape.`);
+    out.push(
+      `No structural internal-linking issues stood out — the site’s internal linking is in good shape.`,
+    );
   } else {
     const top = issues.slice(0, 3).map((i) => i.phrase);
-    const list = top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;
+    const list =
+      top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;
     out.push(`The biggest issues are ${list}.`);
   }
 
   // S4 — the achievable grade (only when a projection exists), framed as a GRADE gain.
   if (s.projected && s.projected.grade !== s.grade) {
-    out.push(`Addressing the prioritised fixes below could lift the grade toward ${s.projected.grade}.`);
+    out.push(
+      `Addressing the prioritised fixes below could lift the grade toward ${s.projected.grade}.`,
+    );
   }
 
   return out;
@@ -93,7 +106,13 @@ export function summarizeFindings(s: PublicReportSnapshot): FindingSummaryGroup[
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([category, count]) => {
       const meta = findingMeta(category);
-      return { category: category as FindingCategory, label: meta.label, what: meta.what, why: meta.why, count };
+      return {
+        category: category as FindingCategory,
+        label: meta.label,
+        what: meta.what,
+        why: meta.why,
+        count,
+      };
     });
 }
 
@@ -102,11 +121,11 @@ export function summarizeFindings(s: PublicReportSnapshot): FindingSummaryGroup[
  * Omits "~M" when no estimate is derivable (never invents a total).
  */
 export function buildMethodology(s: PublicReportSnapshot): string {
-  const ofM = s.estimatedTotal != null ? ` of an estimated ${s.estimatedTotal}` : '';
+  const ofM = s.estimatedTotal != null ? ` of an estimated ${grouped(s.estimatedTotal)}` : '';
   const conf = s.confidence ? `, at ${s.confidence} confidence` : '';
   return (
     `This is a deterministic analysis of ${s.domain}’s publicly served HTML — the same static view that ` +
-    `non-JavaScript AI crawlers see. It is based on the ${s.pageCount}${ofM} pages we could crawl${conf}. ` +
+    `non-JavaScript AI crawlers see. It is based on the ${grouped(s.pageCount)}${ofM} pages we could crawl${conf}. ` +
     `The grade blends four signals from the internal-link graph: orphan pages, click depth, anchor-text ` +
     `diversity, and hub structure.`
   );

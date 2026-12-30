@@ -27,7 +27,14 @@ const snap = (over: Partial<PublicReportSnapshot> = {}): PublicReportSnapshot =>
     { category: 'deep_page', severity: 'medium', pageUrl: 'https://ex.com/deep' },
   ],
   ledger: [
-    { category: 'orphan', targetUrl: 'https://ex.com/a', targetTitle: 'A', marginalDelta: 5.1, effort: 'low', rationale: 'r' },
+    {
+      category: 'orphan',
+      targetUrl: 'https://ex.com/a',
+      targetTitle: 'A',
+      marginalDelta: 5.1,
+      effort: 'low',
+      rationale: 'r',
+    },
   ],
   ledgerDisclaimer: 'Each impact is an individual estimate…',
   projected: { grade: 'B', score: 76.09 },
@@ -35,7 +42,8 @@ const snap = (over: Partial<PublicReportSnapshot> = {}): PublicReportSnapshot =>
 });
 
 // The narrow, positive rankings/traffic PROMISES the honesty guard forbids (mirrors its patterns).
-const PROMISE = /rank(s|ing)?\s+higher|\boutrank\b|more\s+traffic|drive\s+traffic|boost\s+(your\s+)?(seo|traffic|ranking)|guaranteed?\s+(ranking|traffic)/i;
+const PROMISE =
+  /rank(s|ing)?\s+higher|\boutrank\b|more\s+traffic|drive\s+traffic|boost\s+(your\s+)?(seo|traffic|ranking)|guaranteed?\s+(ranking|traffic)/i;
 
 describe('buildExecutiveSummary', () => {
   it('is deterministic — same snapshot → identical sentences', () => {
@@ -49,6 +57,16 @@ describe('buildExecutiveSummary', () => {
     expect(s[0]).toContain('ex.com');
     expect(s[0]).toContain('C');
     expect(s[0]).toContain('64'); // 63.66 rounded
+  });
+
+  it('groups the thousands of every page count, here and in the methodology', () => {
+    const big = snap({ pageCount: 2000, estimatedTotal: 12901, orphanCount: 1204 });
+    const said = buildExecutiveSummary(big).join(' ');
+    expect(said).toContain('It reflects the 2,000 of an estimated 12,901 pages we crawled.');
+    expect(said).toContain('1,204 orphan pages');
+    expect(buildMethodology(big)).toContain(
+      'based on the 2,000 of an estimated 12,901 pages we could crawl',
+    );
   });
 
   it('names the top issue categories with counts (by their plain-language labels)', () => {
@@ -66,19 +84,25 @@ describe('buildExecutiveSummary', () => {
   it('never promises rankings/traffic in any sentence (honesty)', () => {
     for (const sentence of buildExecutiveSummary(snap())) expect(sentence).not.toMatch(PROMISE);
     // a strong passing site must stay honest too
-    for (const sentence of buildExecutiveSummary(snap({ grade: 'A', score: 94, orphanCount: 0, findings: [], projected: null })))
+    for (const sentence of buildExecutiveSummary(
+      snap({ grade: 'A', score: 94, orphanCount: 0, findings: [], projected: null }),
+    ))
       expect(sentence).not.toMatch(PROMISE);
   });
 
   it('a clean site (no findings) reads as positive, without inventing issues', () => {
-    const s = buildExecutiveSummary(snap({ grade: 'A', score: 93, orphanCount: 0, findings: [], projected: null }));
+    const s = buildExecutiveSummary(
+      snap({ grade: 'A', score: 93, orphanCount: 0, findings: [], projected: null }),
+    );
     const joined = s.join(' ').toLowerCase();
     expect(joined).toContain('a'); // the grade
     expect(joined).not.toContain('orphan'); // never fabricated
   });
 
   it('caveats a low-confidence / partial crawl as an estimate', () => {
-    const joined = buildExecutiveSummary(snap({ confidence: 'low' })).join(' ').toLowerCase();
+    const joined = buildExecutiveSummary(snap({ confidence: 'low' }))
+      .join(' ')
+      .toLowerCase();
     expect(joined).toMatch(/estimate|partial|couldn.t reach|incomplete/);
   });
 });
@@ -124,8 +148,15 @@ describe('executive summary — pluralisation is EXPLICIT, never inflected from 
   // plural for others, an adjective phrase for `near_orphan` and a mass noun for
   // `generic_anchor_overuse`. So this pins EVERY category at 1 and at N, not just the reported one.
   const CATEGORIES = [
-    'orphan', 'near_orphan', 'deep_page', 'unreachable_page', 'over_optimized_anchor',
-    'generic_anchor_overuse', 'under_linked_important', 'incomplete_crawl', 'js_rendered',
+    'orphan',
+    'near_orphan',
+    'deep_page',
+    'unreachable_page',
+    'over_optimized_anchor',
+    'generic_anchor_overuse',
+    'under_linked_important',
+    'incomplete_crawl',
+    'js_rendered',
   ] as const;
 
   // `orphan` is counted from the HEADLINE `orphanCount` and skipped in the per-category loop
@@ -152,14 +183,23 @@ describe('executive summary — pluralisation is EXPLICIT, never inflected from 
     deep_page: { one: '1 buried page', many: '7 buried pages' },
     unreachable_page: { one: '1 unreachable page', many: '7 unreachable pages' },
     // Emitted per PAGE, so the unit is pages — not anchors.
-    over_optimized_anchor: { one: '1 page with over-optimized anchor text', many: '7 pages with over-optimized anchor text' },
+    over_optimized_anchor: {
+      one: '1 page with over-optimized anchor text',
+      many: '7 pages with over-optimized anchor text',
+    },
     under_linked_important: { one: '1 under-linked key page', many: '7 under-linked key pages' },
     // Site-level singleton like the two below — the engine emits it once per audit, so a count
     // is meaningless and '7 partial crawls' is a string it can never produce.
     incomplete_crawl: { one: 'a partial crawl of the site', many: 'a partial crawl of the site' },
     // Site-level singletons: an uncounted phrase, because "1 x" states a quantity that does not exist.
-    generic_anchor_overuse: { one: 'overuse of vague link text', many: 'overuse of vague link text' },
-    js_rendered: { one: 'links that only appear after JavaScript runs', many: 'links that only appear after JavaScript runs' },
+    generic_anchor_overuse: {
+      one: 'overuse of vague link text',
+      many: 'overuse of vague link text',
+    },
+    js_rendered: {
+      one: 'links that only appear after JavaScript runs',
+      many: 'links that only appear after JavaScript runs',
+    },
   };
 
   // `toContain` is PREFIX-VULNERABLE here and that matters: `other` is `one + 's'` for most categories,
@@ -176,7 +216,9 @@ describe('executive summary — pluralisation is EXPLICIT, never inflected from 
       const one = buildExecutiveSummary(withFindings(cat, 1)).join(' ');
       const many = buildExecutiveSummary(withFindings(cat, 7)).join(' ');
       expect(containsExact(one, e.one), `${cat} @ 1 — expected "${e.one}" in: ${one}`).toBe(true);
-      expect(containsExact(many, e.many), `${cat} @ 7 — expected "${e.many}" in: ${many}`).toBe(true);
+      expect(containsExact(many, e.many), `${cat} @ 7 — expected "${e.many}" in: ${many}`).toBe(
+        true,
+      );
     }
   });
 
@@ -187,7 +229,9 @@ describe('executive summary — pluralisation is EXPLICIT, never inflected from 
     for (const cat of ['js_rendered', 'generic_anchor_overuse', 'incomplete_crawl']) {
       for (const n of [1, 7]) {
         const text = buildExecutiveSummary(withFindings(cat, n)).join(' ');
-        expect(text, `${cat} @ ${n}`).not.toMatch(/\d+ (?:JavaScript-rendered|vague|partial crawl)/);
+        expect(text, `${cat} @ ${n}`).not.toMatch(
+          /\d+ (?:JavaScript-rendered|vague|partial crawl)/,
+        );
       }
     }
   });
@@ -208,8 +252,12 @@ describe('executive summary — pluralisation is EXPLICIT, never inflected from 
   it('keeps mid-sentence capitalisation that a blanket toLowerCase destroyed', () => {
     // The old pluraliser lowercased the whole label, rendering 'javascript'. The phrase changed when
     // js_rendered became site-level, but the property under test is the same one.
-    expect(buildExecutiveSummary(withFindings('js_rendered', 3)).join(' ')).toContain('JavaScript runs');
-    expect(buildExecutiveSummary(withFindings('js_rendered', 3)).join(' ')).not.toContain('javascript');
+    expect(buildExecutiveSummary(withFindings('js_rendered', 3)).join(' ')).toContain(
+      'JavaScript runs',
+    );
+    expect(buildExecutiveSummary(withFindings('js_rendered', 3)).join(' ')).not.toContain(
+      'javascript',
+    );
   });
 });
 
@@ -230,7 +278,9 @@ describe('findingMeta — a prototype-keyed category must degrade, not 500 the r
     for (const evil of ['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
       const snapshot = snap({
         orphanCount: 0,
-        findings: [{ category: evil as never, severity: 'medium' as const, pageUrl: 'https://ex.com/a' }],
+        findings: [
+          { category: evil as never, severity: 'medium' as const, pageUrl: 'https://ex.com/a' },
+        ],
       });
       expect(() => buildExecutiveSummary(snapshot), evil).not.toThrow();
       // NAMES THE CATEGORY rather than swallowing it into a generic phrase — see distinctness, below.
@@ -247,8 +297,16 @@ describe('findingMeta — a prototype-keyed category must degrade, not 500 the r
     const snapshot = snap({
       orphanCount: 0,
       findings: [
-        ...Array.from({ length: 7 }, (_, i) => ({ category: 'deprecated_thing_a' as never, severity: 'medium' as const, pageUrl: `https://ex.com/a${i}` })),
-        ...Array.from({ length: 3 }, (_, i) => ({ category: 'deprecated_thing_b' as never, severity: 'medium' as const, pageUrl: `https://ex.com/b${i}` })),
+        ...Array.from({ length: 7 }, (_, i) => ({
+          category: 'deprecated_thing_a' as never,
+          severity: 'medium' as const,
+          pageUrl: `https://ex.com/a${i}`,
+        })),
+        ...Array.from({ length: 3 }, (_, i) => ({
+          category: 'deprecated_thing_b' as never,
+          severity: 'medium' as const,
+          pageUrl: `https://ex.com/b${i}`,
+        })),
       ],
     });
     const sentence = buildExecutiveSummary(snapshot).join(' ');
@@ -264,12 +322,18 @@ describe('findingMeta — a prototype-keyed category must degrade, not 500 the r
     // which is both halves of the defect H2 exists to fix, produced by H2's own fallback.
     const many = snap({
       orphanCount: 0,
-      findings: Array.from({ length: 7 }, (_, i) => ({ category: '' as never, severity: 'medium' as const, pageUrl: `https://ex.com/e${i}` })),
+      findings: Array.from({ length: 7 }, (_, i) => ({
+        category: '' as never,
+        severity: 'medium' as const,
+        pageUrl: `https://ex.com/e${i}`,
+      })),
     });
     expect(buildExecutiveSummary(many).join(' ')).toContain('7 internal-linking issues');
     const one = snap({
       orphanCount: 0,
-      findings: [{ category: '' as never, severity: 'medium' as const, pageUrl: 'https://ex.com/e' }],
+      findings: [
+        { category: '' as never, severity: 'medium' as const, pageUrl: 'https://ex.com/e' },
+      ],
     });
     expect(buildExecutiveSummary(one).join(' ')).toContain('1 internal-linking issue');
     expect(buildExecutiveSummary(one).join(' ')).not.toContain('1 internal-linking issues');
@@ -278,14 +342,21 @@ describe('findingMeta — a prototype-keyed category must degrade, not 500 the r
   it('FALLBACK.countable is REACHABLE, not dead copy', () => {
     // It was unconditionally overridden, so setting it to nonsense shipped green — the exact vacuity
     // class this hotfix keeps re-creating. This asserts the registry value actually reaches the output.
-    expect(findingMeta('').countable).toEqual({ one: 'internal-linking issue', other: 'internal-linking issues' });
+    expect(findingMeta('').countable).toEqual({
+      one: 'internal-linking issue',
+      other: 'internal-linking issues',
+    });
     expect(findingMeta('').label).toBe('Internal-linking issue');
   });
 
   it('a KNOWN category is unaffected by the fallback change', () => {
     const snapshot = snap({
       orphanCount: 0,
-      findings: Array.from({ length: 4 }, (_, i) => ({ category: 'deep_page' as const, severity: 'medium' as const, pageUrl: `https://ex.com/d${i}` })),
+      findings: Array.from({ length: 4 }, (_, i) => ({
+        category: 'deep_page' as const,
+        severity: 'medium' as const,
+        pageUrl: `https://ex.com/d${i}`,
+      })),
     });
     expect(buildExecutiveSummary(snapshot).join(' ')).toContain('4 buried pages');
   });
@@ -305,9 +376,21 @@ describe('executive-summary ordering is locale-INDEPENDENT (frozen artifact)', (
     const snapshot = snap({
       orphanCount: 3,
       findings: [
-        { category: 'deep_page' as const, severity: 'medium' as const, pageUrl: 'https://ex.com/a' },
-        { category: 'js_rendered' as const, severity: 'medium' as const, pageUrl: 'https://ex.com/b' },
-        { category: 'generic_anchor_overuse' as const, severity: 'minor' as const, pageUrl: 'https://ex.com/c' },
+        {
+          category: 'deep_page' as const,
+          severity: 'medium' as const,
+          pageUrl: 'https://ex.com/a',
+        },
+        {
+          category: 'js_rendered' as const,
+          severity: 'medium' as const,
+          pageUrl: 'https://ex.com/b',
+        },
+        {
+          category: 'generic_anchor_overuse' as const,
+          severity: 'minor' as const,
+          pageUrl: 'https://ex.com/c',
+        },
       ],
     });
     const first = buildExecutiveSummary(snapshot).join(' ');
@@ -315,12 +398,21 @@ describe('executive-summary ordering is locale-INDEPENDENT (frozen artifact)', (
   });
 
   it('is invariant to the order the findings arrive in', () => {
-    const mk = (cats: string[]) => snap({
-      orphanCount: 0,
-      findings: cats.map((c, i) => ({ category: c as never, severity: 'medium' as const, pageUrl: `https://ex.com/${i}` })),
-    });
-    const a = buildExecutiveSummary(mk(['deep_page', 'js_rendered', 'generic_anchor_overuse'])).join(' ');
-    const b = buildExecutiveSummary(mk(['generic_anchor_overuse', 'js_rendered', 'deep_page'])).join(' ');
+    const mk = (cats: string[]) =>
+      snap({
+        orphanCount: 0,
+        findings: cats.map((c, i) => ({
+          category: c as never,
+          severity: 'medium' as const,
+          pageUrl: `https://ex.com/${i}`,
+        })),
+      });
+    const a = buildExecutiveSummary(
+      mk(['deep_page', 'js_rendered', 'generic_anchor_overuse']),
+    ).join(' ');
+    const b = buildExecutiveSummary(
+      mk(['generic_anchor_overuse', 'js_rendered', 'deep_page']),
+    ).join(' ');
     expect(a).toBe(b);
   });
 });

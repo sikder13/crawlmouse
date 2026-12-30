@@ -1,6 +1,7 @@
 import type { ClientAuditV2 } from '@/lib/audit-stream-projection';
 import type { ConfidenceBand, Finding, FixDiagnosis, ProjectedGrade } from '@crawlmouse/types';
 import { impactLabel } from '@/lib/impact-label';
+import { count } from '@/lib/v2/words';
 
 // Pure view-logic for the result page — no rendering, no side effects, unit-tested. The conversion
 // arc renders on these helpers; the discipline (relative deltas, never summed) lives here.
@@ -70,8 +71,8 @@ export function lockedCureCount(
 export function estimateBasisText(band: ConfidenceBand): string {
   const { crawled, estimatedTotal } = band.basis;
   return estimatedTotal != null
-    ? `based on ${crawled} of ~${estimatedTotal} pages`
-    : `based on ${crawled} pages`;
+    ? `based on ${count(crawled)} of ~${count(estimatedTotal)} pages`
+    : `based on ${count(crawled)} pages`;
 }
 
 /** The exact text the action-packet copy button writes to the clipboard (U7). */

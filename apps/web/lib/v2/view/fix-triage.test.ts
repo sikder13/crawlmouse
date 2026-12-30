@@ -352,6 +352,21 @@ describe('the Result screen’s first card', () => {
     expect(v.triage.needsReview).toHaveLength(1);
     if (v.first.kind !== 'unmeasured') throw new Error(`got ${v.first.kind}`);
     expect(v.first.body).not.toContain('nothing to fix');
+    // The table above the card counts the fix, so the card does not say none was found (#608 d).
+    expect(v.fixes?.total).toBe(1);
+    expect(v.first.label).toBe('Needs your review');
+  });
+
+  it('says "No fix found" only when the fixes table counts none (#608 d)', () => {
+    for (const n of [0, 1, 2]) {
+      const { v } = view('clean-site', (c, d) => {
+        for (let i = 0; i < n; i++) d.fixes.push(homepageSuggestion(d, c, 3 + i));
+        c.without_js = null;
+      });
+      if (v.first.kind !== 'unmeasured') throw new Error(`got ${v.first.kind}`);
+      expect(v.fixes?.total ?? 0).toBe(n);
+      expect(v.first.label === 'No fix found', `${n} fixes`).toBe(n === 0);
+    }
   });
 
   it('a store site: the first card is the head of Fix now, and every Fix now fix is eligible', () => {

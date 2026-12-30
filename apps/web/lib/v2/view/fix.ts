@@ -45,7 +45,7 @@ import {
 import type { ViewDataset } from '../fixtures';
 import { titleAmong } from './fix-title';
 import { proofLines, proofShown, provenAt } from './fix-proof-link';
-import { fixResultEvent, type FixResultEvent } from './fix-result-event';
+import { fixResultEvent, foundAgainLine, type FixResultEvent } from './fix-result-event';
 
 export type { FixPlan, PacketFramework };
 
@@ -757,7 +757,7 @@ export function fixView(
 /** What the status line says of a re-check's result, by its event's kind. */
 const RESULT_LINE: Record<FixResultEvent['kind'], (at: string) => string> = {
   verified: (at) => `Resolved: the re-check of ${at} confirmed the fix.`,
-  reopened: (at) => `Still open: the re-check of ${at} found it again.`,
+  reopened: foundAgainLine,
   unable_to_verify: (at) =>
     `The re-check of ${at} could not verify it; mark it done again once it is shipped.`,
 };

@@ -89,7 +89,7 @@ describe('Final-Result, the bad site', () => {
   it('has exactly one orange element: fix 1’s "Copy as a prompt" (rule 3, d1/092)', () => {
     const primaries = html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]).toMatch(/>Copy as a prompt for your coding tool$/);
+    expect(primaries[0]).toMatch(/>Copy as a prompt$/);
   });
 
   // The Final-Result and Final-Result-Dark body locks are retired: the overview is rebuilt to the

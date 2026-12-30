@@ -1,7 +1,5 @@
-import type { ReactNode } from 'react';
 import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
-import { Table, type TableColumn } from '../../Table';
 import { BEFORE_AFTER_COPY as COPY } from '../../../../lib/v2/copy/client-before-after';
 import { OPEN_FINDINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
 import type { BeforeAfterView } from '../../../../lib/v2/view/client-before-after';
@@ -11,49 +9,7 @@ import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import styles from './AgencyScreen.module.css';
-
-/**
- * One of the page's tables. A phone stacks each row, so a cell after the first carries its column's
- * name, drawn there only, unless its content says that name (`saysName`: the Proof link). The header
- * row is what a screen reader reads, and the roles keep the rows read as a table.
- */
-function StackedTable({
-  label,
-  columns,
-  rows,
-}: {
-  label: string;
-  columns: (TableColumn & { saysName?: boolean })[];
-  rows: { key: string; cells: ReactNode[] }[];
-}) {
-  return (
-    <div className={styles.stacked}>
-      <Table
-        label={label}
-        shade
-        rowHeader
-        roles
-        className={shared.rowHeaded}
-        columns={columns}
-        rows={rows.map((r) => ({
-          key: r.key,
-          cells: r.cells.map((cell, i) =>
-            i === 0 || columns[i]!.saysName ? (
-              cell
-            ) : (
-              <>
-                <span className={styles.cellName} aria-hidden="true">
-                  {columns[i]!.header}
-                </span>
-                {cell}
-              </>
-            ),
-          ),
-        }))}
-      />
-    </div>
-  );
-}
+import { StackedTable } from './StackedTable';
 
 /**
  * A client's before-and-after page (issue #541): what its first and latest checks measured, the
@@ -104,7 +60,11 @@ export function BeforeAfterScreen({
           label={COPY.measures.label}
           columns={[
             { header: M.measure },
-            { header: measures.beforeLabel, numeric: true },
+            {
+              header: measures.beforeLabel,
+              numeric: true,
+              saysName: measures.afterLabel === null,
+            },
             ...(measures.afterLabel === null
               ? []
               : [

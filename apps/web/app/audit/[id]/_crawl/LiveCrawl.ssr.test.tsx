@@ -87,7 +87,7 @@ describe('LiveCrawl on the server', () => {
       />,
     );
     expect(html).toContain('<dd data-v2-count="pages">450</dd>');
-    expect(html).toContain('<li>Crawl: running, 450 of 2000 pages</li>');
+    expect(html).toContain('<li>Crawl: running, 450 of 2,000 pages</li>');
     // The step is the row's too, in the server's own markup (issue #618).
     expect(html).toContain('Step 3 of 6 · Every page');
     expect(html).not.toContain('Starting');

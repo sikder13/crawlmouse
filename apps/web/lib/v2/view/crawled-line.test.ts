@@ -4,7 +4,7 @@ import { fixture } from '../fixtures';
 import { auditDoc } from '../reports/generate-doc';
 import { seoShortSummary, seoSummary } from '../sentences';
 import { GONE_STATUSES } from '../../../../../packages/engine/src/v2/detectors/thresholds';
-import { NOT_FOUND_STATUSES, resultView } from './result';
+import { NOT_FOUND_STATUSES, partialNotice, resultView } from './result';
 import { structureView } from './segment/structure';
 
 /**
@@ -64,6 +64,44 @@ describe('the coverage line', () => {
     expect(
       auditDoc({ dataset: d, checkId: CLEAN_CHECK }, { home: 'https://crawlmouse.com/' }).lines,
     ).toContain('All 36 pages crawled; 2 addresses answered not found or gone');
+  });
+});
+
+describe('the partial-crawl line', () => {
+  /** The clean check stopped 44 pages short, with `statuses` answered by its first served pages. */
+  const partialWith = (statuses: number[], uncrawled = 44) => {
+    const d = answering(structuredClone(CLEAN), CLEAN_CHECK, statuses);
+    const c = d.checks.find((x) => x.id === CLEAN_CHECK)!;
+    c.status = 'partial';
+    c.coverage = { ...c.coverage!, pages_discovered: c.coverage!.pages_crawled + uncrawled };
+    return d;
+  };
+  const noticeOf = (d: FixtureDataset) => partialNotice(d, CLEAN_CHECK);
+
+  it('reads as before when every address answered with a page', () => {
+    expect(noticeOf(partialWith([]))).toBe(
+      'This audit is partial: 44 of the 82 pages found were not crawled.',
+    );
+  });
+
+  it('counts the pages the crawled line counts, and says where the other addresses are', () => {
+    const d = partialWith([404, 410]);
+    expect(lineOf(d, CLEAN_CHECK)).toBe(
+      '36 of 80 pages crawled; 2 addresses answered not found or gone',
+    );
+    expect(noticeOf(d)).toBe(
+      'This audit is partial: 44 of the 80 pages found were not crawled, and 2 addresses that answered not found or gone are not in this total.',
+    );
+  });
+
+  it('words one address in the singular', () => {
+    expect(noticeOf(partialWith([404]))).toBe(
+      'This audit is partial: 44 of the 81 pages found were not crawled, and 1 address that answered not found or gone is not in this total.',
+    );
+  });
+
+  it('gives no page total when every page found was crawled', () => {
+    expect(noticeOf(partialWith([404], 0))).not.toMatch(/not crawled|not in this total/);
   });
 });
 

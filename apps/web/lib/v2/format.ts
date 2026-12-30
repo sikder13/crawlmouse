@@ -119,6 +119,16 @@ export function hourMinute(ts: string, timeZone: string): string {
   return `${p.hour}:${p.minute}`;
 }
 
+/** "Sun 27 Dec, 21:40 EST", in the given zone, which it names (D-17). */
+export function dayDateTime(ts: string, timeZone: string): string {
+  return `${dayDate(ts, timeZone)}, ${hourMinuteZoned(ts, timeZone)}`;
+}
+
+/** "December", in the given zone. */
+export function monthLong(ts: string, timeZone: string): string {
+  return parts(ts, { month: 'long' }, timeZone).month!;
+}
+
 /** The zone's short name at that instant: "UTC", "EST", "GMT+1" (D-17). */
 export function zoneName(ts: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })

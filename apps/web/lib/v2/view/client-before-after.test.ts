@@ -245,7 +245,9 @@ describe('it does not invent a change the checks do not show', () => {
     it('one reason for a withheld AI grade: "On both checks, ..."', () => {
       expect(aiWithheldLine(first)).toBe(aiWithheldLine(last));
       const notes = aiNotes(view(finished()));
-      expect(notes).toEqual([`On both checks, AI readability: ${aiWithheldLine(last)}`]);
+      expect(notes).toEqual([
+        'On both checks, AI readability was withheld because the site’s edge blocks all automation, so only one of the four scored crawlers could be measured. Access is somewhere between 0 and 30 of 40.',
+      ]);
     });
 
     it('two reasons: one note for each check, by its date', () => {
@@ -261,7 +263,9 @@ describe('it does not invent a change the checks do not show', () => {
       );
       expect(notes).toHaveLength(2);
       expect(notes[0]).toMatch(/^AI readability, Sat 24 Oct: /);
-      expect(notes[1]).toMatch(/^AI readability, Wed 28 Oct: /);
+      expect(notes[1]).toMatch(
+        /^On Wed 28 Oct, AI readability was withheld because the site’s edge /,
+      );
     });
 
     it('the same unfinished jobs are said once; different ones, of each check', () => {
@@ -415,8 +419,8 @@ describe('a client with only one check', () => {
   it('shows that check alone: no after, no change and no fixed list', () => {
     expect(one.kind).toBe('one_check');
     expect(one.measures).toMatchObject({
-      title: COPY.measures.titleOne,
-      beforeLabel: 'Check of Sat 24 Oct',
+      title: 'What the one check measured · Sat 24 Oct',
+      beforeLabel: 'Result',
       afterLabel: null,
     });
     expect(one.measures.rows.map((r) => [r.after, r.change])).toEqual(
@@ -425,10 +429,27 @@ describe('a client with only one check', () => {
     expect(one.fixed).toBeNull();
   });
 
+  it('gives the check’s date once, in the card’s heading (#653)', () => {
+    const said = JSON.stringify([one.header, one.one, one.measures]);
+    expect(said.split('Sat 24 Oct')).toHaveLength(2);
+    expect(one.measures.title).toContain('Sat 24 Oct');
+  });
+
+  it('gives the edge as the reason the grade was withheld (#653)', () => {
+    expect(one.measures.notes).toEqual([
+      'AI readability was withheld because the site’s edge blocks all automation, so only one of the four scored crawlers could be measured. Access is somewhere between 0 and 30 of 40.',
+    ]);
+  });
+
+  it('keeps a reason that is not the edge after a colon', () => {
+    const line = 'On the 14 pages measured, 15% of the text is readable without JavaScript.';
+    expect(COPY.notes.aiOne(line)).toBe(`AI readability: ${line}`);
+  });
+
   it('says there is nothing to compare yet, and offers the second check', () => {
     expect(one.one).toMatchObject({
       title: 'There is nothing to compare yet',
-      body: COPY.one.body('Sat 24 Oct'),
+      body: COPY.one.body,
       run: { href: `/api/sites/${GRANITEPEAK_SITE}/checks`, method: 'post', primary: true },
     });
   });

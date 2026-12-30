@@ -498,10 +498,10 @@ describe('the crawl line under the map and "Pages read" (issue #565)', () => {
     show(jobs('now', 1, 2000));
     act(() => source().send(crawling.events, crawling.cursor));
     expect(counts().pages).toBe('3');
-    expect(line()).toBe('Crawl: running, 3 of 2000 pages');
+    expect(line()).toBe('Crawl: running, 3 of 2,000 pages');
     counted(41, 10_000);
     expect(counts().pages).toBe('41');
-    expect(line()).toBe('Crawl: running, 41 of 2000 pages');
+    expect(line()).toBe('Crawl: running, 41 of 2,000 pages');
     expect(refresh).not.toHaveBeenCalled();
   });
 

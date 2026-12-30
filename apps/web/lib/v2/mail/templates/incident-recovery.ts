@@ -1,64 +1,58 @@
 /**
- * The recovery message (S-645): one email to each recipient told about an incident, when it ends. It
- * says how long the incident lasted, from the read that opened it to the look that found it over, then
- * the five parts as they were sent. Rendered by nothing yet, and not in the preview list.
+ * The recovery message (S-645): one email to each recipient told about an incident, when it ends. Its
+ * heading says what recovered and how long the incident lasted, from the read that opened it to the
+ * look that found it over; under it, the state now, what it was and where, and the link to the
+ * incident. Rendered by the development-only preview (previews.ts); nothing sends it.
  *
  * Outside strings and links are held as in the incident alert (incident-alert.ts).
  */
-import { FIVE_PARTS_COPY } from '../../monitor/five-parts';
-import { oneLine } from '../escape';
+import { incidentSentence } from '../../monitor/incident-sentence';
 import { layout } from '../layout';
+import { incidentUrl } from '../links';
 import type { RenderedMail, Template } from '../types';
-import { BOUNDS, pageUrl } from './alert';
 import type { IncidentAlertInput } from './incident-alert';
-import { INCIDENT_COPY, lastedText, partsHtml, partsText, whenText } from './incident-parts';
-import { button, para, subheading } from './parts';
+import {
+  INCIDENT_COPY,
+  lastedText,
+  recoveryPartsHtml,
+  recoveryPartsText,
+  subjectLine,
+} from './incident-parts';
+import { button } from './parts';
 
-export interface IncidentRecoveryInput extends IncidentAlertInput {
+export interface IncidentRecoveryInput extends Pick<
+  IncidentAlertInput,
+  'host' | 'incidentId' | 'what' | 'openedAt' | 'parts' | 'unsubscribeUrl'
+> {
   /** When a look found the condition over. */
   recoveredAt: string;
 }
 
 export const INCIDENT_RECOVERY_COPY = {
-  subject: (host: string) => `Recovered: ${host}`,
-  title: (host: string) => `Recovered on ${host}`,
-  intro: (ended: string, lasted: string, from: string, to: string) =>
-    `${ended}. It lasted ${lasted}, from ${from} to ${to}.`,
   why: 'You get this because you were told when this started.',
 };
 
 export const incidentRecoveryTemplate: Template<IncidentRecoveryInput> = (input): RenderedMail => {
-  const title = INCIDENT_RECOVERY_COPY.title(oneLine(input.host, BOUNDS.host));
-  const intro = INCIDENT_RECOVERY_COPY.intro(
-    INCIDENT_COPY.ended[input.condition],
-    lastedText(input.openedAt, input.recoveredAt),
-    whenText(input.openedAt, input.zone),
-    whenText(input.recoveredAt, input.zone),
-  );
-  const site = pageUrl('/sites/', input.siteId);
+  const lasted = lastedText(input.openedAt, input.recoveredAt);
+  const title = incidentSentence(input.what, input.host, lasted);
+  const incident = incidentUrl(input.incidentId);
   return {
-    subject: INCIDENT_RECOVERY_COPY.subject(oneLine(input.host, BOUNDS.subjectHost)),
+    subject: subjectLine(title),
     text: [
       title,
       '',
-      intro,
+      recoveryPartsText(input.what, input.parts),
       '',
-      FIVE_PARTS_COPY.title,
-      partsText(input.parts, input.source),
-      '',
-      `${INCIDENT_COPY.open}: ${site}`,
+      `${INCIDENT_COPY.openIncident}: ${incident}`,
       '',
       INCIDENT_RECOVERY_COPY.why,
       `Unsubscribe: ${input.unsubscribeUrl}`,
     ].join('\n'),
     html: layout({
       title,
-      preheader: intro,
       body: [
-        para(intro),
-        subheading(FIVE_PARTS_COPY.title),
-        partsHtml(input.parts, input.source),
-        button(site, INCIDENT_COPY.open),
+        recoveryPartsHtml(input.what, input.parts),
+        button(incident, INCIDENT_COPY.openIncident),
       ].join(''),
       why: INCIDENT_RECOVERY_COPY.why,
       unsubscribeUrl: input.unsubscribeUrl,

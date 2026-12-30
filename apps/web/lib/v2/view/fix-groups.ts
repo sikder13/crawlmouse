@@ -61,3 +61,17 @@ export function groupByType<F extends Pick<Fix, 'type'>>(fixes: readonly F[]): F
   }
   return rows;
 }
+
+/**
+ * The places a grouped row holds, as its first column writes them: each run of consecutive places as a
+ * range, and the runs in order with commas between them ("1–4, 171–172, 180").
+ */
+export function placeRanges(places: readonly number[]): string {
+  const runs: [first: number, last: number][] = [];
+  for (const n of [...places].sort((a, b) => a - b)) {
+    const run = runs.at(-1);
+    if (run && n <= run[1] + 1) run[1] = n;
+    else runs.push([n, n]);
+  }
+  return runs.map(([first, last]) => (first === last ? `${first}` : `${first}–${last}`)).join(', ');
+}

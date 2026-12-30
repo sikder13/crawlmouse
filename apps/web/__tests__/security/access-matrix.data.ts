@@ -135,6 +135,21 @@ const ROUTES: readonly Spec[] = [
     ),
   },
   {
+    path: 'api/sites/[id]/alert-route',
+    v2: true,
+    identity: 'signed-in owner or account manager of an Agency account, whose seat covers the site',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Reads and saves one client site’s alert route, behind V2_AGENCY_TODAY (a 404 while it is off, or at `preview` for a user it does not list). `readSite` through the session hides a site outside the seat (404); `seat_may(edit_account_alerts)` refuses a developer (403), and a tier below Agency is a 403. The answer holds a webhook’s last four characters or host, never its address or its Vault secret’s id.',
+    check: at('app/api/sites/[id]/alert-route/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/sites/[id]/alert-route/route.test.ts',
+      'R6: a developer is refused, and a scoped manager reaches only the site their seat covers',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/sites/[id]/alert-rules',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -2431,6 +2446,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/seats/id/[id]/resend/route.ts',
       'apps/web/app/api/seats/id/[id]/route.ts',
       'apps/web/app/api/seats/route.ts',
+      'apps/web/app/api/sites/[id]/alert-route/route.ts',
       'apps/web/app/api/sites/[id]/alert-rules/route.ts',
       'apps/web/app/api/sites/[id]/checks/route.ts',
       'apps/web/app/api/sites/[id]/route.ts',
