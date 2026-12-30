@@ -142,6 +142,22 @@ describe('the mechanism checks fail on the code they guard against', () => {
     expect(check(commented, 'user')).toEqual(['never calls getUser()']);
   });
 
+  it('user: sessionUser() is the session read only as imported from lib/supabase/session-user', () => {
+    const from = (spec: string) => `import { sessionUser } from '${spec}';\n`;
+    const shared = from('@/lib/supabase/session-user');
+    const ok = `export async function GET() { const { user } = await sessionUser(); const a = supabaseAdmin(); }`;
+    const late = `export async function GET() { const a = supabaseAdmin(); await sessionUser(); }`;
+    expect(check(shared + ok, 'user')).toEqual([]);
+    expect(check(shared + late, 'user')).toEqual([
+      'calls supabaseAdmin() before getUser() (1 call)',
+    ]);
+    expect(check(from('@/lib/other') + ok, 'user')).toEqual(['never calls getUser()']);
+    expect(check(ok, 'user')).toEqual(['never calls getUser()']);
+    expect(check(`${shared}export async function GET() {}`, 'user')).toEqual([
+      'never calls getUser()',
+    ]);
+  });
+
   it('member: the membership check runs before any service-role call', () => {
     const ok = `export async function POST() { await sb.auth.getUser(); await sb.rpc('is_member', { p_account: a }); supabaseAdmin(); }`;
     const late = `export async function POST() { await sb.auth.getUser(); supabaseAdmin(); await sb.rpc('is_member', {}); }`;
