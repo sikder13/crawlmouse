@@ -173,6 +173,41 @@ export const INCIDENTS_COPY = {
     'A weekly note that all is quiet',
   ],
 
+  // The stored rules (issue #757): what is set, and not that a message arrived.
+  storedRules: {
+    title: (who: string) => `Urgent alerts are set to go to ${who}.`,
+    differsTitle: 'Who gets urgent alerts differs between your sites.',
+    differs: 'Differs by site. See the list below.',
+    bySiteTitle: 'Who is told, by site',
+    slack: (channel: string | null) => (channel === null ? 'Slack' : `Slack (${channel})`),
+    sameWords: (name: string, n: number) => `${name} (${count(n)} addresses)`,
+    noSite: 'There is no live site to send alerts about.',
+    noRule: 'No alert rule is stored.',
+    noRuleHow: 'No rule is stored yet',
+    noChannel: 'No channel is switched on for urgent alerts.',
+    noChannelHow: 'No channel is switched on',
+    nobodyTitle: 'Nobody is set to get urgent alerts.',
+    nobodySeenTitle: 'Nobody your seat can see is set to get urgent alerts.',
+    nobodySeen: 'Nobody your seat can see',
+    nobodyHow: 'Not sent to anyone listed here',
+    freeTitle: 'Urgent alerts and the weekly digest are not sent on the Free plan.',
+    freeLead: 'They are part of the paid plans.',
+    freeHow: 'Not sent on the Free plan',
+    slackOn: 'Slack is connected.',
+    slackOff: 'Slack is not connected.',
+    bounced: (n: number, day: string) =>
+      n === 1
+        ? `One email bounced on ${day}. The Sent log shows it.`
+        : `${count(n)} emails bounced, the last on ${day}. The Sent log shows them.`,
+    defaultsDue:
+      'Some default rules are not stored yet. They are added, by email, before the next alert is sent.',
+    notesOff:
+      'Email about changes is switched off for this account, so no alert or digest is emailed.',
+    notEveryone: 'Other people may be told too: your seat does not show everyone on the account.',
+    sitesCut: (n: number) =>
+      `Only ${count(n)} of your sites were read, so the others were left out.`,
+  },
+
   // The sent log
   sentTitle: 'Messages sent',
   kinds: {
@@ -193,6 +228,36 @@ export const INCIDENTS_COPY = {
   sentEmpty: 'The first alert, digest or test sent is listed here with its result.',
   sentFoot: (days: number) =>
     `Every message is listed with its result, so a missed alert is visible. Kept ${days} days on Pro.`,
+
+  // The log of stored messages (issue #747). "Sent" is not "Delivered": no arrival is stored.
+  storedSent: {
+    kinds: {
+      opened: 'Incident opened',
+      escalated: 'Incident not answered',
+      recovered: 'Incident recovered',
+      reminder: 'Incident still open',
+      digest: 'Weekly digest',
+      test: 'Test alert',
+    },
+    channels: { email: 'Email', slack: 'Slack', webhook: 'Webhook' },
+    changed: (what: string) => `What changed: ${what}`,
+    recorded: (at: string) => `Recorded ${at}`,
+    bounced: 'The email bounced',
+    title: (failed: number, all: number, more: boolean) => {
+      const of = `${more ? 'the newest ' : ''}${count(all)} ${plural(all, 'message', 'messages')}`;
+      return failed ? `${count(failed)} of ${of} failed.` : `None of ${of} failed.`;
+    },
+    lastFailed: (at: string) => `The newest one that failed was recorded ${at}.`,
+    none: (days: number) => `No message in the last ${days} days.`,
+    empty: (days: number) =>
+      `An alert, digest or test from the last ${days} days is listed here with its result.`,
+    holds: (days: number, max: number) =>
+      `Messages of the last ${days} days are listed, up to ${count(max)}. “Sent” means that the message left us, not that it arrived.`,
+    older: 'Alerts sent by the older alert rules are not in this log.',
+    messagesCut: (n: number) => `Only the newest ${count(n)} are listed; older ones were left out.`,
+    sitesCut: (n: number) =>
+      `Only ${count(n)} of your sites were read, so messages about the others were left out.`,
+  },
 };
 
 /** The tables' names and column headers. */
@@ -206,5 +271,9 @@ export const INCIDENTS_TABLES = {
     columns: ['When', 'What happened', 'To whom', 'Result'],
   },
   rules: { label: 'Alert rules', columns: ['Level', 'What triggers it', 'How it is sent', 'Who'] },
+  rulesBySite: {
+    label: INCIDENTS_COPY.storedRules.bySiteTitle,
+    columns: ['Site', 'Urgent alerts', 'Weekly digest'],
+  },
   sent: { label: 'Sent messages', columns: ['Sent', 'Message', 'To', 'By', 'Result'] },
 } as const;
