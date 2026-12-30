@@ -129,6 +129,12 @@ export function monthLong(ts: string, timeZone: string): string {
   return parts(ts, { month: 'long' }, timeZone).month!;
 }
 
+/** "2026-12", in the given zone. */
+export function monthKey(ts: string, timeZone: string): string {
+  const p = parts(ts, { year: 'numeric', month: '2-digit' }, timeZone);
+  return `${p.year}-${p.month}`;
+}
+
 /** The zone's short name at that instant: "UTC", "EST", "GMT+1" (D-17). */
 export function zoneName(ts: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
@@ -202,6 +208,12 @@ function atLocalTime(date: number, ms: number, timeZone: string): number {
   const wall = date + ms;
   const first = wall - offsetAt(wall, timeZone);
   return wall - offsetAt(first, timeZone);
+}
+
+/** The instant a month ("2026-12") begins in the zone; `after` months later when given. */
+export function monthStart(month: string, timeZone: string, after = 0): string {
+  const [year, m] = month.split('-').map(Number);
+  return new Date(atLocalHour(Date.UTC(year!, m! - 1 + after, 1), 0, timeZone)).toISOString();
 }
 
 /**
