@@ -323,6 +323,13 @@ describe('Site, withheld: granitepeak.example as Northwind Digital', () => {
     expect(v.crawlers.columns).toHaveLength(2);
     expect(v.header.line).toContain('latest check failed');
   });
+
+  it('says in plain words that a deferred check is postponed and runs by itself (#653)', () => {
+    expect(v.header.line).toContain(
+      'latest check failed · check postponed, runs on its own later · next ',
+    );
+    expect(v.header.line).not.toContain('deferred');
+  });
 });
 
 describe('the history axis across a change of month', () => {

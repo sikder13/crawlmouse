@@ -24,6 +24,15 @@ export const LEVEL_LABELS: Readonly<Record<Level, string>> = {
   for_the_record: 'For the record',
 };
 
+/**
+ * The incident page's query parameter that says which action a message's link asks the reader to
+ * confirm: `/alerts/<id>?confirm=acknowledge` for "I'm on it", `?confirm=intended` for "This is
+ * intended". It only names the question; the signed-in reader answers it on the page.
+ */
+export const CONFIRM_PARAM = 'confirm';
+export const CONFIRM_ACTIONS = { acknowledge: 'acknowledge', intended: 'intended' } as const;
+export type ConfirmAction = (typeof CONFIRM_ACTIONS)[keyof typeof CONFIRM_ACTIONS];
+
 /** `public.incidents.close_reason`. */
 export type CloseReason = 'recovered' | 'accepted' | 'superseded';
 

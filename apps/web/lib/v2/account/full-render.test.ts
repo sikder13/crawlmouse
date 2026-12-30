@@ -8,7 +8,7 @@ import {
   nextUtcMidnight,
   readFullRenderControl,
 } from './full-render';
-import { fullRenderNote, NOT_RENDERED_WORDS } from './full-render-view';
+import { FULL_RENDER_COPY, fullRenderNote, NOT_RENDERED_WORDS } from './full-render-view';
 import { lastRender } from './full-render';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -177,6 +177,19 @@ describe('fullRenderControl after a check (CTO note 103)', () => {
       }),
     ).toBe(
       'The full render could not read 3 of 10 pages: 2 showed a challenge page, 1 ran out of time.',
+    );
+  });
+
+  it('groups the thousands of every page count', () => {
+    expect(
+      fullRenderNote({
+        planned: 12901,
+        rendered: 11000,
+        not_rendered: [{ reason: 'out_of_time', pages: 1901 }],
+      }),
+    ).toBe('The full render could not read 1,901 of 12,901 pages: 1,901 ran out of time.');
+    expect(FULL_RENDER_COPY.covered(2000)).toBe(
+      'Every graded page is already rendered: the last check measured all 2,000.',
     );
   });
 

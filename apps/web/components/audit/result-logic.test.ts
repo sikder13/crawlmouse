@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import type { ConfidenceBand, FixDiagnosis, FreeFix, ProjectedGrade } from '@crawlmouse/types';
-import { actionPacketClipboardText, estimateBasisText, gaugeDashoffset, gaugeTier, gradeGap, informationalFindings, lockedCureCount, relativeImpactLabel, severityLabel, sortedLedger } from './result-logic';
+import {
+  actionPacketClipboardText,
+  estimateBasisText,
+  gaugeDashoffset,
+  gaugeTier,
+  gradeGap,
+  informationalFindings,
+  lockedCureCount,
+  relativeImpactLabel,
+  severityLabel,
+  sortedLedger,
+} from './result-logic';
 import { estimateFixture, freeFixture } from './__fixtures__/client-audit-v2';
 import { BENGALI_ENCODED_URL } from '@/lib/__fixtures__/spec041-fixtures';
 
@@ -112,7 +123,11 @@ describe('gauge (D0)', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe('estimateBasisText — the number in the banner is the crawled count', () => {
   const band = (crawled: number, estimatedTotal: number | null) => ({
-    pointEstimate: 81.39, grade: 'B', lower: 76, upper: 86, confidence: 'high' as const,
+    pointEstimate: 81.39,
+    grade: 'B',
+    lower: 76,
+    upper: 86,
+    confidence: 'high' as const,
     basis: { crawled, estimatedTotal, method: 'sitemap' as const },
     isEstimate: true,
   });
@@ -123,6 +138,11 @@ describe('estimateBasisText — the number in the banner is the crawled count', 
     // describe a different set than the word does.
     expect(estimateBasisText(band(11, 40))).toBe('based on 11 of ~40 pages');
     expect(estimateBasisText(band(11, 40))).not.toContain('3');
+  });
+
+  it('groups the thousands of both counts', () => {
+    expect(estimateBasisText(band(2000, 12901))).toBe('based on 2,000 of ~12,901 pages');
+    expect(estimateBasisText(band(2000, null))).toBe('based on 2,000 pages');
   });
 
   it('drops the estimate half rather than inventing a total when the total is unknown', () => {

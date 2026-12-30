@@ -285,7 +285,7 @@ describe('S-610: a refused audit shaped like large-refuse.lab', () => {
     (_name, shape) => {
       const { check, view, doc, said } = refused(shape);
       expect(check.coverage!.stopped!.at_cap).toBe(false);
-      const line = 'Crawl: the site refused our requests, 8 of 2,473 pages';
+      const line = 'Crawl: the site refused our requests, 6 read, 2 refused, of 2,473 found';
       expect(view.jobs![0]).toBe(line);
       expect(text(doc.querySelector('[data-v2-jobs] li'))).toBe(line);
       expect(said).not.toMatch(

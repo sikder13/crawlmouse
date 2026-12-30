@@ -27,10 +27,17 @@ import { ClientReportsScreen } from '../../components/v2/screens/agency/ReportsS
 import { fixture } from '../../lib/v2/fixtures';
 import { ACCOUNT_ACTIONS } from '../../lib/v2/view/account-actions';
 import { agencyReportsView, CLIENT_REPORT_ROUTES } from '../../lib/v2/view/agency-reports';
-import { CC31_ELEMENTS } from './_lib/screens';
+import { BOARD_ELEMENTS, CC31_ELEMENTS } from './_lib/screens';
 import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
 
-const render = (path: string) => renderToStaticMarkup(CC31_ELEMENTS[path]!());
+/** The agency's screens: CC-31's, and issue #647's Today board. */
+const ELEMENTS = {
+  ...CC31_ELEMENTS,
+  ...Object.fromEntries(
+    Object.entries(BOARD_ELEMENTS).filter(([path]) => path.includes('/screens/agency/')),
+  ),
+};
+const render = (path: string) => renderToStaticMarkup(ELEMENTS[path]!());
 const main = (html: string) => html.slice(html.indexOf('<main'));
 const primaries = (html: string) => html.match(/data-v2-primary=""/g) ?? [];
 const MATRIX = '/v2-preview/screens/agency';
@@ -261,7 +268,7 @@ describe('each agency preview', () => {
   const ours = PREVIEWS.filter((p) => p.path === MATRIX || p.path.startsWith(`${MATRIX}/`));
 
   it('is in the registry, and the registry lists no other', () => {
-    expect(ours.map((p) => p.path).sort()).toEqual(Object.keys(CC31_ELEMENTS).sort());
+    expect(ours.map((p) => p.path).sort()).toEqual(Object.keys(ELEMENTS).sort());
   });
 
   it.each(ours.map((p) => [p.path, p.orange ?? 1] as const))(
@@ -271,7 +278,7 @@ describe('each agency preview', () => {
     },
   );
 
-  it.each(Object.keys(CC31_ELEMENTS))('%s posts each form to a known route', (path) => {
+  it.each(Object.keys(ELEMENTS))('%s posts each form to a known route', (path) => {
     for (const f of forms(render(path))) {
       expect(f.method).toBe('post');
       expect(
@@ -700,7 +707,8 @@ describe('client reports for a reader who is not offered the forms', () => {
     for (const file of [
       'agency/MatrixScreen.tsx',
       'agency/ClientScreen.tsx',
-      'agency/BeforeAfterScreen.tsx',
+      // The before-and-after page's tables, and issue #647's.
+      'agency/StackedTable.tsx',
       'agency/ReportsScreen.tsx',
       'seats/SeatsScreen.tsx',
     ]) {

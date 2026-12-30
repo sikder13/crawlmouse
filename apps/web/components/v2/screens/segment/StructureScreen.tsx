@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
@@ -113,7 +114,7 @@ function Indexing({ data }: { data: StructureView['indexing'] }) {
       <Table
         label="Indexing checks"
         roles
-        className={own.indexing}
+        className={`${own.stacked} ${own.indexing}`}
         columns={[
           { header: 'Check' },
           { header: 'Status' },
@@ -148,6 +149,27 @@ function Indexing({ data }: { data: StructureView['indexing'] }) {
         }))}
       />
     </Card>
+  );
+}
+
+const ORPHAN_COLUMNS = [
+  { header: 'Page', mono: true },
+  { header: 'Links in', numeric: true, mono: true },
+  { header: 'Found via' },
+  { header: 'Suggested parent', mono: true },
+  { header: 'Crawlers that read its text', numeric: true, mono: true },
+  { header: 'Last changed', numeric: true, mono: true, muted: true },
+];
+
+/**
+ * An orphan's value. On a phone, where the header is not drawn, the stylesheet draws its column's
+ * name beside it from `data-label`, so the row's own text holds the values alone.
+ */
+function OrphanCell({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <div className={own.orphanCell} data-label={name}>
+      <span>{children}</span>
+    </div>
   );
 }
 
@@ -189,17 +211,19 @@ export function StructureScreen({ data }: { data: StructureView }) {
         {orphans.rows.length ? (
           <Table
             label="Orphan pages"
-            columns={[
-              { header: 'Page', mono: true },
-              { header: 'Links in', numeric: true, mono: true },
-              { header: 'Found via' },
-              { header: 'Suggested parent', mono: true },
-              { header: 'Crawlers that read its text', numeric: true, mono: true },
-              { header: 'Last changed', numeric: true, mono: true, muted: true },
-            ]}
+            roles
+            className={`${own.stacked} ${own.orphans}`}
+            columns={ORPHAN_COLUMNS}
             rows={orphans.rows.map((r) => ({
               key: r.page,
-              cells: [r.page, r.linksIn, r.foundVia, r.parent, r.reading, r.lastChanged],
+              cells: [
+                r.page,
+                ...[r.linksIn, r.foundVia, r.parent, r.reading, r.lastChanged].map((value, i) => (
+                  <OrphanCell key={i} name={ORPHAN_COLUMNS[i + 1]!.header}>
+                    {value}
+                  </OrphanCell>
+                )),
+              ],
             }))}
           />
         ) : null}
@@ -213,7 +237,7 @@ export function StructureScreen({ data }: { data: StructureView }) {
       <Indexing data={data.indexing} />
       <ProLine
         lead="A new page often goes live with nothing linking to it."
-        text="Pro re-runs the audit weekly."
+        text="Pro re-runs the audit weekly and emails you when one appears."
         href={frame.offerHref}
       />
     </SegmentShell>

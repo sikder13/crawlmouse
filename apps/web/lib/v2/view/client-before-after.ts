@@ -278,6 +278,7 @@ export function clientBeforeAfterView(
   // What is the same of the two checks is said once, of both.
   const aiNotes = (): string[] => {
     const [was, is] = [aiLine(before), after ? aiLine(after) : null];
+    if (!after) return was === null ? [] : [COPY.notes.aiOne(was)];
     if (was !== null && was === is) return [COPY.notes.aiBoth(was)];
     return [
       was === null ? null : COPY.notes.ai(when(before.finished_at!), was),
@@ -324,12 +325,12 @@ export function clientBeforeAfterView(
       ? null
       : {
           title: COPY.one.title,
-          body: COPY.one.body(when(before.finished_at!)),
+          body: COPY.one.body,
           run: flight ? null : action('runCheck', COPY.one.run, { id: site.id }, { primary: true }),
         },
     measures: {
-      title: after ? M.title : M.titleOne,
-      beforeLabel: (after ? M.before : M.only)(when(before.finished_at!)),
+      title: after ? M.title : M.titleOne(when(before.finished_at!)),
+      beforeLabel: after ? M.before(when(before.finished_at!)) : M.only,
       afterLabel: after ? M.after(when(after.finished_at!)) : null,
       rows: [
         grade('seo', M.seo, seoOf, seoOf, M.notGraded, crawled),

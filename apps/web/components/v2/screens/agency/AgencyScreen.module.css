@@ -68,7 +68,7 @@
 
   /* The Proof link's text starts where the values above it do: its small button's 12px padding hangs
      into the row's own 16px, and the 4px left hold its focus ring, which the card would cut. */
-  .stacked table tbody td:last-child a {
+  .stacked table tbody td:last-child a[data-v2-button='quiet'] {
     margin-left: -12px;
   }
 

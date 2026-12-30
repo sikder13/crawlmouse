@@ -73,7 +73,7 @@ describe('the fix-cards preview', () => {
     draw('reopened');
     const card = host.querySelector('[data-v2-fix-proof-card]')!;
     expect(card.getAttribute('data-v2-proof-outcome')).toBe('failed');
-    expect(card.textContent).toContain('Not fixed yet: the re-check of');
+    expect(card.textContent).toContain('Still open: the re-check of');
     expect(card.textContent).not.toContain('Resolved:');
   });
 
@@ -81,7 +81,7 @@ describe('the fix-cards preview', () => {
     draw('found-again');
     const card = host.querySelector('[data-v2-fix-proof-card]')!;
     expect(card.getAttribute('data-v2-proof-outcome')).toBe('failed');
-    const at = /Not fixed yet: the re-check of (.+?) found it again\./.exec(card.textContent!)![1];
+    const at = /Still open: the re-check of (.+?) found it again\./.exec(card.textContent!)![1];
     expect(host.querySelector('[data-v2-fix-step="done"]')!.textContent).toContain(
       `Still open: the re-check of ${at} found it again.`,
     );

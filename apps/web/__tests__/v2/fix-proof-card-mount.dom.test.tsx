@@ -104,7 +104,7 @@ describe('FixScreen, the fix proof card (S-14)', () => {
       retest: offer,
     });
     const el = host.querySelector('[data-v2-fix-proof-card]')!;
-    expect(el.textContent).toContain('Not fixed yet');
+    expect(el.textContent).toContain('Still open');
     expect(el.textContent).not.toContain('Resolved:');
   });
 

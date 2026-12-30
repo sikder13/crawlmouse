@@ -446,11 +446,11 @@ describe('the proof card of a retested fix', () => {
     );
   });
 
-  it('says not fixed yet, and never resolved, for the fix the re-check found again', async () => {
+  it('says still open, and never resolved, for the fix the re-check found again', async () => {
     const card = cardIn(await fixPage(second, stillThere.id));
     expect(card).toContain('data-v2-proof-outcome="failed"');
     const said = words(card!);
-    expect(said).toMatch(/Not fixed yet: the re-check of .* found it again\./);
+    expect(said).toMatch(/Still open: the re-check of .* found it again\./);
     expect(said).toContain('Retested pages: 0 passed · 1 failed · 0 unavailable');
     expect(said).not.toContain('Resolved');
   });

@@ -8,6 +8,8 @@ import {
 } from '../../../lib/v2/map-layout';
 import styles from './MapSvg.module.css';
 
+/** The layout's margin at the stage's bottom edge (MARGIN in the engine's force-layout.ts). */
+const MAP_MARGIN = 14;
 const CENTRE: Point = { x: MAP_VIEWBOX.width / 2, y: MAP_VIEWBOX.height / 2 };
 
 /**
@@ -39,6 +41,17 @@ export function drawnPositions(
   };
   for (const n of nodes) place(n, 0);
   return out;
+}
+
+/**
+ * How much of the plane the map shows, down: the stage's height, or further when the layout put
+ * pages below it. A band of many hundred orphans takes the stage's height and leaves the pages under
+ * it past the bottom edge, where the preview's box cut them off. The margin is the layout's own.
+ */
+export function drawnHeight(nodes: readonly LayoutNode[], at: ReadonlyMap<string, Point>): number {
+  let bottom = 0;
+  for (const n of nodes) bottom = Math.max(bottom, at.get(n.id)!.y + nodeRadius(n));
+  return bottom <= MAP_VIEWBOX.height ? MAP_VIEWBOX.height : Math.ceil(bottom + MAP_MARGIN);
 }
 
 export interface MapSvgProps {
@@ -76,7 +89,7 @@ export function MapSvg({
   return (
     <svg
       ref={svgRef}
-      viewBox={`0 0 ${MAP_VIEWBOX.width} ${MAP_VIEWBOX.height}`}
+      viewBox={`0 0 ${MAP_VIEWBOX.width} ${drawnHeight(nodes, at)}`}
       width="100%"
       height="100%"
       preserveAspectRatio="xMidYMid meet"

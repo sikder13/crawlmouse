@@ -31,11 +31,12 @@ export function PacketActions({
     <div className={[layout.row, styles.packetActions, className].filter(Boolean).join(' ')}>
       <CopyText
         text={prompt}
+        ariaLabel="Copy as a prompt for your coding tool"
         variant={primary ? 'primary' : 'default'}
         size="md"
         {...(fix ? { fix } : {})}
       >
-        Copy as a prompt for your coding tool
+        Copy as a prompt
       </CopyText>
       {ask ? (
         <Button variant="quiet" size="sm" href={ask}>
