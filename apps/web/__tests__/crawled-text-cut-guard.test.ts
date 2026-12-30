@@ -652,6 +652,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice over check records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The six latest checks the grades and the crawler grid show; the heading states how many.',
   ],
   [
+    "apps/web/lib/v2/copy/client-before-after.ts :: ? `${on ? `${on}, ` : ''}AI readability was withheld because the${line.slice('The'.length)}`",
+    'NOT crawled text: drops the leading ASCII `The` of our own sentence (`startsWith(EDGE_SENTENCE)` guards it), so the cut cannot split a surrogate pair. Shown on the client before-and-after page, never persisted (#653).',
+  ],
+  [
     'apps/web/lib/v2/view/client-before-after.ts :: : openRead.slice(fixesBefore(page), fixesBefore(page + 1));',
     'ARRAY slice over fix records on the client before-and-after page (never persisted): no string is indexed, so no surrogate pair can be split. One page of the open findings (issue #541); the line under the table states which are shown of how many, and links open the pages beside it.',
   ],
