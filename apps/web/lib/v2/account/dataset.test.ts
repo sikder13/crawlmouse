@@ -20,10 +20,12 @@ import {
   type CrawlPage,
   type FixtureDataset,
 } from '@crawlmouse/types/v2';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { postgrestOver, type Call } from '../../../__tests__/helpers/postgrest-pglite';
+import { Rounds } from '../../../__tests__/helpers/rounds';
 import { personalAccount, signUp } from '../../../__tests__/helpers/v2-check-tables';
 import { ACCOUNT_VIEWERS } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
@@ -46,9 +48,17 @@ import { dashboardView } from '../view/dashboard';
 import { proDashboardView } from '../view/dashboard-pro';
 import { seatsView } from '../view/seats';
 import { sitePage, siteView } from '../view/site';
-import { loadAccountDataset } from './dataset';
+import { loadAccountDataset, startAccountDataset } from './dataset';
 import { eventsOfFixes, packetedAmong, packetedFixIds, withPackets } from './fix-rows';
 import { siteLinkGate } from './public-links';
+import {
+  NEXT_SINCE,
+  makePaid,
+  person,
+  scopeWorld,
+  type Person,
+  type ScopeWorld,
+} from './sites-test-support';
 
 let db: PGlite;
 let built: BuiltCheck;
@@ -542,6 +552,233 @@ describe('the public links a v2 mint wrote (F-123)', () => {
 
   it('a seat scoped to one site reads only that site’s link', async () => {
     expect(slugs(await load(devUserId))).toEqual(['scoped-link']);
+  });
+});
+
+describe('the reads of a dataset, by plan and by round (issue #773)', () => {
+  let w: ScopeWorld;
+  let empty: Person;
+  beforeAll(async () => {
+    w = await scopeWorld(db);
+    empty = await person(db, 'no-site');
+  }, 300_000);
+
+  const PLANS = ['agency', 'pro', 'free'] as const;
+  const on = async (plan: (typeof PLANS)[number]) => {
+    if (plan !== 'free') return makePaid(db, w.accountId, plan);
+    await db.query(
+      `update public.accounts set state = 'free', tier = 'free', current_subscription_id = null,
+         state_history = state_history || jsonb_build_array(jsonb_build_object('state', 'free', 'since', ${NEXT_SINCE}))
+       where id = $1`,
+      [w.accountId],
+    );
+  };
+
+  /** `p`'s dataset begun through held clients; `broken` is a call whose table does not exist. */
+  const begin = (p: { id: string }, accountId: string, broken: string | null = null) => {
+    const rounds = new Rounds();
+    const client = (who: '' | 'admin ', real: SupabaseClient): SupabaseClient =>
+      rounds.over(
+        {
+          from: (table: string) =>
+            real.from(`${who}${table}` === broken ? `no_such_${table}` : table),
+          rpc: (fn: string, args?: Record<string, unknown>) =>
+            real.rpc(`${who}rpc ${fn}` === broken ? `no_such_${fn}` : fn, args),
+        } as unknown as SupabaseClient,
+        who,
+      );
+    const admin = client('admin ', postgrestOver(db));
+    const load = startAccountDataset(
+      {
+        session: client('', postgrestOver(db, { as: { userId: p.id } })),
+        admin,
+        records: supabaseCheckReader(admin),
+      },
+      accountId,
+      NOW,
+    );
+    return { rounds, load };
+  };
+  const bySite = (what: 'check' | 'fix' | 'fixEvent' | 'change' | 'rule') =>
+    [w.site1[what], w.site2[what]].sort();
+  const ids = (list: readonly { id: string }[]) => list.map((x) => x.id).sort();
+
+  it.each(PLANS)('%s: every record of the account and its sites', async (plan) => {
+    await on(plan);
+    const d = await load(w.owner.id, w.accountId);
+    expect(d.accounts.map((a) => [a.id, a.state, a.email])).toEqual([
+      [w.accountId, plan, w.owner.email],
+    ]);
+    expect(ids(d.sites)).toEqual([w.site1.id, w.site2.id].sort());
+    expect(ids(d.checks)).toEqual(bySite('check'));
+    expect(ids(d.fixes)).toEqual(bySite('fix'));
+    expect(ids(d.fix_events)).toEqual(bySite('fixEvent'));
+    expect(ids(d.changes)).toEqual(bySite('change'));
+    expect(ids(d.alert_rules)).toEqual(expect.arrayContaining(bySite('rule')));
+    expect(d.reports.map((r) => r.public_slug).sort()).toEqual(
+      [w.site1.slugs[0], w.site2.slugs[0]].sort(),
+    );
+    expect(d.seats.find((s) => s.id === w.developerSeat)!.client_scope).toEqual([w.site1.id]);
+  });
+
+  it.each([...PLANS, 'no site'] as const)(
+    '%s: the first part is the whole but for the records read last',
+    async (plan) => {
+      if (plan !== 'no site') await on(plan);
+      const p = plan === 'no site' ? empty : w.owner;
+      const { rounds, load } = begin(p, p.accountId);
+      await rounds.drain();
+      const { fixesLeftOut, ...whole } = await load.whole;
+      expect(await load.first).toEqual({
+        ...whole,
+        fixes: [],
+        fix_events: [],
+        alert_rules: [],
+        reports: [],
+      });
+      expect(fixesLeftOut).toEqual({});
+      expect(await load.sites).toEqual(whole.sites);
+      expect([...(await load.siteIds)].sort()).toEqual(ids(whole.sites));
+    },
+  );
+
+  const OF_ACCOUNT = [
+    'agency_brands',
+    'alert_rules',
+    'api_keys',
+    'rpc member_role',
+    'seat_sites',
+    'seats',
+    'sites',
+  ];
+  const OF_SITES = [
+    'admin accounts',
+    'admin changes',
+    'admin checks',
+    'admin public_reports',
+    'admin report_schedules',
+    'admin sites',
+    'admin users',
+    'alert_rules',
+    'reports',
+  ];
+
+  it('sends each read as soon as what it needs has answered', async () => {
+    await on('agency');
+    const { rounds, load } = begin(w.owner, w.accountId);
+    let first = 0;
+    void load.first.then(() => (first = rounds.sent.length));
+    await rounds.drain();
+    expect(rounds.sent.slice(0, 5)).toEqual([
+      ['accounts'],
+      [...OF_ACCOUNT, 'subscriptions'].sort(),
+      OF_SITES,
+      // The reader asks for a further page until one is empty.
+      ['admin changes', 'admin checks', 'admin report_schedules', 'admin sites'],
+      ['admin fix_events', 'admin site_fixes', 'admin site_fixes'],
+    ]);
+    // The first part waits for no fix.
+    expect(first).toBe(4);
+    expect(rounds.sent.slice(4).flat()).not.toContain('admin checks');
+  });
+
+  it('an account with no subscription and no site asks for neither', async () => {
+    const { rounds, load } = begin(empty, empty.accountId);
+    await rounds.drain();
+    expect(rounds.sent).toEqual([['accounts'], OF_ACCOUNT, ['admin accounts', 'admin users']]);
+    expect(await load.whole).toMatchObject({ sites: [], checks: [], fixes: [], reports: [] });
+  });
+
+  it('a read waits for no unrelated one: each stuck call holds back only what needs it', async () => {
+    await on('agency');
+    const withStuck = async (...stuck: string[]) => {
+      const { rounds, load } = begin(w.owner, w.accountId);
+      for (const name of stuck) rounds.stuck.add(name);
+      await rounds.drain();
+      const sent = rounds.sent.flat();
+      rounds.stuck.clear();
+      await rounds.drain();
+      await load.whole;
+      return sent;
+    };
+    const all = [...new Set(await withStuck())];
+    const missing = async (...stuck: string[]) => {
+      const sent = await withStuck(...stuck);
+      return all.filter((name) => !sent.includes(name)).sort();
+    };
+    // The card is read with the service role only after the caller's role has answered.
+    expect(await missing('rpc member_role')).toEqual(['admin accounts', 'rpc member_role']);
+    expect(await missing('seats')).toEqual(['admin users', 'seats']);
+    for (const alone of ['seat_sites', 'api_keys', 'agency_brands', 'subscriptions'])
+      expect(await missing(alone)).toEqual([alone]);
+    // The fixes come after the checks and the changes.
+    for (const named of ['admin checks', 'admin changes'])
+      expect(await missing(named)).toEqual([named, 'admin fix_events', 'admin site_fixes'].sort());
+    // No record of a site is asked for before the caller's session has said which are theirs.
+    expect(await missing('sites')).toEqual(
+      [
+        'admin changes',
+        'admin checks',
+        'admin fix_events',
+        'admin public_reports',
+        'admin report_schedules',
+        'admin site_fixes',
+        'admin sites',
+        'reports',
+        'sites',
+      ].sort(),
+    );
+  });
+
+  it('the service role reads nothing before the caller’s session has returned the account', async () => {
+    const { rounds, load } = begin(w.stranger, w.accountId);
+    await rounds.drain();
+    expect(rounds.sent).toEqual([['accounts']]);
+    for (const part of [load.siteIds, load.sites, load.first, load.whole])
+      await expect(part).rejects.toThrow(`loadAccountDataset: no account ${w.accountId}`);
+  });
+
+  it('a scoped developer’s sites are read for their own ids alone, and their card has no digits', async () => {
+    const { rounds, load } = begin(w.developer, w.accountId);
+    await rounds.drain();
+    expect(await load.siteIds).toEqual([w.site1.id]);
+    const d = await load.whole;
+    expect(ids(d.sites)).toEqual([w.site1.id]);
+    expect(ids(d.fixes)).toEqual([w.site1.fix]);
+    expect(JSON.stringify(d)).not.toContain(w.site2.host);
+    expect(d.accounts[0]!.card_last4).toBeNull();
+  });
+
+  it.each([
+    ['accounts', /accounts read failed/],
+    ['rpc member_role', /member_role failed/],
+    ['admin accounts', /card read failed/],
+    ['seats', /seats read failed/],
+    ['seat_sites', /seat_sites read failed/],
+    ['api_keys', /api_keys read failed/],
+    ['agency_brands', /agency_brands read failed/],
+    ['subscriptions', /subscriptions read failed/],
+    ['admin users', /users read failed/],
+    ['sites', /no_such_sites/],
+    ['admin checks', /no_such_checks/],
+  ])('a failed %s read fails both parts, with its own error', async (broken, error) => {
+    await on('agency');
+    const { rounds, load } = begin(w.owner, w.accountId, broken);
+    await rounds.drain();
+    await expect(load.first).rejects.toThrow(error);
+    await expect(load.whole).rejects.toThrow(error);
+  });
+
+  it.each([
+    ['alert_rules', /alert_rules read failed/],
+    ['reports', /reports read failed/],
+    ['admin site_fixes', /no_such_site_fixes/],
+  ])('a failed %s read fails the whole, and not the first part', async (broken, error) => {
+    await on('agency');
+    const { rounds, load } = begin(w.owner, w.accountId, broken);
+    await rounds.drain();
+    await expect(load.first).resolves.toMatchObject({ provenance: 'measured' });
+    await expect(load.whole).rejects.toThrow(error);
   });
 });
 
