@@ -1716,8 +1716,8 @@ describe('the build’s memory budget (CTO 094)', () => {
     expect(String(step!.run)).toMatch(/build-peak\.sh pnpm build\s*$/m);
   });
 
-  // 6,000 MB until 2026-12-09, when release r1 measured 6,044 (CTO ruling: 6,500).
-  it('sets the budget at 6,500 MB', () => {
-    expect((step!.env as Record<string, unknown>).BUILD_PEAK_BUDGET_MB).toBe(6500);
+  // 7000 since 2026-12-30 (owner's ruling): main measured 6421–6463, sprint trains 6523–6591. Vercel's standard build machine has 8 GB and its build does not run the type check, lint or preview screens.
+  it('sets the budget at 7,000 MB', () => {
+    expect((step!.env as Record<string, unknown>).BUILD_PEAK_BUDGET_MB).toBe(7000);
   });
 });
