@@ -58,6 +58,13 @@ const INDEXABLE: {
       'What CrawlmouseBot is, how it crawls, and how to block it or request a report takedown. We respect robots.txt and crawl gently.',
   },
   { route: '/status', module: '../app/status/page', title: 'Status' },
+  {
+    route: '/contact',
+    module: '../app/contact/page',
+    title: 'Contact',
+    description:
+      'Email Crawlmouse support, or go straight to privacy requests, report takedowns, our crawler and the status page.',
+  },
   { route: '/privacy', module: '../app/privacy/page', title: 'Privacy Policy' },
   { route: '/terms', module: '../app/terms/page', title: 'Terms of Service' },
   { route: '/aup', module: '../app/aup/page', title: 'Acceptable Use' },
