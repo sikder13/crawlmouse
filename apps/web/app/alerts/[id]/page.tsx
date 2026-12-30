@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
+import { IncidentConfirm } from '@/components/v2/screens/alerts/IncidentConfirm';
 import { IncidentScreen } from '@/components/v2/screens/alerts/IncidentScreen';
-import { incidentLoginPath } from '@/components/v2/screens/alerts/incident-confirm';
+import { incidentLoginPath, pendingConfirm } from '@/components/v2/screens/alerts/incident-confirm';
 import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -32,9 +33,10 @@ export const metadata: Metadata = {
  * V2_MONITORING_UI is off.
  *
  * With V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS on for the caller it is the stored incident (issue
- * #717), and a 404 for one that is not theirs to open. Opening it writes nothing, whatever `?confirm=`
- * says. Otherwise it is an incident of the boards' fixture (issue #646), only the shell is the
- * account's, and the page says so.
+ * #717), and a 404 for one that is not theirs to open. `?confirm=` shows the answer it names ready to
+ * confirm (issue #721). Opening the page writes nothing, whatever it says: only a press there posts, to
+ * the incident's state route. Otherwise it is an incident of the boards' fixture (issue #646), only the
+ * shell is the account's, and the page says so.
  */
 export default async function IncidentPage({
   params,
@@ -60,14 +62,21 @@ export default async function IncidentPage({
   if (stored === null) return notFound();
   const { account, seat, accounts } = r.viewer;
   const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
-  if (stored !== undefined)
+  if (stored !== undefined) {
+    const action = pendingConfirm(stored.incident, (await searchParams)?.confirm);
     return (
       <LiveActions>
         <IncidentScreen
           data={withSwitcher(storedIncidentView(d, viewer, stored), accounts, account.id)}
+          confirm={
+            action === null ? null : (
+              <IncidentConfirm incidentId={stored.incident.id} action={action} />
+            )
+          }
         />
       </LiveActions>
     );
+  }
   const { records, shell } = boardFor(d, viewer);
   const data = incidentView(records, shell, id);
   if (data === null) return notFound();

@@ -198,6 +198,8 @@ export interface IncidentView {
   host: string;
   head: HeadView;
   controls: UnsavedView[];
+  /** A stored incident's links to its own confirmations (issue #721); a sample has none. */
+  answers?: LinkView[];
   /** The approved order: changed, where, cause, next step, tested, then how it was seen. */
   parts: { key: string; label: string; text: string }[];
   robots: { label: string; at: string; lines: readonly { text: string; added: boolean }[] }[];

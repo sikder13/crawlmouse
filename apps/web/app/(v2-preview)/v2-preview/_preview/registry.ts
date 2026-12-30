@@ -376,6 +376,12 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/incidents/incident', name: 'One incident', kind: 'screen' },
   // Issue #717: the same screen with what a stored incident holds, and nothing else.
   { path: '/v2-preview/screens/incidents/stored', name: 'A stored incident', kind: 'screen' },
+  // Issue #721: opened from the mail's "I'm on it", with that answer ready to confirm.
+  {
+    path: '/v2-preview/screens/incidents/stored/confirm',
+    name: 'A stored incident, to confirm',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/reports', name: 'Final-Reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/agency',

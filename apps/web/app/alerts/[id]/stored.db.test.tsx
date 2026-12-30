@@ -66,6 +66,10 @@ vi.mock('@/lib/supabase/admin', async () => {
   return { supabaseAdmin: () => postgrestOver(h.db as never, { log: h.log as Call[][] }) };
 });
 
+import { act } from 'react';
+import type { Root } from 'react-dom/client';
+import { POST } from '@/app/api/incidents/[id]/state/route';
+import { CONFIRM_COPY } from '@/components/v2/screens/alerts/incident-confirm';
 import { BOARD_INCIDENT_ID } from '@/lib/fixtures/v2/monitoring-board';
 import { INCIDENTS_COPY } from '@/lib/v2/copy/incidents';
 import { INCIDENT_PAGE_READY } from '@/lib/v2/monitor/incident-delivery';
@@ -108,14 +112,15 @@ const layout = (id: string) => {
   request();
   return IncidentLayout({ children: 'the page', params: Promise.resolve({ id }) });
 };
-const page = (id: string, confirm?: string) => {
+type Confirm = string | string[];
+const page = (id: string, confirm?: Confirm) => {
   request();
   return IncidentPage({
     params: Promise.resolve({ id }),
     searchParams: Promise.resolve(confirm === undefined ? {} : { confirm }),
   }) as Promise<ReactElement>;
 };
-const drawn = async (id: string, confirm?: string) => {
+const drawn = async (id: string, confirm?: Confirm) => {
   const html = renderToStaticMarkup(await page(id, confirm));
   const main = new JSDOM(`<body>${html}</body>`).window.document.querySelector('main')!;
   return { html, main, text: main.textContent!.replace(/\s+/g, ' ') };
@@ -175,6 +180,152 @@ describe('a stored incident', () => {
     h.failOn = 'incidents';
     await expect(layout(id)).rejects.toThrow('the database is away');
     await expect(page(id)).rejects.toThrow('the database is away');
+  });
+});
+
+/** The page's links to its confirmations, and the confirmation it shows. */
+const asks = (main: Element) => ({
+  links: [...main.querySelectorAll('a[href*="confirm"]')].map((a) => [
+    a.textContent,
+    a.getAttribute('href'),
+  ]),
+  titles: [CONFIRM_COPY.acknowledge.title, CONFIRM_COPY.accept.title].filter((t) =>
+    main.textContent!.includes(t),
+  ),
+  buttons: [...main.querySelectorAll('button')].map((b) => b.textContent),
+});
+const NOTHING_ASKED = { links: [], titles: [], buttons: [] };
+const updates = () => h.log.filter((request) => request.some((c) => (c as Call)[0] === 'update'));
+
+describe('answering it', () => {
+  const at = '2026-12-29T09:00:00.000Z';
+  const onIt = (id: string) => ['I’m on it', `/alerts/${id}?confirm=acknowledge`];
+  const intended = (id: string) => ['This is intended', `/alerts/${id}?confirm=intended`];
+
+  it('with no confirmation link, links to both, and to the one left once acknowledged', async () => {
+    const id = await w.open();
+    expect(asks((await drawn(id)).main)).toEqual({
+      ...NOTHING_ASKED,
+      links: [onIt(id), intended(id)],
+    });
+    const taken = await w.open({ acknowledged_at: at, acknowledged_by: w.seatId });
+    expect(asks((await drawn(taken)).main)).toEqual({ ...NOTHING_ASKED, links: [intended(taken)] });
+  });
+
+  it.each([
+    ['acknowledge', CONFIRM_COPY.acknowledge],
+    ['intended', CONFIRM_COPY.accept],
+  ])('?confirm=%s shows its confirmation alone, beside the one orange element', async (word, c) => {
+    const { main } = await drawn(await w.open(), word);
+    expect(asks(main)).toEqual({ links: [], titles: [c.title], buttons: [c.button] });
+    expect(main.querySelectorAll('[data-v2-primary]')).toHaveLength(1);
+  });
+
+  it('acknowledged, it does not ask for that again, and still asks whether it is intended', async () => {
+    const id = await w.open({ acknowledged_at: at, acknowledged_by: w.seatId });
+    expect(asks((await drawn(id, 'acknowledge')).main)).toEqual({
+      ...NOTHING_ASKED,
+      links: [intended(id)],
+    });
+    expect(asks((await drawn(id, 'intended')).main).titles).toEqual([CONFIRM_COPY.accept.title]);
+  });
+
+  it.each(['recovered', 'accepted', 'superseded'])('closed as %s, it asks nothing', async (why) => {
+    const id = await w.open({ closed_at: at, close_reason: why });
+    for (const confirm of [undefined, 'acknowledge', 'intended'])
+      expect(asks((await drawn(id, confirm)).main), String(confirm)).toEqual(NOTHING_ASKED);
+  });
+
+  it('any other or repeated value shows no confirmation and writes nothing', async () => {
+    const id = await w.open();
+    const before = await w.incident(id);
+    for (const confirm of [
+      '',
+      'accept',
+      'Acknowledge',
+      'toString',
+      ['acknowledge'],
+      ['acknowledge', 'intended'],
+    ]) {
+      const { main } = await drawn(id, confirm);
+      expect(asks(main), JSON.stringify(confirm)).toEqual({
+        ...NOTHING_ASKED,
+        links: [onIt(id), intended(id)],
+      });
+      expect(h.log.flat().filter((c) => WRITES.includes((c as Call)[0]))).toEqual([]);
+    }
+    expect(await w.incident(id)).toEqual(before);
+  });
+
+  it('a link to a confirmation does not open another account’s incident', async () => {
+    const theirs = await w.open({ site_id: w.other.siteId });
+    for (const confirm of ['acknowledge', 'intended'])
+      await expect(page(theirs, confirm)).rejects.toMatchObject(NOT_FOUND);
+  });
+
+  describe('in a browser', () => {
+    const ORIGIN = 'https://crawlmouse.com';
+    const posts: { path: string; body: unknown }[] = [];
+    let root: Root | null = null;
+    let host: HTMLElement;
+
+    beforeEach(() => {
+      const { window } = new JSDOM('<div></div>', { url: ORIGIN });
+      vi.stubGlobal('window', window);
+      vi.stubGlobal('document', window.document);
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+      host = window.document.querySelector('div')!;
+      posts.length = 0;
+      // The browser's request, answered by the route as it ships.
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        posts.push({ path, body: JSON.parse(String(init.body)) });
+        const id = /^\/api\/incidents\/([^/]+)\/state$/.exec(path)![1]!;
+        return POST(new Request(ORIGIN + path, init), { params: Promise.resolve({ id }) });
+      });
+    });
+    afterEach(async () => {
+      await act(async () => root?.unmount());
+      root = null;
+      vi.unstubAllGlobals();
+    });
+
+    it.each([
+      ['acknowledge', 'acknowledge', { acknowledged: true, close_reason: null }],
+      ['intended', 'accept', { acknowledged: false, close_reason: 'accepted' }],
+    ] as const)(
+      '?confirm=%s: opened, nothing is sent; pressed, it is saved once',
+      async (word, action, after) => {
+        const id = await w.open();
+        const before = await w.incident(id);
+        const screen = await page(id, word);
+        const { createRoot } = await import('react-dom/client');
+        root = createRoot(host);
+        // Drawn with its effects run, as a browser does.
+        await act(async () => root!.render(screen));
+        const button = host.querySelector('main')!.querySelector('button')!;
+        expect(button.textContent).toBe(CONFIRM_COPY[action].button);
+        expect(posts).toEqual([]);
+        expect(updates()).toEqual([]);
+        expect(await w.incident(id)).toEqual(before);
+
+        await act(async () => button.click());
+        await vi.waitFor(() =>
+          act(async () => expect(host.textContent).toContain(CONFIRM_COPY[action].done)),
+        );
+        expect(posts).toEqual([{ path: `/api/incidents/${id}/state`, body: { action } }]);
+        expect(updates()).toHaveLength(1);
+        const saved = await w.incident(id);
+        expect({
+          acknowledged: saved.acknowledged_by === w.seatId,
+          close_reason: saved.close_reason,
+        }).toEqual(after);
+
+        // The same link again asks nothing, and changes nothing.
+        const { main } = await drawn(id, word);
+        expect(asks(main).titles).toEqual([]);
+        expect(await w.incident(id)).toEqual(saved);
+      },
+    );
   });
 });
 
@@ -249,7 +400,11 @@ describe('the switches', () => {
       expect(h.log).toEqual([]);
       await expect(page(id)).rejects.toMatchObject(NOT_FOUND);
       expect(h.log.filter((c) => (c[0] as Call)[1] === 'incidents')).toEqual([]);
-      expect((await drawn(BOARD_INCIDENT_ID)).html).toContain(INCIDENTS_COPY.sample);
+      const sample = (await drawn(BOARD_INCIDENT_ID)).html;
+      expect(sample).toContain(INCIDENTS_COPY.sample);
+      // A confirmation link changes nothing of the sample, which has no link of its own.
+      expect(sample).not.toContain('confirm=');
+      expect((await drawn(BOARD_INCIDENT_ID, 'acknowledge')).html).toBe(sample);
     },
   );
 
