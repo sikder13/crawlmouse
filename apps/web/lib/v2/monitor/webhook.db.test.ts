@@ -143,17 +143,33 @@ async function webhook(
   };
 }
 
-const incident = (siteId: string, level: Level = 'urgent'): Incident => ({
-  id: randomUUID(),
-  site_id: siteId,
-  cause_key: 'robots',
-  level,
-  opened_at: new Date(START).toISOString(),
-  last_seen_at: new Date(START).toISOString(),
-  acknowledged_at: null,
-  closed_at: null,
-  close_reason: null,
-});
+/**
+ * An incident, stored as the incident store stores it: since the incidents migration reached main,
+ * a delivery's incident_id references public.incidents.
+ */
+const incident = async (siteId: string, level: Level = 'urgent'): Promise<Incident> => {
+  const i: Incident = {
+    id: randomUUID(),
+    site_id: siteId,
+    cause_key: 'robots',
+    level,
+    opened_at: new Date(START).toISOString(),
+    last_seen_at: new Date(START).toISOString(),
+    acknowledged_at: null,
+    closed_at: null,
+    close_reason: null,
+  };
+  // At most one open incident per site and cause: an earlier one on this site is closed first.
+  await run(
+    "update public.incidents set closed_at = greatest(opened_at, $2::timestamptz), close_reason = 'recovered' where site_id = $1 and cause_key = $3 and closed_at is null",
+    [i.site_id, i.opened_at, i.cause_key],
+  );
+  await run(
+    'insert into public.incidents (id, site_id, opened_at, last_seen_at, level, cause_key) values ($1, $2, $3, $4, $5, $6)',
+    [i.id, i.site_id, i.opened_at, i.last_seen_at, i.level, i.cause_key],
+  );
+  return i;
+};
 
 const PARTS = buildFiveParts({
   what_changed: 'GPTBot is now blocked.',
@@ -191,7 +207,7 @@ describe('signing', () => {
   it('G1: an incident is its five parts and identifiers, signed over the exact body and the timestamp', async () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
-    const i = incident(a.siteId);
+    const i = await incident(a.siteId);
     expect(await deliverWebhook(depsOver(), opened(i, a.accountId, w.to), MESSAGE)).toEqual({
       outcome: 'sent',
     });
@@ -216,7 +232,7 @@ describe('signing', () => {
   it('G2 and G3: a changed byte, a changed timestamp or another secret does not verify', async () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
-    await deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
+    await deliverWebhook(depsOver(), opened(await incident(a.siteId), a.accountId, w.to), MESSAGE);
     const p = posts[0]!;
     const changed = Buffer.from(p.body);
     changed[10] = changed[10]! ^ 1;
@@ -232,7 +248,7 @@ describe('signing', () => {
     const a = await account();
     const wide = await webhook(a.accountId, null);
     const own = await webhook(a.accountId, a.siteId);
-    const i = incident(a.siteId);
+    const i = await incident(a.siteId);
     await deliverWebhook(depsOver(), opened(i, a.accountId, wide.to), MESSAGE);
     await deliverWebhook(depsOver(), opened(i, a.accountId, own.to), MESSAGE);
     expect(posts.map((p) => p.url)).toEqual([wide.url, own.url]);
@@ -244,7 +260,7 @@ describe('signing', () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
     answers = [DOWN];
-    await deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
+    await deliverWebhook(depsOver(), opened(await incident(a.siteId), a.accountId, w.to), MESSAGE);
     const fresh = newSigningSecret();
     await mem.vault.rotate(a.accountId, w.row.id, fresh);
     clock += BACKOFF_MS[0]!;
@@ -264,7 +280,7 @@ describe('attempts', () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
     answers = Array.from({ length: 9 }, () => DOWN);
-    const planned = opened(incident(a.siteId), a.accountId, w.to);
+    const planned = opened(await incident(a.siteId), a.accountId, w.to);
     await deliverWebhook(depsOver(), planned, MESSAGE);
     for (let n = 1; n < MAX_ATTEMPTS; n++) {
       expect(retries).toHaveLength(n);
@@ -302,14 +318,14 @@ describe('attempts', () => {
   it('a repeated event sends once, one after another or at the same time', async () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
-    const planned = opened(incident(a.siteId), a.accountId, w.to);
+    const planned = opened(await incident(a.siteId), a.accountId, w.to);
     await Promise.all([1, 2, 3].map(() => deliverWebhook(depsOver(), planned, MESSAGE)));
     expect(await deliverWebhook(depsOver(), planned, MESSAGE)).toEqual({ outcome: 'duplicate' });
     expect(posts).toHaveLength(1);
     expect(await rowsOf(a.accountId)).toHaveLength(1);
 
     answers = [DOWN];
-    await deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
+    await deliverWebhook(depsOver(), opened(await incident(a.siteId), a.accountId, w.to), MESSAGE);
     clock += BACKOFF_MS[0]!;
     await Promise.all([1, 2, 3].map(() => retryWebhook(depsOver(), retries.at(-1)!)));
     expect(posts).toHaveLength(3);
@@ -318,7 +334,7 @@ describe('attempts', () => {
   it('an attempt whose outcome was never stored is taken over after its claim runs out', async () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
-    const planned = opened(incident(a.siteId), a.accountId, w.to);
+    const planned = opened(await incident(a.siteId), a.accountId, w.to);
     const dies = depsOver({
       post: async () => {
         throw new Error('the process ended');
@@ -339,7 +355,7 @@ describe('attempts', () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
     answers = [DOWN];
-    await deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
+    await deliverWebhook(depsOver(), opened(await incident(a.siteId), a.accountId, w.to), MESSAGE);
     await run(
       `update public.incident_deliveries set status = 'pending', attempts = 5, reason = null,
          error_code = null, next_retry_at = null where account_id = $1`,
@@ -361,7 +377,7 @@ describe('attempts', () => {
       { ok: false, httpStatus: null, reason: 'tls_failed', errorCode: 'tls_failed' },
       { ok: false, httpStatus: null, reason: 'address_refused', errorCode: 'address_refused' },
     ];
-    await deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
+    await deliverWebhook(depsOver(), opened(await incident(a.siteId), a.accountId, w.to), MESSAGE);
     clock += BACKOFF_MS[0]!;
     await retryWebhook(depsOver(), retries[0]!);
     const vaultIds = (
@@ -392,7 +408,7 @@ describe('what is read again at every attempt', () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
     answers = [DOWN];
-    await deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
+    await deliverWebhook(depsOver(), opened(await incident(a.siteId), a.accountId, w.to), MESSAGE);
     clock += BACKOFF_MS[0]!;
     return { a, w };
   };
@@ -404,7 +420,7 @@ describe('what is read again at every attempt', () => {
       outcome: 'not_sent',
       reason: 'plan_free',
     });
-    const next = opened(incident(a.siteId), a.accountId, w.to);
+    const next = opened(await incident(a.siteId), a.accountId, w.to);
     expect(await deliverWebhook(depsOver(), next, MESSAGE)).toEqual({
       outcome: 'not_sent',
       reason: 'plan_free',
@@ -424,10 +440,13 @@ describe('what is read again at every attempt', () => {
            state_history = state_history || jsonb_build_object('state', 'pro_trial') where id = $1`,
         [a.accountId, new Date(ends).toISOString()],
       );
-    await trial(START + 60_000);
+    // The paid-plan trigger on webhook_destinations reads the database clock, not the test clock,
+    // so the trial ends a day after the real time while the webhook is saved.
+    await trial(Date.now() + 86_400_000);
     const w = await webhook(a.accountId, null);
-    const send = () =>
-      deliverWebhook(depsOver(), opened(incident(a.siteId), a.accountId, w.to), MESSAGE);
+    await trial(START + 60_000);
+    const send = async () =>
+      deliverWebhook(depsOver(), opened(await incident(a.siteId), a.accountId, w.to), MESSAGE);
     expect(await send()).toEqual({ outcome: 'sent' });
     clock += 60_000;
     expect(await send()).toEqual({ outcome: 'not_sent', reason: 'plan_free' });
@@ -480,8 +499,8 @@ describe('what is read again at every attempt', () => {
       ...mem.vault,
       read: async (...ids: [string, string]) => (reads.push(ids), mem.vault.read(...ids)),
     };
-    const send = () =>
-      deliverWebhook(depsOver({ vault }), opened(incident(a.siteId), a.accountId, own.to), MESSAGE);
+    const send = async () =>
+      deliverWebhook(depsOver({ vault }), opened(await incident(a.siteId), a.accountId, own.to), MESSAGE);
     expect(await send()).toEqual({ outcome: 'sent' });
     expect(reads).toEqual([[a.accountId, own.row.id]]);
     await run(`update public.webhook_destinations set enabled = false where id = $1`, [own.row.id]);
@@ -494,7 +513,7 @@ describe('what is read again at every attempt', () => {
   it('X9: with the switch off, or in preview for an unlisted user, nothing is sent or written', async () => {
     const { a, w } = await failing();
     const before = await rowsOf(a.accountId);
-    const next = opened(incident(a.siteId), a.accountId, w.to);
+    const next = opened(await incident(a.siteId), a.accountId, w.to);
     const offs: Record<string, string>[] = [
       {},
       { V2_WEBHOOKS_AND_DEPLOY_HOOKS: 'on' },
@@ -547,7 +566,7 @@ describe('the delivery rules', () => {
     const a = await account();
     const told = await webhook(a.accountId, null);
     const added = await webhook(a.accountId, a.siteId);
-    const i = incident(a.siteId);
+    const i = await incident(a.siteId);
     await deliverWebhook(depsOver(), opened(i, a.accountId, told.to), MESSAGE);
     const closed: Incident = { ...i, closed_at: nowIso(), close_reason: 'recovered' };
     const sent = await readDeliveries(depsOver().store.rowsOf(a.accountId), { siteId: a.siteId });
@@ -627,18 +646,18 @@ describe('two accounts', () => {
     const b = await account();
     const wa = await webhook(a.accountId, null);
     const wb = await webhook(b.accountId, null);
-    const cross = opened(incident(a.siteId), a.accountId, wb.to);
+    const cross = opened(await incident(a.siteId), a.accountId, wb.to);
     expect(await deliverWebhook(depsOver(), cross, MESSAGE)).toMatchObject({
       reason: 'destination_gone',
     });
-    const site = opened(incident(b.siteId), a.accountId, wa.to);
+    const site = opened(await incident(b.siteId), a.accountId, wa.to);
     expect(await deliverWebhook(depsOver(), site, MESSAGE)).toMatchObject({
       reason: 'site_removed',
     });
     expect(posts).toEqual([]);
 
     answers = [DOWN];
-    await deliverWebhook(depsOver(), opened(incident(b.siteId), b.accountId, wb.to), MESSAGE);
+    await deliverWebhook(depsOver(), opened(await incident(b.siteId), b.accountId, wb.to), MESSAGE);
     const { deliveryId } = retries[0]!;
     expect(await retryWebhook(depsOver(), { accountId: a.accountId, deliveryId })).toMatchObject({
       reason: 'delivery_gone',
@@ -657,7 +676,7 @@ describe('X1: text a site controls', () => {
     const a = await account();
     const w = await webhook(a.accountId, null);
     const parts = buildFiveParts({ ...PARTS, what_changed: HOSTILE, where: HOSTILE });
-    const planned = opened(incident(a.siteId), a.accountId, w.to);
+    const planned = opened(await incident(a.siteId), a.accountId, w.to);
     await deliverWebhook(depsOver(), planned, { kind: 'incident', parts });
     const text = posts[0]!.body.toString();
     const body = JSON.parse(text);
