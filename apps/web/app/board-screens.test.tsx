@@ -117,7 +117,17 @@ describe('V2_AGENCY_TODAY', () => {
     const board = await html(AgencyPage);
     expect(board).toContain(TODAY);
     expect(board).toContain('href="/agency?view=clients"');
-    expect(await html(AgencyPage, { view: 'clients' })).toBe(before);
+    // The only difference with the switch on: the menu's Today entry, marked coming while off,
+    // now links to the Today page. Every other part of the client matrix stays identical.
+    const coming = before.match(
+      /<div class="(\S+) \S+" data-v2-rail-coming=""><span>Today<\/span><span class="[^"]+" data-v2-coming="">coming<\/span><\/div>/,
+    );
+    expect(coming).not.toBeNull();
+    const expected = before.replace(
+      coming![0],
+      () => '<a class="' + coming![1] + '" href="/agency/today"><span>Today</span></a>',
+    );
+    expect(await html(AgencyPage, { view: 'clients' })).toBe(expected);
   });
 
   it('answers a refused add-client form on the matrix, where the form is', async () => {
