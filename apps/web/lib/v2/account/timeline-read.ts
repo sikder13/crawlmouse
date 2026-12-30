@@ -4,12 +4,12 @@
  * account the caller acts in; a site that is not one of them is not found, and nothing of its history
  * is read. Free keeps no history, so none is read there either.
  */
-import { IdSchema } from '@crawlmouse/types/v2';
+import { IdSchema, type Change } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Tier } from '../../entitlement-v2';
 import type { Level } from '../monitor/incidents';
-import { pagedRows } from '../monitor/paged';
-import { instantFromDb } from '../pipeline/rows';
+import { inLists, pagedRows } from '../monitor/paged';
+import { changeFromRow, instantFromDb } from '../pipeline/rows';
 import {
   MEMBER_DELIVERY_COLUMNS,
   MemberDeliverySchema,
@@ -20,7 +20,8 @@ import { historyStart, readEvents } from '../record/read-events';
 import { listedChanges } from '../view/listed-changes';
 import type { TimelineEvent, TimelineInput, TimelineLook } from '../view/timeline';
 
-const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
 export interface TimelineSite {
   id: string;
@@ -120,11 +121,13 @@ async function memberEvents(
           }
         : session.from(table),
   } as unknown as SupabaseClient;
-  // Only a grade row holds grade deltas, so the rule reads each row rightly under the stand-in.
-  return listedChanges(await readEvents(narrowed, siteId, now)).map(
-    ({ subject: _subject, fix_id: _fixId, ...event }) => event,
-  );
+  return asMemberSees(await readEvents(narrowed, siteId, now));
 }
+
+/** The changes a reader is shown, without the two columns that stood in. */
+const asMemberSees = (changes: readonly Change[]): TimelineEvent[] =>
+  // Only a grade row holds grade deltas, so the rule reads each row rightly under the stand-in.
+  listedChanges(changes).map(({ subject: _subject, fix_id: _fixId, ...event }) => event);
 
 const LOOK_COLUMNS =
   'id, kind, started_at, finished_at, outcome, read_count, failed_count, crawler_access';
@@ -233,4 +236,92 @@ export async function readTimeline(
     },
     incidents,
   };
+}
+
+/** What today's status line needs of one site. */
+export interface SiteToday {
+  events: TimelineEvent[];
+  looks: TimelineLook[];
+  /** Without their parts, which the line does not say. */
+  incidents: OpenIncident[];
+}
+
+/** The longest a day is, where the clocks go back. */
+const LONGEST_DAY_MS = 25 * HOUR_MS;
+
+/**
+ * Today's records of the sites named, by site id: three lists read side by side for all the sites at
+ * once, so the calls do not grow with the sites (up to `IN_LIST` of them). It reads back far enough
+ * for today in any time zone; `timelineStatus` keeps what is today's. The caller passes sites of the
+ * account it shows, and row security still applies. Throws when a read fails.
+ */
+export async function readToday(
+  session: SupabaseClient,
+  siteIds: readonly string[],
+  now: Date,
+): Promise<Map<string, SiteToday>> {
+  const since = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  const listed = async (read: (ids: string[]) => Promise<Row[]>): Promise<Row[]> =>
+    (await Promise.all(inLists(siteIds).map(read))).flat();
+  const [changes, looks, incidents] = await Promise.all([
+    listed((ids) =>
+      pagedRows<Row>('status: changes', (from, to) =>
+        session
+          .from('changes')
+          .select(CHANGE_COLUMNS)
+          .in('site_id', ids)
+          .gte('detected_at', since(LONGEST_DAY_MS))
+          .order('detected_at', { ascending: false })
+          .order('id')
+          .range(from, to),
+      ),
+    ),
+    listed((ids) =>
+      pagedRows<Row>('status: looks', (from, to) =>
+        session
+          .from('looks')
+          .select('id, site_id, kind, started_at, finished_at, outcome, read_count, failed_count')
+          .in('site_id', ids)
+          // An hourly row that ended today can have started a day before.
+          .gte('started_at', since(LONGEST_DAY_MS + DAY_MS))
+          .order('started_at', { ascending: false })
+          .order('id')
+          .range(from, to),
+      ),
+    ),
+    listed((ids) =>
+      pagedRows<Row>('status: incidents', (from, to) =>
+        session
+          .from('incidents')
+          .select('id, site_id, level, opened_at')
+          .in('site_id', ids)
+          .is('closed_at', null)
+          .order('opened_at', { ascending: false })
+          .order('id')
+          .range(from, to),
+      ),
+    ),
+  ]);
+  const today = new Map<string, SiteToday>(
+    siteIds.map((id) => [id, { events: [], looks: [], incidents: [] }]),
+  );
+  for (const e of asMemberSees(changes.map((c) => changeFromRow({ ...c, ...NOT_GRANTED })))) {
+    today.get(e.site_id)!.events.push(e);
+  }
+  for (const { site_id, ...l } of looks) {
+    today.get(site_id as string)!.looks.push({
+      ...(l as unknown as TimelineLook),
+      started_at: instantFromDb(l.started_at),
+      finished_at: l.finished_at === null ? null : instantFromDb(l.finished_at),
+      crawler_access: null,
+    });
+  }
+  for (const { site_id, ...i } of incidents) {
+    today.get(site_id as string)!.incidents.push({
+      ...(i as unknown as OpenIncident),
+      opened_at: instantFromDb(i.opened_at),
+      five_part: null,
+    });
+  }
+  return today;
 }

@@ -10,8 +10,10 @@ import type {
   MatrixView,
   NextStepView,
 } from '../../../../lib/v2/view/agency-matrix';
+import type { MonitoringStatusView } from '../../../../lib/v2/view/monitoring-status';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringStatuses } from '../account/MonitoringStatus';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead, GradeText } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
@@ -151,13 +153,22 @@ function Clients({ clients }: { clients: MatrixView['clients'] }) {
   );
 }
 
-function Matrix({ data, notice }: { data: MatrixView; notice: NoticeView | null | undefined }) {
+function Matrix({
+  data,
+  notice,
+  monitoring,
+}: {
+  data: MatrixView;
+  notice: NoticeView | null | undefined;
+  monitoring: readonly MonitoringStatusView[] | null | undefined;
+}) {
   return (
     <>
       <Header header={data.header} />
       <Notice notice={notice} />
       {data.next ? <NextStep next={data.next} /> : null}
       {data.strip ? <Strip data={data.strip} /> : null}
+      {monitoring ? <MonitoringStatuses statuses={monitoring} /> : null}
       <Clients clients={data.clients} />
     </>
   );
@@ -207,12 +218,15 @@ export function MatrixScreen({
   data,
   notice,
   page = '/agency',
+  monitoring,
 }: {
   data: AgencyHomeView;
   /** The agency rail entry the page sits under, which titles the top bar on the gate and the switch. */
   page?: (typeof AGENCY_NAV)[number]['href'];
   /** Why a form posted from this page was refused (lib/v2/copy/notices.ts). */
   notice?: NoticeView | null;
+  /** Today's monitoring status of each watched client; none where V2_MONITORING_UI is off. */
+  monitoring?: readonly MonitoringStatusView[] | null;
 }) {
   return (
     <AccountFrame
@@ -220,7 +234,7 @@ export function MatrixScreen({
       title={data.kind === 'matrix' ? undefined : AGENCY_NAV.find((n) => n.href === page)?.label}
     >
       {data.kind === 'matrix' ? (
-        <Matrix data={data} notice={notice} />
+        <Matrix data={data} notice={notice} monitoring={monitoring} />
       ) : data.kind === 'gate' ? (
         <Gate data={data} />
       ) : (

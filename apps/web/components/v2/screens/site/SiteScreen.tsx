@@ -9,8 +9,10 @@ import type { GradeCardView, SiteView } from '../../../../lib/v2/view/site';
 import { ESTIMATED } from '../../../../lib/v2/view/ai-estimate';
 import { COMING_SOON } from '../../../../lib/v2/features';
 import { ComingMark } from '../agencies/Capability';
+import type { MonitoringStatusView } from '../../../../lib/v2/view/monitoring-status';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringStatus } from '../account/MonitoringStatus';
 import { Notice, type NoticeView } from '../account/Notice';
 import { MarkDone } from './MarkDone';
 import { PublicLinkControl } from './PublicLink';
@@ -69,6 +71,7 @@ export function SiteScreen({
   shell,
   notice,
   fullRender = null,
+  monitoring,
 }: {
   data: SiteView;
   shell: ShellView;
@@ -76,11 +79,14 @@ export function SiteScreen({
   notice?: NoticeView | null;
   /** Row 17: the full-render control or the plan line; none on a preview. */
   fullRender?: FullRenderControlView | null;
+  /** Today's monitoring status of the site; none where V2_MONITORING_UI is off. */
+  monitoring?: MonitoringStatusView | null;
 }) {
   const { header, grades, crawlers, fixes, history, read, settings, alerts } = data;
   return (
     <AccountFrame shell={shell} currentIs="location" title={header.host}>
       <SiteHead header={header} />
+      {monitoring ? <MonitoringStatus status={monitoring} /> : null}
       {fullRender ? <FullRenderControl data={fullRender} /> : null}
       <Notice notice={notice} />
 

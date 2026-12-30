@@ -258,6 +258,12 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Dashboard Pro, fix re-checking',
     kind: 'screen',
   },
+  // Issue #696, behind V2_MONITORING_UI: each watched site's monitoring status.
+  {
+    path: '/v2-preview/screens/dashboard-pro/status',
+    name: 'Dashboard Pro, monitoring status',
+    kind: 'screen',
+  },
   // The Pro Reports page (v2-reports.html), S1: a PDF just made, a fix proven, no site yet.
   { path: '/v2-preview/screens/reports-pro', name: 'Final-Reports-Pro', kind: 'screen' },
   {
@@ -341,6 +347,13 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
   { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
+  // Issue #696, behind V2_MONITORING_UI: an open incident, and a day not checked.
+  { path: '/v2-preview/screens/site/status', name: 'Site, monitoring status', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/site/status-unchecked',
+    name: 'Site, monitoring status, not checked today',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/dashboard/no-site', name: 'Dashboard, no site', kind: 'screen' },
   // CC-36 D5: a viewer who used v1, before a site is added.
   {

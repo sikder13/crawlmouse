@@ -638,6 +638,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard Pro, payment due                          | `/v2-preview/screens/dashboard-pro/payfail`                | screen    |                                       |
 | Dashboard Pro, first result                         | `/v2-preview/screens/dashboard-pro/done`                   | screen    |                                       |
 | Dashboard Pro, fix re-checking                      | `/v2-preview/screens/dashboard-pro/waiting`                | screen    |                                       |
+| Dashboard Pro, monitoring status                    | `/v2-preview/screens/dashboard-pro/status`                 | screen    |                                       |
 | Final-Reports-Pro                                   | `/v2-preview/screens/reports-pro`                          | screen    |                                       |
 | Reports Pro, fix proven                             | `/v2-preview/screens/reports-pro/proof`                    | screen    |                                       |
 | Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                    | screen    |                                       |
@@ -659,6 +660,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                           | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                        | screen    |                                       |
 | Site, a re-check running                            | `/v2-preview/screens/site/running`                         | screen    |                                       |
+| Site, monitoring status                             | `/v2-preview/screens/site/status`                          | screen    |                                       |
+| Site, monitoring status, not checked today          | `/v2-preview/screens/site/status-unchecked`                | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                    | screen    |                                       |
 | Dashboard, no site, earlier audits                  | `/v2-preview/screens/dashboard/earlier`                    | screen    |                                       |
 | Site, first check running                           | `/v2-preview/screens/site/first-check`                     | screen    |                                       |
