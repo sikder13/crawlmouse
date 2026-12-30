@@ -444,7 +444,7 @@ export function ProductScreen({
 
             <section className={c('chap')} id="watched" data-node="">
               <div className={c('wrap')}>
-                <Head h2={ch.watched.h2} lead={ch.watched.lead} />
+                <Head h2={ch.watched.h2} lead={data.watch.lead ?? ch.watched.lead} />
                 <div className={c('split2')}>
                   <Frame badge={COPY.watch.account} head={COPY.watch.head}>
                     <div className={c('fbd mon')}>
@@ -483,7 +483,18 @@ export function ProductScreen({
                     </div>
                     <div className={c('bd')}>
                       <h3 className={c('h4')}>{data.watch.email.subject}</h3>
-                      <p className={c('micro mut')}>{data.watch.email.cause}</p>
+                      {data.watch.email.parts ? (
+                        <dl className={c('parts')}>
+                          {data.watch.email.parts.map((p) => (
+                            <div key={p.label}>
+                              <dt>{p.label}</dt>
+                              <dd>{p.text}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : (
+                        <p className={c('micro mut')}>{data.watch.email.cause}</p>
+                      )}
                       <div className={c('diff')}>
                         {data.watch.email.added.map((l) => (
                           <div key={l} className={c('add')}>
