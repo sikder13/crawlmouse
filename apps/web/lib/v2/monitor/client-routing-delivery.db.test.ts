@@ -645,6 +645,20 @@ describe('one message', () => {
       'suppressed daily_cap slack',
     ]);
   });
+
+  it('that is stored and not sent takes none of the day’s three places', async () => {
+    await w.rows(`update public.alert_rules set channels = '{slack}'`);
+    await w.route({ webhookId: await webhook(w.siteId) });
+    for (const n of [1, 2, 3]) {
+      const id = await open(w.siteId, `/${n}`);
+      await deliver(id);
+      expect(await w.told(id)).toEqual([NOT_TOLD, 'suppressed webhook_not_connected webhook']);
+    }
+    expect(sent()).toEqual([]);
+    await w.route({ enabled: false });
+    await deliver(await open(w.siteId, '/later'));
+    expect(sent()).toEqual([SLACK_URL]);
+  });
 });
 
 describe('what is stored and logged', () => {
