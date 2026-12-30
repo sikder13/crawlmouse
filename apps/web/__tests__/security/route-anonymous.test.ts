@@ -139,6 +139,7 @@ const ANONYMOUS: Record<
   'api/sites/[id]/alert-rules': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/checks': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/fixes-prompt': { status: 401, body: { code: 'auth_required' } },
+  'api/sites/[id]/manual-look': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/status': { status: 404, body: { code: 'not_found' } },
   'api/verify/check/[id]': { status: 401, body: { error: 'auth required' } },
   'api/verify/start': { status: 401, body: { error: 'auth required' } },

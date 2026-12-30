@@ -122,6 +122,19 @@ const ROUTES: readonly Spec[] = [
     ),
   },
   {
+    path: 'api/sites/[id]/manual-look',
+    v2: true,
+    identity: 'signed-in seat covering the site, any role, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'Starts a manual look at the site through `startManualLook`, whose service-role client `manualLookDeps` opens. The check is `readSite` through the session: row security (`is_member_for_site`) hides the site from a seat outside it, and the route answers 404, as it does for a removed site and for one that is not of the account the caller acts in (`viewerFor`). The explicit `is_member_for_site` call before it refuses the same seats.',
+    check: at('app/api/sites/[id]/manual-look/route.ts', 'readSite'),
+    proof: by(
+      'app/api/sites/[id]/manual-look/route.test.ts',
+      'a developer may start one; a site outside the seat is a 404',
+    ),
+  },
+  {
     path: 'api/sites/[id]/status',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -2193,7 +2206,6 @@ const LIBS: readonly Spec[] = [
   ...(
     [
       ['apps/web/lib/v2/agency/schedules-wiring.ts', 'The report-schedule functions’ store.', 1],
-      ['apps/web/lib/v2/monitor/functions.ts', 'The alert and summary functions’ stores.', 1],
       ['apps/web/lib/v2/competitors/functions.ts', 'The competitor audits’ store and requests.', 1],
       [
         'apps/web/lib/v2/monitor/sentinel-functions.ts',
@@ -2215,6 +2227,17 @@ const LIBS: readonly Spec[] = [
       calls,
     }),
   ),
+  {
+    path: 'apps/web/lib/v2/monitor/functions.ts',
+    v2: true,
+    identity: 'Inngest, and the manual-look route’s caller',
+    gate: 'caller',
+    detail:
+      'The alert, summary and look functions’ stores, registered by the pipeline functions and served by the signed Inngest route; and `manualLookDeps`, which the manual-look route calls once its caller’s seat covers the site.',
+    callers: ['apps/web/app/api/sites/[id]/manual-look/route.ts', PIPELINE_FUNCTIONS],
+    proof: callerProof,
+    calls: 1,
+  },
   {
     path: 'apps/web/lib/v2/ledger/functions.ts',
     v2: true,
