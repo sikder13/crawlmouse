@@ -709,7 +709,11 @@ export const SWITCH_ON = [
 ] as const;
 export type Flag = (typeof SWITCH_ON)[number];
 /** The sprint's switches, which no switch-on step sets. `preview` registers what `1` does. */
-export const SPRINT_SWITCHES = ['V2_MONITORING_ENGINE', 'V2_WEBHOOKS_AND_DEPLOY_HOOKS', 'V2_INCIDENT_ALERTS'] as const;
+export const SPRINT_SWITCHES = [
+  'V2_MONITORING_ENGINE',
+  'V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+  'V2_INCIDENT_ALERTS',
+] as const;
 export type SprintSwitch = (typeof SPRINT_SWITCHES)[number];
 
 /** Whether a row is registered when exactly `on` are set. */

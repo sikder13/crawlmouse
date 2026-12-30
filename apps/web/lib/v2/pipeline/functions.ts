@@ -60,7 +60,12 @@ import { mailFunctions } from '../mail/functions';
 import { reportScheduleFunctions } from '../agency/schedules-wiring';
 import { workerClientFromEnv } from '../../worker-client/client';
 import { createFullRenderFn } from '../../../../../inngest/full-render';
-import { incidentFunctions, lookFunctions, monitorFunctions, webhookFunctions } from '../monitor/functions';
+import {
+  incidentFunctions,
+  lookFunctions,
+  monitorFunctions,
+  webhookFunctions,
+} from '../monitor/functions';
 import { competitorFunctions } from '../competitors/functions';
 import { sentinelFunctions } from '../monitor/sentinel-functions';
 import { opsFunctions } from '../ops/functions';
