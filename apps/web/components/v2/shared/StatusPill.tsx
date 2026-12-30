@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import type { StatusLineView } from '../../../lib/v2/view/status-line';
 import type { Level } from '../../../lib/v2/view/timeline-day';
 import { Button } from '../Button';
@@ -54,16 +54,19 @@ const STATE_TONE = { unchanged: 'ok', urgent: 'bad', unchecked: 'neutral' } as c
 
 /**
  * The status line: what the last watch found, in one sentence, and the one place to go next. The
- * urgent state's way on is a button, the other two's a link. Its words are `statusLine`'s.
+ * urgent state's way on is a button, the other two's a link. Its words are `statusLine`'s. `control`
+ * takes the link's place where the way on acts on the page and does not lead off it.
  */
-export function StatusLine({ data }: { data: StatusLineView }) {
+export function StatusLine({ data, control }: { data: StatusLineView; control?: ReactNode }) {
   return (
     <div className={styles.line} data-v2-status-line={data.state}>
       <span className={`${styles.mark} ${styles[`${STATE_TONE[data.state]}Text`]}`}>
         <Shape shape={data.state === 'urgent' ? 'square' : 'dot'} />
       </span>
       <p className={styles.sentence}>{data.sentence}</p>
-      {data.state === 'urgent' ? (
+      {control ? (
+        control
+      ) : data.state === 'urgent' ? (
         <Button size="sm" href={data.action.href}>
           {data.action.label}
         </Button>

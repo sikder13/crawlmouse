@@ -8,10 +8,12 @@ import { FirstCheckScreen } from '@/components/v2/screens/site/FirstCheckScreen'
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
+import { readMonitoringStatus } from '@/lib/v2/account/monitoring-status';
 import { readAccount, siteOfCaller } from '@/lib/v2/account/pages';
 import { isId } from '@/lib/v2/account/route';
 import { chosenFromRequest, readViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
+import { viewAt } from '@/lib/v2/view/account';
 import { agencyClientView } from '@/lib/v2/view/agency-client';
 import { agencyGate } from '@/lib/v2/view/agency-matrix';
 import { loginPath } from '@/lib/auth/login-path';
@@ -76,11 +78,22 @@ export default async function ClientPage({
   }
   const page = agencyClientView(d, viewer, siteId, reader);
   if (page === null) notFound();
+  const { tier, account } = viewAt(d, viewer);
+  // Today's monitoring status (issue #696), as on the site page: for a reader acting in this account.
+  const monitoring =
+    page.kind === 'client' && found.kind === 'viewer' && found.viewer.account.id === account.id
+      ? await readMonitoringStatus(
+          session,
+          { userId: user.id, tier, timezone: account.timezone },
+          d.sites.filter((s) => s.id === siteId),
+          now,
+        )
+      : null;
   const notice = noticeLine(await searchParams, d.accounts[0]!.timezone);
   return (
     <LiveActions>
       {page.kind === 'client' ? (
-        <ClientScreen data={page} notice={notice} />
+        <ClientScreen data={page} notice={notice} monitoring={monitoring?.[0]} />
       ) : (
         <FirstCheckScreen data={page.first} notice={notice} />
       )}

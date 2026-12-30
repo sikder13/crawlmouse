@@ -7,6 +7,7 @@ import { MatrixScreen } from '@/components/v2/screens/agency/MatrixScreen';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { billingV2Enabled } from '@/lib/billing/flags';
 import { supabaseServer } from '@/lib/supabase/server';
+import { readMonitoringStatus } from '@/lib/v2/account/monitoring-status';
 import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
@@ -40,16 +41,23 @@ export default async function AgencyPage({
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { account, seat, accounts, tier, userId } = r.viewer;
   const sb = await supabaseServer();
-  const { d, viewer } = await readAccount(sb, account.id, seat.id, new Date(), { userId });
-  // Whether a client report was sent: the caller's own read, of the clients their seat covers. The
-  // matrix shows "Send the first report" to a seat that covers every client and to no other.
-  const sent = await sb
-    .from('reports')
-    .select('id')
-    .eq('account_id', account.id)
-    .eq('kind', 'client_report')
-    .eq('status', 'sent')
-    .limit(1);
+  const now = new Date();
+  const { d, viewer } = await readAccount(sb, account.id, seat.id, now, { userId });
+  const [sent, monitoring] = await Promise.all([
+    // Whether a client report was sent: the caller's own read, of the clients their seat covers. The
+    // matrix shows "Send the first report" to a seat that covers every client and to no other.
+    sb
+      .from('reports')
+      .select('id')
+      .eq('account_id', account.id)
+      .eq('kind', 'client_report')
+      .eq('status', 'sent')
+      .limit(1),
+    // Today's monitoring status of the clients (issue #696). Below Agency the page is the gate.
+    tier === 'agency'
+      ? readMonitoringStatus(sb, { userId, tier, timezone: account.timezone }, d.sites, now)
+      : null,
+  ]);
   if (sent.error) throw new Error(`reports read failed: ${sent.error.message}`);
   return (
     <LiveActions>
@@ -61,6 +69,7 @@ export default async function AgencyPage({
         })}
         // The form a plan's limit refuses here is the add-client form: its notice names the limit.
         notice={noticeLine(await searchParams, account.timezone, tier)}
+        monitoring={monitoring}
       />
     </LiveActions>
   );

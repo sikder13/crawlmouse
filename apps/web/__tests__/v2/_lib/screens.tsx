@@ -71,6 +71,7 @@ import { DeleteScreen } from '../../../components/v2/screens/settings/DeleteScre
 import { TrialEndScreen } from '../../../components/v2/screens/trial-end/TrialEndScreen';
 import { ChangesLogScreen } from '../../../components/v2/screens/changes-log/ChangesLogScreen';
 import { CompetitorsScreen } from '../../../components/v2/screens/competitors/CompetitorsScreen';
+import { siteStatusPreview } from '../../../app/(v2-preview)/v2-preview/_preview/monitoring-status';
 import { TIMELINE_PREVIEWS } from '../../../app/(v2-preview)/v2-preview/_preview/timeline';
 import { TimelinePreviewScreen } from '../../../app/(v2-preview)/v2-preview/_preview/timeline-screen';
 import { InviteScreen } from '../../../components/v2/screens/invite/InviteScreen';
@@ -187,6 +188,21 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/site/running': () => (
     <SiteScreen data={siteRunningPreview()} shell={siteRunningShell()} />
+  ),
+  // Issue #696: the site page with its monitoring status.
+  '/v2-preview/screens/site/status': () => (
+    <SiteScreen
+      data={sitePreview('home')}
+      shell={shellPreview('home')}
+      monitoring={siteStatusPreview('incident')}
+    />
+  ),
+  '/v2-preview/screens/site/status-unchecked': () => (
+    <SiteScreen
+      data={sitePreview('home')}
+      shell={shellPreview('home')}
+      monitoring={siteStatusPreview('unchecked')}
+    />
   ),
   // CC-26b: the states a live account reaches that no fixture moment holds.
   '/v2-preview/screens/dashboard/no-site': () => <DashboardScreen data={noSitePreview()} />,
