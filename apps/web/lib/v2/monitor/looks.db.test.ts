@@ -671,6 +671,26 @@ describe('the deploy look', () => {
       writeDeployLook(store, { ...look, result: { outcome: 'failed', reason: 'Timed out!' } }),
     ).rejects.toThrow('not a reason');
   });
+
+  it('reads looks in the order they were stored when their start and storage times are equal', async () => {
+    const insert = (id: string, outcome: string) =>
+      w.rows(
+        `insert into public.looks (id, site_id, kind, day, started_at, finished_at, outcome, deploy_ref, created_at)
+         values ($1, $2, 'deploy_look', '2026-12-01', '2026-12-01T10:00:00Z',
+                 '2026-12-01T10:01:00Z', $3, 'dpl_1', '2026-12-01T10:01:00Z')`,
+        [id, w.siteId, outcome],
+      );
+    const first = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const second = '00000000-0000-4000-8000-000000000001';
+    await insert(first, 'unchanged');
+    await insert(second, 'changed');
+    expect((await w.looks('deploy_look')).map((l) => l.id)).toEqual([first, second]);
+    await w.rows(`update public.looks set outcome = 'changed' where id = $1`, [first]);
+    expect(await w.looks('deploy_look')).toMatchObject([
+      { id: first, outcome: 'changed' },
+      { id: second, outcome: 'changed' },
+    ]);
+  });
 });
 
 describe('engineOn', () => {
