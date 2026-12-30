@@ -50,6 +50,14 @@ export function agencyToday(env: Env = process.env): SprintSwitch {
   return read(env.V2_AGENCY_TODAY);
 }
 
+/**
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS: outgoing webhooks (issue #659). Off, no webhook is sent. The incident
+ * sender asks it for the account, beside its own two switches (issue #754).
+ */
+export function webhooksAndDeployHooks(env: Env = process.env): SprintSwitch {
+  return read(env.V2_WEBHOOKS_AND_DEPLOY_HOOKS);
+}
+
 /** The user ids `preview` is on for; none when the variable is unset. */
 export function sprintPreviewUsers(env: Env = process.env): string[] {
   return (env.V2_SPRINT_PREVIEW_USERS ?? '')

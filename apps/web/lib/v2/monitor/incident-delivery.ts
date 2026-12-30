@@ -12,8 +12,10 @@
  * | accepted, superseded, other level | nothing, and no row                                          |
  *
  * An Agency client's alert route adds the client's contacts and may name the channel
- * (client-routing-delivery.ts, issue #749). A webhook is stored as `webhook_not_connected` while no
- * sender is connected, and its message goes nowhere else.
+ * (client-routing-delivery.ts, issue #749). A webhook is sent by incident-webhook.ts (issue #754), and
+ * one that is not sent has its message go nowhere else. It is stored as `webhook_switch_off` while the
+ * account's webhook switch is off, and as `webhook_not_connected` when no sender is given. It is tried
+ * again only after a 429 or a 5xx answer.
  *
  * - The same state delivered again finds its rows by their idempotency keys, and a row is claimed for
  *   one try at a time, so a second call sends only what failed and is due again (`again` says when).
@@ -62,6 +64,7 @@ import {
   routeOf,
   SLACK_UNREADABLE,
   takes,
+  WEBHOOK_OFF,
   type ClientReach,
 } from './client-routing-delivery';
 import {
@@ -80,6 +83,7 @@ import {
 import { howSeen, type FiveParts } from './five-parts';
 import { readCauseKey } from './incident-engine';
 import { NO_DELIVERY, type DeliveryPorts } from './incident-functions';
+import { incidentWebhook, webhooksOnFor } from './incident-webhook';
 import type { Level } from './incidents';
 import {
   incidentsOn,
@@ -93,6 +97,7 @@ import { pagedRows } from './paged';
 import { supabaseSentinelStore } from './sentinel-store';
 import type { SentinelStore, WatchableSite } from './sentinel-work';
 import { isSlackWebhook, slackIncidentText, slackPoster, type PostSlack } from './slack';
+import { webhookPoster } from './webhook-post';
 import { checkWebhookUrl } from './webhook-url';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -122,7 +127,7 @@ export type Reachable = Destination & {
 } & (
     | { channel: 'email'; /** Null for a client's contact. */ seatId: string | null; email: string }
     | { channel: 'slack'; /** Null for the account's own. */ routeId: string | null; url: string }
-    | { channel: 'webhook'; webhookId: string; usable: boolean }
+    | { channel: 'webhook'; webhookId: string; usable: boolean; includeRecovery?: boolean }
   );
 
 export interface SiteReach {
@@ -177,7 +182,7 @@ export interface IncidentDeliveryDeps {
   deliveries(accountId: string): DeliveryRows;
   cap(accountId: string): DailyCap;
   reach(accountId: string, siteId: string): Promise<SiteReach>;
-  /** `resolveDestinations` says who is told; `sendWebhook` is called only when one is connected. */
+  /** `resolveDestinations` says who is told; `sendWebhook` is called for a webhook alone. */
   delivery: DeliveryPorts;
   mail: MailDeps;
   /** EMAIL_LINK_SECRET, or null when unset: then no email is sent. */
@@ -229,6 +234,9 @@ function linksToIncident(mail: RenderedMail, incidentId: string, recovered: bool
 }
 
 const WEBHOOK_NOT_CONNECTED: NotSent = { status: 'suppressed', reason: 'webhook_not_connected' };
+const WEBHOOK_SWITCH_OFF: NotSent = { status: 'suppressed', reason: 'webhook_switch_off' };
+/** A webhook saved with recoveries off is not told of the recovery. */
+const RECOVERY_OFF: NotSent = { status: 'suppressed', reason: 'recovery_off' };
 const DAILY_CAP: NotSent = { status: 'suppressed', reason: 'daily_cap' };
 /** Told before, and since unsubscribed, taken off the account or its route, or moved elsewhere. */
 const RECIPIENT_GONE: NotSent = { status: 'suppressed', reason: 'recipient_gone' };
@@ -238,7 +246,17 @@ const token = (code: string): string | null => (/^[a-z0-9_]{1,40}$/.test(code) ?
 
 export function incidentDelivery(deps: IncidentDeliveryDeps) {
   const iso = (ms = deps.now()) => new Date(ms).toISOString();
-  const webhooks = deps.delivery.sendWebhook !== NO_DELIVERY.sendWebhook;
+
+  /** Why none of these plans' webhooks is sent; undefined when they may be, or there are none. */
+  async function webhooksHeld(
+    accountId: string,
+    plans: readonly PlannedDelivery[],
+  ): Promise<NotSent | undefined> {
+    if (!plans.some((plan) => plan.channel === 'webhook')) return undefined;
+    const { sendWebhook, webhooksOn } = deps.delivery;
+    if (sendWebhook === NO_DELIVERY.sendWebhook) return WEBHOOK_NOT_CONNECTED;
+    return webhooksOn && !(await webhooksOn(accountId)) ? WEBHOOK_SWITCH_OFF : undefined;
+  }
 
   /** The site, while its account may be told about it; else why not. */
   async function live(accountId: string, siteId: string): Promise<WatchableSite | Skip> {
@@ -346,16 +364,18 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
       let plans: PlannedDelivery[];
       let resolved: Resolved[] = [];
       let full = false;
+      let held: NotSent | undefined;
       /** Why a planned message is stored and not sent; undefined for one to send. */
       const notSent = (plan: PlannedDelivery): NotSent | undefined =>
         resolved.find((d) => sameDestination(d, plan))?.notSent ??
-        (plan.channel === 'webhook' && !webhooks ? WEBHOOK_NOT_CONNECTED : undefined);
+        (plan.channel === 'webhook' ? held : undefined);
       if (recoveredAt === null) {
         const { resolveDestinations } = deps.delivery;
         resolved = await resolveDestinations(accountId, siteId, incident.level);
         if (resolved.length === 0) return done;
         resolved = asStored(resolved, await stored());
         plans = planOf(resolved.filter((d) => !d.ifUntold));
+        held = await webhooksHeld(accountId, plans);
         // Only a message that would be sent takes one of the day's three places.
         const first = plans.find((plan) => notSent(plan) === undefined);
         if (first !== undefined) {
@@ -366,6 +386,7 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
       } else {
         const told = await stored();
         plans = planRecovered(incident, accountId, told, iso());
+        held = await webhooksHeld(accountId, plans);
         // An urgent message still on its way out has no `sent` row yet: ask again once it has settled.
         const leaving = (d: Delivery) =>
           d.message_kind === 'opened' &&
@@ -380,6 +401,8 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
       /** Why a destination the reach does not hold is not told: gone, or not read this time. */
       const unreachable = ({ channel }: PlannedDelivery): NotSent => {
         if (!client?.unread.has(channel)) return RECIPIENT_GONE;
+        // A webhook is tried again only after its receiver's own answer.
+        if (channel === 'webhook') return ROUTE_UNREADABLE;
         const routesRead = !client.unread.has('email');
         return { ...(routesRead ? SLACK_UNREADABLE : ROUTE_UNREADABLE), retry: true };
       };
@@ -406,21 +429,30 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
           links: incidentLinks(incidentId),
         });
 
-      async function tryOnce(plan: PlannedDelivery, to: Reachable | null, attempts: number) {
-        if (to === null || to.channel === 'webhook') {
-          try {
-            await deps.delivery.sendWebhook(plan, {
-              incident: incident!,
-              seen: howSeen({ source }),
-            });
-            return { status: 'sent' } as const;
-          } catch {
-            return failed('webhook_failed', attempts, false);
-          }
+      async function sendWebhook(
+        { webhookId }: Extract<Reachable, { channel: 'webhook' }>,
+        { id: deliveryId, attempts, ...row }: Delivery,
+      ): Promise<TryOutcome> {
+        const { account_id, site_id, channel, destination_hash, destination_label } = row;
+        const to = { account_id, site_id, channel, destination_hash, destination_label };
+        try {
+          const result = await deps.delivery.sendWebhook(
+            { ...to, deliveryId, webhookId },
+            { incident: incident!, host: mail.host, seen: howSeen({ source }) },
+          );
+          return result.ok
+            ? { status: 'sent', http_status: result.httpStatus }
+            : failed(result.reason, attempts, result.retry, result.errorCode);
+        } catch {
+          // The error is dropped: its text could name the address. The message may have gone out.
+          return failed('webhook_failed', attempts, false);
         }
-        return to.channel === 'email'
-          ? sendEmail(to, plan, mail, recoveredAt, attempts)
-          : sendSlack(to.url, slackText(), attempts);
+      }
+
+      function tryOnce(plan: PlannedDelivery, to: Reachable, row: Delivery): Promise<TryOutcome> {
+        if (to.channel === 'email') return sendEmail(to, plan, mail, recoveredAt, row.attempts);
+        if (to.channel === 'slack') return sendSlack(to.url, slackText(), row.attempts);
+        return sendWebhook(to, row);
       }
 
       /** Makes one planned delivery, or stores why it is not made; a skip ends the rest too. */
@@ -430,9 +462,15 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
           because ??
           (full
             ? DAILY_CAP
-            : to === null && plan.channel !== 'webhook'
+            : to === null
               ? unreachable(plan)
-              : undefined);
+              : to.channel === 'webhook' && !to.usable
+                ? WEBHOOK_OFF
+                : to.channel === 'webhook' &&
+                    plan.message_kind === 'recovered' &&
+                    to.includeRecovery === false
+                  ? RECOVERY_OFF
+                  : undefined);
         if (why?.status === 'suppressed') {
           const { reason } = why;
           const { step } = await store.addDelivery(plan, { status: 'suppressed', reason }, iso());
@@ -460,7 +498,7 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
         const { attempts } = claim.delivery;
         const outcome = why
           ? failed(why.reason, attempts, why.retry === true)
-          : await tryOnce(plan, to, attempts);
+          : await tryOnce(plan, to!, claim.delivery);
         const settled = await store.settle(claim.delivery, outcome, iso());
         done[outcome.status] += 1;
         if (settled.step === 'changed') callAgain(settled.delivery.next_retry_at);
@@ -641,7 +679,7 @@ export const destinationsOf =
 
 /**
  * What the delivery runs on in production, over the service-role client and look-wiring.ts's
- * `engineOn` that a caller gives. No webhook sender is connected.
+ * `engineOn` that a caller gives.
  */
 export function incidentDeliveryDeps(
   env: Env,
@@ -675,7 +713,13 @@ export function incidentDeliveryDeps(
     reach,
     delivery: {
       resolveDestinations: destinationsOf(reach),
-      sendWebhook: NO_DELIVERY.sendWebhook,
+      ...incidentWebhook({
+        on: webhooksOnFor(gate, sb),
+        sb,
+        pepper: mail.pepper,
+        post: webhookPoster(),
+        now: () => new Date(),
+      }),
     },
     mail,
     linkSecret: secret,
