@@ -160,9 +160,9 @@ Exported from `apps/web/components/v2/index.ts`. Summaries and prop notes are th
 | `nav`       | `RailLink[]`                        | yes      | The rail's links, in order.                                                                                               |
 | `badge`     | `string \| null \| undefined`       | no       | The plan's name beside the brand ("Agency" on the agency rail), or nothing.                                               |
 | `account`   | `ReactNode`                         | no       | Under the brand: the account acted in and the switch to another (AccountSwitcher), or nothing.                            |
-| `card`      | `ReactNode`                         | no       | The plan card under the links (the trial card), or nothing.                                                               |
+| `card`      | `ReactNode`                         | no       | The plan card under the links (the trial card), in view whatever the links scroll to; or nothing.                         |
 | `theme`     | `ReactNode`                         | no       | The theme row at the foot of the rail.                                                                                    |
-| `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing.                                     |
+| `planLine`  | `string \| null \| undefined`       | no       | Under Plan & billing in the foot: "Trial · 8 days left", "Free"; or nothing.                                              |
 | `title`     | `string \| undefined`               | no       | The top bar's title; by default the current rail link's label.                                                            |
 | `actions`   | `ReactNode`                         | no       | The page's actions, in the top bar's right end, the primary one last.                                                     |
 | `email`     | `string \| null \| undefined`       | no       | The reader's address, at the foot beside Log out; none where it is not known.                                             |
@@ -451,13 +451,14 @@ The rail's trial banner: when the trial ends, how long is left, and what Free ke
 it is a single strip with the action still in reach (DESIGN-LOCK §6, phone rules). The Agency
 plan card is drawn with it too: the plan and its price, what it keeps, and the renewal.
 
-| Prop       | Type             | Required | Note                                                                                                                                                                      |
-| ---------- | ---------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `title`    | `string`         | yes      | "Pro, trial · ends Sat 7 Nov".                                                                                                                                            |
-| `left`     | `string`         | yes      | "8 days left".                                                                                                                                                            |
-| `note`     | `string \| null` | yes      | What happens when the trial ends. Hidden on a phone, where the card is one line. Null leaves the line out (the Agency plan card of a seat that is not shown the renewal). |
-| `aside`    | `ReactNode`      | no       | Beside the days left: the billing link on the first run.                                                                                                                  |
-| `children` | `ReactNode`      | no       | Under the note: keeping the plan.                                                                                                                                         |
+| Prop           | Type                   | Required | Note                                                                                                                                                                                                                                           |
+| -------------- | ---------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `title`        | `string`               | yes      | "Pro, trial · ends Sat 7 Nov".                                                                                                                                                                                                                 |
+| `left`         | `string`               | yes      | "8 days left".                                                                                                                                                                                                                                 |
+| `leftIsDetail` | `boolean \| undefined` | no       | `left` describes the plan ("25 client sites · 5 seats") rather than counting its days, so the short window's card leaves it out with the note.                                                                                                 |
+| `note`         | `string \| null`       | yes      | What happens when the trial ends. Hidden on a phone, where the card is one line, and in a window under 800px tall, where the rail has no room for it. Null leaves the line out (the Agency plan card of a seat that is not shown the renewal). |
+| `aside`        | `ReactNode`            | no       | Beside the days left: the billing link on the first run.                                                                                                                                                                                       |
+| `children`     | `ReactNode`            | no       | Under the note: keeping the plan.                                                                                                                                                                                                              |
 
 ### VerdictCell
 

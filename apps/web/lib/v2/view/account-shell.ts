@@ -15,7 +15,6 @@ import { billingOpenTo } from '../../billing/flags';
 import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, usd } from '../../billing/prices';
 import { GATES, type Tier } from '../../entitlement-v2';
 import { ACCOUNT_COPY as COPY } from '../copy/account';
-import { formatPlanPrice } from '../copy/plan-price';
 import { AGENCY_RAIL_COPY as AGENCY } from '../copy/agency';
 import { calendarDays, dayDate, dayMonth, daysBefore, hourMinuteZoned } from '../format';
 import { count, plural } from '../words';
@@ -120,8 +119,8 @@ export interface ShellView {
    */
   me: { account: string; line: string; email: string | null };
   /**
-   * The line under Plan & billing: the trial's days left, the Agency plan card's title, "Free", or
-   * a paid plan's price by its billing period ("$19 a month", "$190 a year").
+   * The line under Plan & billing: the trial's days left, or "Free". A paid plan has none: its price
+   * is not repeated in the foot.
    */
   planLine: string | null;
   /** The signed-in seat's theme. */
@@ -325,13 +324,7 @@ const PRO_TAGGED = new Set<string>(['Reports', 'Competitors']);
 
 function planLineOf(v: AccountView, shell: ShellView): string | null {
   if (shell.trial) return `Trial · ${shell.trial.left}`;
-  if (shell.plan) return shell.plan.title;
-  if (v.tier === 'free') return PLAN_NAMES.free;
-  if (v.tier === 'pro' && v.account.billing_period_months !== null) {
-    const interval = v.account.billing_period_months === 12 ? 'year' : 'month';
-    return `${formatPlanPrice('pro', interval)} a ${interval}`;
-  }
-  return null;
+  return v.tier === 'free' ? PLAN_NAMES.free : null;
 }
 
 /** The account as the rail names it, its plan and sites, and the reader's address (`ShellView.me`). */

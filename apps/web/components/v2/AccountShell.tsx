@@ -48,11 +48,11 @@ export interface AccountShellProps {
   badge?: string | null;
   /** Under the brand: the account acted in and the switch to another (AccountSwitcher), or nothing. */
   account?: ReactNode;
-  /** The plan card under the links (the trial card), or nothing. */
+  /** The plan card under the links (the trial card), in view whatever the links scroll to; or nothing. */
   card?: ReactNode;
   /** The theme row at the foot of the rail. */
   theme?: ReactNode;
-  /** Under Plan & billing in the foot: "Trial · 8 days left", the plan's name; or nothing. */
+  /** Under Plan & billing in the foot: "Trial · 8 days left", "Free"; or nothing. */
   planLine?: string | null;
   /** The top bar's title; by default the current rail link's label. */
   title?: string;
@@ -168,8 +168,8 @@ export function AccountShell({
           </div>
         )}
         {account ? <div className={styles.account}>{account}</div> : null}
-        {/* What scrolls when the window is shorter than the rail: the account over it and the foot
-            under it stay where they are. */}
+        {/* What scrolls when the window is shorter than the rail: the account over it, and the plan
+            card and the foot under it, stay where they are. */}
         <div className={styles.scroll} data-v2-rail-scroll="">
           <nav className={styles.nav} aria-label="Main">
             {runsOf(links).map(({ group, links: run }) => {
@@ -187,8 +187,12 @@ export function AccountShell({
               );
             })}
           </nav>
-          {card ? <div className={styles.card}>{card}</div> : null}
         </div>
+        {card ? (
+          <div className={styles.card} data-v2-rail-card="">
+            {card}
+          </div>
+        ) : null}
         <div className={styles.foot} data-v2-rail-foot="">
           {plan?.href ? (
             <Link

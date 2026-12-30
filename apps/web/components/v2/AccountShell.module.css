@@ -44,19 +44,18 @@
   flex-shrink: 0;
 }
 
-/* The entries and the plan card. They scroll here when the window is too short for them, so the
-   account and Log out stay in view; where even this much does not fit (a long switcher open), the
-   rail scrolls as a whole. The negative margins take the scrollbar to the rail's edge and leave the
+/* The entries. They scroll here when the window is too short for them, so the account, the plan
+   card's action and Log out stay in view; where even this much does not fit (a long switcher open),
+   the rail scrolls as a whole. The negative margins take the scrollbar to the rail's edge and leave the
    entries' focus rings room inside it. */
 .rail > .scroll {
   flex: 1 1 0;
-  min-height: 160px;
+  min-height: 96px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scroll-padding-block: 8px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
   margin: -4px -16px;
   padding: 4px 16px;
 }
@@ -178,7 +177,7 @@
   border-top: 1px solid var(--v2-line2);
 }
 
-/* Plan & billing over the plan line. */
+/* Plan & billing, over the trial's days left or "Free". */
 .plan {
   flex-direction: column;
   align-items: flex-start;

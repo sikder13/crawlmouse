@@ -7,8 +7,13 @@ export interface TrialCardProps {
   /** "8 days left". */
   left: string;
   /**
-   * What happens when the trial ends. Hidden on a phone, where the card is one line. Null leaves
-   * the line out (the Agency plan card of a seat that is not shown the renewal).
+   * `left` describes the plan ("25 client sites · 5 seats") rather than counting its days, so the
+   * short window's card leaves it out with the note.
+   */
+  leftIsDetail?: boolean;
+  /**
+   * What happens when the trial ends. Hidden on a phone, where the card is one line, and in a
+   * window under 800px tall, where the rail has no room for it. Null leaves the line out (the Agency plan card of a seat that is not shown the renewal).
    */
   note: string | null;
   /** Beside the days left: the billing link on the first run. */
@@ -22,12 +27,19 @@ export interface TrialCardProps {
  * it is a single strip with the action still in reach (DESIGN-LOCK §6, phone rules). The Agency
  * plan card is drawn with it too: the plan and its price, what it keeps, and the renewal.
  */
-export function TrialCard({ title, left, note, aside, children }: TrialCardProps) {
+export function TrialCard({
+  title,
+  left,
+  leftIsDetail = false,
+  note,
+  aside,
+  children,
+}: TrialCardProps) {
   return (
     <div className={styles.card} data-v2-trial-card="">
       <div className={styles.title}>{title}</div>
       <div className={styles.left}>
-        {left}
+        {leftIsDetail ? <span className={styles.detail}>{left}</span> : left}
         {aside ? (
           <>
             {' '}
