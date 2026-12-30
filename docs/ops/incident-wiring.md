@@ -24,7 +24,8 @@ There is a third condition, in code: `INCIDENT_PAGE_READY` in
 ## While the incident page is not ready
 
 The incident mails link to `/alerts/<id>`, `/alerts/<id>?confirm=acknowledge` and
-`/alerts/<id>?confirm=intended`. The page does not handle them yet. So with both switches on and
+`/alerts/<id>?confirm=intended`. With both switches on for the reader the page opens the stored incident
+(issue #717), and does not yet offer the action a `confirm` link asks for. So with both switches on and
 `INCIDENT_PAGE_READY` at `false`:
 
 - incidents are stored, confirmed and recovered;
