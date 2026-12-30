@@ -79,7 +79,7 @@ export function startAccount(
 }
 
 /**
- * Which fixes "Copy all as one prompt" may hold:`siteId`'s fixes still to do, on a plan that opens
+ * Which fixes "Copy all as one prompt" may hold: `siteId`'s fixes still to do, on a plan that opens
  * every packet. A site with more than one page of fixes has those of page `page` alone (issue #572).
  * On any other plan the page offers none, and this is null.
  */
