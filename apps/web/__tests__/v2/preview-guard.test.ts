@@ -33,7 +33,9 @@ const V2_LIVE = [
   join(WEB_ROOT, 'app', 'agency-trial'),
   // CC-29: For agencies (V2_BILLING) and the three /check pages (V2_CHECKS_PUBLIC), new addresses.
   join(WEB_ROOT, 'app', 'agencies'),
-  // Issue #665: Contact, a new page drawn on the long-form template, with no v1 page behind it.
+  // Issues #664 and #665: About and Contact, new pages drawn on the long-form template, with no v1
+  // page behind either.
+  join(WEB_ROOT, 'app', 'about'),
   join(WEB_ROOT, 'app', 'contact'),
   // D1: the Product page, served whatever the flags say.
   join(WEB_ROOT, 'app', 'product'),
