@@ -11,7 +11,7 @@
  * fails is `slack_dns`, retried; an address the guard refuses is `slack_url_refused`, not retried.
  */
 import { promises as dns } from 'node:dns';
-import { validateUrlOrThrow, type DnsResolver } from '@crawlmouse/engine';
+import { validateUrlOrThrow, type DnsResolver } from '@crawlmouse/engine/ssrf-guard';
 import { dayDate } from '../format';
 import { clockTime } from '../mail/templates/when';
 import { count, plural } from '../words';
