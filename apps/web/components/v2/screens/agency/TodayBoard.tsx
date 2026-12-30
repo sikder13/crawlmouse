@@ -9,6 +9,7 @@ import shared from '../account/AccountScreen.module.css';
 import { CardHead } from '../account/parts';
 import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 import board from './BoardTable.module.css';
+import { LookButton } from './LookButton';
 import { RowButton } from './RowButton';
 import { StackedTable } from './StackedTable';
 
@@ -69,9 +70,17 @@ export function TodayBoard({ data }: { data: TodayView }) {
                 <span key="t" className={board.short}>
                   {r.told}
                 </span>,
-                <span key="a" className={board.keep}>
-                  <RowButton {...r.action} context={`for ${r.host}`} />
-                </span>,
+                r.look ? (
+                  <LookButton key="a" siteId={r.look.siteId} context={`for ${r.host}`}>
+                    {r.action ? <RowButton {...r.action} context={`for ${r.host}`} /> : null}
+                  </LookButton>
+                ) : (
+                  r.action && (
+                    <span key="a" className={board.keep}>
+                      <RowButton {...r.action} context={`for ${r.host}`} />
+                    </span>
+                  )
+                ),
               ],
             }))}
           />

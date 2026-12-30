@@ -11,7 +11,7 @@ import board from '../agency/BoardTable.module.css';
 import { StackedTable } from '../agency/StackedTable';
 import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 
-function Chart({ chart }: { chart: ProofReport['chart'] }) {
+function Chart({ chart, note }: { chart: ProofReport['chart']; note: string }) {
   return (
     <Card as="section" className={shared.panel}>
       <CardHead title={COPY.chart} />
@@ -43,7 +43,7 @@ function Chart({ chart }: { chart: ProofReport['chart'] }) {
           </ul>
         </>
       ) : (
-        <p className={board.panelNote}>{COPY.noChart}</p>
+        <p className={board.panelNote}>{note}</p>
       )}
     </Card>
   );
@@ -141,7 +141,7 @@ export function ProofReportScreen({ data }: { data: ProofReportView }) {
       <div data-v2-verdicts={report.leadVerdicts.join(' ')}>
         <HeadlineCard h={data.headline} />
       </div>
-      <Chart chart={report.chart} />
+      <Chart chart={report.chart} note={report.chartNote} />
       <Fixes rows={report.fixes} />
       <Incidents rows={report.incidents} />
       <Card as="section" className={shared.panel}>

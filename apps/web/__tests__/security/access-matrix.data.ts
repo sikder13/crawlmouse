@@ -1747,7 +1747,8 @@ const ENTRIES: readonly Spec[] = [
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
-    detail: 'Report files of the sites the seat covers.',
+    detail:
+      'Report files of the sites the seat covers, and with V2_PROOF_REPORTS_V1 on, the proof reports of the same sites, whose looks, incidents and watched pages are read through the session.',
     check: at('lib/v2/account/settings-dataset.ts', 'sitesInScope'),
     proof: by(
       'app/reports/page.test.tsx',
@@ -1761,7 +1762,7 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat covering the report’s site',
     gate: 'member_for_site',
     detail:
-      'One report file: read through the session under `reports_member_read`, then `memberProof`.',
+      'One report file: read through the session under `reports_member_read`, then `memberProof`. With V2_PROOF_REPORTS_V1 on, also one month’s proof report of a site among those the session reads (`sitesInScope`), a 404 for any other (app/reports/proof-reports.test.tsx).',
     check: at('app/reports/[id]/page.tsx', 'memberProof'),
     proof: by(
       'app/s/view/[reportId]/page.test.tsx',
