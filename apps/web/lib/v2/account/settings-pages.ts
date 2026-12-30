@@ -66,7 +66,7 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
     own ? null : ownPersonalAccountId(session, user.id),
     rulesReady,
     loadSettingsDataset(
-      { session, admin, records: supabaseCheckReader(admin), role, rulesReady },
+      { session, admin, records: supabaseCheckReader(admin, { counted: true }), role, rulesReady },
       accountId,
       now,
     ),

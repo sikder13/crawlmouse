@@ -46,7 +46,7 @@ export async function readAccount(
 ): Promise<AccountRead> {
   const admin = supabaseAdmin();
   const d = await loadAccountDataset(
-    { session, admin, records: supabaseCheckReader(admin) },
+    { session, admin, records: supabaseCheckReader(admin, { counted: true }) },
     accountId,
     now,
     asked,
