@@ -16,7 +16,8 @@
  *
  * The open findings are listed FIXES_PER_PAGE at a time. A site with more of them than that is not read
  * whole: the records hold the page shown and the fixes a check verified, and `KnownFixes` says how
- * many each check knew of, so each count is of every finding, listed or not.
+ * many each check knew of, so each count is of every finding, listed or not. Such a list can be cut
+ * to one status (`?state=`), and its pages are then that status's; the heading still counts them all.
  *
  * With one result there is no after: the page shows that check alone, with no change and no fixed
  * list. With none, the client reads as its site page does (`FirstCheckView`).
@@ -24,7 +25,15 @@
 import { instant, type Check, type Fix } from '@crawlmouse/types/v2';
 import { BEFORE_AFTER_COPY as COPY } from '../copy/client-before-after';
 import { fixesAsOf } from '../dataset-lookups';
-import { FIXES_PER_PAGE, fixesBefore, onFixPage, pageShown } from '../fix-page';
+import {
+  FIXES_PER_PAGE,
+  fixesBefore,
+  onFixPage,
+  OPEN_STATES,
+  pagesOf,
+  pageWithin,
+  type OpenState,
+} from '../fix-page';
 import { calendarDays, dayDate, dayDateYear, hourMinuteZoned } from '../format';
 import { count } from '../words';
 import { readerRole, resultChecks, viewAt, type AccountDataset, type Viewer } from './account';
@@ -32,6 +41,7 @@ import { action, OPEN_FINDINGS_ANCHOR, type ActionView } from './account-actions
 import { accountShellView, type ShellView } from './account-shell';
 import type { ClientReader } from './agency-client';
 import { aiEstimate, aiEstimateSentence, aiWithheldLine } from './ai-estimate';
+import type { FilterLinkView } from './changes-log';
 import { aiGivenOf, aiOf, gradeText, move, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, provenAt, standingProof } from './fix-proof-link';
 import { titleAmong } from './fix-title';
@@ -84,20 +94,47 @@ export interface BeforeAfterView {
     title: string;
     rows: OpenRowView[];
     empty: string | null;
-    /** Which of the findings are listed, and the pages beside it; null when they fit one page. */
-    pages: { shown: string; previous: ActionView | null; more: ActionView | null } | null;
+    /** One link a status, on the first page of its findings; null when all of them fit one page. */
+    filter: { name: string; links: FilterLinkView[] } | null;
+    /** Which of the findings are listed, and the way to the others; null when they fit one page. */
+    pages: {
+      shown: string;
+      /** First and last are given where the link beside them does not go there. */
+      first: ActionView | null;
+      previous: ActionView | null;
+      more: ActionView | null;
+      last: ActionView | null;
+      jump: PageJumpView;
+    } | null;
   };
+}
+
+/** The form that opens a page by its number: a GET of `action` with `page` and `fields`. */
+export interface PageJumpView {
+  action: string;
+  page: number;
+  pages: number;
+  /** "of 3", after the control. */
+  of: string;
+  /** The rest of the query: the filter in force. */
+  fields: Record<string, string>;
 }
 
 /** How many fixes the first check with a result and the latest one knew of, resolved or not. */
 export interface KnownFixes {
   before: number;
   latest: number;
+  /** How many open findings are in each state, where they fill more than one page. */
+  states?: Readonly<Record<OpenState, number>>;
+  /** With a state asked for: the findings on the page of it that is shown. */
+  listed?: ReadonlySet<string>;
 }
 
 export interface BeforeAfterOptions {
   /** The page of open findings to list (`fixPageOf`). */
   page?: number;
+  /** The one state to list (`openStateOf`); every state when null. */
+  state?: OpenState | null;
   /** Given when the records do not hold every fix of the site; otherwise they are counted. */
   known?: KnownFixes;
 }
@@ -143,7 +180,7 @@ function dater(first: Check, last: Check, zone: string): (ts: string) => string 
   return (ts) => (days >= 180 ? dayDateYear(ts, zone) : dayDate(ts, zone));
 }
 
-const pagesOf = (c: Check) => c.coverage?.pages_crawled ?? null;
+const pagesRead = (c: Check) => c.coverage?.pages_crawled ?? null;
 
 const pagesText = (n: number | null) => (n === null ? COPY.measures.notRecorded : count(n));
 
@@ -153,7 +190,7 @@ export function clientBeforeAfterView(
   viewer: Viewer,
   siteId: string,
   { accounts, actingIn }: ClientReader = {},
-  { page: asked = 1, known }: BeforeAfterOptions = {},
+  { page: asked = 1, state: askedState = null, known }: BeforeAfterOptions = {},
 ): BeforeAfterPageView | null {
   const v = viewAt(d, viewer);
   const site = v.d.sites.find((s) => s.id === siteId);
@@ -204,31 +241,66 @@ export function clientBeforeAfterView(
     : [];
 
   // ── the page of open findings: by rank where the records hold only some of them ──
-  const page = pageShown(asked, openNow);
-  const openRead = fixesAsOf(v.d, latest);
+  const paged = openNow > FIXES_PER_PAGE;
+  const openAll = fixesAsOf(v.d, latest);
+  const states = known
+    ? known.states
+    : (Object.fromEntries(
+        OPEN_STATES.map((s) => [s, openAll.filter((f) => f.status === s).length]),
+      ) as Record<OpenState, number>);
+  // A list that fits one page has no filter, so an address that names a state lists it whole.
+  const state = paged && states ? askedState : null;
+  const openRead = state ? openAll.filter((f) => f.status === state) : openAll;
+  const listing = state ? states![state] : openNow;
+  const page = pageWithin(asked, listing);
   const openRows = known
-    ? openRead.filter((f) => (openNow > FIXES_PER_PAGE ? onFixPage(f, page) : true))
+    ? openRead.filter((f) =>
+        known.listed && state ? known.listed.has(f.id) : paged ? onFixPage(f, page) : true,
+      )
     : openRead.slice(fixesBefore(page), fixesBefore(page + 1));
-  const pageLink = (label: string, n: number): ActionView => {
-    const link = clientLink(BEFORE_AFTER_ROUTE, site.id, label);
-    return {
-      ...link,
-      href: `${link.href}?page=${n}#${OPEN_FINDINGS_ANCHOR}`,
-      context: COPY.open.pagesOf,
-    };
-  };
-  const left = openNow - fixesBefore(page + 1);
+  const route = clientLink(BEFORE_AFTER_ROUTE, site.id, '').href;
+  const pageLink = (label: string, n: number): ActionView => ({
+    ...clientLink(BEFORE_AFTER_ROUTE, site.id, label),
+    href: `${route}?page=${n}${state ? `&state=${state}` : ''}#${OPEN_FINDINGS_ANCHOR}`,
+    context: COPY.open.pagesOf,
+  });
+  const lastPage = pagesOf(listing);
+  const left = listing - fixesBefore(page + 1);
   const pages =
-    openNow > FIXES_PER_PAGE && openRows.length
+    listing > FIXES_PER_PAGE && openRows.length
       ? {
           shown: COPY.open.shown(
             fixesBefore(page) + 1,
             fixesBefore(page) + openRows.length,
-            openNow,
+            listing,
           ),
+          first: page > 2 ? pageLink(COPY.open.first, 1) : null,
           previous: page > 1 ? pageLink(COPY.open.previous(FIXES_PER_PAGE), page - 1) : null,
           more:
             left > 0 ? pageLink(COPY.open.more(Math.min(FIXES_PER_PAGE, left)), page + 1) : null,
+          last: page < lastPage - 1 ? pageLink(COPY.open.last, lastPage) : null,
+          jump: {
+            action: `${route}#${OPEN_FINDINGS_ANCHOR}`,
+            page,
+            pages: lastPage,
+            of: COPY.open.jump.of(lastPage),
+            fields: state ? { state } : ({} as Record<string, string>),
+          },
+        }
+      : null;
+  const F = COPY.open.filter;
+  const filter =
+    paged && states
+      ? {
+          name: F.name,
+          links: [
+            { label: F.all(openNow), href: `${route}#${OPEN_FINDINGS_ANCHOR}`, current: !state },
+            ...OPEN_STATES.map((s) => ({
+              label: F.state(COPY.open.status[s], states[s]),
+              href: `${route}?state=${s}#${OPEN_FINDINGS_ANCHOR}`,
+              current: state === s,
+            })),
+          ],
         }
       : null;
 
@@ -268,7 +340,7 @@ export function clientBeforeAfterView(
     [fixedOfBefore ? M.fixed(fixedOfBefore) : null, foundSince ? M.foundSince(foundSince) : null]
       .filter(Boolean)
       .join(', ') || M.noChange;
-  const [pagesWas, pagesIs] = [pagesOf(before), pagesOf(latest)];
+  const [pagesWas, pagesIs] = [pagesRead(before), pagesRead(latest)];
 
   const aiLine = (c: Check) => {
     if (!c.ai_readability?.withheld) return null;
@@ -384,7 +456,8 @@ export function clientBeforeAfterView(
         found: foundAt(f),
         status: { state: STATUS_STATE[f.status], label: COPY.open.status[f.status] },
       })),
-      empty: openNow ? null : COPY.open.empty,
+      empty: !openNow ? COPY.open.empty : listing ? null : F.empty,
+      filter,
       pages,
     },
   };

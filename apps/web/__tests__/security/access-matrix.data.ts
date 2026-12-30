@@ -2045,7 +2045,8 @@ const LIBS: readonly Spec[] = [
     ),
     // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
     // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
-    // verified fixes of a site that dataset holds, and two counts (#541).
+    // verified fixes of a site that dataset holds, and its counts (#541), with one page of that site's
+    // open fixes for the page's filter (S-653).
     calls: 4,
   },
   {

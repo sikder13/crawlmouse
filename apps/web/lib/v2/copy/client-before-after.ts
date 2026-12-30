@@ -89,8 +89,25 @@ export const BEFORE_AFTER_COPY = {
       `${count(from)}–${count(to)} shown, of ${count(total)}`,
     more: (n: number) => `Next ${n}`,
     previous: (n: number) => `Previous ${n}`,
-    /** Read after either link by a screen reader. */
+    first: 'First page',
+    last: 'Last page',
+    /** Read after each of those links by a screen reader. */
     pagesOf: 'open findings',
+    /** The way straight to a page: "Page [2] of 3", and its button. */
+    jump: {
+      page: 'Page',
+      of: (pages: number) => `of ${count(pages)}`,
+      label: 'Go to page',
+      go: 'Go',
+    },
+    /** Over the list, when the findings fill more than one page. */
+    filter: {
+      label: 'Filter the open findings',
+      name: 'Status',
+      all: (n: number) => `all · ${count(n)}`,
+      state: (label: string, n: number) => `${label} · ${count(n)}`,
+      empty: 'No open finding has this status.',
+    },
     status: {
       open: 'open',
       reopened: 'open again',

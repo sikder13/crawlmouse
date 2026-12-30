@@ -27,8 +27,10 @@ async function readShell(): Promise<ShellView | null> {
 /**
  * The error boundary of a signed-in segment (`error.tsx`, CC-33 D5), inside the account's own frame,
  * so the reader can open another page or switch account (issue #642): it reports the error to Sentry
- * and shows the error screen with the event's id, and a support link carrying the page's path, the
- * ids in it, that id and the error's digest. A client boundary holds no account id (questions Q5).
+ * and shows the error screen with its reference, and a support link carrying the page's path, the
+ * ids in it, that reference and the error's digest. A client boundary holds no account id (questions
+ * Q5). The reference is the event's id, or the digest of an error the server threw and has already
+ * reported (`reportToSentry`, S-653).
  *
  * Retrying refreshes the route before resetting the boundary. In Next 15 `reset` only clears the
  * boundary's state (next/dist/client/components/error-boundary.js, `this.reset`), re-rendering the

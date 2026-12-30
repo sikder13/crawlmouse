@@ -6,17 +6,24 @@ production issue (S-02, issue #396).
 
 ## What is wired
 
-| Source                                                                                             | Where it is sent from                                                                                              | What it looks like in Sentry                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| An uncaught error in a route handler or a server component                                         | `onRequestError` in `apps/web/instrumentation.ts`, which awaits `Sentry.flush` before returning                    | An error issue carrying the request's route, with `environment` and `release` tags                                                                            |
-| An Inngest step that fails its final attempt, or a run that fails its final attempt outside a step | The client middleware in `inngest/failure-reporting.ts`, reported through `apps/web/lib/inngest-failure-sentry.ts` | An error issue titled `inngest.failed: <function id> › <step id>`, tagged `signal:inngest-failed`, `inngest.function_id`, `inngest.run_id` and `inngest.step` |
-| A violation of the enforced CSP                                                                    | The browser, to `report-uri` / `report-to csp` (`apps/web/lib/security/headers.mjs`)                               | A CSP issue under the deploy's environment (`production`, `preview`)                                                                                          |
-| A violation of the report-only CSP                                                                 | The browser, to `report-uri` / `report-to csp-report-only`                                                         | A CSP issue under the environment `<deploy environment>-csp-report-only`, or `csp-report-only` when the build had no `VERCEL_ENV`                             |
+| Source                                                                                             | Where it is sent from                                                                                                        | What it looks like in Sentry                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| An uncaught error in a route handler or a server component                                         | `onRequestError` in `apps/web/instrumentation.ts`, which awaits `Sentry.flush` before returning                              | An error issue carrying the request's route, with `environment` and `release` tags                                                                            |
+| A page that failed while the server rendered it (the visitor gets the error page with HTTP 200)    | The SDK's page wrapper or `onRequestError`, whichever sees the error first; tagged by `apps/web/lib/server-render-report.ts` | An error issue tagged `signal:server-render-failed`, `route` (the pattern, no ids) and `digest`                                                               |
+| An Inngest step that fails its final attempt, or a run that fails its final attempt outside a step | The client middleware in `inngest/failure-reporting.ts`, reported through `apps/web/lib/inngest-failure-sentry.ts`           | An error issue titled `inngest.failed: <function id> › <step id>`, tagged `signal:inngest-failed`, `inngest.function_id`, `inngest.run_id` and `inngest.step` |
+| A violation of the enforced CSP                                                                    | The browser, to `report-uri` / `report-to csp` (`apps/web/lib/security/headers.mjs`)                                         | A CSP issue under the deploy's environment (`production`, `preview`)                                                                                          |
+| A violation of the report-only CSP                                                                 | The browser, to `report-uri` / `report-to csp-report-only`                                                                   | A CSP issue under the environment `<deploy environment>-csp-report-only`, or `csp-report-only` when the build had no `VERCEL_ENV`                             |
 
 Tags. `environment` is `SENTRY_ENVIRONMENT`, else Vercel's `VERCEL_ENV`, else `NODE_ENV`; `release`
 is `SENTRY_RELEASE`, else `VERCEL_GIT_COMMIT_SHA`, the name the Sentry build plugin gives the release
 it uploads source maps to (`apps/web/lib/sentry-runtime.ts`). Before S-02 the server SDK chose its
 own environment, so a preview's errors were tagged `production`.
+
+A failed render is reported once, by the server. The browser is given the error's digest in place of
+the error, does not send it again, and shows the digest as the error page's "Reference:"
+(`apps/web/lib/sentry-lazy.ts`). To find the event from a reference, search the issues for
+`digest:<reference>`; a reference of 32 hex digits is also an event id. Verify:
+`pnpm --filter @crawlmouse/web exec vitest run lib/server-render-report.test.ts lib/sentry-lazy.dom.test.ts`.
 
 A step's failure is reported once: the run that then ends on that step's error is not reported again.
 A step that fails on its final attempt and is caught by its function (as `crawlmouse.alert.dispatch`
