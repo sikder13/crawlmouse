@@ -20,8 +20,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { cache } from 'react';
 import { supabaseAdmin } from '../../supabase/admin';
-import { supabaseServer } from '../../supabase/server';
+import { sessionUser } from '../../supabase/session-user';
 import { ACCOUNT_COOKIE, chosenAccount } from './viewer-cookie';
 import { readViewer, type ViewerResult } from './viewer-read';
 
@@ -38,27 +39,29 @@ export async function chosenFromRequest(): Promise<string | null> {
   return chosenAccount((await cookies()).get(ACCOUNT_COOKIE)?.value);
 }
 
-/** The viewer of this request, from its session cookie. */
-export async function loadViewer(): Promise<ViewerResult> {
-  const session: SupabaseClient = await supabaseServer();
-  const {
-    data: { user },
-  } = await session.auth.getUser();
+/** The viewer of this request, from its session cookie: read once per server render. */
+export const loadViewer = cache(async (): Promise<ViewerResult> => {
+  const { session, user } = await sessionUser();
   return viewerFor(session, user);
-}
+});
 
 /**
- * The viewer for a user a route has already read from `session` (`auth.getUser()`), with this
- * request's switcher cookie: `loadViewer` without its own session read.
+ * The viewer for a user already read from `session` (`auth.getUser()`), with this request's switcher
+ * cookie: `loadViewer` without its own session read, and the same one read within a server render.
  */
 export async function viewerFor(
   session: SupabaseClient,
   user: { id: string; email?: string | null } | null,
 ): Promise<ViewerResult> {
   if (!user) return { kind: 'signed_out' };
-  return readViewer(
-    { session, admin: supabaseAdmin(), now: () => new Date() },
-    { id: user.id, email: user.email ?? null },
-    await chosenFromRequest(),
-  );
+  return requestViewer(session, user.id, user.email ?? null, await chosenFromRequest());
 }
+
+/**
+ * `readViewer`, once per server render for a client, user and chosen account. The client is in the
+ * key as well, so what one session read is not handed to a caller holding another.
+ */
+const requestViewer = cache(
+  (session: SupabaseClient, id: string, email: string | null, chosen: string | null) =>
+    readViewer({ session, admin: supabaseAdmin(), now: () => new Date() }, { id, email }, chosen),
+);
