@@ -43,13 +43,7 @@ import { digestDeps } from './digest-functions';
 import { incidentDeliveryDeps, INCIDENT_PAGE_READY } from './incident-delivery';
 import { incidentDeps } from './incident-functions';
 import { engineHas, incidentFunctionsOver } from './incident-wiring';
-import {
-  deployLookDeps,
-  engineOn,
-  manualLookDepsOver,
-  pagesDeps,
-  robotsDeps,
-} from './look-wiring';
+import { deployLookDeps, engineOn, manualLookDepsOver, pagesDeps, robotsDeps } from './look-wiring';
 import { retryWebhook } from './webhook';
 import { webhookDeps } from './webhook-wiring';
 import type { ManualLookDeps } from './manual-look';
