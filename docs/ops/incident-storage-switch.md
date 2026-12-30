@@ -34,6 +34,29 @@ constraint incidents_accept_pair check (accepted_by is null or accepted_at is no
 
 The store writes both together either way, and reads a row whose seat is gone.
 
+### The column `seen_source`
+
+This code needs one more column, from a migration of its own with a rollback (issue #705). It must be
+applied before this code is deployed: the store names the column in each read of an incident and in the
+insert that opens one, and has no fallback, so without it those calls throw while the switch is on.
+
+```sql
+alter table public.incidents add column if not exists seen_source text;
+alter table public.incidents add constraint incidents_seen_source_check check (
+  seen_source is null or seen_source in (
+    'full_audit', 'daily_look', 'hourly_robots_read', 'deploy_look',
+    'rival_look', 'fix_retest', 'manual_look'));
+grant select (seen_source) on public.incidents to authenticated;
+```
+
+It says how the incident was first seen, and is written once, when the incident opens. Null means
+nothing said: the incident is older than the column, its check's change names no source, or its confirm
+read was asked for by an event sent before this code. A message leaves "How it was seen" out for null.
+
+To revert, deploy the code first and drop the column second. The code to return to is a version that
+neither reads nor writes `seen_source`; it works with the column there, since the column is nullable.
+Dropping the column while this code still runs makes the same calls throw.
+
 Only the incident engine (`apps/web/lib/v2/monitor/incident-functions.ts`, #678), the weekly digest
 (`digest-functions.ts` beside it, #698) and the incident delivery (`incident-delivery.ts` beside it,
 #697) call the store, and no Inngest function runs any of them yet, so setting the variable today
