@@ -121,6 +121,10 @@ describe('the pages a form goes back to', () => {
         'location',
       ),
     ).toBe(`/agency/clients/${ID}?notice=capped&next=2026-11-03T10%3A00%3A00.000Z`);
+    expect(noticeTo('/agency?view=clients', 'site_exists').headers.get('location')).toBe(
+      '/agency?view=clients&notice=site_exists',
+    );
+    expect(() => noticeTo('/agency?view=other', 'capped')).toThrow(/not a page to go back to/);
     expect(() => noticeTo('/agency/billing', 'capped')).toThrow(/not a page to go back to/);
     expect(() => noticeTo('https://evil.example/agency', 'capped')).toThrow();
   });

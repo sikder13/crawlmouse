@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
-import { StatusPill } from '../../StatusPill';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { INCIDENTS_COPY as COPY, INCIDENTS_TABLES } from '../../../../lib/v2/copy/incidents';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
@@ -11,7 +10,7 @@ import shared from '../account/AccountScreen.module.css';
 import { CardHead } from '../account/parts';
 import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 import { NoticeLine } from '../settings/NoticeLine';
-import { StackedTable, UnsavedControls } from './AlertParts';
+import { PillNote, StackedTable, UnsavedControls } from './AlertParts';
 import { headCard } from './AlertsTabs';
 import styles from './Incidents.module.css';
 
@@ -122,9 +121,7 @@ export function IncidentScreen({
                   s.at,
                   s.what,
                   s.to,
-                  <StatusPill key="r" state={s.result.state}>
-                    {s.result.label}
-                  </StatusPill>,
+                  <PillNote key="r" pill={s.result} note={s.resultNote} />,
                 ],
               }))}
             />

@@ -41,6 +41,8 @@ import { deleteStepView, settingsNotYoursView, settingsView } from './settings';
 import { sitePage } from './site';
 import { storedAlertsView } from './stored-alerts';
 import { storedIncidentView } from './stored-incident';
+import { storedRulesView } from './stored-rules';
+import { storedSentView } from './stored-sent';
 import { trialEndView, trialEndedView } from './trial-end';
 
 // bad-site's Pro trial account, with a manager's and a developer's seat beside its owner's.
@@ -219,6 +221,25 @@ const PAGES: Record<string, (seat: 'developer' | null) => ShellView | null> = {
       },
       { incidents: 100, messages: 1000 },
     ).shell,
+  // The log of stored messages (#747): the same rail, around the rows read.
+  'lib/v2/view/stored-sent.ts storedSentView': () =>
+    storedSentView(
+      d,
+      viewer('developer'),
+      { sites: 1, rows: [], cut: { sites: false, messages: false } },
+      100,
+    ).shell,
+  // The stored rules (#757): the same rail, around who they reach.
+  'lib/v2/view/stored-rules.ts storedRulesView': () =>
+    storedRulesView(d, viewer('developer'), {
+      sites: [],
+      rules: 0,
+      slack: null,
+      defaultsDue: false,
+      everyone: true,
+      bounced: [],
+      cut: { sites: false },
+    }).shell,
   'lib/v2/view/changes-log.ts changesLogView': () =>
     changesLogView(d, viewer('developer'), {}, '/changes').shell,
   'lib/v2/view/competitors.ts competitorsView': () => competitorsView(d, viewer('developer')).shell,

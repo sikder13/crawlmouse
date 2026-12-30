@@ -40,7 +40,7 @@ vi.mock('@/lib/supabase/admin', () => ({
   },
 }));
 
-import AlertsPage from '@/app/alerts/page';
+import AlertsPage from '@/app/alerts/(list)/page';
 import { PUT as siteAlertRule } from '@/app/api/sites/[id]/alert-rules/route';
 import ChangesPage from '@/app/changes/page';
 

@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TimeZoneSchema, type FixtureDataset } from '@crawlmouse/types/v2';
 import fc from 'fast-check';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ACCOUNT_VIEWERS,
   BAD_ACCOUNT_ID,
@@ -35,6 +35,8 @@ import {
 } from './agency-reports';
 
 const d = fixture('challenged-site');
+afterEach(() => vi.unstubAllEnvs());
+
 const northwind: Viewer = ACCOUNT_VIEWERS.withheld();
 const BASE = '/agency/reports';
 const ALEX = 'e0000000-0000-4000-8000-0000000000c9';
@@ -339,6 +341,25 @@ describe('the clients', () => {
       action: null,
     });
     expect(scoped.header.line).toBe('No client site is in your seat yet');
+  });
+});
+
+describe('Add a client site', () => {
+  const ME = 'b0000000-0000-4000-8000-000000000001';
+  const leadsTo = (userId: string) =>
+    reports(
+      edit(() => ({ sites: [] })),
+      { ...northwind, userId },
+    ).clients.empty?.action?.href;
+
+  it('leads to the client list: /agency, or beside the Today board where that is on for the reader', () => {
+    expect(leadsTo(ME)).toBe('/agency');
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    expect(leadsTo(ME)).toBe('/agency?view=clients');
+    vi.stubEnv('V2_AGENCY_TODAY', 'preview');
+    expect(leadsTo(ME)).toBe('/agency');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', ME);
+    expect(leadsTo(ME)).toBe('/agency?view=clients');
   });
 });
 

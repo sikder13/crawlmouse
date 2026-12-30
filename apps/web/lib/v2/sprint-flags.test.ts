@@ -63,6 +63,19 @@ describe('the sprint switches', () => {
   });
 });
 
+describe('webhooksAndDeployHooks (issue #754)', () => {
+  it.each([
+    [undefined, 'off'],
+    ['', 'off'],
+    ['true', 'off'],
+    ['preview', 'preview'],
+    [' 1 ', 'on'],
+  ])('reads %j as %s, from its own variable', (value, is) => {
+    expect(webhooksAndDeployHooks({ V2_WEBHOOKS_AND_DEPLOY_HOOKS: value })).toBe(is);
+    expect(webhooksAndDeployHooks({ V2_INCIDENT_ALERTS: value })).toBe('off');
+  });
+});
+
 describe('monitoringEngine (issue #641) and incidentAlerts (issue #662)', () => {
   it.each([
     [undefined, 'off'],

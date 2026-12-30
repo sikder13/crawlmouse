@@ -7,12 +7,15 @@ import {
   PART,
   PREVIEWS,
   SCHEMES,
+  expectTheme,
   fitViewportToPage,
   openPreview,
   openV1Page,
+  pinTheme,
   settleAnimations,
   settleScrollEdges,
 } from './pages';
+import { isThemePinned } from './theme-pin';
 import { EXTRA_WIDTHS, PHASE_1B_SLUGS, SHADE_THRESHOLD, SUBPROCESSORS_SCROLL } from './kept-native';
 
 /**
@@ -58,7 +61,11 @@ for (const width of EXTRA_WIDTHS) {
 
       for (const p of NEW_PREVIEWS) {
         test(`${p.name}`, async ({ page }) => {
+          // A seat's saved theme would win over the scheme under test (theme-pin.ts).
+          const pinned = isThemePinned(p.path);
+          if (pinned) await pinTheme(page, colorScheme);
           await openPreview(page, p.path);
+          if (pinned) await expectTheme(page, colorScheme);
           await pinYear(page);
           await fitViewportToPage(page);
           await expect(page).toHaveScreenshot(`${p.slug}-${width}-${colorScheme}.png`);

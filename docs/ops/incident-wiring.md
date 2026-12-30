@@ -28,7 +28,9 @@ The incident mails link to `/alerts/<id>`, `/alerts/<id>?confirm=acknowledge` an
 (issue #717), and the confirmation a `confirm` link asks for is connected (issue #721). The page lists
 the incident's messages from `incident_deliveries`, read with the reader's own session, among its own
 times (issue #726). The incidents tab of `/alerts` lists the stored incidents the same way, for the live
-sites of the account that the reader's seat covers (issue #740). While both switches are on and `INCIDENT_PAGE_READY` is `false`:
+sites of the account that the reader's seat covers (issue #740), and its Sent log lists the messages
+stored for those sites, digests and tests included (issue #747). Its Rules tab shows the stored alert
+rules and who they reach, and adds no default rule (issue #757). While both switches are on and `INCIDENT_PAGE_READY` is `false`:
 
 - incidents are stored, confirmed and recovered;
 - no urgent or recovery message of an incident is sent, on any channel, and no delivery row is written;

@@ -6,7 +6,7 @@
  * was told is the messages read beside it, among its own times (issue #726). The parts can quote the
  * site and are handed on as text, as the messages' labels are.
  */
-import { INCIDENTS_COPY as COPY } from '../copy/incidents';
+import { INCIDENTS_COPY as COPY, NOT_SENT_REASONS } from '../copy/incidents';
 import type {
   IncidentDelivery,
   IncidentHistory,
@@ -75,6 +75,15 @@ export const DELIVERY_RESULTS: Record<IncidentDelivery['status'], PillView> = {
   suppressed: { state: 'warn', label: H.results.suppressed },
 };
 
+/** Why a message was not sent, in words, or null when its reason has none: the code is never shown. */
+export const notSentNote = ({
+  status,
+  reason,
+}: Pick<IncidentDelivery, 'status' | 'reason'>): string | null =>
+  status === 'suppressed' && reason !== null && Object.hasOwn(NOT_SENT_REASONS, reason)
+    ? NOT_SENT_REASONS[reason]!
+    : null;
+
 /** The masked address or the channel it was stored under; a Slack label of "Slack" says it once. */
 export const toWhom = ({ channel, destination_label: label }: IncidentDelivery) =>
   label === null || label === H.channels[channel]
@@ -118,6 +127,7 @@ function steps(i: StoredIncident, history: IncidentHistory, zone: string): StepV
         d.status === 'failed' && d.reason === 'bounced'
           ? RESULTS.bounced
           : DELIVERY_RESULTS[d.status],
+      resultNote: notSentNote(d),
     })),
   ]
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
