@@ -782,3 +782,4 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Delete link, ready                                  | `/v2-preview/screens/account/delete`                       | screen    |                                       |
 | Restore link, ready                                 | `/v2-preview/screens/account/restore`                      | screen    |                                       |
 | Trial ended, back on Free                           | `/v2-preview/screens/trial-ended`                          | screen    |                                       |
+| Crawl, first results and the email request          | `/v2-preview/screens/crawl/first-results`                  | screen    |                                       |

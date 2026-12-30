@@ -829,6 +829,12 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/account/delete', name: 'Delete link, ready', kind: 'screen' },
   { path: '/v2-preview/screens/account/restore', name: 'Restore link, ready', kind: 'screen' },
   { path: '/v2-preview/screens/trial-ended', name: 'Trial ended, back on Free', kind: 'screen' },
+  // S-643: the running audit with V2_RUNNING_FIRST_RESULTS on. Its orange element is the email request's.
+  {
+    path: '/v2-preview/screens/crawl/first-results',
+    name: 'Crawl, first results and the email request',
+    kind: 'screen',
+  },
 ];
 
 /**

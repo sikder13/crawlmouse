@@ -128,6 +128,8 @@ export const ONCE_SPECS = [
   'mobile-polish.spec.ts',
   // Opens the two before-and-after previews by name, mostly at phone width (#541).
   'before-after-fit.spec.ts',
+  // Opens the first results preview by name at six widths (S-643).
+  'first-results-fit.spec.ts',
 ] as const;
 
 /**
@@ -168,6 +170,7 @@ export const ONCE_GROUPS = {
     'menu-review.spec.ts',
     'fix-cards.spec.ts',
     'feedback-form.spec.ts',
+    'first-results-fit.spec.ts',
   ],
 } as const satisfies Record<string, readonly (typeof ONCE_SPECS)[number][]>;
 
