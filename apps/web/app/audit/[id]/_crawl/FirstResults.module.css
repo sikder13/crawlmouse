@@ -1,5 +1,5 @@
-/* The first results and the email request of a long audit (S-643), over the running audit's map, in the
-   running screen's palette (CrawlScreen.module.css). */
+/* The first results and the email request of a long audit (S-643), between the running audit's counts
+   and its map, in the running screen's palette (CrawlScreen.module.css). */
 
 .slot {
   display: flex;
@@ -64,8 +64,8 @@
   border-bottom: 0;
 }
 
-/* A cell's column name, drawn only where a phone stacks the row (below). */
-.cellName {
+/* How every row was seen, said once, only where a phone's rows do not say it (below). */
+.declared {
   display: none;
 }
 
@@ -180,9 +180,16 @@
     flex: 1 1 100%;
   }
 
-  /* The table as the client tables stack on a phone (AgencyScreen.module.css, .stacked): the crawler
-     across the top, then each value under its column's name. The header row is read, not drawn. */
-  .stacked table thead {
+  .declared {
+    display: block;
+    flex-basis: 100%;
+    margin: 4px 0 0;
+  }
+
+  /* One compact row a crawler: its name, then what robots.txt says to it at the end of the same line,
+     and what it is for under the name. The header row and how the row was seen are read, not drawn. */
+  .stacked table thead,
+  .stacked.stacked table tbody td:nth-child(4) {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -196,11 +203,14 @@
     display: block;
   }
 
+  /* A line too narrow for a name and its pill gives the pill the next line, not a cut name. */
   .stacked table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 12px;
-    padding: 12px 0;
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+    padding: 10px 0;
     border-bottom: 1px solid var(--v2-line2);
   }
 
@@ -209,20 +219,23 @@
   }
 
   .stacked.stacked table tbody :is(th, td) {
-    min-width: 0;
     padding: 0;
     border-bottom: 0;
-    overflow-wrap: anywhere;
   }
 
-  .stacked.stacked table tbody :is(th, td:nth-child(2)) {
-    grid-column: 1 / -1;
+  .stacked.stacked table tbody th {
+    font-size: var(--v2-text-small);
+    color: var(--v2-m2-fg);
   }
 
-  .stacked .cellName {
-    display: block;
-    margin-bottom: 2px;
+  .stacked.stacked table tbody td:nth-child(2) {
+    order: 1;
+    flex-basis: 100%;
     font-size: var(--v2-text-micro);
-    color: var(--v2-mut);
+    color: var(--v2-m2-mut);
+  }
+
+  .stacked.stacked table tbody td:nth-child(3) {
+    margin-left: auto;
   }
 }

@@ -1,7 +1,6 @@
 'use client';
 
-import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   LiveCrawlScreen as RunningScreen,
   type LiveCrawlScreenProps,
@@ -31,8 +30,8 @@ interface Props extends LiveCrawlScreenProps {
 }
 
 /**
- * The running screen, with the first results over its map when the switch is on (S-643). With it off
- * this is the running screen and nothing else.
+ * The running screen, with the first results between its counts and its map when the switch is on
+ * (S-643). With it off this is the running screen and nothing else.
  */
 export function LiveCrawlScreen({ firstResults, ...screen }: Props) {
   if (firstResults === null) return <RunningScreen {...screen} />;
@@ -47,7 +46,7 @@ function WithFirstResults({
 }: Omit<Props, 'firstResults'> & { pagesTotal: number | null }) {
   const state = useSyncExternalStore(source.subscribe, source.getState, source.getState);
   const results = useSyncExternalStore(source.subscribe, source.firstResults, source.firstResults);
-  const slot = useSlot();
+  const slot = useRef<HTMLDivElement>(null);
   // The screen's own email ask stored an address: the reader is not asked a second time.
   const [asked, setAsked] = useState(false);
   const [prompted, setPrompted] = useState(false);
@@ -58,8 +57,8 @@ function WithFirstResults({
   // Once shown the request stays, so an estimate that falls does not take away a half-typed address.
   // It waits while the reader is using the screen's own ask, whose place it takes.
   useEffect(() => {
-    if (!slot || !length.long || prompted || asked) return;
-    const own = slot.parentElement?.querySelector<HTMLInputElement>('input[name="email"]');
+    if (!length.long || prompted || asked) return;
+    const own = slot.current?.parentElement?.querySelector<HTMLInputElement>('input[name="email"]');
     if (own && (own.value !== '' || own === document.activeElement)) return;
     setPrompted(true);
   });
@@ -71,40 +70,24 @@ function WithFirstResults({
   };
   const running = state.ended === null;
   return (
-    <>
-      <RunningScreen {...screen} source={source} live={{ ...live, sendEmail }} />
-      {slot && running
-        ? createPortal(
-            <>
-              {results ? <FirstResultsCard results={results} state={state} /> : null}
-              {prompted ? (
-                <TimedEmailPrompt
-                  lead={lengthWords(length)}
-                  does={live.emailDoes.replace('that address', 'the address')}
-                  send={live.sendEmail}
-                />
-              ) : null}
-            </>,
-            slot,
-          )
-        : null}
-    </>
+    <RunningScreen
+      {...screen}
+      source={source}
+      live={{ ...live, sendEmail }}
+      between={
+        <div ref={slot} className={styles.slot}>
+          {running && results ? <FirstResultsCard results={results} state={state} /> : null}
+          {running && prompted ? (
+            <TimedEmailPrompt
+              lead={lengthWords(length)}
+              does={live.emailDoes.replace('that address', 'the address')}
+              send={live.sendEmail}
+            />
+          ) : null}
+        </div>
+      }
+    />
   );
-}
-
-/** A place of its own between the screen's first finding and its map, which the screen has no slot for. */
-function useSlot(): HTMLElement | null {
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => {
-    const before = document.querySelector('[data-v2-running] > [data-v2-early]');
-    if (!before) return;
-    const el = document.createElement('div');
-    el.className = styles.slot!;
-    before.after(el);
-    setSlot(el);
-    return () => el.remove();
-  }, []);
-  return slot;
 }
 
 const COLUMNS = [
@@ -114,16 +97,6 @@ const COLUMNS = [
   { header: 'How it was seen' },
 ];
 
-/** A cell with its column's name before it, which a phone's stacked row draws. */
-const named = (column: number, cell: ReactNode) => (
-  <Fragment key={column}>
-    <span className={styles.cellName} aria-hidden="true">
-      {COLUMNS[column]!.header}
-    </span>
-    {cell}
-  </Fragment>
-);
-
 export function FirstResultsCard({ results, state }: { results: FirstResults; state: CrawlState }) {
   return (
     <section className={styles.card} aria-labelledby="v2-first-results" data-v2-first-results="">
@@ -132,6 +105,10 @@ export function FirstResultsCard({ results, state }: { results: FirstResults; st
           {firstResultsHeading(results)}
         </h2>
         <p className={styles.from}>From robots.txt and your homepage</p>
+        {/* A phone's rows draw no label of their own: this one is drawn there for all of them. */}
+        <p className={styles.declared}>
+          <span className={styles.evidence}>Declared by your robots.txt</span>
+        </p>
       </div>
       <Table
         label="What your robots.txt says to each AI crawler"
@@ -145,14 +122,13 @@ export function FirstResultsCard({ results, state }: { results: FirstResults; st
             key: ua,
             cells: [
               ua,
-              named(1, AI_CRAWLER_USES[ua]),
-              named(2, <StatusPill state={said.state}>{said.label}</StatusPill>),
-              named(
-                3,
-                <span className={styles.evidence} data-v2-evidence="declared">
-                  Declared
-                </span>,
-              ),
+              AI_CRAWLER_USES[ua],
+              <StatusPill key="said" state={said.state}>
+                {said.label}
+              </StatusPill>,
+              <span key="seen" className={styles.evidence} data-v2-evidence="declared">
+                Declared
+              </span>,
             ],
           };
         })}

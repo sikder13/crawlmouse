@@ -103,6 +103,9 @@ const RESULTS: FirstResults = {
 
 const card = () => host.querySelector('[data-v2-first-results]');
 const prompt = () => host.querySelector('[data-v2-long-audit]');
+/** Whether `b` comes after `a`, outside it. */
+const follows = (a: Element, b: Element) =>
+  a.compareDocumentPosition(b) === Node.DOCUMENT_POSITION_FOLLOWING;
 const submit = async (form: HTMLFormElement, value: string) => {
   form.querySelector('input')!.value = value;
   await act(async () => {
@@ -111,7 +114,7 @@ const submit = async (form: HTMLFormElement, value: string) => {
 };
 
 describe('the first results card', () => {
-  it('is a table of the six AI crawlers, over the map, once the stream sends them', () => {
+  it('is a table of the six AI crawlers, once the stream sends them', () => {
     show();
     send(crawling(3, 9000));
     expect(card()).toBeNull();
@@ -120,13 +123,7 @@ describe('the first results card', () => {
       'First results: 2 of 6 AI crawlers are blocked by your robots.txt.',
     );
     expect(card()!.textContent).toContain('From robots.txt and your homepage');
-    // Without the column names a phone's stacked row draws, which are hidden from a screen reader.
-    const cells = (row: Element) =>
-      [...row.children].map((c) => {
-        const cell = c.cloneNode(true) as Element;
-        cell.querySelectorAll('[class*="cellName"]').forEach((n) => n.remove());
-        return cell.textContent;
-      });
+    const cells = (row: Element) => [...row.children].map((c) => c.textContent);
     expect(cells(card()!.querySelector('thead tr')!)).toEqual([
       'AI crawler',
       'What it is for',
@@ -143,8 +140,47 @@ describe('the first results card', () => {
     ]);
     expect(card()!.textContent).toContain('1,340 words are in the HTML a crawler reads.');
     expect(card()!.textContent).toContain('read in the first 20 seconds');
-    const map = host.querySelector('[data-v2-map-place]')!;
-    expect(card()!.compareDocumentPosition(map)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  it('says how the rows were seen once, over the table, and names no column inside a row', () => {
+    show();
+    send(crawling(3, 9000));
+    send([RESULTS], false);
+    const table = card()!.querySelector('table')!;
+    const declared = [...card()!.querySelectorAll('p')].filter(
+      (p) => p.textContent === 'Declared by your robots.txt',
+    );
+    expect(declared).toHaveLength(1);
+    expect(follows(card()!.querySelector('h2')!, declared[0]!)).toBe(true);
+    expect(follows(declared[0]!, table)).toBe(true);
+    const rows = [...table.querySelectorAll('tbody tr')].map((row) => row.textContent).join(' ');
+    for (const name of ['What it is for', 'Your robots.txt says', 'How it was seen']) {
+      expect(rows).not.toContain(name);
+    }
+    // The table keeps its semantics where a phone lays its rows out another way.
+    expect(table.querySelectorAll('[role="rowheader"]')).toHaveLength(6);
+    expect(table.querySelectorAll('tbody [role="cell"]')).toHaveLength(18);
+  });
+});
+
+describe('the order of the page', () => {
+  it('is the heading and the counts, the first results, the email request, then the map', () => {
+    show({ jobs: jobs(2000) });
+    send(crawling(3, 5000));
+    send([RESULTS], false);
+    const order = [
+      host.querySelector('h1'),
+      ...['pages', 'links', 'time'].map((n) => host.querySelector(`[data-v2-count="${n}"]`)),
+      card(),
+      prompt(),
+      host.querySelector('[data-v2-map-place]'),
+    ];
+    order.forEach((el, i) => {
+      expect(el, `element ${i}`).not.toBeNull();
+      if (i > 0) expect(follows(order[i - 1]!, el!), `element ${i}`).toBe(true);
+    });
+    expect(host.querySelectorAll('h1')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-v2-count]')).toHaveLength(3);
   });
 });
 
@@ -225,9 +261,16 @@ describe('with V2_RUNNING_FIRST_RESULTS off', () => {
     send([RESULTS], false);
     expect(card()).toBeNull();
     expect(prompt()).toBeNull();
-    // The one element the switch adds is the empty place over the map.
-    const map = host.querySelector('[data-v2-running] > section')!;
-    expect(map.previousElementSibling!.hasAttribute('data-v2-early')).toBe(true);
+    // Nothing is between the first finding and the stage, which holds the map, then the words and the
+    // counts laid over it.
+    const stage = host.querySelector('[data-v2-running] > section')!;
+    expect(stage.previousElementSibling!.hasAttribute('data-v2-early')).toBe(true);
+    expect([...stage.children].slice(0, 3).map((el) => el.tagName)).toEqual([
+      'DIV',
+      'HEADER',
+      'DL',
+    ]);
+    expect(stage.firstElementChild!.hasAttribute('data-v2-map-place')).toBe(true);
     expect(PHASES).toHaveLength(host.querySelectorAll('ol[aria-label="Steps"] li').length);
   });
 });

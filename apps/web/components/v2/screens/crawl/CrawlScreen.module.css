@@ -1040,3 +1040,58 @@
     width: 100%;
   }
 }
+
+/* The heading and the counts in a band of their own (`.stopped`), what is read next under it, then the
+   map (S-643). The counts keep to the right of the words at every width over a phone's, whatever line
+   the step gives them. */
+.band .stoppedCap {
+  flex: 1 1 0;
+}
+
+/* With nothing under it yet, the band and the stage share one line. */
+.band:has(+ :empty) {
+  border-bottom: 0;
+}
+
+/* The stage without them: shorter by the room they took (112px), so the map keeps its size. */
+.stageUnder {
+  height: clamp(448px, calc(100svh - 56px - 56px - 44px - 112px), 708px);
+}
+
+.stageUnder .map {
+  top: 20px;
+}
+
+.stageUnder .ending {
+  padding: 24px;
+}
+
+@media (max-width: 700px) {
+  .band .stoppedCap {
+    flex-basis: 100%;
+  }
+
+  .band .counts.stoppedCounts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The words over the map and the counts under it took 224px. */
+  .stageUnder {
+    height: clamp(376px, calc(100svh - 56px - 48px - 84px - 224px), 596px);
+  }
+
+  .stageUnder .map {
+    top: 14px;
+    /* Clear of "Just read", whose line starts 66px above the stage's end. */
+    bottom: 76px;
+  }
+
+  /* Over the credit, with room for its two lines. */
+  .stageUnder .tick {
+    bottom: 38px;
+  }
+
+  .stageUnder .ending {
+    padding: 12px 12px 76px;
+  }
+}
