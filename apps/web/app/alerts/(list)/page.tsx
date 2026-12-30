@@ -55,7 +55,8 @@ export const metadata: Metadata = {
  * `?tab=`. With V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS on for the caller too, the incidents are the
  * stored ones of the sites their seat covers (issue #740), the sent log is the stored messages of those
  * sites (issue #747), and the rules are the stored rules and who they reach (issue #757), read without
- * seeding any; a read that fails is the error page.
+ * seeding any; a read that fails is the error page. The rules name the webhooks alerts go to where
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the caller.
  */
 export default async function AlertsPage({
   searchParams,
@@ -66,7 +67,7 @@ export default async function AlertsPage({
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath('/alerts'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { userId, account, seat, accounts } = r.viewer;
+  const { userId, account, seat, tier, accounts } = r.viewer;
   if (monitoringUiEnabled()) {
     const tab = tabOf((await searchParams).tab);
     const session = await supabaseServer();
@@ -79,7 +80,7 @@ export default async function AlertsPage({
         tab === 'sent'
           ? readSentLog(deps, who).then((list) => list && { tab, list })
           : tab === 'rules'
-            ? readStoredRules(deps, { ...who, seatId: seat.id }).then(
+            ? readStoredRules(deps, { ...who, seatId: seat.id, tier }).then(
                 (list) => list && { tab, list },
               )
             : readStoredIncidents(deps, who).then((list) => list && { tab, list }),

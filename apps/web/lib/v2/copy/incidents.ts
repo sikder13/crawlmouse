@@ -4,6 +4,9 @@
  */
 import { count, plural } from '../words';
 
+/** The entry of `coming` that the stored rules leave out where webhooks are on for the reader. */
+export const WEBHOOK_COMING = 'A webhook';
+
 export const INCIDENTS_COPY = {
   tabs: { incidents: 'Incidents', rules: 'Rules', sent: 'Sent log' },
   levels: {
@@ -168,7 +171,7 @@ export const INCIDENTS_COPY = {
   },
   comingTitle: 'Not available yet',
   coming: [
-    'A webhook',
+    WEBHOOK_COMING,
     'A second contact, when an urgent alert has no answer',
     'A weekly note that all is quiet',
   ],
@@ -206,6 +209,13 @@ export const INCIDENTS_COPY = {
     notEveryone: 'Other people may be told too: your seat does not show everyone on the account.',
     sitesCut: (n: number) =>
       `Only ${count(n)} of your sites were read, so the others were left out.`,
+    webhookHow: 'Signed webhook',
+    /** Said for an account-wide webhook to a seat that covers only some of the sites. */
+    webhookUnnamed: 'A webhook',
+    webhookFor: (name: string, sites: string) => `${name}, for ${sites}`,
+    otherSites: ['other site', 'other sites'] as const,
+    webhooksCut:
+      'Not every webhook and client route could be read, so the webhooks are left out of this list.',
   },
 
   // The sent log

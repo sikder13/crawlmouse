@@ -53,13 +53,16 @@ function Act({ a }: { a: HeadlineAction }) {
 
 /**
  * The headline card: the dashboard's, and the Reports and Alerts pages', which name their own
- * situations. `children` are controls that are not links, after the actions.
+ * situations. `children` are controls that are not links, after the actions. `title` is `h.title` with
+ * markup in it, where its words need some.
  */
 export function HeadlineCard({
   h,
+  title = h.title,
   children,
 }: {
   h: Omit<ProDashboardView['headline'], 'situation'> & { situation: string };
+  title?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -71,7 +74,7 @@ export function HeadlineCard({
         <div className={styles.hlL}>
           <p className={styles.eyebrow}>{h.meta}</p>
           <Heading level={1} size="m" className={styles.h1}>
-            {h.title}
+            {title}
           </Heading>
           <p className={styles.lead}>{h.lead}</p>
           {h.actions.length || children ? (
