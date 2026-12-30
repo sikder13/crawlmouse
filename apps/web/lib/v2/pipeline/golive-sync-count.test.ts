@@ -87,6 +87,40 @@ describe("golive:check's Inngest functions per step", () => {
   );
 });
 
+// Issue #659: V2_WEBHOOKS_AND_DEPLOY_HOOKS registers one function, the webhook retry, from step 4 on.
+describe('the webhook switch', () => {
+  it.each([
+    [3, '1', 0],
+    [4, '1', 1],
+    [5, 'preview', 1],
+    [5, '0', 0],
+    [5, '', 0],
+  ] as const)(
+    'at step %i, set to %j, registers %i function',
+    async (step, value, n) => {
+      const on = new Set<string>(flagsAfter(step));
+      for (const flag of FLAGS) vi.stubEnv(flag, on.has(flag) ? '1' : '');
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', value);
+      vi.resetModules();
+      const { inngestFunctions } = await import('./functions');
+      const synced = configsOf(inngestFunctions(process.env)).map((c) => c.id);
+      expect(synced.filter((id) => id.includes('webhook'))).toEqual(
+        n === 1 ? ['crawlmouse-crawlmouse.webhook.retry'] : [],
+      );
+      expect(synced.length).toBe(syncedFunctionCount(step) + n);
+      if (n === 1) {
+        expect(syncedWithSprint(step, ['V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(synced.length);
+      }
+    },
+    30_000,
+  );
+
+  it('makes 46 functions 47 alone, and 50 with the monitoring engine', () => {
+    expect(syncedWithSprint(5, ['V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(47);
+    expect(syncedWithSprint(5, ['V2_MONITORING_ENGINE', 'V2_WEBHOOKS_AND_DEPLOY_HOOKS'])).toBe(50);
+  });
+});
+
 // CC-GL D2 put the removed-site purge in the expiry's run as a step, not a function of its own. The
 // case above holds the serve route to budget.ts's table; this holds the table to the counts the
 // owner's checklist printed before that change, so a purge registered as a new function (in the

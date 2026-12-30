@@ -1,8 +1,9 @@
 /**
  * The fixes of an account's sites as the signed-in pages read them (issue #567): without their
- * packets. A packet is most of a fix row's bytes (23 MB of 25 MB on an account with 3,113 fixes), and
- * the site page is the one page of these that shows any (`withPackets`). Trial ending counts the fixes
- * that have one, which needs their ids alone (`packetedFixIds`).
+ * packets. A packet is most of a fix row's bytes (23 MB of 25 MB on an account with 3,113 fixes). The
+ * site page asks which fixes of the page it shows have one (`packetedAmong`), and Trial ending counts
+ * those that do (`packetedFixIds`): both need ids alone. The packets are read for the site page's
+ * "Copy all as one prompt" when it is pressed (`withPackets`, issue #683).
  *
  * The account pages read a page of each site's fixes and the ones they name (`accountFixes`, issue
  * #572). Settings, Trial ending and Reports read every fix (settings-dataset.ts).
@@ -267,6 +268,20 @@ export async function withPackets<D extends { fixes: Fix[] }>(
       packetOf.has(f.id) ? fixFromRow({ ...f, packet: packetOf.get(f.id) }) : f,
     ),
   };
+}
+
+/** Which of the fixes `ids` have a packet stored. The packets themselves are not read. */
+export async function packetedAmong(
+  records: CheckReader,
+  ids: readonly string[],
+): Promise<ReadonlySet<string>> {
+  // At most one row an id, so a request's own length is its limit.
+  const rows = await rowsById(records, 'site_fixes', 'id', ids, {
+    columns: ['id'],
+    notNull: 'packet',
+    limit: IDS_PER_REQUEST,
+  });
+  return new Set(rows.map((r) => r.id as string));
 }
 
 /** The ids of `siteIds`' fixes that have a packet stored. The packets themselves are not read. */

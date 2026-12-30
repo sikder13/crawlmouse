@@ -104,6 +104,8 @@ export const ONCE_SPECS = [
   'switch.spec.ts',
   'finish.spec.ts',
   'app-shell.spec.ts',
+  // Opens the Pro, Agency and Free dashboard previews by name, for the menu's review pictures (#642).
+  'menu-review.spec.ts',
   // Opens the dashboard, Sites, Changes and Settings previews by name, in Chromium and Firefox (#505).
   'app-surfaces.spec.ts',
   // Opens five fix previews by name; run in every share it compiled them cold past page.goto's
@@ -134,8 +136,8 @@ export const ONCE_SPECS = [
  * The specs in ONCE_SPECS, grouped for the `visual-once` jobs: each group runs once, in its own
  * jobs, instead of in part 1 of every shard's route checks. Specs that open the same preview
  * routes are kept together (pages), so each group's warm-up compiles the routes its specs open.
- * motion: the crawl-screen replays, the slowest of these specs. small: specs that open at most one
- * preview route, or none.
+ * motion: the crawl-screen replays, the slowest of these specs. small: specs that open few preview
+ * routes, or none.
  */
 export const ONCE_GROUPS = {
   motion: ['frames.spec.ts', 'motion.spec.ts'],
@@ -165,6 +167,7 @@ export const ONCE_GROUPS = {
     'product-scroll.spec.ts',
     'reference.spec.ts',
     'app-shell.spec.ts',
+    'menu-review.spec.ts',
     'fix-cards.spec.ts',
     'feedback-form.spec.ts',
     'first-results-fit.spec.ts',

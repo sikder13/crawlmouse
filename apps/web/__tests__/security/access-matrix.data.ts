@@ -109,6 +109,19 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/sites/[id]/fixes-prompt',
+    v2: true,
+    identity: 'signed-in seat covering the site, any role',
+    gate: 'member_for_site',
+    detail:
+      'Returns the site page’s “Copy all as one prompt” text, on a plan that opens every packet. The check is `siteOfCaller` through the session: row security (`is_member_for_site`) hides the site from a seat outside it, and the route answers 404. An explicit `is_member_for_site` call comes before it.',
+    check: at('app/api/sites/[id]/fixes-prompt/route.ts', 'siteOfCaller'),
+    proof: by(
+      'app/api/sites/[id]/fixes-prompt/route.test.ts',
+      'the same 404 for another account’s site, a removed site, no such site and a malformed id, with no service-role client',
+    ),
+  },
+  {
     path: 'api/sites/[id]/status',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -676,6 +689,21 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/incidents/[id]/state',
+    v2: true,
+    identity: 'signed-in owner or account manager covering the incident’s site, on Pro or Agency',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Acknowledges or accepts a stored incident. The incident’s site is read through the caller’s session and `is_member_for_site` asked first, so another account’s incident and one outside the seat’s sites are the 404 of a missing one; then the owner and an account manager may (`edit_account_alerts`), and a developer or any other role is 403. A Free account is 402; an active trial is not. A 404 unless V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS are both on for the account, and in preview for the signed-in user too. The write is conditional on the incident still being open.',
+    check: at('app/api/incidents/[id]/state/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/incidents/[id]/state/route.db.test.ts',
+      'a developer seat is 403 role_refused and writes nothing',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/fixes/[id]/state',
     v2: true,
     identity: 'signed-in seat covering the fix’s site, any role',
@@ -727,6 +755,18 @@ const ROUTES: readonly Spec[] = [
       'sets the theme on the caller’s own active seats, keyed by their user id only',
     ),
     calls: 1,
+  },
+  {
+    path: 'api/me/shell',
+    v2: true,
+    identity: 'signed-in person',
+    gate: 'own_rows',
+    detail: 'The account frame the error page draws: the caller’s own account, seat and switcher.',
+    check: at('app/api/me/shell/route.ts', 'getUser'),
+    proof: by(
+      'app/api/me/shell/route.test.ts',
+      'gives each person their own account’s frame and no account they hold no seat on',
+    ),
   },
   // v2: checks
   {
@@ -1305,6 +1345,22 @@ const ROUTES: readonly Spec[] = [
     gate: 'public',
     detail: 'Static text.',
     proof: by(PUBLIC_TEST, 'robots.txt serves the document lib/robots-txt.ts builds, as text'),
+  },
+  // Issue #659: outgoing webhooks
+  {
+    path: 'api/integrations/webhook',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Reads, sets, tests and removes the account’s outgoing webhooks after `seat_may(edit_account_alerts)`, on a paid tier. A site’s own needs `is_member_for_site` as well, and a seat scoped to some sites is refused the account-wide one.',
+    check: at('app/api/integrations/webhook/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/integrations/webhook/route.test.ts',
+      'a developer seat is 403 role_refused on every method, and nothing is written',
+    ),
+    calls: 2,
   },
 ];
 
@@ -1971,9 +2027,10 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567); and
-    // `withComparedFixes`: the verified fixes of a site that dataset holds, and two counts (#541).
-    calls: 3,
+    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
+    // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
+    // verified fixes of a site that dataset holds, and two counts (#541).
+    calls: 4,
   },
   {
     path: 'apps/web/lib/v2/account/settings-pages.ts',
@@ -2228,6 +2285,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/feedback/route.ts',
       'apps/web/app/api/fixes/[id]/email-developer/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/integrations/webhook/route.ts',
       'apps/web/app/api/internal/accounts/[id]/sign-in-link/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',
       'apps/web/app/api/report-files/confirm/route.ts',
@@ -2347,6 +2405,8 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/fixes/[id]/retest/route.ts',
       'apps/web/app/api/fixes/[id]/state/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/incidents/[id]/state/route.ts',
+      'apps/web/app/api/integrations/webhook/route.ts',
       'apps/web/app/api/me/route.ts',
       'apps/web/app/api/report-files/[id]/download/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',

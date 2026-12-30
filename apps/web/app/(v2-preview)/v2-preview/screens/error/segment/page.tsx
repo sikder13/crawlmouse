@@ -1,3 +1,4 @@
+import { switcherPreview } from '../../../_preview/accounts';
 import { ErrorPreview } from '../../../_preview/ErrorPreview';
 import { previewOnly } from '../../../_preview/guard';
 
@@ -7,5 +8,5 @@ import { previewOnly } from '../../../_preview/guard';
  */
 export default function SegmentErrorPreview() {
   previewOnly();
-  return <ErrorPreview path="/agency/reports" />;
+  return <ErrorPreview path="/agency/reports" shell={switcherPreview('long')} />;
 }

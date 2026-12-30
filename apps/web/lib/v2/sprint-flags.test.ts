@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   directBuyFor,
   directBuyPublic,
+  incidentAlerts,
+  incidentSwitches,
   monitoringEngine,
+  onForUser,
   renewalEmailFor,
   renewalEmailRegistered,
   runningFirstResultsFor,
   sprintPreviewUsers,
+  webhooksAndDeployHooks,
 } from './sprint-flags';
 
 const BILLING_LAB = '0e6b8f2a-3c1d-4f5e-9a7b-2c8d1e0f3a4b';
@@ -59,7 +63,7 @@ describe('the sprint switches', () => {
   });
 });
 
-describe('monitoringEngine (issue #641)', () => {
+describe('monitoringEngine (issue #641) and incidentAlerts (issue #662)', () => {
   it.each([
     [undefined, 'off'],
     ['', 'off'],
@@ -67,10 +71,54 @@ describe('monitoringEngine (issue #641)', () => {
     ['true', 'off'],
     ['PREVIEW', 'off'],
     ['preview', 'preview'],
+    [' preview ', 'preview'],
     ['1', 'on'],
     [' 1\n', 'on'],
-  ])('reads %j as %s', (value, is) => {
+  ])('read %j as %s, each from its own variable', (value, is) => {
     expect(monitoringEngine({ V2_MONITORING_ENGINE: value })).toBe(is);
+    expect(incidentAlerts({ V2_INCIDENT_ALERTS: value })).toBe(is);
+    expect(monitoringEngine({ V2_INCIDENT_ALERTS: value })).toBe('off');
+    expect(incidentAlerts({ V2_MONITORING_ENGINE: value })).toBe('off');
+  });
+});
+
+describe('incidentSwitches (issue #662)', () => {
+  it.each([
+    ['1', '1', 'on'],
+    ['1', 'preview', 'preview'],
+    ['preview', '1', 'preview'],
+    ['preview', 'preview', 'preview'],
+    ...[undefined, '0', 'yes'].flatMap((off) => [
+      [off, '1', 'off'],
+      ['1', off, 'off'],
+      [off, 'preview', 'off'],
+      ['preview', off, 'off'],
+      [off, off, 'off'],
+    ]),
+  ])('reads the engine at %j and the alerts at %j as %s', (engine, alerts, is) => {
+    expect(incidentSwitches({ V2_MONITORING_ENGINE: engine, V2_INCIDENT_ALERTS: alerts })).toBe(is);
+  });
+});
+
+describe('webhooksAndDeployHooks (issue #659)', () => {
+  it.each([
+    [undefined, 'off'],
+    ['', 'off'],
+    ['0', 'off'],
+    ['on', 'off'],
+    ['preview', 'preview'],
+    ['1', 'on'],
+  ])('reads %j as %s', (value, is) => {
+    expect(webhooksAndDeployHooks({ V2_WEBHOOKS_AND_DEPLOY_HOOKS: value })).toBe(is);
+  });
+
+  it('is on in preview for a listed user id alone', () => {
+    const env = { V2_SPRINT_PREVIEW_USERS: 'user-1, user-2' };
+    expect(onForUser('preview', 'user-2', env)).toBe(true);
+    expect(onForUser('preview', 'user-3', env)).toBe(false);
+    expect(onForUser('preview', 'user-1', {})).toBe(false);
+    expect(onForUser('on', 'user-3', {})).toBe(true);
+    expect(onForUser('off', 'user-1', env)).toBe(false);
   });
 });
 
