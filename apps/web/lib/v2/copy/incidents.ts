@@ -260,6 +260,15 @@ export const INCIDENTS_COPY = {
   },
 };
 
+/** Why a message was not sent, by the reason stored with it (issue #762). Any other reason is not said. */
+export const NOT_SENT_REASONS: Readonly<Record<string, string>> = {
+  recovery_off: 'Recovery messages are off for this destination',
+  client_not_told: 'Client alerts are off for this site',
+  recipient_gone: 'Destination removed',
+  webhook_switch_off: 'Switched off',
+  webhook_off: 'Switched off',
+};
+
 /** The tables' names and column headers. */
 export const INCIDENTS_TABLES = {
   incidents: {

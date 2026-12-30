@@ -165,7 +165,7 @@ export async function readSentLog(
         channel: m.channel,
         to: shownLabel(m.channel, m.destination_label),
         status: m.status,
-        bounced: m.reason === 'bounced',
+        reason: m.reason,
         recordedAt: m.created_at,
         sentAt: m.sent_at,
         // Only an incident read on the message's own site.

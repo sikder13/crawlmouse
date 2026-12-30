@@ -196,11 +196,25 @@ describe('the stored messages', () => {
       channel: 'slack',
       destination_label: 'Slack',
     });
+    await store({
+      ...about,
+      message_kind: 'recovered',
+      created_at: at(16),
+      status: 'suppressed',
+      reason: 'recipient_gone',
+    });
 
-    const { main, text } = await drawn();
+    const { main, text, html } = await drawn();
     const changed = `, ${HOST}. What changed: ${FIVE_PART.what_changed}`;
     const recorded = (hour: number) => `Recorded Tue 29 Dec, ${hour}:00`;
     expect(rows(main)).toEqual([
+      [
+        recorded(16),
+        `Incident recovered${changed}`,
+        'o…@example.test',
+        'Email',
+        'Warning: Not sentDestination removed',
+      ],
       [recorded(15), `Test alert, ${HOST}.`, 'Slack', 'Slack', 'Unverified: Waiting'],
       [recorded(14), `Weekly digest, ${HOST}.`, 'o…@example.test', 'Email', 'Unverified: Waiting'],
       [
@@ -214,7 +228,8 @@ describe('the stored messages', () => {
       [recorded(11), `Incident not answered${changed}`, '#alerts', 'Slack', 'Problem: Failed'],
       ['Tue 29 Dec, 10:00', `Incident opened${changed}`, 'o…@example.test', 'Email', 'OK: Sent'],
     ]);
-    expect(main.querySelector('h1')!.textContent).toBe('2 of 6 messages failed.');
+    expect(main.querySelector('h1')!.textContent).toBe('2 of 7 messages failed.');
+    for (const code of ['recipient_gone', 'daily_cap']) expect(html).not.toContain(code);
     expect(text).toContain(S.lastFailed('Tue 29 Dec, 13:00'));
     expect(text).toContain(S.holds(90, SENT_MAX));
     expect(text).toContain(S.older);

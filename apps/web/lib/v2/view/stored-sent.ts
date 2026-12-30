@@ -16,7 +16,7 @@ import {
   type AlertsLinks,
   type AlertsTabView,
 } from './incidents';
-import { DELIVERY_RESULTS } from './stored-incident';
+import { DELIVERY_RESULTS, notSentNote } from './stored-incident';
 
 /** A stored message, its destination already masked. */
 export interface SentListRow {
@@ -27,7 +27,8 @@ export interface SentListRow {
   /** A masked address or a Slack channel; null when only the channel may be named. */
   to: string | null;
   status: DeliveryStatus;
-  bounced: boolean;
+  /** The code stored with a failed or suppressed message. The view words it or leaves it out. */
+  reason: string | null;
   recordedAt: string;
   sentAt: string | null;
   /** The incident it is about, when the caller read it on the same site. */
@@ -83,7 +84,7 @@ export function storedSentView(
       to: r.to ?? COPY.history.unnamed[r.channel],
       by: S.channels[r.channel],
       result: DELIVERY_RESULTS[r.status],
-      resultNote: r.status === 'failed' && r.bounced ? S.bounced : null,
+      resultNote: r.status === 'failed' && r.reason === 'bounced' ? S.bounced : notSentNote(r),
       verdicts: [],
     })),
     empty: S.empty(WINDOW_DAYS),

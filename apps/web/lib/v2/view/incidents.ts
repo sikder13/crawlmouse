@@ -202,6 +202,8 @@ export interface StepView {
   what: string;
   to: string;
   result: PillView;
+  /** Why a stored message was not sent (issue #762); a sample's steps have none. */
+  resultNote?: string | null;
 }
 
 export interface IncidentView {
