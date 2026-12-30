@@ -310,6 +310,29 @@ function titleOf(
   return need + same;
 }
 
+function sortedClients(clients: readonly TodayClient[]): TodayClient[] {
+  // A site with no time to sort by goes last in its group.
+  const at = (c: TodayClient) => {
+    const since = sinceOf(c, todayGroup(c));
+    return since === null ? Number.MAX_SAFE_INTEGER : Date.parse(since);
+  };
+  return [...clients].sort((a, b) => {
+    const [ga, gb] = [todayGroup(a), todayGroup(b)];
+    return (
+      TODAY_ORDER.indexOf(ga) - TODAY_ORDER.indexOf(gb) ||
+      // Within a group the longest-standing first; unchanged sites by name.
+      (ga === 'unchanged' ? 0 : at(a) - at(b)) ||
+      a.host.localeCompare(b.host)
+    );
+  });
+}
+
+/** The board's rows alone, in its order: what For agencies shows of the example clients. */
+export const todayRows = (
+  clients: readonly TodayClient[],
+  { now, zone }: { now: string; zone: string },
+): TodayRowView[] => sortedClients(clients).map((c) => rowOf(c, now, zone));
+
 /** `shell` is the page's own frame; the rest is read from the rows, on the account's clock. */
 export function agencyTodayView(
   clients: readonly TodayClient[],
@@ -335,20 +358,7 @@ export function agencyTodayView(
     };
   }
 
-  // A site with no time to sort by goes last in its group.
-  const at = (c: TodayClient) => {
-    const since = sinceOf(c, todayGroup(c));
-    return since === null ? Number.MAX_SAFE_INTEGER : Date.parse(since);
-  };
-  const sorted = [...clients].sort((a, b) => {
-    const [ga, gb] = [todayGroup(a), todayGroup(b)];
-    return (
-      TODAY_ORDER.indexOf(ga) - TODAY_ORDER.indexOf(gb) ||
-      // Within a group the longest-standing first; unchanged sites by name.
-      (ga === 'unchanged' ? 0 : at(a) - at(b)) ||
-      a.host.localeCompare(b.host)
-    );
-  });
+  const sorted = sortedClients(clients);
   const n = Object.fromEntries(
     TODAY_ORDER.map((g) => [g, sorted.filter((c) => todayGroup(c) === g).length]),
   ) as Record<TodayGroup, number>;

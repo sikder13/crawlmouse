@@ -843,6 +843,28 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 4,
     capture: 'screen',
   },
+  // The four public pages with every sprint feature on for everyone (`sprintPublic`, all true). What
+  // it adds has no button of its own, so the orange elements are the ones each page has without it.
+  {
+    path: '/v2-preview/screens/pricing/sprint',
+    name: 'Pricing, the sprint on',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  { path: '/v2-preview/screens/agencies/sprint', name: 'Agencies, the sprint on', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/product/sprint',
+    name: 'Product, the sprint on',
+    kind: 'screen',
+    accents: ['Start the audit', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/home/sprint',
+    name: 'Home, the sprint on',
+    kind: 'screen',
+    orange: 4,
+    capture: 'screen',
+  },
   {
     path: '/v2-preview/screens/refunds',
     name: 'Refunds and cancelling',

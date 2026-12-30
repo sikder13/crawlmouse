@@ -779,6 +779,10 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Pricing, signed in                                  | `/v2-preview/screens/pricing/signed-in`                    | screen    |                                       |
 | Pricing, with the buy buttons                       | `/v2-preview/screens/pricing/buy`                          | screen    |                                       |
 | Home, with the buy buttons                          | `/v2-preview/screens/home/buy`                             | screen    |                                       |
+| Pricing, the sprint on                              | `/v2-preview/screens/pricing/sprint`                       | screen    |                                       |
+| Agencies, the sprint on                             | `/v2-preview/screens/agencies/sprint`                      | screen    |                                       |
+| Product, the sprint on                              | `/v2-preview/screens/product/sprint`                       | screen    |                                       |
+| Home, the sprint on                                 | `/v2-preview/screens/home/sprint`                          | screen    |                                       |
 | Refunds and cancelling                              | `/v2-preview/screens/refunds`                              | screen    |                                       |
 | Final-AgencyTrial                                   | `/v2-preview/screens/agency-trial`                         | screen    |                                       |
 | Agency trial, Checkout did not finish               | `/v2-preview/screens/agency-trial/returning`               | screen    |                                       |

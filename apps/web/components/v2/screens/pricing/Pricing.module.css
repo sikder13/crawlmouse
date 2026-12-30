@@ -259,6 +259,10 @@
   color: var(--v2-m2-fg2);
   max-width: 60ch;
 }
+.m2 .faq p a {
+  color: var(--v2-m2-sec);
+  font-weight: 600;
+}
 .m2 .ptab {
   width: 100%;
   border-collapse: collapse;

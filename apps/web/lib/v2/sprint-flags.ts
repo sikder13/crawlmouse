@@ -7,6 +7,7 @@
  * deployment.
  */
 import 'server-only';
+import type { SprintPublic } from './sprint-public';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -88,6 +89,32 @@ export const directBuyFor = (userId: string | null, env: Env = process.env): boo
 /** Whether they are shown to everyone: what a static page, which has no person, follows. */
 export const directBuyPublic = (env: Env = process.env): boolean =>
   read(env.V2_DIRECT_BUY) === 'on';
+
+/**
+ * Which sprint features the public pages may name: each on for everyone (`1`), never at `preview`.
+ * - `dailyWatch` and `watchedPages`: V2_MONITORING_ENGINE, which reads the site, and V2_MONITORING_UI,
+ *   which shows what was read and picks the pages.
+ * - `timeline`: V2_MONITORING_UI.
+ * - `incidents`: `incidentSwitches`, so V2_INCIDENT_ALERTS and the engine it turns nothing on without.
+ * - `clientRouting`: `incidents` and V2_AGENCY_TODAY.
+ */
+export function sprintPublic(env: Env = process.env): SprintPublic {
+  const ui = read(env.V2_MONITORING_UI) === 'on';
+  const watched = ui && monitoringEngine(env) === 'on';
+  const incidents = incidentSwitches(env) === 'on';
+  const today = agencyToday(env) === 'on';
+  return {
+    dailyWatch: watched,
+    watchedPages: watched,
+    timeline: ui,
+    incidents,
+    webhooks: webhooksAndDeployHooks(env) === 'on',
+    today,
+    clientRouting: incidents && today,
+    proofReports: read(env.V2_PROOF_REPORTS_V1) === 'on',
+    directBuy: directBuyPublic(env),
+  };
+}
 
 /**
  * V2_YEARLY_RENEWAL_EMAIL: the reminder 30 days before a yearly plan renews. Whether its job is

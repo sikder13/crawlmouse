@@ -28,6 +28,7 @@ import { AGENCY_MONTHLY, EXTRA_SEAT, PRO_MONTHLY, usd } from '../../billing/pric
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import { GATES } from '../../entitlement-v2';
 import { TRIAL_REMINDER_DAYS_BEFORE_END } from '../../auth/constants';
+import { compareGroups } from '../copy/pricing';
 import { PRODUCT_COPY as COPY } from '../copy/product';
 import { ALERT_LABELS } from '../copy/site';
 import { ALL_SHOWN, isSoon, ruleSoon, type Features } from '../features';
@@ -45,6 +46,9 @@ import {
 } from '../format';
 import { CHECKS } from '../recordings';
 import { letterFor } from '../letters';
+import { CONFIRM_READ_DELAY_MS } from '../monitor/confirm-read';
+import { FIVE_PARTS, FIVE_PARTS_COPY } from '../monitor/five-parts';
+import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { capitalise, count, numberWord, plural } from '../words';
 import { comingLabel, footerComing, taggedWith } from './agencies';
 import { pricingView, type PlanAction, type PricingFlags } from './pricing';
@@ -173,6 +177,8 @@ export interface ProductView {
     after: string;
   } | null;
   watch: {
+    /** The section's lead while the daily watch and incidents are on for everyone; else absent. */
+    lead?: string;
     schedule: string;
     rules: { text: string; on: boolean; mark: string | null }[];
     slack: { on: boolean; mark: string | null } | null;
@@ -180,6 +186,8 @@ export interface ProductView {
       from: string;
       subject: string;
       cause: string;
+      /** While incidents are on for everyone, the message's five parts, in place of `cause`. */
+      parts?: { label: string; text: string }[];
       added: string[];
     };
   };
@@ -605,7 +613,7 @@ const letterOrNull = (stored: AiReadability | null) =>
  * graded check, and the report the first client is sent for its week. Null while the switch hides
  * client reports (`agency_white_label`), which this chapter is about.
  */
-function agencyOf(features: Features): ProductView['agency'] {
+function agencyOf(features: Features, on: SprintPublic): ProductView['agency'] {
   const tag = taggedWith(features);
   if (tag({ text: '', capabilities: ['client_reports'] }).hidden) return null;
   const brand = tag({ text: '', capabilities: ['client_report_page'] });
@@ -647,7 +655,11 @@ function agencyOf(features: Features): ProductView['agency'] {
   const scored = covered.crawlers.filter((c) => c.scored);
   const blocked = scored.filter((c) => c.verdict === 'edge_blocks_automation').length;
   return {
-    lead: COPY.agency.lead(GATES.agency.sites, numberWord(GATES.agency.seats), usd(AGENCY_MONTHLY)),
+    lead: COPY.agency[on.today && on.proofReports ? 'leadToday' : 'lead'](
+      GATES.agency.sites,
+      numberWord(GATES.agency.seats),
+      usd(AGENCY_MONTHLY),
+    ),
     clients: COPY.agency.clients(clients.length, account.limits.sites),
     brandMark: brand.coming ? comingLabel(features) : null,
     rows,
@@ -683,7 +695,30 @@ const SCHEDULE_DAYS = [
   'Sunday',
 ];
 
-function watchOf(d: FixtureDataset, check: Check, robots: Change, features: Features) {
+/** The example alert in the five parts an incident's message has, from the change's own record. */
+function alertParts(robots: Change, host: string, zone: string) {
+  const { added } = robots.cause!.diff!;
+  const parts = COPY.watch.parts({
+    host,
+    ua: kept(robots.ua, 'crawler for the robots.txt change'),
+    changed: dayDate(robots.cause!.changed_at!, zone),
+    lines: added.length,
+    rule: kept(
+      added.find((l) => l.startsWith('Disallow:')),
+      'rule for the robots.txt change',
+    ),
+    pages: robots.pages_affected,
+  });
+  return FIVE_PARTS.map((key) => ({ label: FIVE_PARTS_COPY.labels[key], text: parts[key] }));
+}
+
+function watchOf(
+  d: FixtureDataset,
+  check: Check,
+  robots: Change,
+  features: Features,
+  on: SprintPublic,
+): ProductView['watch'] {
   const site = d.sites.find((s) => s.id === check.site_id)!;
   const zone = d.accounts[0]!.timezone;
   const sched = kept(site.schedule, 'schedule');
@@ -693,6 +728,7 @@ function watchOf(d: FixtureDataset, check: Check, robots: Change, features: Feat
   const soon = comingLabel(features);
   const slackRule = rules.some((r) => r.channels.includes('slack'));
   return {
+    ...(on.dailyWatch && on.incidents ? { lead: COPY.chapters.watched.leadWatched } : {}),
     schedule: COPY.watch.schedule(
       sched.cadence,
       SCHEDULE_DAYS[kept(sched.iso_weekday, 'weekday') - 1]!,
@@ -712,19 +748,46 @@ function watchOf(d: FixtureDataset, check: Check, robots: Change, features: Feat
         robots.pages_affected,
         check.trigger,
       ),
+      ...(on.incidents ? { parts: alertParts(robots, site.host, zone) } : {}),
       added: robots.cause!.diff!.added,
     },
   };
 }
 
-function plansOf(flags: PricingFlags, features: Features): ProductView['plans'] {
+/**
+ * The rows the sprint's features add to Pricing's feature table, read from it, so the two tables
+ * cannot disagree. Each stands after this table's row for its group.
+ */
+function sprintRows(group: string, features: Features, on: SprintPublic) {
+  const tag = taggedWith(features);
+  const rowsWith = (s: SprintPublic) =>
+    compareGroups('month', { pro: '', agency: '' }, features.pages_2000, s).find(
+      (g) => g.name === group,
+    )!.rows;
+  const without = new Set(rowsWith(NO_SPRINT).map((r) => r.text));
+  return rowsWith(on)
+    .filter((r) => !without.has(r.text))
+    .map(({ cells, ...label }) => {
+      const t = tag(label);
+      return {
+        label: t.text,
+        cells: (['free', 'pro', 'agency'] as const).map((tier) => ({
+          text: cells[tier] === true ? COPY.plans.yes : (cells[tier] ?? COPY.plans.none),
+          mark: t.coming && cells[tier] !== null ? comingLabel(features) : null,
+        })),
+        hidden: t.hidden,
+      };
+    });
+}
+
+function plansOf(flags: PricingFlags, features: Features, on: SprintPublic): ProductView['plans'] {
   const tag = taggedWith(features);
   const mark = (capabilities: Parameters<typeof tag>[0]['capabilities']) => {
     const t = tag({ text: '', capabilities });
     return t.hidden ? 'hidden' : t.coming ? comingLabel(features) : null;
   };
   const { free, pro, agency } = GATES;
-  const dash = '—';
+  const dash = COPY.plans.none;
   const n = (v: number) => count(v);
   const renders = mark(['renders']);
   const staging = mark(['staging']);
@@ -762,6 +825,7 @@ function plansOf(flags: PricingFlags, features: Features): ProductView['plans'] 
         mark: null,
       })),
     },
+    ...sprintRows('Sites and checks', features, on),
     {
       label: COPY.plans.rows.fixes,
       cells: [free, pro, agency].map((g) => ({
@@ -784,6 +848,7 @@ function plansOf(flags: PricingFlags, features: Features): ProductView['plans'] 
         mark: g.slack ? (slack === 'hidden' ? null : slack) : null,
       })),
     },
+    ...sprintRows('Alerts and reports', features, on),
     {
       label: COPY.plans.rows.competitors,
       cells: [free, pro, agency].map((g) => ({
@@ -856,7 +921,26 @@ function plansOf(flags: PricingFlags, features: Features): ProductView['plans'] 
 /** The flags the page reads at build time: the plan buttons follow /pricing's. */
 export type ProductFlags = PricingFlags;
 
-export function productView(flags: ProductFlags, features: Features = ALL_SHOWN): ProductView {
+/**
+ * The promises under the alerts; the third and the fourth as the sprint's features have them. The
+ * wait before the second read is the incidents' own.
+ */
+const promisesOf = (on: SprintPublic) => {
+  const [parts, finishes, complete, confirmed] = COPY.promises;
+  return [
+    parts!,
+    finishes!,
+    on.dailyWatch ? COPY.promisesWatched.unchecked : complete!,
+    on.incidents ? COPY.promisesWatched.confirmed(CONFIRM_READ_DELAY_MS / 60_000) : confirmed!,
+  ];
+};
+
+/** `on`: the sprint features on for everyone, read by the page (`sprintPublic()`); none by default. */
+export function productView(
+  flags: ProductFlags,
+  features: Features = ALL_SHOWN,
+  on: SprintPublic = NO_SPRINT,
+): ProductView {
   const d = fixture('bad-site');
   const check = findCheck(d, CHECKS.badFirstAudit);
   const site = d.sites.find((s) => s.id === check.site_id)!;
@@ -942,8 +1026,8 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
       ],
     },
     recheck: recheckOf(d, site.id),
-    watch: watchOf(d, later, robots, features),
-    promises: COPY.promises
+    watch: watchOf(d, later, robots, features, on),
+    promises: promisesOf(on)
       .map(taggedWith(features))
       .filter((p) => !p.hidden)
       .map((p) => {
@@ -951,9 +1035,9 @@ export function productView(flags: ProductFlags, features: Features = ALL_SHOWN)
         return { head: head!, text: text!, mark: p.coming ? soon : null };
       }),
     log: auditLog(d, check, features.ai_letter ? ai : null),
-    agency: agencyOf(features),
+    agency: agencyOf(features, on),
     aiShown: features.ai_letter,
-    plans: plansOf(flags, features),
+    plans: plansOf(flags, features, on),
     footerComing: footerComing(features),
     faq: COPY.faq(
       TRIAL_DAYS,
