@@ -1,8 +1,9 @@
 /**
  * The incident alert (S-645): one email to one recipient when an incident opens, which for an urgent
  * one is when the confirm read saw it again. Its heading is the incident's own sentence
- * (monitor/incident-sentence.ts), then the five parts in order, how it was seen, and the promise of one
- * recovery message. Rendered by the development-only preview (previews.ts); nothing sends it.
+ * (monitor/incident-sentence.ts), then, for an urgent one only, when the second read confirmed it, the
+ * five parts in order, how it was seen, and the promise of one recovery message. Rendered by the
+ * development-only preview (previews.ts); nothing sends it.
  *
  * Outside strings (the host, the crawler's name, the page, the parts, the source) are made one line,
  * bounded and escaped. The only links are pages of the mail origin and the signed unsubscribe URL; the
@@ -33,7 +34,10 @@ export interface IncidentAlertInput {
   level: Level;
   /** The crawler that is blocked, by its display name, or the page that lost its text. */
   what: IncidentWhat;
-  /** When the confirm read opened the incident, and the account's zone to read it in. */
+  /**
+   * When the incident opened, and the account's zone to read it in. For an urgent one that is when the
+   * confirm read saw it again, and the alert says so; at the other levels the alert shows no time.
+   */
   openedAt: string;
   zone: string;
   parts: FiveParts;
@@ -53,7 +57,11 @@ export const INCIDENT_ALERT_COPY = {
 
 export const incidentAlertTemplate: Template<IncidentAlertInput> = (input): RenderedMail => {
   const title = incidentSentence(input.what, input.host);
-  const intro = INCIDENT_ALERT_COPY.intro(whenText(input.openedAt, input.zone));
+  // Only an urgent incident gets a second read, so only its alert says one confirmed it.
+  const intro =
+    input.level === 'urgent'
+      ? INCIDENT_ALERT_COPY.intro(whenText(input.openedAt, input.zone))
+      : null;
   const promise = INCIDENT_COPY.promise[input.what.condition];
   const incident = incidentUrl(input.incidentId);
   const acknowledge = incidentUrl(input.incidentId, CONFIRM_ACTIONS.acknowledge);
@@ -64,8 +72,7 @@ export const incidentAlertTemplate: Template<IncidentAlertInput> = (input): Rend
     text: [
       title,
       '',
-      intro,
-      '',
+      ...(intro === null ? [] : [intro, '']),
       FIVE_PARTS_COPY.title,
       partsText(input.parts, input.source),
       '',
@@ -83,7 +90,7 @@ export const incidentAlertTemplate: Template<IncidentAlertInput> = (input): Rend
       title,
       preheader: oneLine(input.parts.what_changed, PART_SHOWN_MAX),
       body: [
-        para(intro),
+        intro === null ? '' : para(intro),
         subheading(FIVE_PARTS_COPY.title),
         partsHtml(input.parts, input.source),
         small(promise),

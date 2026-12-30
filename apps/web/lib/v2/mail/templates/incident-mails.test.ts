@@ -10,6 +10,7 @@ import { incidentAlertTemplate, type IncidentAlertInput } from './incident-alert
 import { lastedText } from './incident-parts';
 import { incidentRecoveryTemplate, type IncidentRecoveryInput } from './incident-recovery';
 import { bodyTargets, startTags } from './inspect';
+import { para } from './parts';
 import { DIGEST_SITE_ITEMS, weeklyDigestTemplate, type DigestItem } from './weekly-digest';
 
 const SITE = 'b0000000-0000-4000-8000-0000000000bb';
@@ -191,8 +192,47 @@ describe('the incident alert', () => {
     expect(headings(mail)).toEqual([sentence, sentence]);
     expect(mail.subject).toBe(`Urgent: ${sentence}`);
     const intro = 'A second read confirmed this on Fri 30 Oct at 06:02 EDT.';
-    expect(mail.text).toContain(intro);
+    expect(mail.text).toContain(`${sentence}\n\n${intro}\n\nWhat we know\n`);
     expect(mail.html).toContain(`>${intro}</p>`);
+  });
+
+  describe.each(['worth_knowing', 'for_the_record'] as const)('at the level %s', (level) => {
+    it.each([
+      ['a crawler block', alert.what, sentence],
+      [
+        'a page that lost most of its text',
+        textLoss,
+        'The page /products lost most of its text on example-outfitter.com',
+      ],
+    ])('says nothing of a second read, and keeps the rest, for %s', (_, what, says) => {
+      const quiet = incidentAlertTemplate({ ...alert, level, what });
+      expect(quiet.text + quiet.html).not.toMatch(/second read|confirmed this|06:02/i);
+
+      // The heading, "What we know" and the five parts, with one blank line where the sentence was.
+      expect(headings(quiet)).toEqual([says, says]);
+      const known = LABELS.map((label, k) => `${label}: ${parts[FIVE_PARTS[k]!]}`).join('\n');
+      expect(quiet.text.startsWith(`${says}\n\nWhat we know\n${known}\n`)).toBe(true);
+      expect(quiet.text).not.toContain('\n\n\n');
+      expect(quiet.html).toMatch(/<h2[^>]*>What we know<\/h2><table/);
+      expect(
+        inOrder(
+          quiet.html,
+          LABELS.flatMap((label, k) => [`>${label}</p>`, `>${parts[FIVE_PARTS[k]!]}</p>`]),
+        ),
+      ).not.toContain(-1);
+      expect(quiet.html).not.toMatch(/<p[^>]*>\s*<\/p>/);
+
+      // The links are the urgent alert's, in both parts.
+      expect(linksOf(quiet)).toEqual(linksOf(mail));
+      expect(bodyTargets(quiet.html)).toEqual(bodyTargets(mail.html));
+      for (const target of bodyTargets(mail.html)) expect(quiet.text).toContain(`: ${target}`);
+
+      // Against the urgent alert for the same incident, only the sentence is gone.
+      const urgent = incidentAlertTemplate({ ...alert, what });
+      const intro = 'A second read confirmed this on Fri 30 Oct at 06:02 EDT.';
+      expect(quiet.text).toBe(urgent.text.replace(`${intro}\n\n`, ''));
+      expect(quiet.html).toBe(urgent.html.replace(para(intro), ''));
+    });
   });
 
   it.each(['worth_knowing', 'for_the_record'] as const)(
