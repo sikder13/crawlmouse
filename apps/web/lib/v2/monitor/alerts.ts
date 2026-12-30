@@ -7,6 +7,10 @@
  * (`evaluateAlerts`), so each Inngest step carries only a small answer, and the result is the same
  * on every retry because a finished check's changes do not change.
  *
+ * With the incident wiring on (issue #703), `engineHas` names the changes the incident engine has a
+ * cause for: each channel leaves them out before it sends, recoveries included, since the incident's
+ * own message tells them. A rule left with nothing is recorded `suppressed`, `engine_on`.
+ *
  * - Email: one message per recipient seat whose client scope covers the site (`alert_email_recipients`), keyed
  *   `alert:<checkId>:email:<seatId>` in the send ledger, so a retried step sends nobody twice; with
  *   List-Unsubscribe for that seat. Every seat is tried on every run (`sendEach`): a seat whose send
@@ -142,6 +146,15 @@ export interface AlertDeps {
    * recovery notices on (`recoveryNoticesOn`, mail/flags.ts); without it none is sent.
    */
   earlier?(ctx: AlertContext, changes: readonly StoredChange[]): Promise<EarlierAlerts>;
+  /**
+   * The check's changes whose cause the incident engine records and tells (incident-wiring.ts). Absent,
+   * or none for an account the incident wiring is off for: every change is this alert's.
+   */
+  engineHas?(check: {
+    accountId: string;
+    siteId: string;
+    checkId: string;
+  }): Promise<ReadonlySet<string>>;
 }
 
 export type PlanAnswer =
@@ -343,8 +356,22 @@ export async function deliverAlert(
 ): Promise<ChannelAnswer> {
   const l = await load(deps, checkId);
   if ('skip' in l) return { status: 'none' };
-  const all = l.fired.filter((a) => a.channels.includes(channel));
-  if (all.length === 0) return { status: 'none' };
+  const named = l.fired.filter((a) => a.channels.includes(channel));
+  if (named.length === 0) return { status: 'none' };
+  const engine = (await deps.engineHas?.(l.ctx)) ?? new Set<string>();
+  const told = heldRules(named, engine);
+  if (told.length > 0) {
+    await deps.store.record({
+      ...base(l.ctx, channel, told, deps.now()),
+      status: 'suppressed',
+      reason: 'engine_on',
+      destination_hash: NO_DESTINATION,
+    });
+  }
+  const all = named
+    .filter((a) => !told.includes(a))
+    .map((a) => ({ ...a, changeIds: a.changeIds.filter((id) => !engine.has(id)) }));
+  if (all.length === 0) return { status: 'suppressed', reason: 'engine_on' };
   // Owner rule R4: a change a second read disagreed with is not sent. A rule left with no change is
   // recorded as held (`suppressed`, `unconfirmed`), naming the changes that were held.
   const confirmation =

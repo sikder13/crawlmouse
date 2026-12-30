@@ -1,0 +1,552 @@
+/** Issue #696: the Timeline's view model. The zone is New York's, five hours behind UTC in December. */
+import type { Change } from '@crawlmouse/types/v2';
+import { JSDOM } from 'jsdom';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { TIMELINE_COLUMNS, TimelineTable } from '../../../components/v2/shared/TimelineTable';
+import { supabaseLookStore } from '../monitor/look-store';
+import { looksWorld, type LooksWorld } from '../monitor/test-support/looks-world';
+import type { Delivery } from '../record/read-deliveries';
+import { readEvents } from '../record/read-events';
+import { recordEvent } from '../record/record-event';
+import {
+  STRIP_DAYS,
+  timelineStatus,
+  timelineView,
+  type TimelineInput,
+  type TimelineLook,
+} from './timeline';
+
+const NOW = '2026-12-27T20:00:00.000Z';
+const ZONE = 'America/New_York';
+const DAY_MS = 86_400_000;
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+
+const event = (over: Partial<Change> = {}): Change => ({
+  id: id(1),
+  site_id: id(900),
+  check_id: null,
+  previous_check_id: null,
+  detected_at: '2026-12-27T15:00:00.000Z',
+  kind: 'changed',
+  severity: null,
+  subject: 'page_state',
+  summary: '/a: status 200 → 404',
+  where: '/a',
+  pages_affected: 1,
+  ua: null,
+  grade_deltas: [],
+  cause: null,
+  fix_id: null,
+  notified: null,
+  source: 'daily_look',
+  evidence: { class: 'simulated', pointer: '/a' },
+  before: null,
+  after: null,
+  look_id: id(500),
+  ...over,
+});
+
+const robots = (over: Partial<Change> = {}): Change =>
+  event({
+    subject: 'crawler_access',
+    summary: 'robots.txt rules for GPTBot changed: 1 rule added, 0 removed',
+    where: 'robots.txt, 15:00 UTC read',
+    detected_at: '2026-12-27T15:37:00.000Z',
+    ua: 'GPTBot',
+    source: 'hourly_robots_read',
+    evidence: { class: 'declared', pointer: '/robots.txt' },
+    before: [],
+    after: ['Disallow: /'],
+    ...over,
+  });
+
+const look = (at: string, over: Partial<TimelineLook> = {}): TimelineLook => ({
+  id: id(500),
+  kind: 'daily_look',
+  started_at: at,
+  finished_at: at,
+  outcome: 'unchanged',
+  read_count: 1,
+  failed_count: 0,
+  crawler_access: null,
+  ...over,
+});
+
+const delivery = (over: Partial<Delivery> = {}): Delivery => ({
+  id: id(700),
+  incident_id: id(800),
+  site_id: id(900),
+  account_id: id(901),
+  idempotency_key: 'k',
+  message_kind: 'opened',
+  level: 'urgent',
+  channel: 'email',
+  destination_hash: 'a'.repeat(64),
+  destination_label: 'you@company.com',
+  status: 'sent',
+  reason: null,
+  attempts: 1,
+  http_status: null,
+  provider_message_id: null,
+  error_code: null,
+  next_retry_at: null,
+  created_at: '2026-12-27T15:40:00.000Z',
+  sent_at: '2026-12-27T15:40:00.000Z',
+  updated_at: '2026-12-27T15:40:00.000Z',
+  ...over,
+});
+
+const input = (over: Partial<TimelineInput> = {}): TimelineInput => ({
+  events: [],
+  looks: [],
+  deliveries: [],
+  plan: 'pro',
+  zone: ZONE,
+  now: NOW,
+  ...over,
+});
+const view = (over: Partial<TimelineInput> = {}) => timelineView(input(over));
+
+const TODAY = '2026-12-27T11:00:00.000Z';
+const YESTERDAY = '2026-12-26T11:00:00.000Z';
+const THURSDAY = '2026-12-24T11:00:00.000Z';
+
+describe('the rows', () => {
+  it('are one a day, newest first, with the five columns of the shared table', () => {
+    const { rows } = view({
+      events: [event()],
+      looks: [look(TODAY, { outcome: 'changed' }), look(YESTERDAY, { id: id(501) })],
+      deliveries: [delivery()],
+    });
+    expect(rows).toEqual([
+      {
+        day: 'Sun 27 Dec',
+        level: 'for_the_record',
+        result: 'Changed',
+        changed: '/a: status 200 → 404',
+        seen: ['simulated'],
+        seenBy: ['Daily watch'],
+        told: 'you@company.com by email at 10:40 EST',
+      },
+      {
+        day: 'Sat 26 Dec',
+        level: 'for_the_record',
+        result: 'Unchanged',
+        changed: 'Nothing changed',
+        seen: [],
+        seenBy: ['Daily watch'],
+        told: 'Nothing was sent',
+      },
+    ]);
+    const html = renderToStaticMarkup(createElement(TimelineTable, { days: rows }));
+    const doc = new JSDOM(html).window.document;
+    expect([...doc.querySelectorAll('thead th')].map((th) => th.textContent)).toEqual([
+      ...TIMELINE_COLUMNS,
+    ]);
+    expect(doc.querySelectorAll('tbody tr')).toHaveLength(2);
+  });
+
+  it('group by the account’s day, not the UTC one', () => {
+    // 04:30 UTC on the 27th is 23:30 on the 26th in New York.
+    const late = [event({ detected_at: '2026-12-27T04:30:00.000Z' })];
+    expect(view({ events: late }).rows.map((r) => [r.day, r.result])).toEqual([
+      ['Sun 27 Dec', 'Not checked'],
+      ['Sat 26 Dec', 'Changed'],
+    ]);
+    expect(view({ events: late, zone: 'UTC' }).rows.map((r) => r.day)).toEqual(['Sun 27 Dec']);
+  });
+
+  it('put a day’s changes newest first and settle one instant by id, whatever order they come in', () => {
+    const events = [
+      event({ id: id(3), summary: 'c' }),
+      event({ id: id(2), summary: 'b' }),
+      event({ id: id(9), summary: 'a', detected_at: '2026-12-27T16:00:00.000Z' }),
+    ];
+    for (const order of [events, [...events].reverse()]) {
+      expect(view({ events: order }).rows[0]!.changed).toBe('a. b. c');
+    }
+  });
+
+  it('name no day twice and skip none across a change of clocks', () => {
+    const { rows } = view({
+      now: '2026-11-03T04:30:00.000Z',
+      looks: [look('2026-10-30T12:00:00.000Z')],
+    });
+    expect(rows.map((r) => r.day)).toEqual(['Mon 2 Nov', 'Sun 1 Nov', 'Sat 31 Oct', 'Fri 30 Oct']);
+  });
+
+  it('read "not checked" on a day with no look and on a day whose looks failed or were refused', () => {
+    const { rows } = view({
+      looks: [
+        look(TODAY),
+        look(YESTERDAY, { outcome: 'failed' }),
+        look(YESTERDAY, { id: id(501), kind: 'manual_look', outcome: 'refused' }),
+        look(THURSDAY),
+      ],
+    });
+    expect(rows.map((r) => [r.day, r.result])).toEqual([
+      ['Sun 27 Dec', 'Unchanged'],
+      ['Sat 26 Dec', 'Not checked'],
+      ['Fri 25 Dec', 'Not checked'],
+      ['Thu 24 Dec', 'Unchanged'],
+    ]);
+    expect(rows[1]!.level).not.toBe(rows[0]!.level);
+    expect(rows[1]!.changed).toMatch(/cannot say/);
+  });
+
+  it('are checked by one look that succeeded beside one that failed', () => {
+    const looks = [look(TODAY, { outcome: 'failed' }), look(TODAY, { kind: 'manual_look' })];
+    expect(view({ looks }).rows[0]!.result).toBe('Unchanged');
+  });
+
+  it('take no look at a competitor for a check of the site', () => {
+    expect(view({ looks: [look(TODAY, { kind: 'rival_look' })] }).rows[0]!.result).toBe(
+      'Not checked',
+    );
+  });
+
+  it('say so when a look changed and its change is on no row of the day', () => {
+    const row = view({ looks: [look(TODAY, { outcome: 'changed' })] }).rows[0]!;
+    expect([row.result, row.changed]).toEqual([
+      'Changed',
+      'A look found a change that is not listed on this day',
+    ]);
+  });
+
+  describe('from the hourly robots.txt reads, one row for each UTC day', () => {
+    // From 19:30 on the 26th to 13:30 on the 27th, in New York.
+    const hourly = (over: Partial<TimelineLook>) =>
+      view({
+        looks: [
+          look('2026-12-27T00:30:00.000Z', {
+            kind: 'hourly_robots_day',
+            finished_at: '2026-12-27T18:30:00.000Z',
+            read_count: 19,
+            ...over,
+          }),
+        ],
+      }).rows.map((r) => r.result);
+
+    it.each<[string, Partial<TimelineLook>, string[]]>([
+      ['every read succeeded', {}, ['Unchanged', 'Unchanged']],
+      ['one failed, not the last', { failed_count: 1 }, ['Unchanged']],
+      ['the last failed', { outcome: 'failed', failed_count: 1 }, ['Not checked']],
+      ['no read is counted yet', { read_count: 0 }, ['Not checked']],
+    ])('%s', (_what, over, results) => {
+      expect(hourly(over)).toEqual(results);
+    });
+  });
+});
+
+describe('an hourly robots.txt row', () => {
+  it('shows the hour in the account’s zone and never the stored UTC text', () => {
+    const v = view({ events: [robots()] });
+    expect(v.rows[0]!.changed).toBe(
+      'robots.txt rules for GPTBot changed: 1 rule added, 0 removed, read at 10:37 EST',
+    );
+    expect(view({ events: [robots()], zone: 'Asia/Kolkata' }).rows[1]!.changed).toContain('21:07');
+    expect(JSON.stringify(v)).not.toContain('UTC read');
+  });
+});
+
+describe('how it was seen', () => {
+  const seen = (e: Partial<Change>, looks: TimelineLook[] = []) => {
+    const { seen: evidence, seenBy } = view({ events: [event(e)], looks }).rows[0]!;
+    return { evidence, seenBy };
+  };
+
+  it('reads "You pressed Check now" for a manual look, whose source is null', () => {
+    expect(seen({ source: null }, [look(TODAY, { kind: 'manual_look' })])).toEqual({
+      evidence: ['simulated'],
+      seenBy: ['You pressed Check now'],
+    });
+  });
+
+  it('uses the look’s kind for any other row with no source', () => {
+    expect(seen({ source: null }, [look(TODAY, { kind: 'deploy_look' })]).seenBy).toEqual([
+      'Deploy check',
+    ]);
+  });
+
+  it('is left out for a source with no label', () => {
+    expect(seen({ source: 'brand_new_source' }, [look(TODAY)])).toEqual({
+      evidence: [],
+      seenBy: [],
+    });
+  });
+});
+
+describe('who was told', () => {
+  const told = (over: Partial<TimelineInput>) => view(over).rows[0]!.told;
+  const notified: Change['notified'] = {
+    channels: ['email', 'slack'],
+    slack_channel: '#seo',
+    sent_at: '2026-12-27T15:05:00.000Z',
+  };
+
+  it('comes from the change’s own record', () => {
+    expect(told({ events: [event({ notified })] })).toBe(
+      'Sent by email and Slack #seo at 10:05 EST',
+    );
+  });
+
+  it('does not say a message twice that the deliveries record', () => {
+    const events = [event({ notified, incident_id: id(800) })];
+    expect(told({ events, deliveries: [delivery()] })).toBe(
+      'you@company.com by email at 10:40 EST; Sent by Slack #seo at 10:05 EST',
+    );
+  });
+
+  it.each<[string, Partial<Delivery>]>([
+    ['failed', { status: 'failed', reason: 'bounced', sent_at: null }],
+    ['pending', { status: 'pending', sent_at: null }],
+    ['a test', { message_kind: 'test', incident_id: null }],
+    ['sent on another day', { sent_at: YESTERDAY }],
+  ])('says nothing was sent when the only message is %s', (_what, over) => {
+    expect(told({ events: [event()], deliveries: [delivery(over)] })).toBe('Nothing was sent');
+  });
+
+  it('gives the day the level its incident was sent at', () => {
+    const events = [event({ incident_id: id(800) })];
+    expect(view({ events, deliveries: [delivery()] }).rows[0]!.level).toBe('urgent');
+  });
+});
+
+describe('the headline', () => {
+  it('unchanged: checked today, with the last change named', () => {
+    const v = view({ events: [event({ detected_at: THURSDAY })], looks: [look(TODAY)] });
+    expect(v.state).toBe('unchanged');
+    expect(v.head).toEqual({
+      title: 'Nothing changed today.',
+      body: 'The last change was on Thu 24 Dec.',
+    });
+  });
+
+  it('first day: no earlier day, and it does not say unchanged when nothing was read', () => {
+    const checked = view({ looks: [look(TODAY)] });
+    const not = view();
+    expect([checked.state, not.state]).toEqual(['first', 'first']);
+    expect(checked.head.body).toBe('There is no earlier day to compare with yet.');
+    expect(not.head.body).toMatch(/^Not checked yet today/);
+    expect(not.rows.map((r) => r.result)).toEqual(['Not checked']);
+  });
+
+  it('not checked today: no look, or only failed ones', () => {
+    for (const looks of [
+      [look(YESTERDAY)],
+      [look(YESTERDAY), look(TODAY, { outcome: 'failed' })],
+    ]) {
+      const v = view({ looks });
+      expect(v.state).toBe('unchecked');
+      expect(v.head).toEqual({
+        title: 'Not checked today.',
+        body: 'The last day checked was Sat 26 Dec.',
+      });
+    }
+  });
+
+  it('Free: no history, whatever is passed in, and what Pro adds', () => {
+    const v = view({ plan: 'free', events: [robots()], looks: [look(TODAY)] });
+    expect(v).toMatchObject({ state: 'free', rows: [], strip: [], robots: null, history: null });
+    expect(v.head.body).toMatch(/^Pro .* 90 days/);
+  });
+
+  it('says a change was found on a day that has one, and not unchanged', () => {
+    const v = view({ events: [event()], looks: [look(YESTERDAY)] });
+    expect([v.state, v.head.title]).toEqual(['changed', '1 change was found today.']);
+  });
+});
+
+describe('the crawler strip', () => {
+  it('is each crawler’s last 30 days, oldest first, a day not read being not checked', () => {
+    const { strip } = view({
+      looks: [
+        look(TODAY, { crawler_access: { GPTBot: 'disallowed_by_robots', ClaudeBot: 'allowed' } }),
+        look(YESTERDAY, { crawler_access: { GPTBot: 'allowed', ClaudeBot: 'not_measured' } }),
+        look(THURSDAY, { outcome: 'failed', crawler_access: { GPTBot: 'allowed' } }),
+        look('2026-11-20T11:00:00.000Z', { crawler_access: { OldBot: 'allowed' } }),
+      ],
+    });
+    expect(strip.map((s) => s.crawler)).toEqual(['ClaudeBot', 'GPTBot']);
+    const gpt = strip[1]!.days;
+    expect(gpt).toHaveLength(STRIP_DAYS);
+    expect(gpt[0]!.day).toBe('Sat 28 Nov');
+    expect(gpt.slice(-4)).toEqual([
+      { day: 'Thu 24 Dec', access: 'not_checked' },
+      { day: 'Fri 25 Dec', access: 'not_checked' },
+      { day: 'Sat 26 Dec', access: 'allowed' },
+      { day: 'Sun 27 Dec', access: 'blocked' },
+    ]);
+    expect(strip[0]!.days.at(-2)!.access).toBe('not_checked');
+  });
+
+  it('takes the day’s last look that says', () => {
+    const at = (hour: number, access: string) =>
+      look(`2026-12-27T${hour}:00:00.000Z`, { crawler_access: { GPTBot: access } });
+    const looks = [at(18, 'not_measured'), at(17, 'blocked'), at(12, 'allowed')];
+    expect(view({ looks }).strip[0]!.days.at(-1)!.access).toBe('blocked');
+  });
+});
+
+describe('robots.txt before and after', () => {
+  const diff = { removed: ['Allow: /'], added: ['Disallow: /old'] };
+  const cause = { text: 'robots.txt changed', changed_at: null, diff };
+
+  it('quotes the newest change’s own lines, for each crawler it was found for', () => {
+    const v = view({
+      events: [
+        robots({ id: id(1), cause }),
+        robots({ id: id(2), ua: 'ClaudeBot', before: ['Allow: /b'] }),
+        robots({ id: id(3), detected_at: YESTERDAY }),
+        event({ id: id(4), detected_at: '2026-12-27T19:00:00.000Z', before: ['x'] }),
+      ],
+    });
+    expect(v.robots).toEqual({
+      day: 'Sun 27 Dec',
+      at: '10:37 EST',
+      level: 'for_the_record',
+      changes: [
+        { key: id(1), crawler: 'GPTBot', before: [], after: ['Disallow: /'] },
+        { key: id(2), crawler: 'ClaudeBot', before: ['Allow: /b'], after: ['Disallow: /'] },
+      ],
+    });
+  });
+
+  it('is worth the most any of its changes is', () => {
+    const v = view({
+      events: [robots({ id: id(1) }), robots({ id: id(2), incident_id: id(800) })],
+      deliveries: [delivery()],
+    });
+    expect(v.robots!.level).toBe('urgent');
+  });
+
+  it('falls back to the cause’s diff only when both are absent', () => {
+    const lines = (over: Partial<Change>) =>
+      view({ events: [robots({ cause, ...over })] }).robots!.changes[0];
+    expect(lines({ before: null, after: null })).toMatchObject({
+      before: ['Allow: /'],
+      after: ['Disallow: /old'],
+    });
+    expect(lines({ before: undefined, after: undefined })).toMatchObject({ after: diff.added });
+    expect(lines({ before: null, after: ['x'] })).toMatchObject({ before: [], after: ['x'] });
+  });
+
+  it('is absent when no robots.txt change is in the rows', () => {
+    expect(view({ events: [event()] }).robots).toBeNull();
+  });
+});
+
+describe('text from the site', () => {
+  it.each(['<script>alert(1)</script>', '<img src=x onerror=alert(1)>', 'javascript:alert(1)'])(
+    'stays plain text: %s',
+    (text) => {
+      const v = view({ events: [robots({ summary: text, before: [text], after: [text] })] });
+      expect(v.robots!.changes[0]).toMatchObject({ before: [text], after: [text] });
+      expect(v.rows[0]!.changed).toBe(`${text}, read at 10:37 EST`);
+      const html = renderToStaticMarkup(createElement(TimelineTable, { days: v.rows }));
+      const doc = new JSDOM(html).window.document;
+      expect(doc.querySelectorAll('script, img, a')).toHaveLength(0);
+      expect(doc.body.textContent).toContain(text);
+    },
+  );
+});
+
+describe('the status line', () => {
+  const href = { timeline: '/t', incident: '/i', checkNow: '/c' };
+  const line = (over: Partial<TimelineInput>, open = 0) => timelineStatus(input(over), open, href);
+
+  it('says unchanged, an open incident or not checked, each with its one way on', () => {
+    expect(line({ looks: [look(TODAY)] })).toEqual({
+      state: 'unchanged',
+      sentence: 'Checked today at 06:00 EST, and nothing has changed today.',
+      action: { label: 'Open the timeline', href: '/t' },
+    });
+    expect(line({ looks: [look(TODAY)] }, 1)).toEqual({
+      state: 'urgent',
+      sentence: '1 incident is open.',
+      action: { label: 'Open the incident', href: '/i' },
+    });
+    expect(line({ looks: [look(YESTERDAY), look(TODAY, { outcome: 'refused' })] })).toEqual({
+      state: 'unchecked',
+      sentence: 'Not checked today, so we cannot say whether anything changed.',
+      action: { label: 'Check now', href: '/c' },
+    });
+  });
+
+  it('does not say unchanged on a day with a change and no incident', () => {
+    expect(line({ events: [event()] })!.sentence).toBe(
+      'Checked today at 10:00 EST: something changed today, and no incident is open.',
+    );
+  });
+
+  it('is absent on Free', () => {
+    expect(line({ plan: 'free' }, 1)).toBeNull();
+  });
+});
+
+describe('the history, through what readEvents returns', () => {
+  let w: LooksWorld;
+  let lookId: string;
+  const now = new Date(NOW);
+  beforeEach(async () => {
+    w = await looksWorld();
+    lookId = await supabaseLookStore(w.sb).openManual(w.siteId, NOW);
+  }, 120_000);
+  afterEach(async () => {
+    await w?.db.close();
+  });
+
+  const found = (ms: number, where: string) =>
+    recordEvent(w.sb, {
+      siteId: w.siteId,
+      lookId,
+      source: 'daily_look',
+      detectedAt: new Date(ms).toISOString(),
+      subject: 'page_state',
+      summary: where,
+      where,
+      pagesAffected: 1,
+      ua: null,
+      cause: null,
+    });
+  /** A look at the edge and one just past it, beside the events there. */
+  const at = async (plan: TimelineInput['plan'], edge: number) =>
+    view({
+      plan,
+      events: await readEvents(w.sb, w.siteId, now),
+      looks: [edge, edge - DAY_MS].map((t) => look(new Date(t).toISOString())),
+    });
+
+  it('is 90 days on Pro', async () => {
+    const edge = now.getTime() - 90 * DAY_MS;
+    await found(edge, 'at the edge');
+    await found(edge - 1, 'older');
+    const v = await at('pro', edge);
+    expect(v.rows.at(-1)).toMatchObject({ day: 'Mon 28 Sept', changed: 'at the edge' });
+    expect(v.history).toBe('Showing 90 of 90 days. Pro keeps 90 days.');
+    expect(view({ looks: [look(TODAY), look(YESTERDAY)] }).history).toBe(
+      'Showing 2 of 90 days. Pro keeps 90 days.',
+    );
+  });
+
+  it('is 12 months on Agency, each day named once', async () => {
+    await w.tier('agency');
+    const edge = Date.parse('2025-12-27T20:00:00.000Z');
+    await found(edge, 'at the edge');
+    await found(edge - 1, 'older');
+    const v = await at('agency', edge);
+    expect(v.rows).toHaveLength(366);
+    expect(new Set(v.rows.map((r) => r.day)).size).toBe(366);
+    expect(v.rows.at(-1)).toMatchObject({ day: 'Sat 27 Dec', changed: 'at the edge' });
+    expect(v.history).toBe('Showing 366 days. Agency keeps 12 months.');
+  });
+
+  it('is none on Free, which gets the Free state', async () => {
+    await found(now.getTime(), 'now');
+    await w.tier('free');
+    expect(await readEvents(w.sb, w.siteId, now)).toEqual([]);
+    expect((await at('free', now.getTime())).state).toBe('free');
+  });
+});

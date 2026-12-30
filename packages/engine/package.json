@@ -25,6 +25,14 @@
     "./text-safety": {
       "types": "./src/text-safety.ts",
       "import": "./src/text-safety.ts"
+    },
+    "./ssrf-guard": {
+      "types": "./src/ssrf-guard.ts",
+      "import": "./src/ssrf-guard.ts"
+    },
+    "./stable-id": {
+      "types": "./src/v2/diff/ids.ts",
+      "import": "./src/v2/diff/ids.ts"
     }
   },
   "scripts": {

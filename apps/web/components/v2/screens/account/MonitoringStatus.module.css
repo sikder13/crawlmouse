@@ -1,0 +1,62 @@
+/* The monitoring status. The line is the shared StatusLine's; colours and type are the tokens'. */
+
+/* "Check now" and what it says take the link's place, and leave the sentence its room. */
+.check {
+  display: flex;
+  position: relative;
+  flex: 0 1 auto;
+  max-width: 55%;
+}
+
+/* What it says takes no room while it says nothing, so the button ends where the links do. */
+.check [role='status']:empty {
+  position: absolute;
+}
+
+/* In the dashboard's table the row is the line's frame. */
+.sites [data-v2-status-line] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.sites tbody th {
+  width: 26%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .check button {
+    min-height: 44px;
+  }
+}
+
+/* On a phone the site's name is over its line, and the table does not scroll sideways. */
+@media (max-width: 760px) {
+  .check {
+    max-width: 100%;
+  }
+
+  .sites :is(table, tbody, tr, td, th) {
+    display: block;
+  }
+
+  .sites tbody tr {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--v2-line2);
+  }
+
+  .sites tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .sites.sites tbody :is(td, th) {
+    width: auto;
+    padding: 0 16px;
+    border: 0;
+  }
+
+  .sites.sites tbody td {
+    padding-top: 4px;
+  }
+}

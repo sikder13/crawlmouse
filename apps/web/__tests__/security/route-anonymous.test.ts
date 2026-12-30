@@ -43,13 +43,6 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => recorder('admin') }));
 vi.mock('@/lib/stripe', () => ({ stripe: recorder('stripe') }));
 vi.mock('@/lib/inngest', () => ({ inngest: recorder('inngest') }));
-// The shipped reader of V2_INCIDENT_ALERTS is off until the variable may be read (its own comment), so
-// the route would answer 404 before the session: the switches are stood in as they will be read.
-vi.mock('@/lib/v2/monitor/incident-state-switch', async (original) => ({
-  ...(await original<object>()),
-  incidentSwitches: (await import('@/lib/v2/monitor/test-support/incident-switches'))
-    .connectedSwitches,
-}));
 vi.mock('@/lib/auth/door-deps', () => ({ doorDeps: () => recorder('door') }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: async (key: string) => {
@@ -140,7 +133,9 @@ const ANONYMOUS: Record<
   'api/sites/[id]/alert-rules': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/checks': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/fixes-prompt': { status: 401, body: { code: 'auth_required' } },
+  'api/sites/[id]/manual-look': { status: 401, body: { code: 'auth_required' } },
   'api/sites/[id]/status': { status: 404, body: { code: 'not_found' } },
+  'api/sites/[id]/watched-pages': { status: 401, body: { code: 'auth_required' } },
   'api/verify/check/[id]': { status: 401, body: { error: 'auth required' } },
   'api/verify/start': { status: 401, body: { error: 'auth required' } },
   billing: { status: 307, location: 'https://crawlmouse.com/login?next=%2Fbilling' },

@@ -24,7 +24,14 @@
 import { NonRetriableError } from 'inngest';
 import { inngest } from './client';
 import { checkConcurrencyLimit } from './concurrency';
-import { FULL_RENDER_WAIT_S, fullRenderRequestedEventId } from './full-render-time';
+import {
+  FIRST_ACCEPT_BY_S,
+  FULL_RENDER_WAIT_S,
+  fullRenderRequestedEventId,
+  LARGE_CHECK_ABOVE,
+  PACE,
+  QUEUE_WAIT_MAX_S,
+} from './full-render-time';
 import {
   CheckFailure,
   checkFailedEventId,
@@ -53,7 +60,7 @@ export const CHECK_CANCELLED_FN_ID = 'crawlmouse.check.cancelled';
  * budget lasts. Once it is spent a check may still wait on busy answers, uncredited, until its
  * window closes (steps/time.ts); the budget bounds what is added back, not what is waited.
  */
-export const QUEUE_WAIT_MAX_S = 900;
+export { QUEUE_WAIT_MAX_S } from './full-render-time';
 /**
  * The most further persist steps a check takes (F-330). At 50 pieces a step of at most 500 rows,
  * 41 steps hold at most 1,025,000 rows, or half that when a shortfall restarts the persist from piece
@@ -70,53 +77,47 @@ export const PERSIST_STEPS_MAX = 40;
 export const SAVE_WAIT_S = 90;
 export const SAVE_WAITS_MAX = 10;
 
-/** The orchestration's waits and bounds, in seconds unless named otherwise. */
-export const PACE = {
-  /** The first wait before a batch is polled: a small batch is often done within seconds. */
-  pollStartS: 5,
-  /** The wait doubles up to this and stays there: a long batch costs one poll per 30 s. */
-  pollMaxS: 30,
-  /** The longest a run waits on a worker's done signal before it polls once (PR 5a). */
-  signalWaitS: 60,
-  /**
-   * A batch is lost once it is past its max_seconds by this much: the worker starts no request after
-   * max_seconds, the one in flight has up to its 30 s ceiling (worker MAX_REQUEST_MS), and the
-   * result is then stored.
-   */
-  pollGraceS: 60,
-  /**
-   * The wait after the worker answered busy (it runs BATCH_CONCURRENCY batches at once). What bounds
-   * the waiting is time (QUEUE_WAIT_MAX_S, and each phase's end), not a count of these.
-   */
-  busyWaitS: 30,
-  /**
-   * The wait before claiming again, and how many times in one run: for the site's running check to
-   * end, or for a large check's place (`in_line`).
-   */
-  claimWaitS: 60,
-  claimWaits: 5,
-  /** Discovery's bound on reading robots.txt and the sitemaps (DISCOVER_S in the app's limits). */
-  discoverS: 60,
-  /**
-   * The run's finish timeout: 7,420 s (about 124 minutes). It is the plan of the largest page cap,
-   * 5,260 s (2,000 pages, inbox 079), plus row 17's wait for a full render, FULL_RENDER_WAIT_S (2,160 s).
-   * The plan's parts: every claim wait (300 s), discovery (60 s), the wait budget
-   * (QUEUE_WAIT_MAX_S, 900 s), the crawl (3,400 s), the access slice (300 s) and the reserve (300 s). It is one setting on the
-   * function, so it is the largest cap's; a smaller check keeps its own plan inside it
-   * (`finishSFor` in the app's limits). steps/time.test.ts recomputes it from those constants.
-   */
-  finishS: 7420,
-  /**
-   * Crawl batches per check: 44, so a check reaches the largest page cap (2,000, FACTS) with up to
-   * four batches short of 50 URLs. The first batch of a site with no sitemap is its home page alone,
-   * and a batch can find fewer new links than it has room for. The worst-case steps
-   * (steps/time.test.ts, finding 18) stay under Inngest's 1,000 a run at 44; at 46 they would not.
-   */
-  maxCrawlBatches: 44,
-} as const;
+/**
+ * The orchestration's waits and bounds, in seconds unless named otherwise. The values are in
+ * full-render-time.ts, which imports nothing, so the app can read them without loading this module;
+ * the reason for each is here.
+ *
+ * - `pollStartS`: the first wait before a batch is polled; a small batch is often done within seconds.
+ *
+ * - `pollMaxS`: the wait doubles up to this and stays there; a long batch costs one poll per 30 s.
+ *
+ * - `signalWaitS`: the longest a run waits on a worker's done signal before it polls once (PR 5a).
+ *
+ * - `pollGraceS`: a batch is lost once it is past its max_seconds by this much. The worker starts no
+ *   request after max_seconds, the one in flight has up to its 30 s ceiling (worker MAX_REQUEST_MS),
+ *   and the result is then stored.
+ *
+ * - `busyWaitS`: the wait after the worker answered busy (it runs BATCH_CONCURRENCY batches at once).
+ *   What bounds the waiting is time (QUEUE_WAIT_MAX_S, and each phase's end), not a count of these.
+ *
+ * - `claimWaitS`, `claimWaits`: the wait before claiming again, and how many times in one run: for the
+ *   site's running check to end, or for a large check's place (`in_line`).
+ *
+ * - `discoverS`: discovery's bound on reading robots.txt and the sitemaps (DISCOVER_S in the app's
+ *   limits).
+ *
+ * - `finishS`: the run's finish timeout, 7,420 s (about 124 minutes). It is the plan of the largest
+ *   page cap, 5,260 s (2,000 pages, inbox 079), plus row 17's wait for a full render,
+ *   FULL_RENDER_WAIT_S (2,160 s). The plan's parts: every claim wait (300 s), discovery (60 s), the
+ *   wait budget (QUEUE_WAIT_MAX_S, 900 s), the crawl (3,400 s), the access slice (300 s) and the
+ *   reserve (300 s). It is one setting on the function, so it is the largest cap's; a smaller check
+ *   keeps its own plan inside it (`finishSFor` in the app's limits). steps/time.test.ts recomputes it
+ *   from those constants.
+ *
+ * - `maxCrawlBatches`: crawl batches per check, 44, so a check reaches the largest page cap (2,000,
+ *   FACTS) with up to four batches short of 50 URLs. The first batch of a site with no sitemap is its
+ *   home page alone, and a batch can find fewer new links than it has room for. The worst-case steps
+ *   (steps/time.test.ts, finding 18) stay under Inngest's 1,000 a run at 44; at 46 they would not.
+ */
+export { PACE } from './full-render-time';
 
 /** A check above this many pages is large: its crawl and reserve grow, and it waits longer (inbox 079). */
-export const LARGE_CHECK_ABOVE = 500;
+export { LARGE_CHECK_ABOVE } from './full-render-time';
 
 /**
  * The waits a check's run uses, by its page cap. A large check's run lasts up to PACE.finishS, and at
@@ -140,8 +141,7 @@ export function cadenceFor(pageCap: number): {
  * finish timeout still to give it a whole crawl window: every claim wait, discovery, then the wait
  * budget. PACE.finishS is this plus the crawl, the access slice and the reserve (steps/time.test.ts).
  */
-export const FIRST_ACCEPT_BY_S =
-  PACE.claimWaits * PACE.claimWaitS + PACE.discoverS + QUEUE_WAIT_MAX_S;
+export { FIRST_ACCEPT_BY_S } from './full-render-time';
 
 /** runCheck's steps return under this many bytes as JSON (`sized`, ARCH-2 §4.2); bulk data is stored. */
 export const STEP_OUTPUT_BYTES = 4096;

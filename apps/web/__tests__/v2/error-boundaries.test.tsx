@@ -81,6 +81,7 @@ const BOUNDARIES: [string, string, () => Promise<{ default: ComponentType<Segmen
     ['dashboard/v2', '/dashboard', () => import('../../app/dashboard/v2/error')],
     ['alerts', '/alerts', () => import('../../app/alerts/error')],
     ['changes', '/changes', () => import('../../app/changes/error')],
+    ['timeline', '/timeline', () => import('../../app/timeline/error')],
     // U-1: the segments that had none.
     ['reports', '/reports', () => import('../../app/reports/error')],
     ['reports/[id]', `/reports/${SITE}`, () => import('../../app/reports/[id]/error')],

@@ -25,12 +25,6 @@ vi.mock('@/lib/supabase/admin', async () => {
   const { postgrestOver } = await import('../helpers/postgrest-pglite');
   return { supabaseAdmin: () => postgrestOver(h.db as never) };
 });
-// The shipped reader of V2_INCIDENT_ALERTS is off until the variable may be read (its own comment).
-vi.mock('@/lib/v2/monitor/incident-state-switch', async (original) => ({
-  ...(await original<object>()),
-  incidentSwitches: (await import('@/lib/v2/monitor/test-support/incident-switches'))
-    .connectedSwitches,
-}));
 
 import { act } from 'react';
 import type { Root } from 'react-dom/client';
@@ -47,7 +41,6 @@ import {
   incidentsWorld,
   type IncidentsWorld,
 } from '../../lib/v2/monitor/test-support/incidents-world';
-import { connectedSwitches } from '../../lib/v2/monitor/test-support/incident-switches';
 import { postgrestOver } from '../helpers/postgrest-pglite';
 
 const ORIGIN = 'https://crawlmouse.com';
@@ -100,7 +93,7 @@ async function open(address: string): Promise<string | null> {
     {
       session: postgrestOver(w.db, { as: { userId: h.userId } }),
       admin: postgrestOver(w.db),
-      switches: connectedSwitches(process.env),
+      env: process.env,
       now: new Date(),
     },
     h.userId,

@@ -9,14 +9,15 @@ import {
 import { PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/registry';
 import { CANVAS, isThemePinned } from '../../../../tests/visual/theme-pin';
 
-// The seat reading the client and before-and-after previews has saved Dark, so their "light"
-// screenshots drew the dark page. visual.spec.ts stores the theme under test for them, and for no
-// other preview (#541).
+// The seat reading the client, before-and-after and segment error previews has saved Dark, so their
+// "light" screenshots drew the dark page. visual.spec.ts stores the theme under test for them, and
+// for no other preview (#541, #737).
 
 const REPO = resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
+const SEGMENT_ERROR = '/v2-preview/screens/error/segment';
 
-describe('the theme pin of the client screenshots', () => {
-  it('covers the client-page and before-and-after previews and no other', () => {
+describe('the theme pin of the screenshots whose seat saved Dark', () => {
+  it('covers the client-page, before-and-after and segment error previews and no other', () => {
     const pinned = PREVIEWS.filter((p) => isThemePinned(p.path)).map((p) => p.path);
     expect(pinned).toEqual([
       '/v2-preview/screens/agency/client',
@@ -24,10 +25,12 @@ describe('the theme pin of the client screenshots', () => {
       '/v2-preview/screens/agency/client/before-after',
       '/v2-preview/screens/agency/client/before-after/one-check',
       '/v2-preview/screens/agency/client/before-after/paged',
+      '/v2-preview/screens/error/segment',
     ]);
     expect(pinned).toEqual([
       ...Object.keys(CLIENT_PREVIEWS),
       ...Object.keys(BEFORE_AFTER_PREVIEWS),
+      SEGMENT_ERROR,
     ]);
   });
 

@@ -479,22 +479,36 @@ export interface FrameViewer {
 }
 
 /**
- * The frame from the viewer alone, for a page whose own records could not be read (the error page):
- * the menu for their tier and role, and the switcher. It counts nothing and draws no trial or plan
- * card, which need those records.
+ * The frame from the viewer alone, for a page that does not read the account's records: the error
+ * page, where they could not be read, and the Timeline, which reads one site's. It has the menu for
+ * their tier and role, and the switcher. It draws no trial or plan card, which need those records.
+ * `page` is what such a page does know: its rail entry, and the hosts of the sites that hold a slot,
+ * oldest first.
  */
-export function viewerShell(viewer: FrameViewer): ShellView {
+export function viewerShell(
+  viewer: FrameViewer,
+  page: { current: RailLabel; hosts: readonly string[]; siteLimit: number } | null = null,
+): ShellView {
   const { userId, account, accounts, seat, tier } = viewer;
   const trial = account.state === 'pro_trial' || account.state === 'agency_trial';
+  const sites = page?.hosts.length ?? null;
   return {
-    nav: railView({ tier, userId, sites: null, openIncidents: null }, null, seat.role),
+    nav: railView({ tier, userId, sites, openIncidents: null }, page?.current ?? null, seat.role),
     badge: tier === 'agency' ? PLAN_NAMES.agency : null,
     trial: null,
     plan: null,
     switcher: switcherView(accounts, account.id),
     me: {
-      account: accountLabel({ kind: account.kind, name: account.name }),
-      line: `${PLAN_NAMES[tier]}${trial ? ' trial' : ''}`,
+      account: accountLabel({
+        kind: account.kind,
+        name: account.name,
+        firstSite: page?.hosts[0] ?? null,
+      }),
+      line: `${PLAN_NAMES[tier]}${trial ? ' trial' : ''}${
+        page
+          ? ` · ${page.hosts.length} of ${page.siteLimit} ${plural(page.siteLimit, 'site', 'sites')}`
+          : ''
+      }`,
       email: viewer.email,
     },
     planLine: null,

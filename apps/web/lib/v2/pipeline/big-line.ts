@@ -11,9 +11,9 @@
  * account that keeps the site, at the time the check was queued. An account whose plan has changed
  * since is read on its plan now, so for the rest of such a check it can be counted as the other size.
  */
+import { LARGE_CHECK_ABOVE } from '../../../../../inngest/full-render-time';
 import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from './account-clock';
 import { BIG_AUDITS_AT_ONCE, LINE_FRESH_S } from './big-audits';
-import { LARGE_CHECK_ABOVE } from './limits';
 import { pageCapFor } from './page-cap';
 import type { CheckReader } from './types';
 

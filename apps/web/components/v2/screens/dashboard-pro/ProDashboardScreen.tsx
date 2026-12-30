@@ -8,8 +8,10 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import { PRO_DASHBOARD_COPY as COPY } from '../../../../lib/v2/copy/dashboard-pro';
 import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
+import type { MonitoringStatusView } from '../../../../lib/v2/view/monitoring-status';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringStatuses } from '../account/MonitoringStatus';
 import { CardHead, GradeText } from '../account/parts';
 import { Notice, type NoticeView } from '../account/Notice';
 import { PostForm } from '../account/PostForm';
@@ -297,14 +299,18 @@ function AddSite({ add }: { add: NonNullable<ProDashboardView['addSite']> }) {
 export function ProDashboardScreen({
   data,
   notice,
+  monitoring,
 }: Props & {
   /** A refused form's notice (the add-site form at the limit), on a live page. */
   notice?: NoticeView | null;
+  /** Today's monitoring status of each watched site; none where V2_MONITORING_UI is off. */
+  monitoring?: readonly MonitoringStatusView[] | null;
 }) {
   return (
     <AccountFrame shell={data.shell}>
       <Notice notice={notice} />
       <HeadlineCard h={data.headline} />
+      {monitoring ? <MonitoringStatuses statuses={monitoring} /> : null}
       {data.gettingStarted ? <GettingStarted g={data.gettingStarted} /> : null}
       <Sites data={data} />
       {data.changes ? <Changes changes={data.changes} /> : null}

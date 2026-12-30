@@ -1,8 +1,13 @@
-/** Issue #647: which addresses a client's route may store, what a save may hold, and where alerts go. */
+/**
+ * Issues #647 and #713: which addresses a client's route may store, what a save may hold, what it asks
+ * the database for, and where alerts go. The save on the real functions is the route's own test.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import {
   readRouteChange,
   resolveDestinations,
+  saveClientRoute,
   storableAddress,
   storableSlack,
   type StoredDestinations,
@@ -138,6 +143,107 @@ describe('readRouteChange', () => {
     });
     expect(form({ enabled: 'on' })).toMatchObject({ enabled: true });
     expect(json({ contacts: mail(10) })!.contacts).toHaveLength(10);
+  });
+});
+
+describe('saveClientRoute', () => {
+  const SLACK = 'https://hooks.slack.com/services/T0/B0/test';
+  const HOOK = 'https://hooks.client.example/in/abcd';
+  const none = { slack: null, webhook: null };
+  type Answer = { data?: unknown; error?: { code: string; message: string } | null };
+
+  /** Clients that find nothing stored and answer each function with `answers`; `asked` is each request. */
+  function clients(answers: Record<string, Answer> = {}) {
+    const asked: [string, unknown?][] = [];
+    const chain = (name: string): unknown => {
+      asked.push([name]);
+      const c: Record<string, unknown> = {
+        then: (done: (a: Answer) => unknown) => done({ data: null, error: null }),
+      };
+      for (const m of ['select', 'eq', 'maybeSingle', 'delete']) c[m] = () => c;
+      return c;
+    };
+    const client = {
+      from: chain,
+      rpc: async (fn: string, args: unknown) => {
+        asked.push([fn, args]);
+        return { data: null, error: null, ...answers[fn] };
+      },
+    } as unknown as SupabaseClient;
+    return { asked, both: { session: client, admin: client } };
+  }
+
+  it('sends the function its exact arguments, null where the change says nothing', async () => {
+    const { asked, both } = clients();
+    const change = { enabled: true, contacts: ['a@b.example'], slackLabel: '' };
+    expect(await saveClientRoute(both, 'a1', 's1', change, none)).toEqual({ ok: true });
+    expect(asked).toEqual([
+      [
+        'save_client_alert_route',
+        {
+          p_account: 'a1',
+          p_site: 's1',
+          p_client_label: null,
+          p_slack_url: null,
+          p_slack_channel_label: null,
+          p_clear_slack: false,
+          p_enabled: true,
+          p_email_recipients: ['a@b.example'],
+          p_webhook_destination_id: null,
+          p_clear_webhook: false,
+        },
+      ],
+    ]);
+  });
+
+  it.each([
+    ['PGRST202', 'address_unavailable'],
+    ['42883', 'address_unavailable'],
+    ['23514', 'agency_required'],
+    ['22023', 'invalid'],
+  ])('answers %s from the route function as %s', async (code, refusal) => {
+    const { both } = clients({ save_client_alert_route: { error: { code, message: SLACK } } });
+    const saved = await saveClientRoute(both, 'a1', 's1', { enabled: true }, none);
+    expect(saved).toEqual({ ok: false, code: refusal });
+  });
+
+  it.each(['save_client_alert_route', 'save_webhook_destination'])(
+    'a fault in %s is thrown with its code and without its message',
+    async (fn) => {
+      const { both } = clients({
+        save_webhook_destination: { data: { id: 'w1', created: true } },
+        [fn]: { error: { code: 'XX000', message: `bad value ${SLACK} ${HOOK}` } },
+      });
+      const thrown = await saveClientRoute(
+        both,
+        'a1',
+        's1',
+        { enabled: true },
+        { slack: SLACK, webhook: HOOK },
+      ).then(
+        () => 'saved',
+        (e: Error) => `${e.message} ${e.stack}`,
+      );
+      expect(thrown).toContain('XX000');
+      expect(thrown.includes('https://')).toBe(false);
+    },
+  );
+
+  it('deletes a webhook it made when the route is refused, and leaves one it only replaced', async () => {
+    for (const created of [true, false]) {
+      const { asked, both } = clients({
+        save_webhook_destination: { data: { id: 'w1', created } },
+        save_client_alert_route: { error: { code: '23514', message: '' } },
+      });
+      const change = { enabled: true };
+      await saveClientRoute(both, 'a1', 's1', change, { slack: null, webhook: HOOK });
+      expect(asked.map(([name]) => name)).toEqual([
+        'webhook_destinations',
+        'save_webhook_destination',
+        'save_client_alert_route',
+        ...(created ? ['webhook_destinations'] : []),
+      ]);
+    }
   });
 });
 

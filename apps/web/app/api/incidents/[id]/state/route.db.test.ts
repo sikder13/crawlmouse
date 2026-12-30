@@ -13,8 +13,6 @@ const h = vi.hoisted(() => ({
   /** Runs ahead of each service-role request: a change made by someone else in between. */
   beforeAdmin: null as null | ((request: readonly unknown[][]) => Promise<void>),
   sends: [] as unknown[],
-  /** Read the switches with the shipped reader. */
-  shipped: false,
 }));
 
 vi.mock('@/lib/supabase/server', async () => {
@@ -38,17 +36,6 @@ vi.mock('@/lib/supabase/admin', async () => {
       h.log.push('supabaseAdmin');
       return postgrestOver(h.db as never, { before: async (r) => h.beforeAdmin?.(r) });
     },
-  };
-});
-// The shipped reader of V2_INCIDENT_ALERTS is off until the variable may be read (its own comment);
-// the last test here is over that one.
-vi.mock('@/lib/v2/monitor/incident-state-switch', async (original) => {
-  const real = await original<typeof import('@/lib/v2/monitor/incident-state-switch')>();
-  const { connectedSwitches } = await import('@/lib/v2/monitor/test-support/incident-switches');
-  return {
-    ...real,
-    incidentSwitches: (env: Record<string, string | undefined>) =>
-      (h.shipped ? real.incidentSwitches : connectedSwitches)(env),
   };
 });
 vi.mock('@/lib/inngest', () => ({
@@ -259,7 +246,7 @@ describe('who may change an incident', () => {
 
   it('the same 404 for a missing incident, another account’s and one outside the seat’s sites, whatever the role', async () => {
     const theirs = await w.stranger(`other-${randomUUID().slice(0, 8)}.lab.crawlmouse.com`);
-    const elsewhere = await w.addSite(w.accountId, 'blog.lab.crawlmouse.com');
+    const elsewhere = await w.addSite('blog.lab.crawlmouse.com');
     const foreign = await w.open({ site_id: theirs.siteId });
     const outside = await w.open();
     for (const role of ['account_manager', 'developer'] as const) {
@@ -425,13 +412,8 @@ describe('what the route takes', () => {
 });
 
 describe('as shipped', () => {
-  afterEach(() => {
-    h.shipped = false;
-  });
-
   it('with neither switch set, the default: 404, and nothing is read', async () => {
     const id = await w.open();
-    h.shipped = true;
     vi.stubEnv('V2_MONITORING_ENGINE', undefined);
     vi.stubEnv('V2_INCIDENT_ALERTS', undefined);
     expect(await leaves(id, () => post(id, { action: 'accept' }))).toEqual(NOT_FOUND);

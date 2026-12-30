@@ -13,6 +13,7 @@ describe('markedFor', () => {
     ['/dashboard', ['Sites'], 'page'],
     ['/sites/0b0e7a52', ['Sites'], 'location'],
     ['/changes', ['Changes'], 'page'],
+    ['/timeline', ['Changes'], 'location'],
     ['/competitors', ['Competitors'], 'page'],
     ['/alerts', ['Alerts'], 'page'],
     ['/reports', ['Reports'], 'page'],

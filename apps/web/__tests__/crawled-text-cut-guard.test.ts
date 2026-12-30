@@ -117,6 +117,18 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice of the check’s fixes in the engine’s order: the ones Free opens (FREE_FIXES); no string is cut.',
   ],
   [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const hosts = new Map(found.slice(0, SITES_MAX).map((s) => [s.id, s.host]));',
+    'ARRAY slice of the site rows read for the Alerts list, to its limit; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const shownOpen = open.slice(0, LIST_MAX);',
+    'ARRAY slice of the open incident rows of the Alerts list, to its limit; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const shownClosed = recent.slice(0, LIST_MAX - shownOpen.length);',
+    'ARRAY slice of the closed incident rows of the Alerts list, to the places the open ones leave; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
     'apps/web/lib/v2/monitor/alert-rules.ts :: .slice(0, k)',
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
@@ -403,6 +415,18 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/app/embed/[domain]/route.ts :: return htmlResponse(noReportBadge(String(rawDomain).slice(0, 253)), 400);',
     'display-only, never persisted',
+  ],
+  [
+    'apps/web/app/(v2-preview)/v2-preview/_preview/timeline.ts :: sites: free ? SITES.slice(0, 1) : SITES,',
+    'array slice — selects the first whole site object from the preview fixture array; no string is cut',
+  ],
+  [
+    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: const earlier = view?.rows.slice(NEWEST_DAYS) ?? [];',
+    'array slice — selects whole Timeline day rows after the newest 14, shown under "Show earlier days"; no string is cut',
+  ],
+  [
+    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: <TimelineTable days={view.rows.slice(0, NEWEST_DAYS)} label={COPY.daysTitle} />',
+    'array slice — selects the newest 14 whole Timeline day rows for display; the remaining rows are shown under "Show earlier days" and no string is cut',
   ],
   [
     'apps/web/components/audit/ActivityFeed.tsx :: const visible = events.slice(-DISPLAY_CAP);',
@@ -1080,6 +1104,14 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/lib/v2/monitor/webhook.ts :: const shown = message.incidents.slice(0, DIGEST_MAX);',
     'ARRAY slice of the incidents a webhook digest lists: whole incidents, no string is cut; the body says how many there are in all (issue #659).',
+  ],
+  [
+    "apps/web/lib/supabase/call-recorder.ts :: endpoint: ['storage', ...rest.slice(0, words), bucket, ...path].join('/'),",
+    "ARRAY slice of a Supabase Storage address's path segments, to the leading ones found in the fixed STORAGE_WORDS list (`object`, `sign`, …); no string is cut. The object's own path is written as `:path`, so no crawled text is in it, and the result goes to a staging server log line only (S-699).",
+  ],
+  [
+    'apps/web/lib/supabase/call-recorder.ts :: calls: calls.slice(0, MAX_CALLS_LISTED),',
+    'ARRAY slice of the call records a staging server log line lists (method, table or endpoint name, timings, status), to MAX_CALLS_LISTED; `callsOmitted` on the same line counts the rest. No string is cut, and a record holds no crawled text (S-699).',
   ],
 ];
 

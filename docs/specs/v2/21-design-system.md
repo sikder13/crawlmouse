@@ -640,6 +640,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard Pro, payment due                          | `/v2-preview/screens/dashboard-pro/payfail`                | screen    |                                       |
 | Dashboard Pro, first result                         | `/v2-preview/screens/dashboard-pro/done`                   | screen    |                                       |
 | Dashboard Pro, fix re-checking                      | `/v2-preview/screens/dashboard-pro/waiting`                | screen    |                                       |
+| Dashboard Pro, monitoring status                    | `/v2-preview/screens/dashboard-pro/status`                 | screen    |                                       |
 | Final-Reports-Pro                                   | `/v2-preview/screens/reports-pro`                          | screen    |                                       |
 | Reports Pro, fix proven                             | `/v2-preview/screens/reports-pro/proof`                    | screen    |                                       |
 | Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                    | screen    |                                       |
@@ -661,6 +662,8 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                           | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                        | screen    |                                       |
 | Site, a re-check running                            | `/v2-preview/screens/site/running`                         | screen    |                                       |
+| Site, monitoring status                             | `/v2-preview/screens/site/status`                          | screen    |                                       |
+| Site, monitoring status, not checked today          | `/v2-preview/screens/site/status-unchecked`                | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                    | screen    |                                       |
 | Dashboard, no site, earlier audits                  | `/v2-preview/screens/dashboard/earlier`                    | screen    |                                       |
 | Site, first check running                           | `/v2-preview/screens/site/first-check`                     | screen    |                                       |
@@ -674,6 +677,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Incidents, the rules                                | `/v2-preview/screens/incidents/rules`                      | screen    |                                       |
 | Incidents, the sent log                             | `/v2-preview/screens/incidents/sent`                       | screen    |                                       |
 | One incident                                        | `/v2-preview/screens/incidents/incident`                   | screen    |                                       |
+| A stored incident                                   | `/v2-preview/screens/incidents/stored`                     | screen    |                                       |
+| A stored incident, to confirm                       | `/v2-preview/screens/incidents/stored/confirm`             | screen    |                                       |
+| A stored incident, who was told                     | `/v2-preview/screens/incidents/stored/history`             | screen    |                                       |
 | Final-Reports                                       | `/v2-preview/screens/reports`                              | screen    |                                       |
 | Reports, Agency (Northwind, owner ruling 8)         | `/v2-preview/screens/reports/agency`                       | screen    |                                       |
 | Final-Settings                                      | `/v2-preview/screens/settings`                             | screen    |                                       |
@@ -681,6 +687,16 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Settings, delete (owner ruling 12)                  | `/v2-preview/screens/settings/delete`                      | screen    |                                       |
 | Final-TrialEnd                                      | `/v2-preview/screens/trial-end`                            | screen    |                                       |
 | Changes log                                         | `/v2-preview/screens/changes-log`                          | screen    | ``, `?kind=opened`                    |
+| Timeline, an incident open                          | `/v2-preview/screens/timeline`                             | screen    |                                       |
+| Timeline, nothing changed                           | `/v2-preview/screens/timeline/unchanged`                   | screen    |                                       |
+| Timeline, the first day                             | `/v2-preview/screens/timeline/first`                       | screen    |                                       |
+| Timeline, not checked today                         | `/v2-preview/screens/timeline/unchecked`                   | screen    |                                       |
+| Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
+| Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |
+| Timeline, Free                                      | `/v2-preview/screens/timeline/free`                        | screen    |                                       |
+| Timeline, watched pages                             | `/v2-preview/screens/timeline/watched-pages`               | screen    |                                       |
+| Timeline, watched pages, none yet                   | `/v2-preview/screens/timeline/watched-pages/empty`         | screen    |                                       |
+| Timeline, watched pages, read-only                  | `/v2-preview/screens/timeline/watched-pages/read-only`     | screen    |                                       |
 | Competitors                                         | `/v2-preview/screens/competitors`                          | screen    |                                       |
 | Final-Ag-Matrix                                     | `/v2-preview/screens/agency`                               | screen    |                                       |
 | Clients, none yet                                   | `/v2-preview/screens/agency/no-client`                     | screen    |                                       |
