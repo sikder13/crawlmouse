@@ -585,6 +585,230 @@ describe('who is told', () => {
   });
 });
 
+describe('a Pro account’s own webhook (issue #776)', () => {
+  const TOLD = ['sent email', 'sent email', 'sent slack'];
+  const events = () => requests.map((r) => JSON.parse(r.body.toString()).event);
+  const isSigned = ({ headers, body }: Request) =>
+    verifyWebhook(
+      SECRET,
+      {
+        timestamp: headers['X-Crawlmouse-Timestamp']!,
+        signature: headers['X-Crawlmouse-Signature']!,
+        body,
+      },
+      new Date(w.clock),
+    );
+  const set = (id: string, column: 'enabled' | 'include_recovery', to: boolean) =>
+    w.rows(`update public.webhook_destinations set ${column} = $2 where id = $1`, [id, to]);
+  const asTold = () => {
+    expect(mailed()).toEqual([MANAGER, OWNER]);
+    expect(w.posts.map((p) => p.url)).toEqual([SLACK_URL]);
+  };
+  /** A client on which reading `webhook_destinations` fails. */
+  const unreadable = () =>
+    w.client({
+      before: async (call) => {
+        if (call[0]![1] === 'webhook_destinations') throw new Error('not answering');
+      },
+    });
+  beforeEach(() => w.tier('pro'));
+
+  it('is told of the problem and of its end, signed, once each however often it is called', async () => {
+    await webhook(null);
+    const id = await open();
+    expect(await deliver(id)).toEqual({ sent: 4, failed: 0, suppressed: 0, again: null });
+    await Promise.all([deliver(id), deliver(id)]);
+    expect(events()).toEqual(['opened']);
+    expect(isSigned(requests[0]!)).toBe(true);
+    asTold();
+    expect(await w.told(id)).toEqual([...TOLD, 'sent webhook']);
+    expect(requests[0]!.headers['X-Crawlmouse-Delivery']).toBe((await ledger(id)).id);
+
+    w.clock += 72 * MINUTE;
+    await recover(id);
+    await deliver(id);
+    await Promise.all([deliver(id), deliver(id)]);
+    expect(events()).toEqual(['opened', 'recovered']);
+    expect(isSigned(requests[1]!)).toBe(true);
+    expect(await w.told(id, 'recovered')).toEqual([...TOLD, 'sent webhook']);
+    expect(requests[1]!.headers['X-Crawlmouse-Delivery']).toBe((await ledger(id, 'recovered')).id);
+  });
+
+  it('is repeated after a 503 under one id, and email and Slack are not', async () => {
+    await webhook(null);
+    replies = [503];
+    const id = await open();
+    const again = new Date(w.clock + 3 * MINUTE).toISOString();
+    expect(await deliver(id)).toMatchObject({ sent: 3, failed: 1, again });
+    w.clock += 3 * MINUTE;
+    expect(await deliver(id)).toEqual({ sent: 1, failed: 0, suppressed: 0, again: null });
+    const row = await ledger(id);
+    expect(row).toMatchObject({ status: 'sent', attempts: 2 });
+    expect(requests.map((r) => r.headers['X-Crawlmouse-Delivery'])).toEqual([row.id, row.id]);
+    asTold();
+  });
+
+  it('with recoveries off is told of the problem alone', async () => {
+    await set(await webhook(null), 'include_recovery', false);
+    const id = await open();
+    await deliver(id);
+    await recover(id);
+    await deliver(id);
+    await deliver(id);
+    expect(events()).toEqual(['opened']);
+    expect(await w.told(id, 'recovered')).toEqual([...TOLD, 'suppressed recovery_off webhook']);
+  });
+
+  it.each([['{email}'], ['{slack}']])(
+    'needs one rule that is on, naming any channel: %s',
+    async (channels) => {
+      await webhook(null);
+      await w.rows(`update public.alert_rules set channels = $1`, [channels]);
+      await deliver(await open());
+      expect(events()).toEqual(['opened']);
+      expect(mailed()).toEqual(channels === '{email}' ? [MANAGER, OWNER] : []);
+      expect(w.posts).toHaveLength(channels === '{slack}' ? 1 : 0);
+    },
+  );
+
+  it('is not told, and nobody is, when every rule is off', async () => {
+    await webhook(null);
+    await w.rows(`update public.alert_rules set enabled = false`);
+    const id = await open();
+    await deliver(id);
+    expect(dialled).toBe(0);
+    expect(await w.told(id)).toEqual([]);
+  });
+
+  it('at a refused address gets no request, and the ledger says so', async () => {
+    const hook = await webhook(null);
+    await w.rows(`update vault.secrets set secret = 'https://169.254.169.254/x' where name = $1`, [
+      `webhook_url:${hook}`,
+    ]);
+    const id = await open();
+    expect(await deliver(id)).toMatchObject({ sent: 3, failed: 1, again: null });
+    expect(await ledger(id)).toMatchObject({ status: 'failed', reason: 'url_refused' });
+    expect(dialled).toBe(0);
+
+    await w.rows(`update vault.secrets set secret = $1 where name = $2`, [
+      HOOK_URL,
+      `webhook_url:${hook}`,
+    ]);
+    dns = ['10.0.0.1'];
+    const next = await open('/next');
+    await deliver(next);
+    expect(await ledger(next)).toMatchObject({ status: 'failed', reason: 'address_refused' });
+    expect(requests).toEqual([]);
+  });
+
+  it.each<[string, () => Promise<unknown>]>([
+    ['none', async () => undefined],
+    ['one that is off', async () => set(await webhook(null), 'enabled', false)],
+    ['one of this site’s alone', () => webhook(w.siteId)],
+    ['one of another site’s', async () => webhook(await w.addSite('two.lab.crawlmouse.com'))],
+    [
+      'another account’s',
+      async () => {
+        await w.rows(
+          `update public.accounts set state = 'pro', tier = 'pro', trial_variant = null,
+             trial_ends_at = null, current_subscription_id = 'sub_other',
+             state_history = state_history || jsonb_build_object('state', 'pro', 'since', now())
+            where id = $1`,
+          [w.other.accountId],
+        );
+        await webhook(null, OURS_URL, w.other.accountId);
+      },
+    ],
+  ])('%s: email and Slack are told as before, and no webhook', async (_, saved) => {
+    await saved();
+    const id = await open();
+    expect(await deliver(id)).toEqual({ sent: 3, failed: 0, suppressed: 0, again: null });
+    await recover(id);
+    expect(await deliver(id)).toEqual({ sent: 3, failed: 0, suppressed: 0, again: null });
+    expect(dialled).toBe(0);
+    expect([await w.told(id), await w.told(id, 'recovered')]).toEqual([TOLD, TOLD]);
+  });
+
+  it('is told, and no client is, when a route is left from Agency', async () => {
+    await w.tier('agency');
+    await webhook(null, OURS_URL);
+    await routed([ANN]);
+    await w.tier('pro');
+    const id = await open();
+    await deliver(id);
+    expect(requests.map((r) => r.host)).toEqual(['ours.lab.crawlmouse.com']);
+    asTold();
+    expect(await w.told(id)).toEqual([...TOLD, 'sent webhook']);
+  });
+
+  it('turned off before the recovery is stored as not sent', async () => {
+    const hook = await webhook(null);
+    const id = await open();
+    await deliver(id);
+    await set(hook, 'enabled', false);
+    await recover(id);
+    await deliver(id);
+    expect(events()).toEqual(['opened']);
+    expect(await w.told(id, 'recovered')).toContain('suppressed recipient_gone webhook');
+  });
+
+  it('with the webhook switch off is stored as not sent', async () => {
+    w.env = { ...INCIDENTS_ON };
+    await webhook(null);
+    const id = await open();
+    expect(await deliver(id)).toEqual({ sent: 3, failed: 0, suppressed: 1, again: null });
+    expect(dialled).toBe(0);
+    expect(await w.told(id)).toContain('suppressed webhook_switch_off webhook');
+  });
+
+  it('that cannot be read holds up no other channel, and is told when called again', async () => {
+    await webhook(null);
+    const id = await open();
+    await expect(deliver(id, unreadable())).rejects.toThrow('reading the account webhook');
+    asTold();
+    expect(await w.told(id)).toEqual(TOLD);
+    expect(await deliver(id)).toEqual({ sent: 1, failed: 0, suppressed: 0, again: null });
+    expect(events()).toEqual(['opened']);
+
+    // Of a recovery there is a row to say so, and as on Agency it is not repeated.
+    await recover(id);
+    expect(await deliver(id, unreadable())).toMatchObject({ sent: 3, failed: 1, again: null });
+    await deliver(id);
+    expect(events()).toEqual(['opened']);
+    expect(await w.told(id, 'recovered')).toContain('failed destination_unreadable webhook');
+  });
+});
+
+describe('a Free account with a webhook left from Pro (issue #776)', () => {
+  beforeEach(async () => {
+    await w.tier('pro');
+    await webhook(null);
+  });
+
+  it('is told of no problem, and its webhook is not among those who can be told', async () => {
+    const id = await open();
+    await w.tier('free');
+    expect(await deliver(id)).toEqual({ skip: 'free' });
+    expect(dialled).toBe(0);
+    expect(await w.told(id)).toEqual([]);
+    const { everyone } = await w.deps().reach(w.accountId, w.siteId);
+    expect(everyone.filter((r) => r.channel === 'webhook')).toEqual([]);
+    const to = await w.deps().delivery.resolveDestinations(w.accountId, w.siteId, 'urgent');
+    expect(to.filter((d) => d.channel === 'webhook')).toEqual([]);
+  });
+
+  it('is told of no recovery', async () => {
+    const id = await open();
+    await deliver(id);
+    expect(requests).toHaveLength(1);
+    await w.tier('free');
+    await recover(id);
+    expect(await deliver(id)).toEqual({ skip: 'free' });
+    expect(requests).toHaveLength(1);
+    expect(await w.told(id, 'recovered')).toEqual([]);
+  });
+});
+
 describe('the switches', () => {
   it.each<[string, Record<string, string | undefined>]>([
     ['unset', { V2_WEBHOOKS_AND_DEPLOY_HOOKS: undefined }],

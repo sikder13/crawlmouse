@@ -12,10 +12,11 @@
  * | accepted, superseded, other level | nothing, and no row                                          |
  *
  * An Agency client's alert route adds the client's contacts and may name the channel
- * (client-routing-delivery.ts, issue #749). A webhook is sent by incident-webhook.ts (issue #754), and
- * one that is not sent has its message go nowhere else. It is stored as `webhook_switch_off` while the
- * account's webhook switch is off, and as `webhook_not_connected` when no sender is given. It is tried
- * again only after a 429 or a 5xx answer.
+ * (client-routing-delivery.ts, issue #749). A Pro account's own webhook is told whenever a rule that is
+ * on for the site names a channel, as an Agency account's is (issue #776). A webhook is sent by
+ * incident-webhook.ts (issue #754), and one that is not sent has its message go nowhere else. It is
+ * stored as `webhook_switch_off` while the account's webhook switch is off, and as
+ * `webhook_not_connected` when no sender is given. It is tried again only after a 429 or a 5xx answer.
  *
  * - The same state delivered again finds its rows by their idempotency keys, and a row is claimed for
  *   one try at a time, so a second call sends only what failed and is due again (`again` says when).
@@ -56,6 +57,7 @@ import type { AlertRuleInput } from './alert-rules';
 import { emailDestinationHash, slackDestinationHash } from './alerts';
 import { supabaseAlertStore, zoneOrUtc } from './alerts-store';
 import {
+  accountWebhook,
   asStored,
   clientReach,
   clientTold,
@@ -65,6 +67,7 @@ import {
   SLACK_UNREADABLE,
   takes,
   WEBHOOK_OFF,
+  WEBHOOK_UNREADABLE,
   type ClientReach,
 } from './client-routing-delivery';
 import {
@@ -143,6 +146,8 @@ export interface SiteReach {
   channels: ReadonlySet<DeliveryChannel>;
   /** The client's alert routes; null for an account that is not on Agency. */
   client: ClientReach | null;
+  /** A Pro account's own webhook could not be read this time; of an Agency account, `client` says. */
+  webhookUnread: boolean;
 }
 
 /** What a template is given: enough for the templates on main and for the revised ones (#680). */
@@ -397,9 +402,10 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
         if (plans.length === 0) return done;
       }
 
-      const { zone, everyone, client } = await deps.reach(accountId, siteId);
+      const { zone, everyone, client, webhookUnread } = await deps.reach(accountId, siteId);
       /** Why a destination the reach does not hold is not told: gone, or not read this time. */
       const unreachable = ({ channel }: PlannedDelivery): NotSent => {
+        if (webhookUnread && channel === 'webhook') return WEBHOOK_UNREADABLE;
         if (!client?.unread.has(channel)) return RECIPIENT_GONE;
         // A webhook is tried again only after its receiver's own answer.
         if (channel === 'webhook') return ROUTE_UNREADABLE;
@@ -507,6 +513,10 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
 
       // One destination that throws stops no other; the first error is the caller's once all were tried.
       const errors: unknown[] = [];
+      // No row can name a webhook that was not read, so the caller hears of it and calls again.
+      if (webhookUnread && recoveredAt === null) {
+        errors.push(new Error('incident delivery: reading the account webhook'));
+      }
       for (const plan of plans) {
         try {
           const stop = await make(plan);
@@ -575,8 +585,9 @@ function channelsSet(rules: readonly AlertRuleInput[], siteId: string): Set<Deli
 
 /**
  * Who can be told about a site, from what the account already set: the seats that take alert email for
- * it (`alert_email_recipients`), the account's Slack webhook, and the channels its alert rules name; and
- * for an Agency account, what its client's alert routes add (`clientReach`).
+ * it (`alert_email_recipients`), the account's Slack webhook, and the channels its alert rules name; for
+ * a Pro account, its own webhook (`accountWebhook`); and for an Agency account, that and what its
+ * client's alert routes add (`clientReach`).
  */
 export function siteReach(
   sb: SupabaseClient,
@@ -585,7 +596,7 @@ export function siteReach(
   const alerts = supabaseAlertStore(sb);
   return async (accountId: string, siteId: string): Promise<SiteReach> => {
     const channels = new Set<DeliveryChannel>();
-    const nobody = { zone: 'UTC', everyone: [], channels, client: null };
+    const nobody = { zone: 'UTC', everyone: [], channels, client: null, webhookUnread: false };
     if (pepper === null) return nobody;
     const site = await sb
       .from('sites')
@@ -634,7 +645,16 @@ export function siteReach(
       });
     }
     let client: ClientReach | null = null;
-    if (effectiveTier(clockFromAccountRow(owner), new Date(now())) === 'agency') {
+    let webhookUnread = false;
+    const tier = effectiveTier(clockFromAccountRow(owner), new Date(now()));
+    if (tier === 'pro') {
+      try {
+        everyone.push(...(await accountWebhook(sb, { id: siteId, accountId }, pepper)));
+      } catch {
+        // Email and Slack are told without it.
+        webhookUnread = true;
+      }
+    } else if (tier === 'agency') {
       const clientName = site.data.client_name as string | null;
       const about = { id: siteId, accountId, clientName };
       const theirs = await clientReach(sb, about, { pepper, accountSlack, mails });
@@ -646,13 +666,15 @@ export function siteReach(
       everyone,
       channels: channelsSet(rules, siteId),
       client,
+      webhookUnread,
     };
   };
 }
 
 /**
  * The default `resolveDestinations`: everyone of the account's who can be told, on a channel set for
- * the site, and for an Agency account what the client's route adds and which channel it names.
+ * the site, and for an Agency account what the client's route adds and which channel it names. The
+ * account's own webhook needs no rule to name it: one that is on, naming any channel, is enough.
  */
 export const destinationsOf =
   (reach: IncidentDeliveryDeps['reach']): DeliveryPorts['resolveDestinations'] =>
@@ -669,7 +691,7 @@ export const destinationsOf =
       return routedDestinations({ everyone, channels }, client, used);
     }
     return everyone
-      .filter((r) => channels.has(r.channel))
+      .filter((r) => (r.channel === 'webhook' ? channels.size > 0 : channels.has(r.channel)))
       .map(({ channel, destination_hash, destination_label }) => ({
         channel,
         destination_hash,
