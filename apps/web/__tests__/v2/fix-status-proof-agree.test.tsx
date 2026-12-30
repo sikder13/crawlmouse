@@ -105,12 +105,12 @@ describe('the status line and the proof card agree, on an audit older than the r
     expectNoPreview(p.proof);
   });
 
-  it('found again: both say it is still failing, by the same event', () => {
+  it('found again: both say it is still open, by the same event', () => {
     const p = page('reopened', answeredBy('reopened'));
     expect(p.record).toMatchObject({ id: event(4, 'reopened', '').id, kind: 'reopened' });
     expect(p.status).toBe(`Still open: the re-check of ${AT} found it again.`);
     expect(p.card!.outcome).toBe('failed');
-    expect(p.proof).toContain(`Not fixed yet: the re-check of ${AT} found it again.`);
+    expect(p.proof).toContain(`Still open: the re-check of ${AT} found it again.`);
     expect(p.card!.after!.at).toBe(AT);
     expect(p.card!.after!.value).toMatch(/still affected$/);
     expectNoPreview(p.proof);

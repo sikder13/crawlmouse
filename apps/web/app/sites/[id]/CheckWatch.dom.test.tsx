@@ -310,7 +310,11 @@ describe('CheckWatch, what the head says after an answer', () => {
       status = record;
       await pass(CHECK_POLL_MS);
       expect(host.querySelector('h1')!.textContent, name).toBe(title);
-      expect(host.textContent, name).toContain(`check ${record.status}`);
+      expect(host.textContent, name).toContain(
+        record.status === 'deferred'
+          ? 'check postponed, runs on its own later'
+          : `check ${record.status}`,
+      );
     }
   });
 

@@ -13,6 +13,7 @@ import {
 import { AGENCY_MONTHLY, PRO_MONTHLY, usd } from '../../billing/prices';
 import { gateMessage } from '../agency/gates';
 import { fixture } from '../fixtures';
+import { GATES } from '../../entitlement-v2';
 import { reportsView, SHARE_LINK_DAYS, type ReportsSide } from './reports';
 
 const bad = fixture('bad-site');
@@ -163,8 +164,24 @@ describe('Reports made', () => {
       'Kept with the account; a share link to one expires after 30 days',
     );
     expect(home().made.foot).toBe(
-      'Files stay here; a share link to one works for 30 days and needs no account to open. Making new reports and raw-data exports is Pro; what is listed here stays downloadable. The public audit link on each site page is free.',
+      'Files stay here; a share link to one works for 30 days and needs no account to open. The public audit link on each site page is free.',
     );
+  });
+
+  it('says which plan makes reports only on a plan that does not, by the exports gate (#653)', () => {
+    const views = {
+      free: reportsView(fixture('clean-site'), CLEAN_VIEWER, {}, BASE),
+      pro: home(),
+      agency: northwind(),
+    };
+    for (const tier of ['free', 'pro', 'agency'] as const) {
+      const { foot } = views[tier].made;
+      if (GATES[tier].exports) expect(foot, tier).not.toMatch(/ is (Pro|Agency)\b|Making new/);
+      else
+        expect(foot, tier).toContain(
+          'Making new reports and raw-data exports is Pro; what is listed here stays downloadable.',
+        );
+    }
   });
 
   it('on Pro, schedules nothing and says client reports are Agency’s', () => {

@@ -101,8 +101,17 @@ export const REPORTS_COPY = {
     'pending' | 'failed' | 'stored',
     string | null
   >,
-  madeFoot: (days: number, plan: string) =>
-    `Files stay here; a share link to one works for ${days} days and needs no account to open. Making new reports and raw-data exports is ${plan}; what is listed here stays downloadable. The public audit link on each site page is free.`,
+  /** `plan` is the plan making a report needs, or null on a plan that makes them. */
+  madeFoot: (days: number, plan: string | null) =>
+    [
+      `Files stay here; a share link to one works for ${days} days and needs no account to open.`,
+      ...(plan === null
+        ? []
+        : [
+            `Making new reports and raw-data exports is ${plan}; what is listed here stays downloadable.`,
+          ]),
+      'The public audit link on each site page is free.',
+    ].join(' '),
   scheduledTitle: 'Scheduled',
   none: 'None',
   toSend: (n: number) => `${count(n)} ${plural(n, 'report', 'reports')} to send`,
@@ -220,6 +229,15 @@ export const REPORTS_CHANGES: CopyChange[] = [
     rendered: 'Link · until Tue 24 Nov Download · 310 KB New link Withdraw link',
     source:
       'The fixture’s CSV (report 3) has a share link until 24 Nov 07:10Z, Tue 24 Nov in the account’s zone (D5: the expiry from share_expires_at); CC-31 D7: a link can be replaced and withdrawn, so a report with one says until when it works and offers both',
+  },
+  {
+    screen: 'reports',
+    kind: 'ruling',
+    locked:
+      ' Making new reports and raw-data exports is Pro; what is listed here stays downloadable.',
+    rendered: '',
+    source:
+      'CC-31 brief, D10: a gate’s line is written from GATES, so a plan whose `exports` gate is open has none; the sentence stays on a plan without it (issue #653, item 4)',
   },
   {
     screen: 'reports',
