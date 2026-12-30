@@ -251,6 +251,109 @@ async function freshRow(table: NewTable): Promise<Record<string, unknown>> {
       return ROWS.render_reservations(randomUUID(), check, '2021-01-01');
     case 'full_render_uses':
       return ROWS.full_render_uses(world.accountId, randomUUID(), '2026-11-01');
+    // Ticket 1, Ticket 0b and the sprint changes: a fresh site of the world's account each time.
+    case 'fix_originals':
+    case 'fix_rechecks': {
+      await needCheck();
+      const fix = randomUUID();
+      const fixRow = ROWS.site_fixes(fix, site, check, 7);
+      await insertRow(db, 'site_fixes', fixRow);
+      const original = {
+        fix_id: fix,
+        generation: 1,
+        fingerprint: fixRow.fingerprint,
+        rule_id: fixRow.type,
+        rule_version: 1,
+        urls: ['https://seed.example/original'],
+        baseline_check_id: check,
+        baseline_kind: 'first_seen',
+      };
+      if (table === 'fix_originals') return original;
+      await insertRow(db, 'fix_originals', original);
+      return {
+        id: randomUUID(),
+        fix_id: fix,
+        generation: 1,
+        check_id: check,
+        last_confirmed_check_id: check,
+        confirmed_count: 1,
+        failed_urls: ['https://seed.example/original'],
+        rule_version: 1,
+      };
+    }
+    case 'incidents':
+      await needSite();
+      return {
+        id: randomUUID(),
+        site_id: site,
+        opened_at: '2026-10-20T06:05:00.000Z',
+        level: 'worth_knowing',
+        cause_key: 'fresh',
+      };
+    case 'looks':
+      await needSite();
+      return {
+        id: randomUUID(),
+        site_id: site,
+        kind: 'daily_look',
+        day: '2026-10-20',
+        started_at: '2026-10-20T06:05:00.000Z',
+        outcome: 'unchanged',
+      };
+    case 'watched_pages':
+      await needSite();
+      return {
+        id: randomUUID(),
+        site_id: site,
+        account_id: world.accountId,
+        url: 'https://seed.example/watched',
+        path: '/watched',
+      };
+    case 'incident_deliveries':
+      await needSite();
+      return {
+        id: randomUUID(),
+        incident_id: null,
+        site_id: site,
+        account_id: world.accountId,
+        idempotency_key: 'fresh-' + randomUUID(),
+        message_kind: 'digest',
+        level: 'worth_knowing',
+        channel: 'email',
+        destination_hash: hex,
+        status: 'pending',
+      };
+    case 'webhook_destinations':
+    case 'client_alert_routes': {
+      // Their entitlement triggers want a paid or Agency account.
+      const owner = await signUp(db, 'paid-' + hex.slice(0, 8) + '@example.com');
+      const { accountId } = await personalAccount(db, owner);
+      // A real transition, so tier, state, subscription and state_history stay consistent.
+      await db.query(
+        `select public.apply_entitlement_transition($1, entitlement_version, 'agency', 'agency', null, null,
+           null, null, null, null, 5, 25, 3, now(), 'sub_agency', now())
+         from public.accounts where id = $1`,
+        [accountId],
+      );
+      const paidSite = randomUUID();
+      await insertRow(
+        db,
+        'sites',
+        ROWS.sites(paidSite, accountId, 'p-' + paidSite.slice(0, 8) + '.example'),
+      );
+      if (table === 'webhook_destinations')
+        return {
+          id: randomUUID(),
+          account_id: accountId,
+          site_id: paidSite,
+          label: 'Fresh webhook',
+          url_vault_secret_id: randomUUID(),
+          signing_vault_secret_id: randomUUID(),
+          url_host: 'hooks.example',
+          url_last4: 'abcd',
+        };
+      return { id: randomUUID(), account_id: accountId, site_id: paidSite };
+    }
   }
 }
 
@@ -372,6 +475,22 @@ const HIDDEN: Record<NewTable, string[] | null> = {
   render_reservations: null,
   // V2R row 17: service only.
   full_render_uses: null,
+  // Ticket 1, Ticket 0b and the sprint changes: members read every column except these.
+  fix_originals: [],
+  fix_rechecks: [],
+  incidents: [],
+  // body is the robots.txt text a look saw; never granted to authenticated.
+  looks: ['body'],
+  watched_pages: ['last_content_hash', 'created_by'],
+  incident_deliveries: [
+    'idempotency_key',
+    'destination_hash',
+    'provider_message_id',
+    'next_retry_at',
+  ],
+  // The Vault secret ids are never granted to authenticated.
+  webhook_destinations: ['url_vault_secret_id', 'signing_vault_secret_id'],
+  client_alert_routes: ['slack_vault_secret_id'],
 };
 const ALERT_INSERT = ['account_id', 'site_id', 'kind', 'enabled', 'threshold_points', 'channels'];
 const ALERT_UPDATE = ['enabled', 'threshold_points', 'channels'];
@@ -1174,6 +1293,70 @@ const RULE_CASES: Record<
       client_scope_all: false,
     }),
   },
+  // Ticket 0b (20261229000001).
+  changes_source_check: {
+    table: 'changes',
+    row: async () => ({ ...(await freshRow('changes')), source: 'weekly_look' }),
+  },
+  changes_about_host_check: {
+    table: 'changes',
+    row: async () => ({ ...(await freshRow('changes')), about_host: 'Rival.Example' }),
+  },
+  changes_evidence_check: {
+    table: 'changes',
+    row: async () => ({
+      ...(await freshRow('changes')),
+      evidence: { class: 'guessed', pointer: 'robots.txt' },
+    }),
+  },
+  changes_before_check: {
+    table: 'changes',
+    row: async () => ({ ...(await freshRow('changes')), before: { line: 'not an array' } }),
+  },
+  changes_after_check: {
+    table: 'changes',
+    row: async () => ({ ...(await freshRow('changes')), after: [1] }),
+  },
+  changes_rival_no_fix: {
+    table: 'changes',
+    row: async () => {
+      const base = await freshRow('changes');
+      const fix = randomUUID();
+      await insertRow(
+        db,
+        'site_fixes',
+        ROWS.site_fixes(fix, base.site_id as string, base.check_id as string, 43),
+      );
+      return { ...base, subject: 'rival_access', about_host: 'rival.example', fix_id: fix };
+    },
+  },
+  changes_rival_host: {
+    table: 'changes',
+    row: async () => ({ ...(await freshRow('changes')), subject: 'rival_text', about_host: null }),
+  },
+  // Both null: the row names neither a check nor a look.
+  changes_check_or_look: {
+    table: 'changes',
+    row: async () => ({ ...(await freshRow('changes')), check_id: null, look_id: null }),
+  },
+  // Sprint Change 4 (20261229000005).
+  deploy_hooks_label_check: {
+    table: 'deploy_hooks',
+    row: async () => ({ ...(await freshRow('deploy_hooks')), label: '' }),
+  },
+  deploy_hooks_deploy_ref_check: {
+    table: 'deploy_hooks',
+    row: async () => ({ ...(await freshRow('deploy_hooks')), last_deploy_ref: 'r'.repeat(201) }),
+  },
+  // Sprint Change 6 (20261229000007): an end without a start.
+  reports_period_pair: {
+    table: 'reports',
+    row: async () => ({
+      ...(await freshRow('reports')),
+      period_start: null,
+      period_end: '2026-10-31T00:00:00.000Z',
+    }),
+  },
 };
 
 describe('every CHECK on the new tables refuses a row on its own', () => {
@@ -1729,8 +1912,10 @@ describe('the unique keys', () => {
   it('a retried diff cannot write the same change twice, ua null included', async () => {
     const row = { ...(await freshRow('changes')), ua: null };
     await insertRow(db, 'changes', row);
+    // 20261229000003 replaced changes_idempotency_uq with changes_check_idempotency_uq, the same key
+    // for rows that name a check, which this row does.
     await expect(insertRow(db, 'changes', { ...row, id: randomUUID() })).rejects.toThrow(
-      /changes_idempotency_uq/,
+      /changes_check_idempotency_uq/,
     );
     await insertRow(db, 'changes', { ...row, id: randomUUID(), where: '/collections/*' });
   });

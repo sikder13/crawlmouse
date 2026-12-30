@@ -24,9 +24,13 @@ export const DERIVED_TABLES = [
   'persist_state',
   'evidence_blobs',
   'fix_events',
+  // Ticket 1: a fix's re-check result, recorded against the check that produced it.
+  'fix_rechecks',
   'frontier',
   'frontier_politeness',
   'full_render_uses',
+  // Sprint Change 1: a monitoring look, which may name the full check it led to.
+  'looks',
   'public_reports',
   'render_reservations',
   'usage_events',

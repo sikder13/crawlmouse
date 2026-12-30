@@ -36,35 +36,43 @@ const S_631 = 'read since S-631; its column on public.changes is a later migrati
  * v2-contract-guard.test.ts leaves each entry out of its column checks, and fails once one
  * is stored under its own name or as flattened columns, so an entry cannot outlive its reason.
  */
-export const NOT_STORED_YET: Record<string, string> = {
-  'Change.source': S_631,
-  'Change.about_host': S_631,
-  'Change.evidence': S_631,
-  'Change.before': S_631,
-  'Change.after': S_631,
-  'Change.incident_id': S_631,
-  'Change.look_id': S_631,
-};
+export const NOT_STORED_YET: Record<string, string> = {};
 
 /**
  * Contract fields that take null where their column is still NOT NULL, by table.column (S-631). The
  * guard fails once the column takes null, so an entry cannot outlive its reason.
  */
-export const NOT_NULL_YET: readonly string[] = ['changes.check_id'];
+export const NOT_NULL_YET: readonly string[] = [];
 
 /**
  * Values the contract added to an enum that a column's CHECK does not hold yet, by table.column. The
  * guard compares the CHECK with the enum less these, and fails once the CHECK holds one of them.
  */
-export const VALUES_NOT_STORED_YET: Record<string, readonly string[]> = {
-  'changes.subject': ['page_state', 'rival_access', 'rival_text', 'rival_pages'],
-};
+export const VALUES_NOT_STORED_YET: Record<string, readonly string[]> = {};
 
 /**
  * The same, for the research ledger's enum CHECKs (06b), by table.column in schema `research`: none
  * since 006d. v2-006b-data-foundations.test.ts compares each CHECK with its enum less these, and fails
  * once the CHECK holds one of them.
  */
+/**
+ * Values a column's CHECK holds that the contract's enum does not name yet, by table.column. The
+ * sprint database set (20261229000007) lets reports.kind be 'proof_report' before the type contract
+ * names it; the reports builder adds it to the contract. The guard compares the CHECK with the
+ * contract plus these, and fails once the contract names one of them, so an entry cannot outlive
+ * its reason.
+ */
+export const VALUES_STORED_AHEAD_OF_CONTRACT: Record<string, readonly string[]> = {
+  'reports.kind': ['proof_report'],
+};
+
+/**
+ * Contract fields that are arrays of strings and are stored as jsonb arrays, not text[], by
+ * table.column. Ticket 0b stores changes.before and changes.after as jsonb arrays of lines, checked
+ * by public.jsonb_lines_ok. The column type guard accepts jsonb for these.
+ */
+export const STRING_ARRAYS_STORED_AS_JSONB: readonly string[] = ['changes.before', 'changes.after'];
+
 export const LEDGER_VALUES_NOT_STORED_YET: Record<string, readonly string[]> = {};
 
 /** A contract object stored as `<field>_<key>` columns of the same table. */
@@ -328,7 +336,7 @@ export const NESTED: Record<string, string[]> = {
   CrawlerGroup: ['checks.crawlers'],
   DetectionState: ['checks.signals'],
   EstimateBound: ['site_fixes.before_after'],
-  EvidenceClass: ['checks.crawlers'],
+  EvidenceClass: ['changes.evidence', 'checks.crawlers'],
   FixMeasure: ['site_fixes.before_after'],
   GradeLetter: [
     'changes.grade_deltas',
