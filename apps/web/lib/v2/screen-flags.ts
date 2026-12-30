@@ -2,9 +2,9 @@
  * The switches of issue #647's screens, each off unless its variable is set, so a deploy that carries
  * the code shows the current screens until the owner sets it. Read per request.
  *
- * The Today board's and the proof reports' data is `lib/fixtures/v2` until the look, incident and
- * delivery records are wired: a switch turned on before that shows the boards' example clients.
- * Per-client routing reads and saves the account's own records.
+ * The Today board's data is `lib/fixtures/v2` until the look, incident and delivery records are wired:
+ * a switch turned on before that shows the board's example clients. The proof reports and per-client
+ * routing read the account's own records, and routing saves them.
  */
 import { agencyToday, sprintPreviewUsers } from './sprint-flags';
 
