@@ -124,7 +124,7 @@ vi.mock('../../../../inngest/client', () => ({
   },
 }));
 
-import AgencyPage from '@/app/agency/page';
+import AgencyPage from '@/app/agency/(list)/page';
 import ClientPage from '@/app/agency/clients/[siteId]/page';
 import ClientReportsPage from '@/app/agency/reports/page';
 import { POST as CONFIRM_RECIPIENT } from '@/app/api/report-files/confirm/route';
@@ -142,7 +142,7 @@ import { POST as SWITCH } from '@/app/api/seats/switch/route';
 import { POST as RECHECK } from '@/app/api/sites/[id]/checks/route';
 import { PATCH as EDIT_SITE } from '@/app/api/sites/[id]/route';
 import DashboardPage from '@/app/dashboard/v2/page';
-import ReportsPage from '@/app/reports/page';
+import ReportsPage from '@/app/reports/(list)/page';
 import ReportProofPage from '@/app/reports/[id]/page';
 import { GET as LAND_CONFIRM } from '@/app/s/confirm/[token]/route';
 import { GET as OPEN_LINK } from '@/app/s/[token]/route';

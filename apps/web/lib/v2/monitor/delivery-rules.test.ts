@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { DeliverySchema, type NewDelivery } from '../record/read-deliveries';
 import {
+  atLeast,
   bounced,
   deliveryRow,
+  emailLabel,
   LEVEL_DELIVERY,
   nextDigestAt,
   planDigest,
   planOpened,
   planRecovered,
   planTest,
+  slackLabel,
   type Destination,
   type Outcome,
   type PlannedDelivery,
@@ -213,6 +216,29 @@ describe('each level', () => {
   it('has one way of being told', () => {
     expect(Object.keys(LEVEL_DELIVERY)).toEqual([...LEVELS]);
     expect(LEVELS.map((l) => LEVEL_DELIVERY[l])).toEqual(['at_once', 'weekly_digest', 'not_sent']);
+  });
+});
+
+describe('a least level to tell', () => {
+  it('takes that level and those above it', () => {
+    const told = LEVELS.map((min) => LEVELS.filter((level) => atLeast(level, min)));
+    expect(told).toEqual([
+      ['urgent'],
+      ['urgent', 'worth_knowing'],
+      ['urgent', 'worth_knowing', 'for_the_record'],
+    ]);
+  });
+});
+
+describe('a label', () => {
+  it('masks an address, and names a Slack channel only by a channel’s name', () => {
+    expect(['ann@client.test', 'a@client.test', 'nobody'].map(emailLabel)).toEqual([
+      'a…@client.test',
+      '…@client.test',
+      null,
+    ]);
+    const names = ['#client-alerts', null, 'https://hooks.slack.com/services/T/B/x', 'ann@x.test'];
+    expect(names.map(slackLabel)).toEqual(['#client-alerts', 'Slack', 'Slack', 'Slack']);
   });
 });
 

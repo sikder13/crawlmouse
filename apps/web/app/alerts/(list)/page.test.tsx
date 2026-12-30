@@ -49,7 +49,7 @@ import { AlertsTabs } from '@/components/v2/screens/alerts/AlertsTabs';
 import { ChangesLogScreen } from '@/components/v2/screens/changes-log/ChangesLogScreen';
 import { REFUSAL_SENTENCES } from '@/lib/v2/copy/settings-notices';
 import { fixture } from '@/lib/v2/fixtures';
-import ChangesPage from '../changes/page';
+import ChangesPage from '../../changes/page';
 import AlertsPage from './page';
 
 type Q = Record<string, string | string[] | undefined>;

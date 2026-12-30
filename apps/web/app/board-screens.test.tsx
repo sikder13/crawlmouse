@@ -55,10 +55,10 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => adminOver(h.db) }));
 vi.mock('@/lib/v2/pipeline/load', () => ({ supabaseCheckReader: () => pgliteCheckReader(h.db) }));
 
-import AgencyPage from './agency/page';
+import AgencyPage from './agency/(list)/page';
 import IntegrationsPage from './(account)/settings/integrations/page';
 import ReportPage from './reports/[id]/page';
-import ReportsPage from './reports/page';
+import ReportsPage from './reports/(list)/page';
 import { DECEMBER_PROOF_ID, LISTED_REPORTS } from '@/lib/fixtures/v2/proof';
 
 let w: ScopeWorld;

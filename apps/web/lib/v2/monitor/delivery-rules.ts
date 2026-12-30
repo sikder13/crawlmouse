@@ -12,12 +12,49 @@
  *
  * The table also holds `escalated` and `reminder`. No rule here plans either.
  */
+import { maskEmail } from '../../auth/mask-email';
 import { nextWeekly } from '../format';
 import { NewDeliverySchema, type NewDelivery } from '../record/read-deliveries';
-import type { Incident, Level, SightingAnswer } from './incidents';
+import { LEVELS, type Incident, type Level, type SightingAnswer } from './incidents';
 
 /** One place a message goes, as its delivery row names it: the address or URL is not here. */
 export type Destination = Pick<NewDelivery, 'channel' | 'destination_hash' | 'destination_label'>;
+
+/** Why a destination is stored without a message being sent to it. */
+export interface NotSent {
+  status: 'suppressed' | 'failed';
+  reason: string;
+  /** A failure worth another try later. */
+  retry?: true;
+}
+
+/** A destination as the resolver answers it (issue #749): whose it is, and whether to send to it. */
+export type Resolved = Destination & {
+  /** The client's own address or channel, not the agency's. */
+  client?: true;
+  notSent?: NotSent;
+  /** The client as such: its row is stored only when no destination of the client's was told. */
+  ifUntold?: true;
+};
+
+export const sameDestination = (a: Destination, b: Destination): boolean =>
+  a.channel === b.channel && a.destination_hash === b.destination_hash;
+
+/** Whether an incident of this level is told where `min` is the least level to tell. */
+export const atLeast = (level: Level, min: Level): boolean =>
+  LEVELS.indexOf(level) <= LEVELS.indexOf(min);
+
+/** An address as a row may show it: `o…@example.com`, and `…@example.com` for one of one character. */
+export function emailLabel(address: string): string | null {
+  const masked = maskEmail(address)?.replace(/^[^…]@/, '…@') ?? null;
+  return masked !== null && masked.length <= 120 ? masked : null;
+}
+
+const SLACK_CHANNEL = /^#[a-z0-9_-]{1,80}$/;
+
+/** A Slack channel's name when it is one, else "Slack": the name is a person's own text. */
+export const slackLabel = (channel: string | null): string =>
+  channel !== null && SLACK_CHANNEL.test(channel) ? channel : 'Slack';
 
 /** A delivery to make: its row without the outcome, and when to send it. */
 export type PlannedDelivery = Destination &
