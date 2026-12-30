@@ -15,6 +15,7 @@
  * since then, so a check whose stream sends nothing does not stand at 0:00 (Q1's break 4d). The two
  * clocks differ: an event's time is the server's, the wall clock is the browser's.
  */
+import { FirstResultsSchema, type FirstResults } from '../../../../lib/v2/first-results';
 import {
   INITIAL_STATE,
   ProgressEventSchema,
@@ -47,6 +48,11 @@ export interface LiveSource {
    * the page gives the row again.
    */
   forgetStored(): void;
+  /**
+   * The first results the stream sent (S-643); null before, or with the switch off. A `reset` keeps
+   * them: a new connection sends them again, and what was read at the start does not change.
+   */
+  firstResults(): FirstResults | null;
   /** Messages and events dropped so far. */
   dropped(): number;
 }
@@ -81,6 +87,7 @@ export function createLiveSource(
   let held: ProgressEvent[] = [];
   let lastId = '';
   let dropped = 0;
+  let first: FirstResults | null = null;
   /** The clock's reading when the last group was applied. */
   let appliedAt = clock.now();
   /** When the check started, by its row; null until it has. */
@@ -131,12 +138,20 @@ export function createLiveSource(
     },
     getState: () => state,
     receive(data, lastEventId) {
-      let parsed: ReturnType<typeof ProgressEventSchema.safeParse>;
+      let json: unknown;
       try {
-        parsed = ProgressEventSchema.safeParse(JSON.parse(data));
+        json = JSON.parse(data);
       } catch {
-        parsed = ProgressEventSchema.safeParse(undefined);
+        json = undefined;
       }
+      // Not an event of a group: it carries no id, and is applied as it arrives.
+      const results = FirstResultsSchema.safeParse(json);
+      if (results.success) {
+        first = results.data;
+        notify();
+        return;
+      }
+      const parsed = ProgressEventSchema.safeParse(json);
       if (parsed.success) held.push(parsed.data);
       else dropped++;
       if (lastEventId === '' || lastEventId === lastId) return;
@@ -180,6 +195,7 @@ export function createLiveSource(
     forgetStored() {
       row = null;
     },
+    firstResults: () => first,
     dropped: () => dropped,
   };
 }
