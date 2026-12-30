@@ -1,9 +1,16 @@
 // @vitest-environment jsdom
-/** The confirmation an incident email's link leads to (issue #663): nothing happens until the press. */
+/**
+ * The confirmation an incident email's link leads to (issue #663): nothing happens until the press.
+ * A saved answer has the page read again, once (issue #783); one that was not saved does not.
+ */
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
+
 import { LiveActions } from '../account/LiveActions';
 import { IncidentConfirm } from './IncidentConfirm';
 import { CONFIRM_COPY, type ConfirmAction } from './incident-confirm';
@@ -25,6 +32,7 @@ afterEach(() => {
   act(() => root.unmount());
   document.body.replaceChildren();
   fetchMock.mockReset();
+  refresh.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -59,6 +67,35 @@ describe('IncidentConfirm', () => {
     expect(status().textContent).toBe(CONFIRM_COPY[action].done);
     expect(button()).toBeNull();
     expect(document.activeElement).toBe(status());
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['acknowledge', 'accept'] as const)(
+    '%s: the refreshed page asks for nothing, and what was said and its focus stay',
+    async (action) => {
+      // The page read again: the answer is stored, so no action is pending.
+      refresh.mockImplementation(() => root.render(live(null)));
+      render(action);
+      fetchMock.mockResolvedValue(Response.json({ changed: true }));
+      await press();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(status().textContent).toBe(CONFIRM_COPY[action].done);
+      expect(document.activeElement).toBe(status());
+      expect(button()).toBeNull();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('two presses before the button is drawn disabled post once', async () => {
+    render('acknowledge');
+    fetchMock.mockImplementation(async () => Response.json({ changed: true }));
+    await act(async () => {
+      const pressed = button()!;
+      pressed.click();
+      pressed.click();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it('draws nothing when nothing is asked for', () => {
@@ -71,13 +108,16 @@ describe('IncidentConfirm', () => {
     expect(button()!.disabled).toBe(true);
     await press();
     expect(fetchMock).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
   });
 
-  it('says so when it was already saved', async () => {
+  it('says so when it was already saved, and has the page read again', async () => {
     render('acknowledge');
     fetchMock.mockResolvedValue(Response.json({ changed: false }));
     await press();
     expect(status().textContent).toBe(CONFIRM_COPY.already);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -87,12 +127,14 @@ describe('IncidentConfirm', () => {
     [404, CONFIRM_COPY.gone],
     [409, CONFIRM_COPY.closed],
     [500, CONFIRM_COPY.failed],
-  ])('a %i says why, and keeps the button', async (code, words) => {
+  ])('a %i says why, keeps the button, and refreshes nothing', async (code, words) => {
     render('accept');
     fetchMock.mockResolvedValue(Response.json({}, { status: code }));
     await press();
     expect(status().textContent).toBe(words);
     expect(button()!.disabled).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('no connection says it was not saved, and a second press tries again', async () => {
@@ -100,8 +142,10 @@ describe('IncidentConfirm', () => {
     fetchMock.mockRejectedValueOnce(new TypeError('offline'));
     await press();
     expect(status().textContent).toBe(CONFIRM_COPY.failed);
+    expect(refresh).not.toHaveBeenCalled();
     fetchMock.mockResolvedValue(Response.json({ changed: true }));
     await press();
     expect(status().textContent).toBe(CONFIRM_COPY.accept.done);
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });
