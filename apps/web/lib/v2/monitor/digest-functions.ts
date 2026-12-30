@@ -1,6 +1,6 @@
 /**
- * The weekly incident digest's work (issue #698): what an Inngest function will run each hour, and for
- * each account that is due. None is registered, and nothing calls this yet.
+ * The weekly incident digest's work (issue #698), which inngest/incidents.ts runs each hour, and for
+ * each account that is due.
  *
  * - `digestsDue(now)`: one `incident.digest.requested` per account whose Friday 09:00, on its own clock,
  *   fell in the hour up to `now`.
@@ -29,13 +29,14 @@ import { inngest } from '../../inngest';
 import { daysBefore } from '../format';
 import { hashMailAddress } from '../mail/address-hash';
 import { unsubscribeHeaders } from '../mail/headers';
-import { unsubscribeLinks, type UnsubscribeLinks } from '../mail/links';
+import { mailUrl, unsubscribeLinks, type UnsubscribeLinks } from '../mail/links';
 import { MailRetry, send, type MailDeps, type SendOutcome } from '../mail/send';
 import {
   weeklyDigestTemplate,
   type DigestItem,
   type DigestSite,
 } from '../mail/templates/weekly-digest';
+import type { RenderedMail } from '../mail/types';
 import { linkSecret } from '../mail/unsubscribe-token';
 import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from '../pipeline/account-clock';
 import type { Delivery } from '../record/read-deliveries';
@@ -43,6 +44,7 @@ import { incidentSwitches } from '../sprint-flags';
 import { sendEach, type AlertStore, type SeatOutcome } from './alerts';
 import { supabaseAlertStore, zoneOrUtc } from './alerts-store';
 import { LEVEL_DELIVERY, nextDigestAt, planDigest, type Destination } from './delivery-rules';
+import { INCIDENT_PAGE_READY } from './incident-delivery';
 import type { LookWiring } from './incident-functions';
 import {
   incidentsOn,
@@ -106,6 +108,8 @@ export interface DigestDeps {
   unsubscribeLinks(secret: string, seatId: string, now: Date): UnsubscribeLinks;
   send(event: DigestRequested): Promise<unknown>;
   log(event: DigestLogEvent, fields: Readonly<Record<string, string | number>>): void;
+  /** Whether the incident page can show an incident (`INCIDENT_PAGE_READY`, when absent). */
+  pageReady?: boolean;
 }
 
 type Skip = {
@@ -140,6 +144,10 @@ function labelOf(email: string): string | null {
   return label?.includes('…') && label.length <= LABEL_MAX ? label : null;
 }
 
+/** Whether a mail links to an incident's page. The digest links to sites and changes, and to none. */
+const linksToIncidents = (mail: RenderedMail): boolean =>
+  [mail.html, mail.text].some((body) => body.includes(mailUrl('/alerts/')));
+
 /** The date an instant falls on in the zone, as YYYY-MM-DD. */
 const dateIn = (at: string, timeZone: string): string =>
   new Intl.DateTimeFormat('sv-SE', {
@@ -149,7 +157,8 @@ const dateIn = (at: string, timeZone: string): string =>
     day: '2-digit',
   }).format(new Date(at));
 
-export function digestWork(deps: DigestDeps) {
+export function digestWork(deps: DigestDeps, render = weeklyDigestTemplate) {
+  const { pageReady = INCIDENT_PAGE_READY } = deps;
   const paid = (a: DigestAccount) => effectiveTier(a.clock, deps.now()) !== 'free';
 
   /** The account while it may be sent a digest, else why not. */
@@ -284,16 +293,18 @@ export function digestWork(deps: DigestDeps) {
         to: r.email,
         idempotencyKey: key,
         accountId,
-        render: async () =>
-          'skip' in (await ready(accountId))
-            ? null
-            : weeklyDigestTemplate({
-                since,
-                until: dueAt,
-                zone,
-                sites: listed,
-                unsubscribeUrl: links.page,
-              }),
+        render: async () => {
+          if ('skip' in (await ready(accountId))) return null;
+          const mail = render({
+            since,
+            until: dueAt,
+            zone,
+            sites: listed,
+            unsubscribeUrl: links.page,
+          });
+          // Held to what the incident mails are: no link to an incident the page cannot show.
+          return !pageReady && linksToIncidents(mail) ? null : mail;
+        },
         headers: () => unsubscribeHeaders({ url: links.oneClick }),
       });
     } catch (e) {

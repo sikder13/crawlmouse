@@ -1,12 +1,17 @@
 /**
- * The incident engine's work (issue #678): what an Inngest function will run after a look, after a
- * check, and when a confirm read is due. None is registered, and nothing calls this yet.
+ * The incident engine's work (issue #678), which inngest/incidents.ts runs after a look, after a check
+ * and when a confirm read is due (incident-wiring.ts).
  *
  * - `evaluate(trigger)`: reads what the look or the check left, ends the incidents whose condition is
  *   gone and stores the causes it sighted. An urgent one that would open is not stored: it is sent as one
  *   `incident.confirm.requested` event, due two minutes later, which holds the sighting.
  * - `confirm(data)`: that event's read. robots.txt is read here and decided at once. A page is posted
  *   to the worker, and `confirmResult` decides from the batch's answer.
+ * - `recorded(siteId, checkId)`: the check's changes whose cause the engine has, which the old alerts
+ *   leave out (alerts.ts). It writes nothing.
+ *
+ * `evaluate` and the confirm read name the incidents to deliver (`deliver`). A step that died after its
+ * write is run again and names them again: an incident is delivered once however often it is named.
  *
  * Both switches are asked on entry and again before each write or event, `CRAWL_PAUSED` before each
  * read of a site. Sites are read through `safeFetch` and the worker, and never by another way.
@@ -31,9 +36,12 @@ import type { Destination } from './delivery-rules';
 import type { FiveParts } from './five-parts';
 import {
   blocksCrawler,
+  changeBehind,
   closedByRobots,
   decide,
+  hasCause,
   lostMostText,
+  madeOne,
   type CheckFacts,
   type Condition,
   type Evidence,
@@ -91,6 +99,8 @@ export interface ConfirmRequested {
     sighting: Sighting & { cause: { level: 'urgent' } };
     condition: Condition;
     parts: FiveParts;
+    /** `changes.source` of the change behind it: how it was seen. */
+    source: string | null;
   };
 }
 export type ConfirmData = ConfirmRequested['data'];
@@ -142,11 +152,23 @@ export interface IncidentDeps extends LookGate {
   delivery: DeliveryPorts;
 }
 
+/** An incident that opened or recovered, for the delivery (incident-delivery.ts). */
+export interface ToDeliver {
+  accountId: string;
+  incidentId: string;
+  state: 'opened' | 'recovered';
+  /** `changes.source` of the change behind it; null when the change names none. */
+  source: string | null;
+}
+
 type Skip = { skip: string };
-export type Evaluated = Skip | { opened: number; confirming: number; recovered: number };
+export type Evaluated =
+  | Skip
+  | { opened: number; confirming: number; recovered: number; deliver: ToDeliver[] };
 export type Confirmed =
   | Skip
-  | { outcome: 'opened' | 'still_open' | 'accepted' | 'not_confirmed' | 'too_early' }
+  | { outcome: 'opened' | 'still_open'; deliver: ToDeliver[] }
+  | { outcome: 'accepted' | 'not_confirmed' | 'too_early' }
   | { outcome: 'failed_look'; reason: string };
 
 /** What a confirm read came to: an answer, or why there is none. */
@@ -155,6 +177,8 @@ type Read = { sees: boolean } | { unread: string };
 const REQUESTS_PER_PAGE = 9;
 const CONFIRM_MAX_BYTES = 64 * 1024 * 1024;
 const CONFIRM_MAX_SECONDS = 120;
+/** A recovery this recent is named again, for the step that stored it and died before it said so. */
+const RECOVERED_AGAIN_MS = 60 * 60 * 1000;
 /** Pages one confirm read asks for: a crawler blocked everywhere is judged on these. */
 const CONFIRM_PAGES = 10;
 
@@ -325,20 +349,37 @@ export function incidentWork(deps: IncidentDeps) {
       const evidence = await evidenceOf(trigger, may.site, deps.rows(accountId));
       if ('skip' in evidence) return evidence;
       const store = deps.store(accountId);
-      const plan = decide(evidence, await everyIncident(store, trigger.siteId));
+      const incidents = await everyIncident(store, trigger.siteId);
+      const plan = decide(evidence, incidents);
+      const deliver: ToDeliver[] = [];
+      const ended = (i: StoredIncident) => {
+        const source = changeBehind(i, evidence)?.source ?? null;
+        deliver.push({ accountId, incidentId: i.id, state: 'recovered', source });
+      };
+      for (const i of incidents) {
+        const lately = deps.now() - Date.parse(i.closed_at ?? '') < RECOVERED_AGAIN_MS;
+        if (i.close_reason === 'recovered' && lately) ended(i);
+      }
 
       let recovered = 0;
       for (const { id, at } of plan.recover) {
-        if ((await store.recover(id, at)).step === 'changed') recovered += 1;
+        const change = await store.recover(id, at);
+        if (change.step !== 'changed') continue;
+        recovered += 1;
+        ended(change.incident);
       }
       for (const { id, at } of plan.supersede) await store.supersede(id, at);
 
       let opened = 0;
       let confirming = 0;
-      for (const { cause, at, parts, condition } of plan.sight) {
+      for (const { cause, at, parts, condition, change } of plan.sight) {
+        const source = change.source ?? null;
         const answer = await store.sighted(cause, at, parts);
         if (answer.step === 'off') return { skip: 'off' };
-        if (answer.step === 'open') opened += 1;
+        if (answer.step === 'open') {
+          opened += 1;
+          deliver.push({ accountId, incidentId: answer.incident.id, state: 'opened', source });
+        }
         if (answer.step !== 'confirm' || condition === null) continue;
         if (!(await deps.on(accountId))) return { skip: 'off' };
         const sighting = recordSighting(cause, confirmPaths(condition).join(' '), at);
@@ -354,11 +395,43 @@ export function incidentWork(deps: IncidentDeps) {
             sighting: { ...sighting, cause: { ...cause, level: 'urgent' } },
             condition,
             parts,
+            source,
           },
         });
         confirming += 1;
       }
-      return { opened, confirming, recovered };
+      return { opened, confirming, recovered, deliver };
+    },
+
+    async recorded(siteId: string, checkId: string): Promise<Set<string>> {
+      const has = new Set<string>();
+      const may = await allowed(siteId);
+      if ('skip' in may) return has;
+      const accountId = may.site.account.id as string;
+      const rows = deps.rows(accountId);
+      const evidence = await evidenceOf({ siteId, checkId }, may.site, rows);
+      if ('skip' in evidence) return has;
+      const resolved: Change[] = [];
+      for (const c of evidence.history) {
+        if (!evidence.own.has(c.id)) continue;
+        if (hasCause(c, evidence)) has.add(c.id);
+        else if (c.kind === 'resolved' && c.fix_id !== null) resolved.push(c);
+      }
+      if (resolved.length === 0) return has;
+      // A fix that ended is the engine's when what opened it made an incident.
+      const incidents = await everyIncident(deps.store(accountId), siteId);
+      for (const c of resolved) {
+        const opened = evidence.history.find(
+          (x) =>
+            x.kind === 'opened' &&
+            x.fix_id === c.fix_id &&
+            Date.parse(x.detected_at) < Date.parse(c.detected_at),
+        );
+        if (!opened) continue;
+        const then = await evidenceOf({ siteId, checkId: opened.check_id }, may.site, rows);
+        if (!('skip' in then) && madeOne(opened, then, incidents)) has.add(c.id);
+      }
+      return has;
     },
 
     /** Takes the confirm read, or posts it to the worker: then `confirmResult` has the answer. */
@@ -441,7 +514,7 @@ export function incidentWork(deps: IncidentDeps) {
   }
 
   async function settle(data: ConfirmData, read: Read): Promise<Confirmed> {
-    const { accountId, siteId, lookId, sighting, parts } = data;
+    const { accountId, siteId, lookId, sighting, parts, source } = data;
     const failed = 'unread' in read;
     // Whatever stopped it, a read with no answer is told to the state machine as one with no response.
     const taken: ConfirmRead = {
@@ -455,8 +528,14 @@ export function incidentWork(deps: IncidentDeps) {
       case 'off':
       case 'not_found':
         return { skip: answer.outcome };
-      case 'confirmed':
-        return { outcome: answer.answer.step === 'open' ? 'opened' : answer.answer.step };
+      case 'confirmed': {
+        if (answer.answer.step === 'accepted') return { outcome: 'accepted' };
+        const { step, incident } = answer.answer;
+        return {
+          outcome: step === 'open' ? 'opened' : step,
+          deliver: [{ accountId, incidentId: incident.id, state: 'opened', source }],
+        };
+      }
       case 'failed_look': {
         const reason = failed ? read.unread : answer.reason;
         if (!(await deps.on(accountId))) return { skip: 'off' };
@@ -591,7 +670,7 @@ export function supabaseEngineRows(sb: SupabaseClient, accountId: string): Engin
 
 /**
  * look-wiring.ts's own, which a caller gives. That file reaches the rate limiter's service-role client,
- * and may be imported only by what a gated route runs, which this is not until a function is registered.
+ * and may be imported only by what a gated route runs: functions.ts gives it.
  */
 export interface LookWiring {
   engineOn: IncidentGate['engineOn'];

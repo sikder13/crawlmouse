@@ -11,6 +11,7 @@ import { supabaseMailLedger } from '../mail/ledger';
 import { MailRetry } from '../mail/send';
 import type { TransportResult } from '../mail/transport';
 import type { OutgoingMail } from '../mail/types';
+import { weeklyDigestTemplate } from '../mail/templates/weekly-digest';
 import {
   digestDeps,
   digestWork,
@@ -666,5 +667,30 @@ describe('the switch', () => {
     expect(asked).toBe(2);
     expect(sent).toEqual([]);
     expect(await deliveries()).toMatchObject([{ status: 'failed' }]);
+  });
+});
+
+describe('the incident page (issue #703)', () => {
+  // As the digest would be if it linked to an incident: the shipped one links to sites and changes.
+  const linking: typeof weeklyDigestTemplate = (input) => {
+    const mail = weeklyDigestTemplate(input);
+    return { ...mail, text: `${mail.text}\nhttps://crawlmouse.com/alerts/${w.siteId}` };
+  };
+
+  it('is not linked to, so the digest is sent while the page cannot show an incident', async () => {
+    await seen(w.siteId, 'AI readability moved from B to C');
+    expect(deps().pageReady).toBeUndefined();
+    expect(await work().sendDigest(due())).toMatchObject({ sent: 1 });
+    expect(sent[0]!.html + sent[0]!.text).not.toContain('/alerts/');
+  });
+
+  it('holds a digest that links to an incident until it is ready', async () => {
+    await seen(w.siteId, 'AI readability moved from B to C');
+    expect(await digestWork(deps(), linking).sendDigest(due())).toMatchObject({ sent: 0 });
+    expect(sent).toEqual([]);
+    await w.rows(`delete from public.email_sends`);
+    await w.rows(`delete from public.incident_deliveries`);
+    const ready = digestWork(deps({ pageReady: true }), linking);
+    expect(await ready.sendDigest(due())).toMatchObject({ sent: 1 });
   });
 });

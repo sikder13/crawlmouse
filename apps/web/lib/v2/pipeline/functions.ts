@@ -9,7 +9,9 @@
  * functions are registered only when both V2_PIPELINE=1 and V2_CHECKS_PUBLIC=1, and issue #641's three
  * monitoring looks when V2_MONITORING_ENGINE is set (`1` or `preview`) as well. CC-33's three founder
  * functions (with their failure handlers) come last, when either V2_BILLING=1 or V2_CHECKS_PUBLIC=1,
- * and its sign-in canary when SIGNIN_CANARY_TO is one plain address, whatever the flags. With the
+ * and its sign-in canary when SIGNIN_CANARY_TO is one plain address, whatever the flags. Issue #703's
+ * five incident functions follow them, with both pipeline flags and only when V2_MONITORING_ENGINE and
+ * V2_INCIDENT_ALERTS are both set (`1` or `preview`). With the
  * flags and SIGNIN_CANARY_TO unset the list is v1's four objects, unchanged (functions.test.ts).
  *
  * What each function is built from (correctness 1): the reaper, the cancel handler and checkFn's
@@ -56,7 +58,7 @@ import { mailFunctions } from '../mail/functions';
 import { reportScheduleFunctions } from '../agency/schedules-wiring';
 import { workerClientFromEnv } from '../../worker-client/client';
 import { createFullRenderFn } from '../../../../../inngest/full-render';
-import { lookFunctions, monitorFunctions } from '../monitor/functions';
+import { incidentFunctions, lookFunctions, monitorFunctions } from '../monitor/functions';
 import { competitorFunctions } from '../competitors/functions';
 import { sentinelFunctions } from '../monitor/sentinel-functions';
 import { opsFunctions } from '../ops/functions';
@@ -221,6 +223,9 @@ export function inngestFunctions(
     ...(checksPublicEnabled(env) ? lookFunctions(env) : []),
     ...reports,
     ...ops,
+    // Issue #703's incident functions, with V2_CHECKS_PUBLIC=1 and both incident switches on or in
+    // preview as well (lib/v2/monitor/functions.ts).
+    ...(checksPublicEnabled(env) ? incidentFunctions(env) : []),
   ];
 }
 

@@ -355,6 +355,36 @@ function classify(c: Change, e: Evidence): Found[] {
 export const levelsOf = (c: Change, e: Evidence): Level[] => classify(c, e).map((f) => f.level);
 
 const after = (a: string, b: string) => Date.parse(a) > Date.parse(b);
+
+/**
+ * Whether the engine has a cause for this check's change, so that the old alerts leave it to the
+ * incidents (issue #703): one of its own, or for a robots.txt edit the one a look told first.
+ */
+export function hasCause(c: Change, e: Evidence): boolean {
+  if (classify(c, e).length > 0) return true;
+  const edit = c.subject === 'crawler_access' && c.look_id == null && c.ua === null;
+  return edit && c.cause?.diff != null && lookToldEdit(c, e);
+}
+
+/** Whether what a change says is this incident's cause: a crawler's, a page's text, or its own key. */
+function about(key: CauseKey, i: Incident): boolean {
+  const k = readCauseKey(i.cause_key);
+  if (key[0] === 'blocked') {
+    return k?.[0] === 'blocked' && k[1] === key[1] && key[2].some((ua) => k[2].includes(ua));
+  }
+  if (key[0] === 'text') return k?.[0] === 'text' && k[1] === key[1] && k[3] === key[3];
+  return i.cause_key === JSON.stringify(key);
+}
+
+/** Whether a change makes one of these incidents. */
+export const madeOne = (c: Change, e: Evidence, incidents: readonly Incident[]): boolean =>
+  classify(c, e).some((f) => incidents.some((i) => about(f.key, i)));
+
+/** The change behind an incident: the newest about its cause, by when it was last seen. */
+export function changeBehind(i: Incident, e: Evidence): Change | null {
+  const seen = (c: Change) => !after(c.detected_at, i.last_seen_at);
+  return e.history.find((c) => seen(c) && madeOne(c, e, [i])) ?? null;
+}
 const latest = (times: readonly string[]): string | null =>
   times.reduce<string | null>((a, b) => (a === null || after(b, a) ? b : a), null);
 

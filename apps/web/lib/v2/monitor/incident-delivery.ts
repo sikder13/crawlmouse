@@ -1,6 +1,6 @@
 /**
  * Sends what an incident has to say (issue #697): the urgent message when it opens and the recovery
- * message when it ends. Exported and registered nowhere: no Inngest function or route calls it.
+ * message when it ends. `crawlmouse.incident.deliver` (inngest/incidents.ts) calls it.
  *
  * `deliver(accountId, incidentId)` reads the incident as it is stored and does what that state asks:
  *

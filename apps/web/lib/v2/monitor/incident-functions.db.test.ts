@@ -33,6 +33,9 @@ const ON = { V2_MONITORING_ENGINE: '1', V2_INCIDENT_ALERTS: '1' };
 const OPEN = 'User-agent: *\nDisallow: /cart\n';
 const shutTo = (ua: string) => `${OPEN}\nUser-agent: ${ua}\nDisallow: /\n`;
 
+/** An evaluation that found nothing new. */
+const NOTHING = { opened: 0, confirming: 0, recovered: 0, deliver: [] };
+
 let w: IncidentsWorld;
 let clock: number;
 let env: Record<string, string | undefined>;
@@ -179,7 +182,7 @@ describe('an urgent change in robots.txt', () => {
 
   it('schedules one confirm read, two minutes later, and stores nothing yet', async () => {
     const { trigger, answer } = await hourly(11);
-    expect(answer).toEqual({ opened: 0, confirming: 1, recovered: 0 });
+    expect(answer).toEqual({ opened: 0, confirming: 1, recovered: 0, deliver: [] });
     expect(sent).toHaveLength(1);
     const [{ name, ts, data }] = sent as [ConfirmRequested];
     expect(name).toBe('incident.confirm.requested');
@@ -199,15 +202,24 @@ describe('an urgent change in robots.txt', () => {
 
   it('opens one urgent incident at the confirm time when the read agrees', async () => {
     const { trigger } = await hourly(11);
-    expect(await confirm()).toEqual({ outcome: 'opened' });
+    const answer = await confirm();
     const [i, ...more] = await incidents();
     expect(more).toEqual([]);
+    const deliver = [
+      {
+        accountId: w.accountId,
+        incidentId: i!.id,
+        state: 'opened',
+        source: 'hourly_robots_read',
+      },
+    ];
+    expect(answer).toEqual({ outcome: 'opened', deliver });
     expect(i).toMatchObject({ level: 'urgent', opened_at: '2026-12-01T11:39:00.000Z' });
     const [row] = await w.rows(`select five_part from public.incidents`);
     expect(Object.keys(row!.five_part as object).sort()).toEqual([...FIVE_PARTS].sort());
     // Both events again, and the evaluation again.
-    expect(await confirm(sent[0])).toEqual({ outcome: 'still_open' });
-    expect(await work().evaluate(trigger)).toEqual({ opened: 0, confirming: 0, recovered: 0 });
+    expect(await confirm(sent[0])).toEqual({ outcome: 'still_open', deliver });
+    expect(await work().evaluate(trigger)).toEqual(NOTHING);
     expect(await incidents()).toHaveLength(1);
   });
 
@@ -249,7 +261,7 @@ describe('an urgent change in robots.txt', () => {
       '2026-12-01T11:39:00.000Z',
       '2026-12-01T12:39:00.000Z',
     ]);
-    expect(await confirm()).toEqual({ outcome: 'opened' });
+    expect(await confirm()).toMatchObject({ outcome: 'opened' });
   });
 
   it('is not read again by a later look that failed', async () => {
@@ -267,13 +279,25 @@ describe('an urgent change in robots.txt', () => {
     expect(await incidents()).toMatchObject([{ closed_at: null }]);
     site = { status: 200, body: OPEN };
     const { trigger, answer } = await hourly(13);
-    expect(answer).toEqual({ opened: 0, confirming: 0, recovered: 1 });
     const ended = await incidents();
+    // By its id and account, and by how the change behind it was seen.
+    const deliver = [
+      {
+        accountId: w.accountId,
+        incidentId: ended[0]!.id,
+        state: 'recovered',
+        source: 'hourly_robots_read',
+      },
+    ];
+    expect(answer).toEqual({ opened: 0, confirming: 0, recovered: 1, deliver });
     expect(ended).toMatchObject([
       { close_reason: 'recovered', closed_at: '2026-12-01T13:37:00.000Z' },
     ]);
-    await work().evaluate(trigger);
+    // The step again, as after one that died before it answered: the recovery is named again.
+    expect(await work().evaluate(trigger)).toEqual({ ...NOTHING, deliver });
     expect(await incidents()).toEqual(ended);
+    clock += 2 * 3_600_000;
+    expect(await work().evaluate(trigger)).toMatchObject({ deliver: [] });
   });
 
   it('is found by Check now, and ended by the hourly read that no longer sees it', async () => {
@@ -284,7 +308,7 @@ describe('an urgent change in robots.txt', () => {
     if (!started.started) throw new Error(started.why);
     const trigger = { siteId: w.siteId, lookId: started.lookId };
     expect(await work().evaluate(trigger)).toMatchObject({ confirming: 1 });
-    expect(await confirm()).toEqual({ outcome: 'opened' });
+    expect(await confirm()).toMatchObject({ outcome: 'opened' });
     // Put back before the hour: the hourly read finds no difference from the last one.
     site = { status: 200, body: OPEN };
     expect((await hourly(11)).answer).toMatchObject({ recovered: 1 });
@@ -427,10 +451,13 @@ describe('watched pages', () => {
     ]);
     expect(await result(poll)).toEqual({ status: 'running' });
     const seen = done(control(), test({ verdict: 'blocked_by_ua_rule', raw_status: 403 }));
-    expect(await result(seen)).toEqual({ outcome: 'opened' });
-    expect(await result(seen)).toEqual({ outcome: 'still_open' });
+    const opened = await result(seen);
     const [i, ...more] = await incidents();
     expect(more).toEqual([]);
+    // A manual look's change names no source.
+    const deliver = [{ accountId: w.accountId, incidentId: i!.id, state: 'opened', source: null }];
+    expect(opened).toEqual({ outcome: 'opened', deliver });
+    expect(await result(seen)).toEqual({ outcome: 'still_open', deliver });
     expect(readCauseKey(i!.cause_key)).toEqual(['blocked', 'page', ['OAI-SearchBot']]);
   });
 
@@ -490,7 +517,7 @@ describe('watched pages', () => {
     const answer = await confirm();
     if (!('batchId' in answer)) throw new Error('not posted');
     poll = done(control({ word_count: 40 }));
-    expect(await work().confirmResult(sent[0]!.data, answer.batchId, false)).toEqual({
+    expect(await work().confirmResult(sent[0]!.data, answer.batchId, false)).toMatchObject({
       outcome: 'opened',
     });
     clock += 86_400_000;
@@ -581,7 +608,10 @@ describe('a check that finished', () => {
     await change({ grade_deltas: JSON.stringify([{ grade: 'ai_readability', ...delta }]) });
     await change({ subject: 'crawler_access', kind: 'opened', severity: 'warn', ua: 'GPTBot' });
     await change({ subject: 'orphans', kind: 'opened', severity: 'warn' });
-    expect(await work().evaluate(trigger())).toEqual({ opened: 2, confirming: 0, recovered: 0 });
+    const answer = await work().evaluate(trigger());
+    expect(answer).toMatchObject({ opened: 2, confirming: 0, recovered: 0 });
+    const ids = (answer as { deliver: { incidentId: string }[] }).deliver.map((d) => d.incidentId);
+    expect(ids.sort()).toEqual((await incidents()).map((i) => i.id).sort());
     expect((await incidents()).map((i) => i.level).sort()).toEqual([
       'for_the_record',
       'worth_knowing',
@@ -653,11 +683,11 @@ it('sends nothing: the delivery ports are not called, and by default find nobody
 it('end to end on shop.lab.crawlmouse.com: blocked, confirmed, still blocked, let in again', async () => {
   expect(HOST).toBe('shop.lab.crawlmouse.com');
   await w.watch('/products/tent');
-  expect((await hourly(9)).answer).toEqual({ opened: 0, confirming: 0, recovered: 0 });
+  expect((await hourly(9)).answer).toEqual(NOTHING);
   site = { status: 200, body: 'User-agent: *\nDisallow: /products/\n' };
   expect((await hourly(10)).answer).toMatchObject({ confirming: 1 });
-  expect(await confirm()).toEqual({ outcome: 'opened' });
-  expect((await hourly(11)).answer).toEqual({ opened: 0, confirming: 0, recovered: 0 });
+  expect(await confirm()).toMatchObject({ outcome: 'opened' });
+  expect((await hourly(11)).answer).toEqual(NOTHING);
   site = { status: 200, body: OPEN };
   expect((await hourly(12)).answer).toMatchObject({ recovered: 1 });
 
