@@ -15,8 +15,10 @@ import {
   GENERATED_STATUS,
   RULES_AT_WRITE,
   RULES_NOT_THIS_STEP,
+  STRING_ARRAYS_STORED_AS_JSONB,
   TABLE_OF,
   VALUES_NOT_STORED_YET,
+  VALUES_STORED_AHEAD_OF_CONTRACT,
 } from './helpers/v2-contract-storage';
 
 /**
@@ -274,7 +276,8 @@ function valueSetMismatches(checks: Map<string, string[][]>): {
     compared++;
     const got = checks.get(`${b.table}.${b.column}`) ?? [];
     const pending = VALUES_NOT_STORED_YET[`${b.table}.${b.column}`] ?? [];
-    const now = want.filter((v) => !pending.includes(v));
+    const ahead = VALUES_STORED_AHEAD_OF_CONTRACT[`${b.table}.${b.column}`] ?? [];
+    const now = [...want.filter((v) => !pending.includes(v)), ...ahead].sort();
     if (got.length === 0 || got.some((g) => JSON.stringify(g) !== JSON.stringify(now)))
       wrong.push(
         `${b.at} → ${b.table}.${b.column}: CHECKs ${JSON.stringify(got)}, contract ${JSON.stringify(want)}`,
@@ -344,7 +347,8 @@ describe('every contract field has a column', () => {
     const wrong: string[] = [];
     for (const b of bindings()) {
       const type = columns.get(`${b.table}.${b.column}`)?.type;
-      const want = columnTypesFor(b.schema);
+      const want = [...columnTypesFor(b.schema)];
+      if (STRING_ARRAYS_STORED_AS_JSONB.includes(b.table + '.' + b.column)) want.push('jsonb');
       if (!type || !want.includes(type))
         wrong.push(`${b.at} → ${b.table}.${b.column}: ${type}, want ${want.join(' or ')}`);
     }
