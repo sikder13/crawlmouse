@@ -275,7 +275,7 @@ export const PRODUCT_COPY = {
     lead: (sites: number, seats: string, price: string) =>
       `${sites} client sites and ${seats} seats for ${price} a month. See which client needs a call, and send each one a report, weekly or monthly.`,
     leadToday: (sites: number, seats: string, price: string) =>
-      `${sites} client sites and ${seats} seats for ${price} a month. See which client needs you this morning, and show each one a proof report.`,
+      `${sites} client sites and ${seats} seats for ${price} a month. See which client needs you this morning, with a weekly report and a proof report for each client.`,
     example: 'Example agency',
     clients: (k: number, of: number) => `Clients · ${k} of ${of}`,
     brand: 'Reports on your domain, with your logo',
@@ -342,6 +342,10 @@ export const PRODUCT_COPY = {
       ['What it does not do', '—', '—', 'Track what AI answers say about you'],
     ],
   },
+  /** The Watching row's label, and our cell of it as incidents have it. */
+  compareWatchingRow: 'Watching',
+  compareWatching:
+    'On a schedule; one message per problem, however many pages it touches, and one more when it is fixed',
   plans: {
     corner: 'Plan',
     choose: 'Start',
@@ -371,6 +375,7 @@ export const PRODUCT_COPY = {
     everyOne: 'every one',
     proofsShown: (k: number) => `${numberWord(k)} proven fix shown`,
     emailSlack: 'email · Slack',
+    emailSlackWebhook: 'email · Slack · webhook',
     emailFirstSite: 'email, first site',
     perSite: (k: number) => `${k} per site`,
     exports: 'PDF, CSV and JSON',

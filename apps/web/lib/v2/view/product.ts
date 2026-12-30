@@ -47,10 +47,15 @@ import {
 import { CHECKS } from '../recordings';
 import { letterFor } from '../letters';
 import { CONFIRM_READ_DELAY_MS } from '../monitor/confirm-read';
-import { FIVE_PARTS, FIVE_PARTS_COPY } from '../monitor/five-parts';
 import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { capitalise, count, numberWord, plural } from '../words';
 import { comingLabel, footerComing, taggedWith } from './agencies';
+import {
+  exampleAlertParts,
+  exampleAlertTime,
+  exampleRobotsChange,
+  type AlertPart,
+} from './example-alert';
 import { pricingView, type PlanAction, type PricingFlags } from './pricing';
 import { effortText } from './segment/fixes';
 
@@ -187,10 +192,12 @@ export interface ProductView {
       subject: string;
       cause: string;
       /** While incidents are on for everyone, the message's five parts, in place of `cause`. */
-      parts?: { label: string; text: string }[];
+      parts?: AlertPart[];
       added: string[];
     };
   };
+  /** The comparison's Watching cell for us while incidents are on for everyone; else absent. */
+  watching?: string;
   /** The promises under the alerts, each marked while what it names is coming. */
   promises: { head: string; text: string; mark: string | null }[];
   log: {
@@ -695,23 +702,6 @@ const SCHEDULE_DAYS = [
   'Sunday',
 ];
 
-/** The example alert in the five parts an incident's message has, from the change's own record. */
-function alertParts(robots: Change, host: string, zone: string) {
-  const { added } = robots.cause!.diff!;
-  const parts = COPY.watch.parts({
-    host,
-    ua: kept(robots.ua, 'crawler for the robots.txt change'),
-    changed: dayDate(robots.cause!.changed_at!, zone),
-    lines: added.length,
-    rule: kept(
-      added.find((l) => l.startsWith('Disallow:')),
-      'rule for the robots.txt change',
-    ),
-    pages: robots.pages_affected,
-  });
-  return FIVE_PARTS.map((key) => ({ label: FIVE_PARTS_COPY.labels[key], text: parts[key] }));
-}
-
 function watchOf(
   d: FixtureDataset,
   check: Check,
@@ -727,8 +717,9 @@ function watchOf(
   );
   const soon = comingLabel(features);
   const slackRule = rules.some((r) => r.channels.includes('slack'));
+  const watched = on.dailyWatch && on.incidents;
   return {
-    ...(on.dailyWatch && on.incidents ? { lead: COPY.chapters.watched.leadWatched } : {}),
+    ...(watched ? { lead: COPY.chapters.watched.leadWatched } : {}),
     schedule: COPY.watch.schedule(
       sched.cadence,
       SCHEDULE_DAYS[kept(sched.iso_weekday, 'weekday') - 1]!,
@@ -741,17 +732,38 @@ function watchOf(
     })),
     slack: features.slack ? { on: slackRule, mark: isSoon(features, 'slack') ? soon : null } : null,
     email: {
-      from: `${weekdayTimeZoned(robots.notified!.sent_at, zone)}`,
+      // Watched, a robots.txt change is found by the hourly read, not by the weekly check.
+      from: watched
+        ? exampleAlertTime(robots, zone)
+        : `${weekdayTimeZoned(robots.notified!.sent_at, zone)}`,
       subject: robots.summary,
       cause: COPY.watch.cause(
         weekdayTimeZoned(robots.cause!.changed_at!, zone),
         robots.pages_affected,
         check.trigger,
       ),
-      ...(on.incidents ? { parts: alertParts(robots, site.host, zone) } : {}),
+      ...(on.incidents ? { parts: exampleAlertParts(robots, site.host, zone) } : {}),
       added: robots.cause!.diff!.added,
     },
   };
+}
+
+/** Pricing's feature table, which this page's plan table reads the sprint's features from. */
+const pricingTable = (features: Features, on: SprintPublic) =>
+  compareGroups('month', { pro: '', agency: '' }, features.pages_2000, on);
+
+/**
+ * The plans whose alerts also go to a webhook, by Pricing's own row: none until incidents, whose
+ * messages a webhook carries, are on, nor while the row is marked coming or hidden.
+ */
+function webhookTiers(features: Features, on: SprintPublic): Set<string> {
+  const row = pricingTable(features, on)
+    .flatMap((g) => g.rows)
+    .find((r) => r.capabilities.includes('webhooks'));
+  if (!on.incidents || !row) return new Set();
+  const { hidden, coming } = taggedWith(features)(row);
+  if (hidden || coming) return new Set();
+  return new Set((['free', 'pro', 'agency'] as const).filter((tier) => row.cells[tier] !== null));
 }
 
 /**
@@ -761,9 +773,7 @@ function watchOf(
 function sprintRows(group: string, features: Features, on: SprintPublic) {
   const tag = taggedWith(features);
   const rowsWith = (s: SprintPublic) =>
-    compareGroups('month', { pro: '', agency: '' }, features.pages_2000, s).find(
-      (g) => g.name === group,
-    )!.rows;
+    pricingTable(features, s).find((g) => g.name === group)!.rows;
   const without = new Set(rowsWith(NO_SPRINT).map((r) => r.text));
   return rowsWith(on)
     .filter((r) => !without.has(r.text))
@@ -793,6 +803,8 @@ function plansOf(flags: PricingFlags, features: Features, on: SprintPublic): Pro
   const staging = mark(['staging']);
   const brand = mark(['client_report_page']);
   const slack = mark(['slack_alerts']);
+  // Named beside Slack only while Slack has no mark, which would be read as the webhook's too.
+  const webhooks = slack === null ? webhookTiers(features, on) : new Set<string>();
   const rows: { label: string; cells: PlanCell[]; hidden?: boolean }[] = [
     {
       label: COPY.plans.rows.price,
@@ -843,9 +855,12 @@ function plansOf(flags: PricingFlags, features: Features, on: SprintPublic): Pro
     },
     {
       label: COPY.plans.rows.alerts,
-      cells: [free, pro, agency].map((g) => ({
-        text: g.slack && slack !== 'hidden' ? COPY.plans.emailSlack : COPY.plans.emailFirstSite,
-        mark: g.slack ? (slack === 'hidden' ? null : slack) : null,
+      cells: (['free', 'pro', 'agency'] as const).map((tier) => ({
+        text:
+          GATES[tier].slack && slack !== 'hidden'
+            ? COPY.plans[webhooks.has(tier) ? 'emailSlackWebhook' : 'emailSlack']
+            : COPY.plans.emailFirstSite,
+        mark: GATES[tier].slack ? (slack === 'hidden' ? null : slack) : null,
       })),
     },
     ...sprintRows('Alerts and reports', features, on),
@@ -944,10 +959,7 @@ export function productView(
   const d = fixture('bad-site');
   const check = findCheck(d, CHECKS.badFirstAudit);
   const site = d.sites.find((s) => s.id === check.site_id)!;
-  const robots = d.changes.find(
-    (c) => c.site_id === site.id && c.where === 'robots.txt' && c.severity === 'bad',
-  );
-  if (!robots) throw new Error('The example keeps no robots.txt change');
+  const robots = exampleRobotsChange(d, site.id);
   const later = findCheck(d, robots.check_id!);
   const soon = comingLabel(features);
   const ai = exampleAiLetter(check.ai_readability!);
@@ -1027,6 +1039,7 @@ export function productView(
     },
     recheck: recheckOf(d, site.id),
     watch: watchOf(d, later, robots, features, on),
+    ...(on.incidents ? { watching: COPY.compareWatching } : {}),
     promises: promisesOf(on)
       .map(taggedWith(features))
       .filter((p) => !p.hidden)
