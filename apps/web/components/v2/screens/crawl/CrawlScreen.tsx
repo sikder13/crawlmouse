@@ -108,13 +108,24 @@ export interface LiveCrawlScreenProps {
   /** Where the page shows the check once it has ended. */
   resultHref: string;
   live: LiveControls;
+  /**
+   * What is read between the counts and the map (the first results, S-643). With it the heading and
+   * the counts are a band above it, not laid over the map; without it the screen is as it was.
+   */
+  between?: ReactNode;
 }
 
 /**
  * The screen of a real check: the same elements as the replay, driven by the stream's state. It has
  * no recording and no grade sentences: the stream carries none.
  */
-export function LiveCrawlScreen({ source, context, resultHref, live }: LiveCrawlScreenProps) {
+export function LiveCrawlScreen({
+  source,
+  context,
+  resultHref,
+  live,
+  between,
+}: LiveCrawlScreenProps) {
   const state = useSyncExternalStore(source.subscribe, source.getState, source.getState);
   return (
     <MotionGateProvider>
@@ -125,6 +136,7 @@ export function LiveCrawlScreen({ source, context, resultHref, live }: LiveCrawl
         gradeSummaries={NO_SUMMARIES}
         resultHref={resultHref}
         live={live}
+        between={between}
       />
     </MotionGateProvider>
   );
@@ -153,9 +165,18 @@ type CrawlBodyProps = Pick<CrawlScreenProps, 'context' | 'gradeSummaries' | 'res
   state: CrawlState;
   playing: boolean;
   live?: LiveControls;
+  between?: ReactNode;
 };
 
-function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }: CrawlBodyProps) {
+function CrawlBody({
+  state,
+  playing,
+  context,
+  gradeSummaries,
+  resultHref,
+  live,
+  between,
+}: CrawlBodyProps) {
   const host = context.domain;
   const crumb = context.crumb ?? FREE_AUDIT_CRUMB;
   const frame = crawlFrame(state, context);
@@ -169,6 +190,44 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
   const askHadFocus = useRef(false);
   const grid = useHeldCells(ended);
   const said = `${words.eyebrow}. ${words.line}`;
+  // Over the map, or in a band of its own above `between`: one place or the other in the page's order.
+  const heading = (
+    <>
+      <header className={between === undefined ? styles.cap : styles.stoppedCap}>
+        <p className={styles.eye}>{words.eyebrow}</p>
+        <Heading level={1} size="m" id={h1Id} className={styles.h1}>
+          {words.heading}
+        </Heading>
+        <p className={styles.line}>{words.line}</p>
+        {words.slow ? (
+          <p className={styles.slow} data-v2-slow="">
+            {words.slow}
+          </p>
+        ) : null}
+        <p className={layout.srOnly} aria-live="polite" data-v2-sr-only="">
+          {said}
+        </p>
+      </header>
+      <dl
+        className={
+          between === undefined ? styles.counts : `${styles.counts} ${styles.stoppedCounts}`
+        }
+      >
+        <div>
+          <dt>Pages read</dt>
+          <dd data-v2-count="pages">{count(state.pages_crawled)}</dd>
+        </div>
+        <div>
+          <dt>Links found</dt>
+          <dd data-v2-count="links">{count(state.links_found)}</dd>
+        </div>
+        <div>
+          <dt>Time</dt>
+          <dd data-v2-count="time">{runClock(state.elapsed_ms)}</dd>
+        </div>
+      </dl>
+    </>
+  );
 
   return (
     <PageShell
@@ -215,9 +274,22 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
 
         {live ? <Early words={runEarly(state)} /> : null}
 
+        {between === undefined ? null : (
+          <>
+            <div className={`${styles.stopped} ${styles.band}`}>{heading}</div>
+            {between}
+          </>
+        )}
+
         {/* Whether the replay is moving: tests wait on it, the reader sees nothing of it. */}
         <section
-          className={live ? `${styles.stage} ${styles.stageLive}` : styles.stage}
+          className={[
+            styles.stage,
+            live ? styles.stageLive : null,
+            between === undefined ? null : styles.stageUnder,
+          ]
+            .filter(Boolean)
+            .join(' ')}
           aria-labelledby={h1Id}
           data-v2-replay={playing ? 'playing' : 'still'}
         >
@@ -226,35 +298,7 @@ function CrawlBody({ state, playing, context, gradeSummaries, resultHref, live }
           <div className={`${styles.map}${ended ? ` ${styles.dim}` : ''}`} data-v2-map-place="">
             <RunMap state={state} final={!playing || ended} label={MAP_LABEL} />
           </div>
-          <header className={styles.cap}>
-            <p className={styles.eye}>{words.eyebrow}</p>
-            <Heading level={1} size="m" id={h1Id} className={styles.h1}>
-              {words.heading}
-            </Heading>
-            <p className={styles.line}>{words.line}</p>
-            {words.slow ? (
-              <p className={styles.slow} data-v2-slow="">
-                {words.slow}
-              </p>
-            ) : null}
-            <p className={layout.srOnly} aria-live="polite" data-v2-sr-only="">
-              {said}
-            </p>
-          </header>
-          <dl className={styles.counts}>
-            <div>
-              <dt>Pages read</dt>
-              <dd data-v2-count="pages">{count(state.pages_crawled)}</dd>
-            </div>
-            <div>
-              <dt>Links found</dt>
-              <dd data-v2-count="links">{count(state.links_found)}</dd>
-            </div>
-            <div>
-              <dt>Time</dt>
-              <dd data-v2-count="time">{runClock(state.elapsed_ms)}</dd>
-            </div>
-          </dl>
+          {between === undefined ? heading : null}
           <div className={styles.foot}>
             <p className={styles.tick} data-v2-tick="">
               {tick ? (

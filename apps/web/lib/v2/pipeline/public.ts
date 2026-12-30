@@ -84,6 +84,8 @@ export type CheckRead =
       kept: boolean;
       /** A queued big audit's place in line, 1 for the next to start (big-line.ts). Absent otherwise. */
       place?: number;
+      /** V2_RUNNING_FIRST_RESULTS is on for the reader (sprint-flags.ts). Absent otherwise. */
+      firstResults?: true;
     }
   | {
       state: 'ready';

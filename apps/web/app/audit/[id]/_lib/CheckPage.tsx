@@ -307,6 +307,7 @@ function checkBody(read: CheckRead, now: number, crumb?: CrawlCrumb) {
         {...(read.place !== undefined ? { place: read.place } : {})}
         signedIn={read.kept}
         followUp={!read.kept}
+        {...(read.firstResults ? { firstResults: true } : {})}
         {...(crumb ? { crumb } : {})}
       />
     );

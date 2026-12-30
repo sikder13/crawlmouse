@@ -149,7 +149,8 @@ for f in "${changed_files[@]}"; do
     packages/worker/*) pkg="@crawlmouse/worker" ;;
     packages/timing/*) pkg="@crawlmouse/timing" ;;
     inngest/*) pkg="@crawlmouse/inngest" ;;
-    scripts/*) pkg="@crawlmouse/scripts" ;;
+    # turbo.json: golive/env-scan.test.ts there fails on a listed variable with no class (#643).
+    scripts/* | turbo.json) pkg="@crawlmouse/scripts" ;;
     infra/supabase/email-templates/*)
       run_templates=1
       pkg=""
