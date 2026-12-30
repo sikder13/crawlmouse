@@ -34,9 +34,18 @@ constraint incidents_accept_pair check (accepted_by is null or accepted_at is no
 
 The store writes both together either way, and reads a row whose seat is gone.
 
-Only the incident engine calls the store (`apps/web/lib/v2/monitor/incident-functions.ts`, #678), and no
-Inngest function runs the engine yet, so setting the variable today changes nothing a user sees. No
-mail, Slack message or webhook is sent by either.
+Only the incident engine (`apps/web/lib/v2/monitor/incident-functions.ts`, #678) and the incident
+delivery (`incident-delivery.ts` beside it, #697) call the store, and no Inngest function runs either
+yet, so setting the variable today changes nothing a user sees. The delivery also sends nothing until
+`INCIDENT_PAGE_READY` in its file is true, which waits for the incident page its links open.
+
+## The daily cap
+
+A site has at most three urgent incidents sent per UTC day, counted by the day each one opened. An
+incident takes a place by storing its first delivery row under an id made from the site, the day and
+the number of the place, so the primary key allows one incident per place. A place is not given back
+when its message fails. An incident that finds no place has its deliveries stored `suppressed` with
+`daily_cap`. Do not delete delivery rows of the current day: that frees their places.
 
 ## Turning it off
 
