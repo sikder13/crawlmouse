@@ -12,6 +12,13 @@ import { homeView } from '../../../../lib/v2/view/home';
 import { mapDrawing } from '../../../../lib/v2/view/map';
 import { resultStateView, resultView, type ResultPageView } from '../../../../lib/v2/view/result';
 import { alertsView } from '../../../../lib/v2/view/alerts';
+import {
+  alertsTabView,
+  incidentView,
+  type AlertsLinks,
+  type AlertsTab,
+} from '../../../../lib/v2/view/incidents';
+import { BOARD_INCIDENT_ID, boardFor } from '../../../../lib/fixtures/v2/monitoring-board';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
 import { competitorsView } from '../../../../lib/v2/view/competitors';
 import { reportsView } from '../../../../lib/v2/view/reports';
@@ -149,6 +156,28 @@ export const alertsPreview = (name: 'home' | 'clean', slackFailure: SlackFailure
 /** Alerts when the last Slack alert did not arrive: its words and red state at every width (Q1 210). */
 export const alertsSlackFailedPreview = () =>
   alertsPreview('home', { code: 'slack_410', at: '2026-10-30T10:04:00.000Z' });
+
+/** Alerts with the monitoring UI on (issue #646): its tabs' and incident's preview paths. */
+const INCIDENTS_LINKS: AlertsLinks = {
+  tab: {
+    incidents: '/v2-preview/screens/incidents',
+    rules: '/v2-preview/screens/incidents/rules',
+    sent: '/v2-preview/screens/incidents/sent',
+  },
+  incident: () => '/v2-preview/screens/incidents/incident',
+};
+
+/** The boards' records in bad-site's shell, or in the stand-in Free account's, one tab open. */
+export const alertsTabPreview = (tab: AlertsTab, name: 'home' | 'clean' = 'home') => {
+  const { records, shell } = boardFor(fixture(DATASET[name]), ACCOUNT_VIEWERS[name]());
+  return alertsTabView(records, shell, tab, INCIDENTS_LINKS);
+};
+
+/** The boards' urgent incident, open and unanswered. */
+export const incidentPreview = () => {
+  const { records, shell } = boardFor(fixture(DATASET.home), ACCOUNT_VIEWERS.home());
+  return incidentView(records, shell, BOARD_INCIDENT_ID, INCIDENTS_LINKS)!;
+};
 
 /** Competitors on bad-site: one site compared, the others with no competitor named (issue #500). */
 export const competitorsPreview = () =>

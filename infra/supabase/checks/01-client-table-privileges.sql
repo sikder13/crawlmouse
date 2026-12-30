@@ -25,7 +25,11 @@ v2_tables(rel) as (
     -- The daily render budget: no client role holds anything on either.
     ('public.render_budget_days'), ('public.render_reservations'),
     -- Row 17's full renders a month: no client role holds anything on it.
-    ('public.full_render_uses')
+    ('public.full_render_uses'),
+    -- Sprint database change set tables.
+    ('public.client_alert_routes'), ('public.fix_originals'), ('public.fix_rechecks'),
+    ('public.incident_deliveries'), ('public.incidents'), ('public.looks'),
+    ('public.watched_pages'), ('public.webhook_destinations')
 ),
 -- (relation, role, privilege, columns); null columns is a grant on the whole table.
 declared(rel, role, privilege, columns) as (
@@ -66,9 +70,11 @@ declared(rel, role, privilege, columns) as (
     ('public.api_keys', 'authenticated', 'SELECT', array[
       'account_id', 'created_at', 'created_by', 'id', 'last_used_at', 'name', 'prefix',
       'revoked_at', 'scopes']),
+    -- The seven columns Ticket 0b adds, granted by 20261229000002: the Timeline and the Incident page show them.
     ('public.changes', 'authenticated', 'SELECT', array[
-      'cause', 'check_id', 'detected_at', 'grade_deltas', 'id', 'kind', 'notified',
-      'pages_affected', 'previous_check_id', 'severity', 'site_id', 'summary', 'ua',
+      'about_host', 'after', 'before', 'cause', 'check_id', 'detected_at', 'evidence',
+      'grade_deltas', 'id', 'incident_id', 'kind', 'look_id', 'notified',
+      'pages_affected', 'previous_check_id', 'severity', 'site_id', 'source', 'summary', 'ua',
       'where']),
     ('public.checks', 'authenticated', 'SELECT', array[
       'ai_readability', 'ai_readability_status', 'check_month', 'competitors', 'content',
@@ -77,9 +83,10 @@ declared(rel, role, privilege, columns) as (
       'queued_at', 'result_email', 'signals', 'site_id', 'stack', 'started_at', 'status',
       'structure', 'technical_seo', 'technical_seo_status', 'tested_at', 'trigger',
       'without_js']),
+    -- label and last_deploy_ref, granted by 20261229000005: the Integrations table shows them.
     ('public.deploy_hooks', 'authenticated', 'SELECT', array[
-      'created_at', 'fire_count', 'id', 'last_fired_at', 'provider', 'revoked_at',
-      'site_id']),
+      'created_at', 'fire_count', 'id', 'label', 'last_deploy_ref', 'last_fired_at', 'provider',
+      'revoked_at', 'site_id']),
     ('public.evidence_blobs', 'authenticated', 'SELECT', array[
       'bytes', 'check_id', 'contents', 'created_at', 'id', 'sha256', 'storage_path',
       'version']),
@@ -102,9 +109,11 @@ declared(rel, role, privilege, columns) as (
       'account_id', 'cadence', 'created_at', 'iso_weekday', 'last_run_at', 'next_run_at',
       'open_tracking', 'page_slug', 'paused_by_recipient_at', 'send_when_unchanged',
       'site_id', 'time_local', 'timezone', 'updated_at']),
+    -- period_start and period_end, granted by 20261229000007: the proof report shows them.
     ('public.reports', 'authenticated', 'SELECT', array[
       'account_id', 'byte_count', 'covers_check_ids', 'created_at', 'file_state', 'format',
       'headline', 'id', 'kind', 'made_by', 'open_tracking', 'opened_at', 'owner_seat_id',
+      'period_end', 'period_start',
       'public_slug', 'recipient_email', 'scheduled_for', 'sent_at', 'share_expires_at',
       'site_id', 'status']),
     ('public.seat_sites', 'authenticated', 'SELECT', array[
@@ -122,7 +131,42 @@ declared(rel, role, privilege, columns) as (
       'account_id', 'cancel_at_period_end', 'canceled_at', 'created_at',
       'current_period_end', 'ended_at', 'extra_site_quantity', 'id', 'interval',
       'last_event_created', 'last_event_id', 'plan', 'price_ids', 'seat_quantity',
-      'status', 'trial_end', 'updated_at'])
+      'status', 'trial_end', 'updated_at']),
+    -- Not slack_vault_secret_id: Vault secret id stays service_role-only.
+    ('public.client_alert_routes', 'authenticated', 'SELECT', array[
+      'account_id', 'client_key', 'client_label', 'created_at', 'email_recipients',
+      'enabled', 'id', 'min_level', 'site_id', 'slack_channel_label', 'slack_last4',
+      'updated_at', 'webhook_destination_id']),
+    ('public.fix_originals', 'authenticated', 'SELECT', array[
+      'baseline_check_id', 'baseline_kind', 'fingerprint', 'fix_id', 'frozen_at',
+      'generation', 'rule_id', 'rule_version', 'urls']),
+    ('public.fix_rechecks', 'authenticated', 'SELECT', array[
+      'check_id', 'confirmed_count', 'failed_urls', 'fix_id', 'generation', 'id',
+      'last_confirmed_check_id', 'new_failures', 'not_rechecked_urls', 'recorded_at',
+      'retired_urls', 'rule_version', 'unknown_urls']),
+    -- Not destination_hash: delivery destination hash stays service_role-only.
+    ('public.incident_deliveries', 'authenticated', 'SELECT', array[
+      'account_id', 'attempts', 'channel', 'created_at', 'destination_label',
+      'error_code', 'http_status', 'id', 'incident_id', 'level', 'message_kind',
+      'reason', 'sent_at', 'site_id', 'status', 'updated_at']),
+    ('public.incidents', 'authenticated', 'SELECT', array[
+      'accepted_at', 'accepted_by', 'accepted_note', 'acknowledged_at', 'acknowledged_by',
+      'acknowledged_note', 'cause_key', 'close_reason', 'closed_at', 'five_part', 'id',
+      'last_seen_at', 'level', 'opened_at', 'site_id']),
+    -- Not body: raw fetched response body stays service_role-only.
+    ('public.looks', 'authenticated', 'SELECT', array[
+      'about_host', 'check_id', 'content_hash', 'crawler_access', 'created_at', 'day',
+      'deploy_ref', 'failed_count', 'finished_at', 'id', 'kind', 'outcome', 'read_count',
+      'reason', 'site_id', 'started_at']),
+    ('public.watched_pages', 'authenticated', 'SELECT', array[
+      'account_id', 'created_at', 'enabled', 'id', 'label', 'last_changed_at',
+      'last_checked_at', 'last_state', 'last_status', 'path', 'site_id', 'updated_at',
+      'url']),
+    -- Not url_vault_secret_id or signing_vault_secret_id: Vault secret ids stay service_role-only.
+    ('public.webhook_destinations', 'authenticated', 'SELECT', array[
+      'account_id', 'consecutive_failures', 'created_at', 'enabled', 'id',
+      'include_recovery', 'label', 'last_delivered_at', 'last_http_status', 'min_level',
+      'site_id', 'updated_at', 'url_host', 'url_last4'])
 ),
 rels as (
   select c.oid, format('%s.%s', n.nspname, c.relname) as rel

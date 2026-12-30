@@ -6,7 +6,9 @@
  *
  * robots.txt is compared with the last one the hourly reads read, and a change is recorded as theirs
  * are (`recordRobots`), naming this look. The text is not stored on this row, which has no column for
- * it, nor on the hourly row, so the next hourly read finds the same difference and records it too.
+ * it, nor on the hourly row, so the next hourly read finds the same difference. On the same UTC day,
+ * with no sign of a change back in between, that is the same event, which `recordEvent` does not write
+ * again (issue #657).
  *
  * The cap is here and nowhere else: MANUAL_LOOKS_PER_DAY looks of a site in any 24 hours. The row is
  * stored first and the site's looks counted after, itself included, so two presses at once cannot both
