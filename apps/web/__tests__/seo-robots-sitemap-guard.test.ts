@@ -41,6 +41,8 @@ const SITEMAP_EXCLUDE = [
   // CC-29: the Agency trial form (noindex), and every v2 rewrite target, which has no address of its
   // own (lib/v2/rewrites.ts): /v2-home, /dashboard/v2, /v2-pricing, /v2-developers, /v2-report.
   '/agency-trial',
+  // Issue #665: a redirect to /help, not a page.
+  '/docs',
   ...V2_REWRITES.map((r) => r.to.split('/:')[0]!),
 ];
 
@@ -53,6 +55,7 @@ const UNDATED = [
   '/developers',
   '/bot',
   '/status',
+  '/contact',
   '/takedown',
   '/agencies',
   '/check/*',
@@ -101,6 +104,7 @@ describe('sitemap.ts', () => {
       '/ai-readiness-checker',
       '/developers',
       '/status',
+      '/contact',
       '/bot',
       '/privacy',
       '/terms',
