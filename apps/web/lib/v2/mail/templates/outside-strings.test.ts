@@ -65,13 +65,13 @@ const change = (): MailChange => ({
 /** S-645: an incident's five parts, which can quote the site, and how it was seen. */
 const incidentItem = () => ({
   parts: {
-    what_changed: 'OAI-SearchBot is refused',
-    where: '/products/*',
-    likely_cause: 'A firewall rule',
-    next_step: 'Allow OAI-SearchBot',
-    what_tested: '8 pages',
+    what_changed: 'robots.txt now blocks OAI-SearchBot',
+    where: 'https://example.com/robots.txt',
+    likely_cause: 'A new robots.txt rule for OAI-SearchBot',
+    next_step: 'Allow OAI-SearchBot in robots.txt',
+    what_tested: 'Read robots.txt twice, 2 minutes apart',
   },
-  source: 'daily_look',
+  source: 'hourly_robots_read',
 });
 const INCIDENT_OUTSIDE = [
   'parts.what_changed',
@@ -83,13 +83,27 @@ const INCIDENT_OUTSIDE = [
 ];
 const incidentAlert = (): IncidentAlertInput => ({
   host: 'example.com',
-  siteId: SITE,
-  condition: 'block',
+  incidentId: ID,
+  level: 'urgent',
+  what: { condition: 'block', crawler: 'ChatGPT search' },
   openedAt: '2026-11-13T10:00:00.000Z',
   zone: 'America/New_York',
   ...incidentItem(),
   unsubscribeUrl: UNSUB,
 });
+const incidentRecovery = (): IncidentRecoveryInput => ({
+  host: 'example.com',
+  incidentId: ID,
+  what: { condition: 'block', crawler: 'ChatGPT search' },
+  openedAt: '2026-11-13T10:00:00.000Z',
+  recoveredAt: '2026-11-13T12:00:00.000Z',
+  parts: incidentItem().parts,
+  unsubscribeUrl: UNSUB,
+});
+const TEXT_LOSS = { condition: 'text_loss', page: '/products' } as const;
+const PARTS_OUTSIDE = INCIDENT_OUTSIDE.filter((p) => p !== 'source');
+const ALERT_OURS = ['incidentId', 'level', 'what.condition', 'openedAt', 'zone', 'unsubscribeUrl'];
+const RECOVERY_OURS = ['incidentId', 'what.condition', 'openedAt', 'recoveredAt', 'unsubscribeUrl'];
 
 interface Case<I> {
   name: string;
@@ -226,18 +240,29 @@ const CASES: readonly Case<unknown>[] = [
     name: 'incident-alert',
     input: incidentAlert(),
     render: incidentAlertTemplate,
-    outside: ['host', ...INCIDENT_OUTSIDE],
-    ours: ['siteId', 'condition', 'openedAt', 'zone', 'unsubscribeUrl'],
+    outside: ['host', 'what.crawler', ...INCIDENT_OUTSIDE],
+    ours: ALERT_OURS,
+  }),
+  kase({
+    name: 'incident-alert, text loss',
+    input: { ...incidentAlert(), what: TEXT_LOSS },
+    render: incidentAlertTemplate,
+    outside: ['host', 'what.page', ...INCIDENT_OUTSIDE],
+    ours: ALERT_OURS,
   }),
   kase({
     name: 'incident-recovery',
-    input: {
-      ...incidentAlert(),
-      recoveredAt: '2026-11-13T12:00:00.000Z',
-    } satisfies IncidentRecoveryInput,
+    input: incidentRecovery(),
     render: incidentRecoveryTemplate,
-    outside: ['host', ...INCIDENT_OUTSIDE],
-    ours: ['siteId', 'condition', 'openedAt', 'recoveredAt', 'zone', 'unsubscribeUrl'],
+    outside: ['host', 'what.crawler', ...PARTS_OUTSIDE],
+    ours: RECOVERY_OURS,
+  }),
+  kase({
+    name: 'incident-recovery, text loss',
+    input: { ...incidentRecovery(), what: TEXT_LOSS },
+    render: incidentRecoveryTemplate,
+    outside: ['host', 'what.page', ...PARTS_OUTSIDE],
+    ours: RECOVERY_OURS,
   }),
   kase({
     name: 'weekly-digest',
@@ -399,7 +424,9 @@ describe('D3: every outside string, set to each hostile value, leaves a sendable
         'alert',
         'weekly-summary',
         'incident-alert',
+        'incident-alert, text loss',
         'incident-recovery',
+        'incident-recovery, text loss',
         'weekly-digest',
         'seat-invite',
         'report-confirm',

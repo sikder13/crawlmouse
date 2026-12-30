@@ -18,6 +18,7 @@ import {
   checkExecutions,
   cronPerDay,
   cronRunsPerDay,
+  evaluationsPerSiteMonthly,
   heaviestSearched,
   finishedFanOut,
   floorBySwitchOn,
@@ -178,6 +179,7 @@ describe('the function rows against the code', () => {
     'inngest/looks.ts': 5, // 58 75 87 92 94 (issue #641)
     'inngest/webhook.ts': 2, // 26 27 (issue #659)
     'inngest/renewal-reminder.ts': 3, // now, due, send (S-644)
+    'inngest/incidents.ts': 12, // 153 158 172 173 180 182 192 209 213 228 233 243 (issue #703)
   };
   it.each(Object.entries(HAND))('counts %s step call sites as a hand count does', (file, hand) => {
     expect(count(code(readFileSync(join(ROOT, file), 'utf8')), STEP_CALL)).toBe(hand);
@@ -411,12 +413,15 @@ describe('the month', () => {
         24 * 2) *
       31;
     expect(monthlyFloor()).toBe(hand);
-    // The 17 crons before issue #641, and its robots.txt tick, which is in no switch-on step's floor,
-    // and S-644's renewal reminder, in none either.
-    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(19);
+    // The 17 crons before issue #641, its robots.txt tick, issue #703's digest tick and S-644's renewal
+    // reminder, which are in no switch-on step's floor.
+    expect(FUNCTIONS.filter((f) => f.runsPerDay > 0).map(cronPerDay)).toHaveLength(20);
     // The tick, hourly, asks who is due: 24×2. A site it asks for: a run and a step, 24 times a day.
-    expect(sprintMonthly()).toBe(24 * 2 * 31);
+    expect(sprintMonthly('V2_MONITORING_ENGINE')).toBe(24 * 2 * 31);
     expect(robotsReadsPerSiteMonthly()).toBe(24 * 2 * 31);
+    // The digest tick, hourly: the time, then who is due. Each hourly read is one evaluation of a step.
+    expect(sprintMonthly('V2_INCIDENT_ALERTS')).toBe(24 * 3 * 31);
+    expect(evaluationsPerSiteMonthly()).toBe(24 * 2 * 31);
     // The canary, idle: 144 runs a day of request, wait and look.
     expect(canaryMonthly()).toBe(144 * (1 + 3) * 31);
     // The renewal reminder, nothing due: one run a day of now and due.

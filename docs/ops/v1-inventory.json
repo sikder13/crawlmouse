@@ -1984,14 +1984,14 @@
       "kind": "route",
       "path": "app/api/incidents/[id]/state/route.ts",
       "ruling": "keep",
-      "reason": "acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, through its own switch module rather than a flags reader",
+      "reason": "acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, by the switch the incident senders ask (lib/v2/sprint-flags.ts)",
       "evidence": "apps/web/lib/security/route-policy.ts:217",
       "checks": {
-        "input": "pass — [id] a uuid (:85); a strict JSON body of at most 8 KB: one of two actions, and an optional note of 1 to 500 characters (:29-36, :39-59)",
-        "output": "pass — 404 with one body for a missing incident, another account's or one outside the seat's sites (:85-94), before the role (:104) and the plan (:107); answers the incident's own timestamps and close reason only (:122-125)",
+        "input": "pass — [id] a uuid (:80); a strict JSON body of at most 8 KB: one of two actions, and an optional note of 1 to 500 characters (:25-32, :35-55)",
+        "output": "pass — 404 with one body for a missing incident, another account's or one outside the seat's sites (:80-89), before the role (:100) and the plan (:103); answers the incident's own timestamps and close reason only (:118-121)",
         "cache": "pass — POST",
         "redirect": "n/a — answers JSON",
-        "errors": "pass — a fixed code for every refusal; a failed read throws, and nothing is written (:91, :103)",
+        "errors": "pass — a fixed code for every refusal; a failed read throws, and nothing is written (:86, :99)",
         "escaping": "n/a — no HTML output (JSON)",
         "abuse": "pass — the owner or an account manager on a paid plan only; a repeat writes nothing; sends no mail and crawls nothing"
       }

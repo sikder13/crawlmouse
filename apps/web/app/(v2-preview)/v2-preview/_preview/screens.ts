@@ -18,6 +18,7 @@ import {
   type AlertsLinks,
   type AlertsTab,
 } from '../../../../lib/v2/view/incidents';
+import { storedIncidentView } from '../../../../lib/v2/view/stored-incident';
 import { BOARD_INCIDENT_ID, boardFor } from '../../../../lib/fixtures/v2/monitoring-board';
 import { changesLogView } from '../../../../lib/v2/view/changes-log';
 import { competitorsView } from '../../../../lib/v2/view/competitors';
@@ -178,6 +179,44 @@ export const incidentPreview = () => {
   const { records, shell } = boardFor(fixture(DATASET.home), ACCOUNT_VIEWERS.home());
   return incidentView(records, shell, BOARD_INCIDENT_ID, INCIDENTS_LINKS)!;
 };
+
+/** A stored incident, open and unanswered, as its row holds it (issue #717). */
+export const storedIncidentPreview = () =>
+  storedIncidentView(
+    fixture(DATASET.home),
+    ACCOUNT_VIEWERS.home(),
+    {
+      site: {
+        id: '50000000-0000-4000-8000-000000000001',
+        accountId: BAD_ACCOUNT_ID,
+        host: 'example-outfitter.com',
+      },
+      incident: {
+        id: '1c000000-0000-4000-8000-000000000001',
+        site_id: '50000000-0000-4000-8000-000000000001',
+        cause_key: 'GPTBot:robots',
+        level: 'urgent',
+        opened_at: '2026-10-29T14:02:00.000Z',
+        last_seen_at: '2026-10-29T14:02:00.000Z',
+        acknowledged_by: null,
+        acknowledged_at: null,
+        acknowledged_note: null,
+        accepted_by: null,
+        accepted_at: null,
+        accepted_note: null,
+        closed_at: null,
+        close_reason: null,
+        five_part: {
+          what_changed: 'robots.txt now tells GPTBot to stay out of every page.',
+          where: 'https://example-outfitter.com/robots.txt',
+          likely_cause: 'An edit to robots.txt added a rule for GPTBot.',
+          next_step: 'Remove the Disallow line for GPTBot.',
+          what_tested: 'We read robots.txt twice, 2 minutes apart.',
+        },
+      },
+    },
+    INCIDENTS_LINKS,
+  );
 
 /** Competitors on bad-site: one site compared, the others with no competitor named (issue #500). */
 export const competitorsPreview = () =>

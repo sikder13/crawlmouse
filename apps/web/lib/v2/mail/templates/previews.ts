@@ -24,9 +24,12 @@ import { clientReport } from './client-report';
 import { fixToDeveloper } from './fix-to-developer';
 import { DIGEST_FIGURES, founderDigest, type DigestCounts } from './founder-digest';
 import { founderEvent, founderOverflow } from './founder-event';
+import { incidentAlertTemplate } from './incident-alert';
+import { incidentRecoveryTemplate } from './incident-recovery';
 import { reportConfirm } from './report-confirm';
 import { seatInvite } from './seat-invite';
 import { trialReminder } from './trial-reminder';
+import { weeklyDigestTemplate, type DigestItem } from './weekly-digest';
 import { weeklySummaryTemplate } from './weekly-summary';
 import { yearlyRenewal } from './yearly-renewal';
 
@@ -45,6 +48,8 @@ export interface MailPreview {
 
 export interface PreviewOptions {
   unsubscribeUrl?: string;
+  /** The site the incident alert, the recovery and the weekly digest name in place of their own. */
+  host?: string;
 }
 
 /** Stand-in link tokens: the shape `issue_account_link` returns, minted by nothing. */
@@ -143,6 +148,53 @@ const clientReportSample = () => {
     },
   };
 };
+
+/** A stand-in incident id: the shape the incident page is linked by, naming no incident. */
+const INCIDENT_ID = 'd0000000-0000-4000-8000-000000000001';
+const INCIDENT_HOST = 'example-outfitter.com';
+/** One incident, as its alert and its recovery tell it: robots.txt blocks a crawler. */
+const incidentSample = (opts?: PreviewOptions) => {
+  const host = opts?.host ?? INCIDENT_HOST;
+  return {
+    host,
+    incidentId: INCIDENT_ID,
+    what: { condition: 'block', crawler: 'ChatGPT search' },
+    openedAt: '2026-10-30T10:02:00.000Z',
+    parts: {
+      what_changed: 'robots.txt now blocks OAI-SearchBot',
+      where: `https://${host}/robots.txt`,
+      likely_cause: 'A new robots.txt rule for OAI-SearchBot',
+      next_step: 'Allow OAI-SearchBot in robots.txt',
+      what_tested: 'Read robots.txt twice, 2 minutes apart',
+    },
+    unsubscribeUrl: opts?.unsubscribeUrl ?? UNSUBSCRIBE,
+  } as const;
+};
+/** What the daily watch saw in the digest's week: a page's change and a grade's. */
+const digestItems = (host: string): DigestItem[] => [
+  {
+    seenAt: '2026-10-28T10:00:00.000Z',
+    parts: {
+      what_changed: 'The page title is now empty',
+      where: `https://${host}/products`,
+      likely_cause: 'A change to the products template',
+      next_step: 'Put the title back in the products template',
+      what_tested: 'Read the page and compared it with the day before',
+    },
+    source: 'daily_look',
+  },
+  {
+    seenAt: '2026-10-26T10:00:00.000Z',
+    parts: {
+      what_changed: 'The AI readability grade moved from B to C',
+      where: 'Product pages',
+      likely_cause: 'Product descriptions now load with JavaScript',
+      next_step: 'Send the descriptions in the page’s HTML',
+      what_tested: 'Read the watched pages without JavaScript',
+    },
+    source: 'daily_look',
+  },
+];
 
 const RENDERS: Record<MailPreviewSlug, (opts?: PreviewOptions) => RenderedMail> = {
   'check-notify': () => checkNotify({ host: badHost(), checkId: badCheck(), outcome: 'finished' }),
@@ -245,6 +297,28 @@ const RENDERS: Record<MailPreviewSlug, (opts?: PreviewOptions) => RenderedMail> 
       timezone: 'America/Indiana/Indianapolis',
       amount: PRO_YEARLY,
     }),
+  'incident-alert': (opts) =>
+    incidentAlertTemplate({
+      ...incidentSample(opts),
+      level: 'urgent',
+      zone: 'America/Indiana/Indianapolis',
+      source: 'hourly_robots_read',
+    }),
+  'incident-recovery': (opts) =>
+    incidentRecoveryTemplate({
+      ...incidentSample(opts),
+      recoveredAt: '2026-10-30T13:14:30.000Z',
+    }),
+  'weekly-digest': (opts) => {
+    const host = opts?.host ?? INCIDENT_HOST;
+    return weeklyDigestTemplate({
+      since: '2026-10-23T13:00:00.000Z',
+      until: '2026-10-30T13:00:00.000Z',
+      zone: 'America/Indiana/Indianapolis',
+      sites: [{ siteId: badSite(), host, items: digestItems(host) }],
+      unsubscribeUrl: opts?.unsubscribeUrl ?? UNSUBSCRIBE,
+    });
+  },
 };
 
 // The text part framed as `buildOutgoing` frames it, so a preview shows what is sent.

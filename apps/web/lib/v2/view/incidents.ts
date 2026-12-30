@@ -213,7 +213,7 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
 /** "Sun 27 Dec, 21:40". */
-const stamp = (ts: string, zone: string) => `${dayDate(ts, zone)}, ${hourMinute(ts, zone)}`;
+export const stamp = (ts: string, zone: string) => `${dayDate(ts, zone)}, ${hourMinute(ts, zone)}`;
 
 /** The time alone on the same date as `ref`, the date with it on any other. */
 const stampFrom = (ts: string, ref: string, zone: string) =>
@@ -249,7 +249,7 @@ const between = (from: string, to: string) => Date.parse(to) - Date.parse(from);
 
 // ── the pieces ───────────────────────────────────────────────────────────────────────────────
 
-const LEVELS: Record<IncidentLevel, PillView> = {
+export const LEVELS: Record<IncidentLevel, PillView> = {
   urgent: { state: 'bad', label: COPY.levels.urgent },
   worth_knowing: { state: 'warn', label: COPY.levels.worthKnowing },
   for_the_record: { state: 'neutral', label: COPY.levels.forTheRecord },

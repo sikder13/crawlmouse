@@ -227,6 +227,7 @@ describe('the finders see what they claim to see', () => {
       'app/v2-report/[slug]/page.tsx',
       // CC-41 D1: the signed-in layouts that identify the browser, each a 404 without its flag.
       'app/agency/layout.tsx',
+      'app/alerts/[id]/layout.tsx',
       'app/alerts/layout.tsx',
       'app/changes/layout.tsx',
       'app/competitors/layout.tsx',

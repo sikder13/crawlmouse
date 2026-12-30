@@ -4,15 +4,19 @@ import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { IncidentScreen } from '@/components/v2/screens/alerts/IncidentScreen';
+import { incidentLoginPath } from '@/components/v2/screens/alerts/incident-confirm';
 import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
 import { supabaseServer } from '@/lib/supabase/server';
 import { readAccount } from '@/lib/v2/account/pages';
-import { loadViewer } from '@/lib/v2/account/viewer';
+import { isId } from '@/lib/v2/account/route';
 import { INCIDENTS_COPY } from '@/lib/v2/copy/incidents';
 import { boardFor } from '@/lib/fixtures/v2/monitoring-board';
+import { openStoredIncident } from '@/lib/v2/monitor/incident-page';
+import { incidentSwitches } from '@/lib/v2/sprint-flags';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { incidentView } from '@/lib/v2/view/incidents';
+import { storedIncidentView } from '@/lib/v2/view/stored-incident';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,20 +28,46 @@ export const metadata: Metadata = {
 };
 
 /**
- * One incident of the Alerts list (issue #646), for any signed-in member of the account they act in.
- * A 404 while V2_CHECKS_PUBLIC or V2_MONITORING_UI is off, and for an id the list does not hold. Only the shell is the account's: the incident is the boards' fixture, and the page says so.
+ * One incident, for a signed-in member of the account they act in. A 404 while V2_CHECKS_PUBLIC or
+ * V2_MONITORING_UI is off.
+ *
+ * With V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS on for the caller it is the stored incident (issue
+ * #717), and a 404 for one that is not theirs to open. Opening it writes nothing, whatever `?confirm=`
+ * says. Otherwise it is an incident of the boards' fixture (issue #646), only the shell is the
+ * account's, and the page says so.
  */
-export default async function IncidentPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function IncidentPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   if (!checksPublicEnabled()) return notFound();
   if (!monitoringUiEnabled()) return notFound();
   const { id } = await params;
-  const r = await loadViewer();
-  if (r.kind === 'signed_out') redirect(loginPath(`/alerts/${encodeURIComponent(id)}`));
+  const { result: r, stored } = await openStoredIncident(id);
+  if (r.kind === 'signed_out') {
+    // An incident email's link comes back with the action it asks to confirm.
+    const linked = incidentSwitches(process.env) !== 'off' && isId(id);
+    redirect(
+      linked
+        ? incidentLoginPath(id, (await searchParams)?.confirm)
+        : loginPath(`/alerts/${encodeURIComponent(id)}`),
+    );
+  }
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
+  if (stored === null) return notFound();
   const { account, seat, accounts, userId } = r.viewer;
-  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
-    userId,
-  });
+  const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), { userId });
+  if (stored !== undefined)
+    return (
+      <LiveActions>
+        <IncidentScreen
+          data={withSwitcher(storedIncidentView(d, viewer, stored), accounts, account.id)}
+        />
+      </LiveActions>
+    );
   const { records, shell } = boardFor(d, viewer);
   const data = incidentView(records, shell, id);
   if (data === null) return notFound();

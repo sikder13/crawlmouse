@@ -16,8 +16,11 @@ import { readSite } from '../account/sites';
 import { instantFromDb } from '../pipeline/rows';
 import { readEvents } from '../record/read-events';
 import { FivePartsSchema } from './five-parts';
-import { incidentsOnFor, type IncidentSwitches } from './incident-state-switch';
+import { incidentsOnFor } from './incident-state-switch';
 import { LEVELS, accept, acknowledge, type Incident } from './incidents';
+
+/** What the two switches are read from. */
+type Env = Readonly<Record<string, string | undefined>>;
 
 export const INCIDENT_ACTIONS = ['acknowledge', 'accept'] as const;
 export type IncidentAction = (typeof INCIDENT_ACTIONS)[number];
@@ -96,11 +99,11 @@ export interface IncidentPageRead {
  * other. It writes nothing.
  */
 export async function readIncidentForPage(
-  deps: { session: SupabaseClient; admin: SupabaseClient; switches: IncidentSwitches; now: Date },
+  deps: { session: SupabaseClient; admin: SupabaseClient; env: Env; now: Date },
   userId: string,
   id: string,
 ): Promise<IncidentPageRead | null> {
-  const { session, admin, switches, now } = deps;
+  const { session, admin, env, now } = deps;
   const siteId = await incidentSiteId(session, id);
   if (siteId === null) return null;
   const { data: member, error } = await session.rpc('is_member_for_site', { p_site: siteId });
@@ -108,7 +111,7 @@ export async function readIncidentForPage(
   if (member !== true) return null;
   const site = await readSite(session, siteId);
   if (site === null || site.removed_at !== null) return null;
-  if (!(await incidentsOnFor(switches, admin, { accountId: site.account_id, userId }))) return null;
+  if (!(await incidentsOnFor(env, admin, { accountId: site.account_id, userId }))) return null;
   const incident = await stored(session, id, siteId);
   if (incident === null) return null;
   const events = (await readEvents(admin, siteId, now)).filter((e) => e.incident_id === id);
@@ -167,7 +170,7 @@ function patchOf(change: IncidentChange, next: Incident, seatId: string, when: s
  */
 export async function changeIncident(
   sb: SupabaseClient,
-  switches: IncidentSwitches,
+  env: Env,
   change: IncidentChange,
 ): Promise<IncidentOutcome> {
   const { id, siteId, accountId, userId, action } = change;
@@ -196,7 +199,7 @@ export async function changeIncident(
     .maybeSingle();
   if (seat.error) failed('reading the seat', seat.error);
   if (seat.data === null) return { kind: 'not_found' };
-  if (!(await incidentsOnFor(switches, sb, { accountId, userId }))) return { kind: 'not_found' };
+  if (!(await incidentsOnFor(env, sb, { accountId, userId }))) return { kind: 'not_found' };
 
   const write = sb
     .from('incidents')
