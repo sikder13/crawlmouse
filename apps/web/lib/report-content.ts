@@ -1,4 +1,5 @@
 import type { PublicReportSnapshot, FindingCategory } from '@crawlmouse/types';
+import { count as grouped } from '@/lib/v2/words';
 import { findingMeta, type FindingMeta } from '@/components/audit/finding-meta';
 
 // SPEC 04 §4 — the client-ready report's DETERMINISTIC, template-assembled content (no LLM, D3).
@@ -20,7 +21,7 @@ function issuePhrase(meta: FindingMeta, count: number): string {
   // A site-level category is emitted once for the whole site, so "1 x" states a quantity that does not
   // exist. Use its uncounted phrase instead.
   if (meta.siteWide) return meta.siteWide;
-  return `${count} ${count === 1 ? meta.countable.one : meta.countable.other}`;
+  return `${grouped(count)} ${count === 1 ? meta.countable.one : meta.countable.other}`;
 }
 
 /**
@@ -40,8 +41,8 @@ export function buildExecutiveSummary(s: PublicReportSnapshot): string[] {
       `This grade is a partial estimate — we could only reach part of the site, so treat it as a starting point.`,
     );
   } else {
-    const ofM = s.estimatedTotal != null ? ` of an estimated ${s.estimatedTotal}` : '';
-    out.push(`It reflects the ${s.pageCount}${ofM} pages we crawled.`);
+    const ofM = s.estimatedTotal != null ? ` of an estimated ${grouped(s.estimatedTotal)}` : '';
+    out.push(`It reflects the ${grouped(s.pageCount)}${ofM} pages we crawled.`);
   }
 
   // S3 — the biggest issues, or an honest positive when the site is clean. Orphans use the true
@@ -102,11 +103,11 @@ export function summarizeFindings(s: PublicReportSnapshot): FindingSummaryGroup[
  * Omits "~M" when no estimate is derivable (never invents a total).
  */
 export function buildMethodology(s: PublicReportSnapshot): string {
-  const ofM = s.estimatedTotal != null ? ` of an estimated ${s.estimatedTotal}` : '';
+  const ofM = s.estimatedTotal != null ? ` of an estimated ${grouped(s.estimatedTotal)}` : '';
   const conf = s.confidence ? `, at ${s.confidence} confidence` : '';
   return (
     `This is a deterministic analysis of ${s.domain}’s publicly served HTML — the same static view that ` +
-    `non-JavaScript AI crawlers see. It is based on the ${s.pageCount}${ofM} pages we could crawl${conf}. ` +
+    `non-JavaScript AI crawlers see. It is based on the ${grouped(s.pageCount)}${ofM} pages we could crawl${conf}. ` +
     `The grade blends four signals from the internal-link graph: orphan pages, click depth, anchor-text ` +
     `diversity, and hub structure.`
   );

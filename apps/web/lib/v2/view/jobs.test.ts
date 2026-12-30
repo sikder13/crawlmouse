@@ -74,6 +74,13 @@ describe('jobLinesOf, the crawl’s count on an ended check', () => {
       `${crawled - 3} of ${found - 3} pages`,
     );
   });
+
+  it('groups the thousands', () => {
+    const d = structuredClone(fixture('challenged-site')) as ViewDataset;
+    const partial = d.checks.find((c) => c.status === 'partial')!;
+    partial.coverage = { ...partial.coverage!, pages_crawled: 1204, pages_discovered: 12901 };
+    expect(jobLinesOf(d, partial, clock)![0]!.count).toBe('1,204 of 12,901 pages');
+  });
 });
 
 describe('linesOfJobs, paused: a deferred check’s jobs as far as they got (R1, owner choice d)', () => {
@@ -106,6 +113,19 @@ describe('linesOfJobs, paused: a deferred check’s jobs as far as they got (R1,
         finish: null,
       },
       { job: 'render', label: 'Rendering', state: 'waiting', count: null, finish: null },
+    ]);
+  });
+
+  it('groups the thousands of every count', () => {
+    const big = {
+      crawl: { ...jobs.crawl, done: 1204, total: 12901 },
+      crawler_tests: { ...jobs.crawler_tests, done: 1000, total: 1000 },
+      render: { ...jobs.render, state: 'now' as const, done: 1500 },
+    };
+    expect(linesOfJobs(big, clock).map((l) => l.count)).toEqual([
+      '1,204 of 12,901 pages',
+      '1,000 of 1,000 pages tested',
+      '1,500 pages rendered',
     ]);
   });
 

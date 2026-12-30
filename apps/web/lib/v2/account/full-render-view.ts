@@ -5,6 +5,7 @@
 import { FULL_RENDER_MAX_PAGES, type NotRenderedReason } from '@crawlmouse/engine/v2/pipeline';
 import type { Check } from '@crawlmouse/types/v2';
 import { GATES } from '../../entitlement-v2';
+import { count } from '../words';
 import { action, type ActionView } from '../view/account-actions';
 
 /** What the site page and the Without-JS page show for full renders. */
@@ -58,7 +59,7 @@ const wordsFor = (reason: string): string =>
     ? NOT_RENDERED_WORDS[reason as NotRenderedReason]
     : reason;
 
-const pages = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`;
+const pages = (n: number) => `${count(n)} ${n === 1 ? 'page' : 'pages'}`;
 
 /**
  * The line for the site's last full render, built from its record (CTO note 103): every count and
@@ -76,10 +77,10 @@ export function fullRenderNote(record: FullRenderRecord): string {
   }
   const unread = record.planned - record.rendered;
   if (unread === 0) return `The last full render rendered ${pages(record.rendered)} more.`;
-  const why = record.not_rendered.map((r) => `${r.pages} ${wordsFor(r.reason)}`).join(', ');
+  const why = record.not_rendered.map((r) => `${count(r.pages)} ${wordsFor(r.reason)}`).join(', ');
   const back =
     record.rendered === 0 ? ' It was given back, so it does not count against this month.' : '';
-  return `The full render could not read ${unread} of ${pages(record.planned)}: ${why}.${back}`;
+  return `The full render could not read ${count(unread)} of ${pages(record.planned)}: ${why}.${back}`;
 }
 
 /** The last check measured every graded page, so a full render has nothing left to render. */
@@ -92,15 +93,15 @@ export const PRO_FULL_RENDERS = GATES.pro.fullRendersPerMonth;
 export const AGENCY_FULL_RENDERS = GATES.agency.fullRendersPerMonth;
 
 export const FULL_RENDER_COPY = {
-  title: `Render every page, up to ${FULL_RENDER_MAX_PAGES} pages a run`,
-  plan: `Pro renders every page, up to ${FULL_RENDER_MAX_PAGES} pages a run: ${PRO_FULL_RENDERS} full renders a month (Agency ${AGENCY_FULL_RENDERS}).`,
+  title: `Render every page, up to ${count(FULL_RENDER_MAX_PAGES)} pages a run`,
+  plan: `Pro renders every page, up to ${count(FULL_RENDER_MAX_PAGES)} pages a run: ${PRO_FULL_RENDERS} full renders a month (Agency ${AGENCY_FULL_RENDERS}).`,
   left: (left: number, limit: number) => `${left} of ${limit} left this month`,
   spent: 'This month’s full renders are used. They return on the first of next month (UTC).',
   running: 'A check of this site is running. Ask once it ends.',
   dayFull: 'Today’s render time is used. Full renders start again at 00:00 UTC.',
   notReady: 'Full renders are not running yet.',
   covered: (graded: number) =>
-    `Every graded page is already rendered: the last check measured all ${graded}.`,
+    `Every graded page is already rendered: the last check measured all ${count(graded)}.`,
 } as const;
 
 /**

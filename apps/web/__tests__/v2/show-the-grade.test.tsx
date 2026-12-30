@@ -204,13 +204,13 @@ describe('A5: a crawl that stopped at its page cap', () => {
     ({ stopped: { at_cap, page_cap } }) as Parameters<typeof endedJobSentence>[1];
 
   it('says so whatever the stored job flag, with the stored cap and no plan name', () => {
-    expect(endedJobSentence(line('not finished', '12901'), at(500))).toBe(
-      'Crawl: stopped at the 500-page limit, 500 of 12,901 pages',
+    expect(endedJobSentence(line('not finished', '12,901'), at(500))).toBe(
+      'Crawl: stopped at the 500-page limit, 500 of 12,901 pages; the limit counts pages fetched, not-found addresses and addresses robots.txt excludes',
     );
-    expect(endedJobSentence(line('done', '3772'), at(500))).toBe(
-      'Crawl: stopped at the 500-page limit, 500 of 3,772 pages',
+    expect(endedJobSentence(line('done', '3,772'), at(500))).toBe(
+      'Crawl: stopped at the 500-page limit, 500 of 3,772 pages; the limit counts pages fetched, not-found addresses and addresses robots.txt excludes',
     );
-    expect(endedJobSentence(line('done', '3772'), at(2000))).toMatch(
+    expect(endedJobSentence(line('done', '3,772'), at(2000))).toMatch(
       /^Crawl: stopped at the 2,000-page limit, /,
     );
   });
@@ -227,13 +227,15 @@ describe('A5: a crawl that stopped at its page cap', () => {
       };
     });
     const said = result(d, id).view.jobs!;
-    expect(said[0]).toBe('Crawl: stopped at the 500-page limit, 500 of 12,901 pages');
+    expect(said[0]).toBe(
+      'Crawl: stopped at the 500-page limit, 500 of 12,901 pages; the limit counts pages fetched, not-found addresses and addresses robots.txt excludes',
+    );
     expect(said.join(' ')).not.toMatch(/Crawl: (done|not finished)/);
   });
 
   it('reads as before when the crawl did not reach the cap', () => {
-    expect(endedJobSentence(line('done', '3772'), at(500, false))).toBe(
-      'Crawl: done, 500 of 3772 pages',
+    expect(endedJobSentence(line('done', '3,772'), at(500, false))).toBe(
+      'Crawl: done, 500 of 3,772 pages',
     );
   });
 
@@ -243,8 +245,8 @@ describe('A5: a crawl that stopped at its page cap', () => {
       pages_discovered: 3772,
       jobs: { crawl: true, crawler_tests: true },
     };
-    expect(endedJobSentence({ ...line('done', '3772'), count: '493 of 3772 pages' }, met)).toBe(
-      'Crawl: stopped at the 500-page limit, 493 of 3,772 pages',
+    expect(endedJobSentence({ ...line('done', '3,772'), count: '493 of 3,772 pages' }, met)).toBe(
+      'Crawl: stopped at the 500-page limit, 493 of 3,772 pages; the limit counts pages fetched, not-found addresses and addresses robots.txt excludes',
     );
   });
 });
@@ -330,7 +332,7 @@ describe('S-610: an audit the site refused', () => {
       expect(said).not.toMatch(/page cap|-page limit|time ran out|the site stopped it|cut short/);
       expect(said).not.toMatch(/AI search reads/);
       expect(view.jobs![0]).toMatch(
-        new RegExp(`^Crawl: the site refused our requests, ${pages} of `),
+        new RegExp(`^Crawl: the site refused our requests, ${pages} read, `),
       );
     },
   );

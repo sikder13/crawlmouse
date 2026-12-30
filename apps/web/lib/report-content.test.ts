@@ -51,6 +51,16 @@ describe('buildExecutiveSummary', () => {
     expect(s[0]).toContain('64'); // 63.66 rounded
   });
 
+  it('groups the thousands of every page count, here and in the methodology', () => {
+    const big = snap({ pageCount: 2000, estimatedTotal: 12901, orphanCount: 1204 });
+    const said = buildExecutiveSummary(big).join(' ');
+    expect(said).toContain('It reflects the 2,000 of an estimated 12,901 pages we crawled.');
+    expect(said).toContain('1,204 orphan pages');
+    expect(buildMethodology(big)).toContain(
+      'based on the 2,000 of an estimated 12,901 pages we could crawl',
+    );
+  });
+
   it('names the top issue categories with counts (by their plain-language labels)', () => {
     const joined = buildExecutiveSummary(snap()).join(' ');
     expect(joined.toLowerCase()).toContain('orphan');

@@ -125,6 +125,11 @@ describe('estimateBasisText — the number in the banner is the crawled count', 
     expect(estimateBasisText(band(11, 40))).not.toContain('3');
   });
 
+  it('groups the thousands of both counts', () => {
+    expect(estimateBasisText(band(2000, 12901))).toBe('based on 2,000 of ~12,901 pages');
+    expect(estimateBasisText(band(2000, null))).toBe('based on 2,000 pages');
+  });
+
   it('drops the estimate half rather than inventing a total when the total is unknown', () => {
     expect(estimateBasisText(band(11, null))).toBe('based on 11 pages');
     expect(estimateBasisText(band(11, null))).not.toContain('~');
