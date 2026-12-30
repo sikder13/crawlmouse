@@ -7,6 +7,7 @@ import {
   isSlackWebhook,
   slackAlertText,
   slackEscape,
+  slackIncidentText,
   slackPoster,
   slackResolver,
   SLACK_ROWS_MAX,
@@ -78,6 +79,53 @@ describe('the Slack message (D5)', () => {
     });
     expect(text.split('\n').filter((l) => l.startsWith('• '))).toHaveLength(SLACK_ROWS_MAX);
     expect(text).toContain('And 2 more.');
+  });
+});
+
+describe('an incident’s message (issue #697)', () => {
+  const page = 'https://crawlmouse.com/alerts/d0000000-0000-4000-8000-000000000001';
+  const hostile = '<!channel> <https://evil.example|your site> & co\r\n• Open: x';
+  const input = {
+    host: 'x<!here>.example',
+    parts: {
+      what_changed: hostile,
+      where: '/',
+      likely_cause: 'A rule',
+      next_step: 'Remove it',
+      what_tested: 'robots.txt',
+    },
+    source: null,
+    openedAt: '2026-11-13T11:00:00Z',
+    recoveredAt: null,
+    zone: 'UTC',
+    links: {
+      page,
+      acknowledge: `${page}?confirm=acknowledge`,
+      intended: `${page}?confirm=intended`,
+    },
+  };
+
+  it('is a line for each part, with the site’s words escaped and on one line', () => {
+    const lines = slackIncidentText(input).split('\n');
+    expect(lines).toEqual([
+      'Crawlmouse: Urgent on x&lt;!here&gt;.example',
+      'A second read confirmed this on Fri 13 Nov at 11:00 UTC.',
+      'What happened, in five parts',
+      '• What changed: &lt;!channel&gt; &lt;https://evil.example|your site&gt; &amp; co • Open: x',
+      '• Where: /',
+      '• Likely cause: A rule',
+      '• One next step: Remove it',
+      '• What we tested: robots.txt',
+      `Open the incident: ${page}`,
+      `I’m on it: ${page}?confirm=acknowledge`,
+      `This is intended: ${page}?confirm=intended`,
+    ]);
+  });
+
+  it('says how long it lasted once it ended, and asks for nothing', () => {
+    const text = slackIncidentText({ ...input, recoveredAt: '2026-11-13T14:12:00Z' });
+    expect(text).toContain('It lasted 3 h 12 min, from');
+    expect(text).not.toContain('confirm=');
   });
 });
 
