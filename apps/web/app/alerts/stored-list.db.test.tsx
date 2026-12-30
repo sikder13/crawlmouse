@@ -474,12 +474,15 @@ describe('the switches', () => {
   });
 
   // The sent log is the stored messages (issue #747): stored-sent.db.test.tsx.
-  it('?tab=rules is unchanged, and still says it is sample data', async () => {
+  // The rules are the stored ones with the switches on (issue #757): stored-rules.db.test.tsx.
+  it('?tab=rules is the sample with either switch off, the same for both', async () => {
     await w.open();
-    const on = await isSample('rules');
-    expect(on).toContain(COPY.sendTest);
     vi.stubEnv('V2_INCIDENT_ALERTS', '');
-    expect(await isSample('rules')).toBe(on);
+    const off = await isSample('rules');
+    expect(off).toContain(COPY.sendTest);
+    vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+    vi.stubEnv('V2_MONITORING_ENGINE', '');
+    expect(await isSample('rules')).toBe(off);
   });
 });
 

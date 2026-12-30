@@ -462,9 +462,9 @@ describe('the switches', () => {
     expect(html).not.toContain(COPY.sample);
   });
 
-  it('the rules stay the sample, and the incidents stay the stored ones', async () => {
+  // The rules are the stored ones (issue #757): stored-rules.db.test.tsx.
+  it('the incidents stay the stored ones', async () => {
     await store();
-    await isSample('rules');
     const { html } = await drawn('incidents');
     expect(html).toContain(COPY.listEmpty(90));
     expect(html).not.toContain('Weekly digest');

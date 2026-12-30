@@ -11,7 +11,8 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
 import { LIST_MAX, MESSAGES_MAX, readStoredIncidents } from '@/lib/v2/monitor/incident-list';
 import { incidentsOpenTo } from '@/lib/v2/monitor/incident-state-switch';
-import { readSentLog, SENT_MAX } from '@/lib/v2/monitor/sent-list';
+import { readStoredRules } from '@/lib/v2/monitor/rules-list';
+import { maskAddresses, readSentLog, SENT_MAX } from '@/lib/v2/monitor/sent-list';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
 import { readAccount } from '@/lib/v2/account/pages';
@@ -26,6 +27,7 @@ import { alertsView } from '@/lib/v2/view/alerts';
 import { alertsTabView, tabOf } from '@/lib/v2/view/incidents';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
 import { storedAlertsView } from '@/lib/v2/view/stored-alerts';
+import { storedRulesView, withMaskedShell } from '@/lib/v2/view/stored-rules';
 import { storedSentView } from '@/lib/v2/view/stored-sent';
 import { loginPath } from '@/lib/auth/login-path';
 
@@ -51,9 +53,9 @@ export const metadata: Metadata = {
  *
  * With V2_MONITORING_UI on (issue #646) it is the incidents, the rules or the sent log instead, by
  * `?tab=`. With V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS on for the caller too, the incidents are the
- * stored ones of the sites their seat covers (issue #740), and the sent log is the stored messages of
- * those sites (issue #747); a read that fails is the error page. The rules are sample data still, and
- * say so.
+ * stored ones of the sites their seat covers (issue #740), the sent log is the stored messages of those
+ * sites (issue #747), and the rules are the stored rules and who they reach (issue #757), read without
+ * seeding any; a read that fails is the error page.
  */
 export default async function AlertsPage({
   searchParams,
@@ -69,27 +71,37 @@ export default async function AlertsPage({
     const tab = tabOf((await searchParams).tab);
     const session = await supabaseServer();
     const now = new Date();
-    if (tab !== 'rules' && incidentsOpenTo(process.env, userId)) {
+    if (incidentsOpenTo(process.env, userId)) {
       const deps = { session, admin: supabaseAdmin(), env: process.env, now };
       const who = { userId, accountId: account.id, timezone: account.timezone };
       const [{ d, viewer }, stored] = await Promise.all([
         readAccount(session, account.id, seat.id, now),
         tab === 'sent'
           ? readSentLog(deps, who).then((list) => list && { tab, list })
-          : readStoredIncidents(deps, who).then((list) => list && { tab, list }),
+          : tab === 'rules'
+            ? readStoredRules(deps, { ...who, seatId: seat.id }).then(
+                (list) => list && { tab, list },
+              )
+            : readStoredIncidents(deps, who).then((list) => list && { tab, list }),
       ]);
       // As one incident's page answers when the switches are not on for the account.
       if (stored === null) return notFound();
-      const data =
+      const data = withSwitcher(
         stored.tab === 'sent'
           ? storedSentView(d, viewer, stored.list, SENT_MAX)
-          : storedAlertsView(d, viewer, stored.list, {
-              incidents: LIST_MAX,
-              messages: MESSAGES_MAX,
-            });
+          : stored.tab === 'rules'
+            ? storedRulesView(d, viewer, stored.list)
+            : storedAlertsView(d, viewer, stored.list, {
+                incidents: LIST_MAX,
+                messages: MESSAGES_MAX,
+              }),
+        accounts,
+        account.id,
+      );
       return (
         <LiveActions>
-          <AlertsTabs data={withSwitcher(data, accounts, account.id)} />
+          {/* The rules name people by address, so no address on that tab is whole. */}
+          <AlertsTabs data={stored.tab === 'rules' ? withMaskedShell(data, maskAddresses) : data} />
         </LiveActions>
       );
     }
