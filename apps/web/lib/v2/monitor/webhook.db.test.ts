@@ -500,7 +500,11 @@ describe('what is read again at every attempt', () => {
       read: async (...ids: [string, string]) => (reads.push(ids), mem.vault.read(...ids)),
     };
     const send = async () =>
-      deliverWebhook(depsOver({ vault }), opened(await incident(a.siteId), a.accountId, own.to), MESSAGE);
+      deliverWebhook(
+        depsOver({ vault }),
+        opened(await incident(a.siteId), a.accountId, own.to),
+        MESSAGE,
+      );
     expect(await send()).toEqual({ outcome: 'sent' });
     expect(reads).toEqual([[a.accountId, own.row.id]]);
     await run(`update public.webhook_destinations set enabled = false where id = $1`, [own.row.id]);
