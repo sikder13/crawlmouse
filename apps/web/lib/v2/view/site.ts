@@ -852,7 +852,7 @@ export function siteView(
       dayDate(v.now, zone),
       `last check ${whenAgo(result.finished_at!, v)}`,
       ended && ended !== result && ended.status === 'failed' ? 'latest check failed' : null,
-      ...statuses.map((s) => `check ${s}`),
+      ...statuses.map((s) => SITE_COPY.underWay[s]),
       nextAt ? `next ${nextAt}` : null,
       // A check that stopped short says so beside its page count (D-07); its cause is not named.
       result.coverage
