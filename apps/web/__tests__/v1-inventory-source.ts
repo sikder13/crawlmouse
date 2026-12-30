@@ -44,11 +44,12 @@ const METADATA_FILE = new RegExp(
  * v2 pages outside a v2 group that no flag hides. RC-01: For agencies is served whatever the flags
  * say, and the Agency trial redirects to it with billing off, so the flag rule no longer recognises
  * them. Neither was ever a v1 page. The Product page (D1) is served whatever the flags say, and it
- * was never a v1 page either.
+ * was never a v1 page either. Neither was Contact (issue #665), served whatever the flags say.
  */
 const V2_UNGATED = new Set([
   'agencies/page.tsx',
   'product/page.tsx',
+  'contact/page.tsx',
   'agency-trial/layout.tsx',
   'agency-trial/page.tsx',
 ]);

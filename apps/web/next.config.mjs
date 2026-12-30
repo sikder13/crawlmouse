@@ -35,6 +35,10 @@ const nextConfig = {
   // PostHog's same-origin proxy is the route app/ingest/[...path], which forwards no cookie.
   // skipTrailingSlashRedirect keeps PostHog's trailing-slash paths from 308-redirecting.
   skipTrailingSlashRedirect: true,
+  // `/docs` has no page of its own: the help centre answers it (issue #665). Permanent, so a 308.
+  async redirects() {
+    return [{ source: '/docs', destination: '/help', permanent: true }];
+  },
   // Security headers on every response (lib/security/headers.mjs). headers() runs at build time, so
   // the CSP reports to the Sentry project of the DSN the build was given and allows its Supabase.
   async headers() {
