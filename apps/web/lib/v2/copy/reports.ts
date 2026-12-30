@@ -87,15 +87,15 @@ export const REPORTS_COPY = {
   downloadFile: 'Download',
   open: 'Open',
   /** Makes the report's first share link. */
-  makeLink: 'Link',
+  makeLink: 'Make share link',
   /** What a row says of a link that works: text, not a control. */
   link: (until: string) => `Link · until ${until}`,
   /** Replaces a link that works: the one before stops opening. */
-  newLink: 'New link',
-  withdrawLink: 'Withdraw link',
+  newLink: 'Replace share link',
+  withdrawLink: 'Withdraw share link',
   /** Beside a link just made, which the page shows while the share form's cookie lasts. */
   madeLink: 'The link, shown here for two minutes:',
-  copyLink: 'Copy link',
+  copyLink: 'Copy share link',
   /** What a row says of a report whose file is not stored; a stored one says nothing. */
   fileStates: { pending: 'Being made', failed: 'Could not be made', stored: null } as Record<
     'pending' | 'failed' | 'stored',
@@ -135,6 +135,8 @@ export const REPORTS_COPY = {
 
 const ZONE =
   'FACTS D4 and Q4 (owner ruling): dates and times in the account’s zone, America/Indiana/Indianapolis; the locked page wrote them in UTC';
+const SHARE_LABELS =
+  'Issue #770 (owner): each share-link button says what it does to the share link';
 
 export const REPORTS_CHANGES: CopyChange[] = [
   ...railChanges('reports'),
@@ -224,9 +226,23 @@ export const REPORTS_CHANGES: CopyChange[] = [
   },
   {
     screen: 'reports',
+    kind: 'ruling',
+    locked: 'Download · 1.2 MB Link',
+    rendered: 'Download · 1.2 MB Make share link',
+    source: SHARE_LABELS,
+  },
+  {
+    screen: 'reports',
+    kind: 'ruling',
+    locked: 'Open Link',
+    rendered: 'Open Make share link',
+    source: SHARE_LABELS,
+  },
+  {
+    screen: 'reports',
     kind: 'fixture',
     locked: 'Download · 310 KB',
-    rendered: 'Link · until Tue 24 Nov Download · 310 KB New link Withdraw link',
+    rendered: 'Link · until Tue 24 Nov Download · 310 KB Replace share link Withdraw share link',
     source:
       'The fixture’s CSV (report 3) has a share link until 24 Nov 07:10Z, Tue 24 Nov in the account’s zone (D5: the expiry from share_expires_at); CC-31 D7: a link can be replaced and withdrawn, so a report with one says until when it works and offers both',
   },

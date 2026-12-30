@@ -347,6 +347,12 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
   { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
+  // Issue #770: signed in, the public link's expiry in the account's zone.
+  {
+    path: '/v2-preview/screens/site/share-link',
+    name: 'Site, public link expiry',
+    kind: 'screen',
+  },
   // Issue #696, behind V2_MONITORING_UI: an open incident, and a day not checked.
   { path: '/v2-preview/screens/site/status', name: 'Site, monitoring status', kind: 'screen' },
   {

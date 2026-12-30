@@ -662,6 +662,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                           | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                        | screen    |                                       |
 | Site, a re-check running                            | `/v2-preview/screens/site/running`                         | screen    |                                       |
+| Site, public link expiry                            | `/v2-preview/screens/site/share-link`                      | screen    |                                       |
 | Site, monitoring status                             | `/v2-preview/screens/site/status`                          | screen    |                                       |
 | Site, monitoring status, not checked today          | `/v2-preview/screens/site/status-unchecked`                | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                    | screen    |                                       |

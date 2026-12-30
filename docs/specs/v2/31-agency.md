@@ -818,8 +818,8 @@ posthog-js's recorder blocks, and `data-ph-mask`, the selector this project's re
 It is the first element in the tree to carry either; not seen in a recording.
 
 A row whose report has a link that works says "Link · until <date>" as text. Its share actions are
-"New link", which replaces the link (the one before stops opening), and "Withdraw link"; a row with
-no link has "Link".
+"Replace share link", which replaces the link (the one before stops opening), and "Withdraw share
+link"; a row with no link has "Make share link".
 
 The Reports screen says how long a link works from `SHARE_LINK_DAYS` (`lib/v2/copy/reports.ts`),
 which a test holds to the interval `create_share_link` adds, read from the migration's text:
@@ -827,7 +827,7 @@ which a test holds to the interval `create_share_link` adds, read from the migra
 
 A client report's link is the one its mail carries, and a new link revokes the one before, so none
 is made for one here: the `POST` answers 409 `mailed_link`, and the Reports screen offers such a row
-Open and "Withdraw link" and no link form (`shareReport`, `lib/v2/reports/share.ts`; `mayMake`,
+Open and "Withdraw share link" and no link form (`shareReport`, `lib/v2/reports/share.ts`; `mayMake`,
 `lib/v2/view/reports.ts`).
 
 `GET /s/[token]` opens a link. In order: a 404 with `V2_CHECKS_PUBLIC` unset; a 404 for a value that

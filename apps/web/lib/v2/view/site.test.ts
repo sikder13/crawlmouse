@@ -413,6 +413,15 @@ describe('the site’s public link (F-123)', () => {
     });
   });
 
+  it('hands the settings the account’s zone, for the link’s expiry (issue #770)', () => {
+    expect(latest.settings.timeZone).toBe('America/Indiana/Indianapolis');
+    const tokyo = structuredClone(bad);
+    tokyo.accounts.find((a) => a.id === BAD_ACCOUNT)!.timezone = 'Asia/Tokyo';
+    expect(
+      siteView(tokyo, { accountId: BAD_ACCOUNT, now: bad.as_of }, OUTFITTER).settings.timeZone,
+    ).toBe('Asia/Tokyo');
+  });
+
   it('a link of the latest check offers no second one, and the newest link is the one shown', () => {
     const old = bad.reports.find((r) => r.kind === 'public_link')!;
     const newest = {

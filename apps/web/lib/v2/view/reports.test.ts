@@ -86,14 +86,14 @@ describe('Reports made', () => {
         'example-outfitter.com',
         'PDF audit report',
         'check of Fri 30 Oct · made by the weekly check',
-        ['Download · 1.2 MB', 'Link'],
+        ['Download · 1.2 MB', 'Make share link'],
       ],
       [
         'Thu 29 Oct 09:40 EDT',
         'example-outfitter.com',
         'Compare',
         'Sat 24 Oct vs Thu 29 Oct',
-        ['Open', 'Link'],
+        ['Open', 'Make share link'],
       ],
       // The share link of 25 Oct 07:10Z expires 24 Nov 07:10Z, Tue 24 Nov 02:10 in Indiana (EST).
       [
@@ -101,7 +101,7 @@ describe('Reports made', () => {
         'example-outfitter.com',
         'CSV, all responses',
         'first audit',
-        ['Download · 310 KB', 'New link', 'Withdraw link'],
+        ['Download · 310 KB', 'Replace share link', 'Withdraw share link'],
       ],
     ]);
   });
@@ -112,8 +112,8 @@ describe('Reports made', () => {
     expect(csv!.linkUntil).toBe('Link · until Tue 24 Nov');
     expect(csv!.actions.map((a) => [a.label, a.method, a.fields])).toEqual([
       ['Download · 310 KB', 'get', {}],
-      ['New link', 'post', {}],
-      ['Withdraw link', 'post', { _method: 'DELETE' }],
+      ['Replace share link', 'post', {}],
+      ['Withdraw share link', 'post', { _method: 'DELETE' }],
     ]);
     for (const row of home().made.rows) {
       expect(row.actions.map((a) => a.label).join(' ')).not.toContain('until');
@@ -121,7 +121,7 @@ describe('Reports made', () => {
     // A report with no link has nothing to state, and its one share action makes the first.
     expect([pdf!.linkUntil, pdf!.actions.map((a) => a.label)]).toEqual([
       null,
-      ['Download · 1.2 MB', 'Link'],
+      ['Download · 1.2 MB', 'Make share link'],
     ]);
   });
 
@@ -438,7 +438,7 @@ describe('Reports, with what a live page knows', () => {
     expect([row(v, COMPARE).state, labels(v, COMPARE)]).toEqual(['Could not be made', []]);
     expect([row(v, CSV).state, labels(v, CSV)]).toEqual([
       null,
-      ['Download · 310 KB', 'New link', 'Withdraw link'],
+      ['Download · 310 KB', 'Replace share link', 'Withdraw share link'],
     ]);
   });
 
@@ -455,11 +455,11 @@ describe('Reports, with what a live page knows', () => {
     const v = reportsView(mailed, ACCOUNT_VIEWERS.home(), {}, BASE, {
       fileStates: new Map([[COMPARE, 'stored']]),
     });
-    expect(labels(v, COMPARE)).toEqual(['Open', 'Withdraw link']);
+    expect(labels(v, COMPARE)).toEqual(['Open', 'Withdraw share link']);
     expect(row(v, COMPARE).linkUntil).toBe('Link · until Tue 24 Nov');
     // The same row as a comparison is offered the link itself.
     const plain = live({ fileStates: new Map([[COMPARE, 'stored']]) });
-    expect(labels(plain, COMPARE)).toContain('Link');
+    expect(labels(plain, COMPARE)).toContain('Make share link');
   });
 
   it('with the file states given, a report they do not name has no file to offer, whatever its row says', () => {
@@ -475,7 +475,10 @@ describe('Reports, with what a live page knows', () => {
     expect(labels(v, COMPARE)).toEqual(['Open']);
     expect(labels(v, CSV)).toEqual(['Download · 310 KB']);
     expect(row(v, CSV).linkUntil).toBe('Link · until Tue 24 Nov');
-    expect(labels(live({ role: 'account_manager' }), PDF)).toEqual(['Download · 1.2 MB', 'Link']);
+    expect(labels(live({ role: 'account_manager' }), PDF)).toEqual([
+      'Download · 1.2 MB',
+      'Make share link',
+    ]);
     // A manager's frame without Integrations, which answers a developer with a 404 (F-335: this
     // viewer names no seat, so the rail must read the role it is given).
     const manager = reportsView(bad, ACCOUNT_VIEWERS.home(), {}, BASE, {
@@ -533,7 +536,7 @@ describe('Reports, a share link after it expires', () => {
       return [row.actions.map((a) => a.label), row.linkUntil];
     };
     expect(at('2026-11-24T07:09:59Z')).toEqual([
-      ['Download · 310 KB', 'Withdraw link'],
+      ['Download · 310 KB', 'Withdraw share link'],
       'Link · until Tue 24 Nov',
     ]);
     expect(at('2026-11-24T07:10:00Z')).toEqual([['Download · 310 KB'], null]);
