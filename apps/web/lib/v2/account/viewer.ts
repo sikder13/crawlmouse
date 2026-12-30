@@ -23,6 +23,8 @@ import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { supabaseAdmin } from '../../supabase/admin';
 import { sessionUser } from '../../supabase/session-user';
+import { accountFrameFn } from '../sprint-flags';
+import { readFrame } from './frame';
 import { ACCOUNT_COOKIE, chosenAccount } from './viewer-cookie';
 import { readViewer, type ViewerResult } from './viewer-read';
 
@@ -63,5 +65,14 @@ export async function viewerFor(
  */
 const requestViewer = cache(
   (session: SupabaseClient, id: string, email: string | null, chosen: string | null) =>
-    readViewer({ session, admin: supabaseAdmin(), now: () => new Date() }, { id, email }, chosen),
+    readViewer(
+      {
+        session,
+        admin: supabaseAdmin(),
+        now: () => new Date(),
+        ...(accountFrameFn() ? { frame: (account) => readFrame(session, account) } : {}),
+      },
+      { id, email },
+      chosen,
+    ),
 );
