@@ -1,20 +1,19 @@
 /**
- * What the incident mails share (S-645): the five parts drawn as labelled lines, the words for when
- * an urgent condition ends, and how long it lasted. The parts can quote the site, so each is made one
- * line, bounded and escaped here.
+ * What the incident mails share (S-645): the parts drawn as labelled lines, a subject that fits its
+ * header, and how long an incident lasted. The parts can quote the site, so each is made one line,
+ * bounded and escaped here.
  */
 import { dayDate } from '../../format';
-import { fivePartLines, type FiveParts } from '../../monitor/five-parts';
+import { FIVE_PARTS_COPY, fivePartLines, type FiveParts } from '../../monitor/five-parts';
+import { recoveredChange, type IncidentWhat } from '../../monitor/incident-sentence';
 import { count, plural } from '../../words';
 import { html, oneLine } from '../escape';
+import { SUBJECT_MAX } from '../headers';
 import { C, FONT } from '../layout';
 import { clockTime } from './when';
 
 /** The most of one part a message shows, in code points. */
 export const PART_SHOWN_MAX = 400;
-
-/** The two urgent conditions: a crawler is blocked or refused, or a page lost most of its text. */
-export type UrgentCondition = 'block' | 'text_loss';
 
 export const INCIDENT_COPY = {
   /** What everyone told is promised, by condition. */
@@ -23,26 +22,44 @@ export const INCIDENT_COPY = {
       'When the block ends, everyone told here gets one recovery message with how long it lasted.',
     text_loss:
       'When the text is back, everyone told here gets one recovery message with how long it lasted.',
-  } satisfies Record<UrgentCondition, string>,
-  ended: {
-    block: 'The block ended',
-    text_loss: 'The text is back',
-  } satisfies Record<UrgentCondition, string>,
+  } satisfies Record<IncidentWhat['condition'], string>,
+  /** The digest's link to a site. */
   open: 'Open the site',
+  /** The alert's and the recovery's button. */
+  openIncident: 'Open the incident',
+  /** The recovery's labels for the change the incident opened with. */
+  was: 'What it was',
+  hadChanged: 'What had changed',
 };
 
 /** "Fri 30 Oct at 06:02 EDT", on the account's clock. */
 export const whenText = (ts: string, zone: string): string =>
   `${dayDate(ts, zone)} at ${clockTime(ts, zone)}`;
 
-const lines = (parts: FiveParts, source: string | null) =>
-  fivePartLines(parts, source).map((l) => ({ ...l, text: oneLine(l.text, PART_SHOWN_MAX) }));
+/** A sentence as a subject: one line, cut with an ellipsis when it is longer than a subject may be. */
+export function subjectLine(sentence: string): string {
+  let max = SUBJECT_MAX;
+  let line = oneLine(sentence, max);
+  // `oneLine` counts code points and the header counts UTF-16 units, at most two to a code point.
+  while (line.length > SUBJECT_MAX) {
+    max -= Math.ceil((line.length - SUBJECT_MAX) / 2);
+    line = oneLine(sentence, max);
+  }
+  return line;
+}
 
-/** The parts in order, each a muted label over its text, then how it was seen. */
-export const partsHtml = (parts: FiveParts, source: string | null): string =>
-  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:4px 0 8px">${lines(
-    parts,
-    source,
+interface Line {
+  label: string;
+  text: string;
+}
+
+const shown = (lines: readonly Line[]): Line[] =>
+  lines.map((l) => ({ ...l, text: oneLine(l.text, PART_SHOWN_MAX) }));
+
+/** Each line a muted label over its text. */
+const linesHtml = (lines: readonly Line[]): string =>
+  `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:4px 0 8px">${shown(
+    lines,
   )
     .map(
       (l) =>
@@ -50,10 +67,41 @@ export const partsHtml = (parts: FiveParts, source: string | null): string =>
     )
     .join('')}</table>`;
 
-export const partsText = (parts: FiveParts, source: string | null): string =>
-  lines(parts, source)
+const linesText = (lines: readonly Line[]): string =>
+  shown(lines)
     .map((l) => `${l.label}: ${l.text}`)
     .join('\n');
+
+/** The five parts in order, then how it was seen. */
+export const partsHtml = (parts: FiveParts, source: string | null): string =>
+  linesHtml(fivePartLines(parts, source));
+
+export const partsText = (parts: FiveParts, source: string | null): string =>
+  linesText(fivePartLines(parts, source));
+
+/**
+ * A recovery's lines: the state now, what it was, and where. Without a state now, what it was stands
+ * alone under "What had changed".
+ */
+function recoveryLines(what: IncidentWhat, parts: FiveParts): Line[] {
+  const { recovered, was } = recoveredChange(what, parts.what_changed);
+  const { labels } = FIVE_PARTS_COPY;
+  return [
+    ...(recovered === null
+      ? [{ label: INCIDENT_COPY.hadChanged, text: was }]
+      : [
+          { label: labels.what_changed, text: recovered },
+          { label: INCIDENT_COPY.was, text: was },
+        ]),
+    { label: labels.where, text: parts.where },
+  ];
+}
+
+export const recoveryPartsHtml = (what: IncidentWhat, parts: FiveParts): string =>
+  linesHtml(recoveryLines(what, parts));
+
+export const recoveryPartsText = (what: IncidentWhat, parts: FiveParts): string =>
+  linesText(recoveryLines(what, parts));
 
 const MINUTE = 60_000;
 

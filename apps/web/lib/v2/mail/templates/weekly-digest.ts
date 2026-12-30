@@ -1,8 +1,8 @@
 /**
  * The weekly digest (S-645): what was worth knowing on the account's sites in the week, sent Friday
  * 09:00 on the account's clock (monitor/delivery-rules.ts). By site, and within a site newest first,
- * each with its five parts in order. Rendered by nothing yet, and not in the preview list. It is
- * separate from weekly-summary.ts, the Monday summary sent today.
+ * each with its five parts in order. Rendered by the development-only preview (previews.ts); nothing
+ * sends it. It is separate from weekly-summary.ts, the Monday summary sent today.
  *
  * A week with nothing worth knowing is refused: no all-quiet note is sent. Outside strings and links
  * are held as in the incident alert (incident-alert.ts).
