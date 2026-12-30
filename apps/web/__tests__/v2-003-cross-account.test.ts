@@ -89,6 +89,16 @@ const READ_SCOPE: Record<string, ReadScope> = {
   render_reservations: 'none',
   // V2R row 17: the full renders an account took this month. Service only.
   full_render_uses: 'none',
+  // Ticket 1: a member reads a fix's originals and re-checks when the seat covers the fix's site.
+  fix_originals: 'site',
+  fix_rechecks: 'site',
+  // Ticket 0b and the sprint changes: a member reads the rows of the sites their seat covers.
+  incidents: 'site',
+  looks: 'site',
+  watched_pages: 'site',
+  incident_deliveries: 'site',
+  webhook_destinations: 'site',
+  client_alert_routes: 'site',
 };
 
 let db: PGlite;

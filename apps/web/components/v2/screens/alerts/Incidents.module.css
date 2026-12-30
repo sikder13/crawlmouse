@@ -1,0 +1,261 @@
+/* Alerts with the monitoring UI on (issue 646): the tables, the incident's parts and robots.txt.
+   The headline card is the dashboard's and the tabs are the audit's. */
+
+/* A least width, so a table narrower than its columns scrolls in its own frame. */
+.table table {
+  min-width: 680px;
+}
+
+.wide.table table {
+  min-width: 920px;
+}
+
+/* Lasted: a figure and its unit stay together. */
+.wide td:last-child {
+  white-space: nowrap;
+}
+
+.table.table :is(td, th) {
+  vertical-align: top;
+}
+
+.cell {
+  overflow-wrap: break-word;
+}
+
+.label {
+  display: none;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.host {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  color: var(--v2-mut);
+}
+
+.lnk {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--v2-sec);
+  font-size: var(--v2-text-small);
+  font-weight: 600;
+}
+
+.lnk:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.empty,
+.foot {
+  margin: 0;
+  padding: 16px;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-small);
+}
+
+.foot {
+  border-top: 1px solid var(--v2-line2);
+}
+
+.foot p {
+  margin: 0;
+  max-width: 72ch;
+}
+
+/* Empty, it stays in the page for a screen reader and takes no room. */
+.said:empty {
+  position: absolute;
+}
+
+.said {
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-small);
+}
+
+.test {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 12px;
+  padding: 4px 0;
+}
+
+/* What a press says wraps beside the button: on one line it squeezed the page's title at 768. */
+.test .said {
+  max-width: 24ch;
+}
+
+.crumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-small);
+}
+
+.parts {
+  margin: 0;
+}
+
+.parts > div {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 72ch);
+  gap: 4px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--v2-line2);
+  /* "Open the fix" goes to one of these: its row clears the sticky top bar. */
+  scroll-margin-top: 72px;
+}
+
+.parts > div:first-child {
+  border-top: 0;
+}
+
+.parts > div:target {
+  background: var(--v2-s2);
+}
+
+.parts > div:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: -2px;
+}
+
+.parts dt {
+  color: var(--v2-mut);
+  font-size: var(--v2-text-small);
+}
+
+.parts dd {
+  margin: 0;
+  font-size: var(--v2-text-ui);
+  overflow-wrap: break-word;
+}
+
+.robots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px;
+}
+
+.robots figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.robots figcaption {
+  margin-bottom: 8px;
+  font-size: var(--v2-text-small);
+}
+
+.robots pre {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+  background: var(--v2-s2);
+  font: 400 var(--v2-text-small) / 1.65 var(--v2-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.added {
+  font-weight: 600;
+}
+
+.coming {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coming li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--v2-line2);
+  font-size: var(--v2-text-small);
+}
+
+.coming li:first-child {
+  border-top: 0;
+}
+
+/* On a phone each row is stacked, its cells one under the other, each under its column's name. The
+   classes are doubled to outrank the shell's `.main table td`. */
+@media (max-width: 760px) {
+  .table.table table {
+    display: block;
+    min-width: 0;
+  }
+
+  .table.table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table.table tbody {
+    display: block;
+  }
+
+  .table.table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-top: 1px solid var(--v2-line2);
+  }
+
+  .table.table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .table.table tbody :is(td, th) {
+    display: block;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .label {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--v2-mut);
+    font-size: var(--v2-text-small);
+    font-weight: 400;
+  }
+
+  .test {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .test .said {
+    max-width: none;
+  }
+
+  .parts > div,
+  .robots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
