@@ -75,6 +75,13 @@ describe('the theme pin of the screenshots an Agency seat reads', () => {
         '/v2-preview/screens/seats/member',
         '/v2-preview/screens/error/segment',
         '/v2-preview/screens/settings/agency',
+        '/v2-preview/screens/settings/integrations/agency',
+        '/v2-preview/screens/settings/integrations/agency/form',
+        '/v2-preview/screens/reports/proof-list',
+        '/v2-preview/screens/reports/proof-list/none',
+        '/v2-preview/screens/reports/proof-report',
+        '/v2-preview/screens/agency/today',
+        '/v2-preview/screens/agency/today/none',
       ].sort(),
     );
   });

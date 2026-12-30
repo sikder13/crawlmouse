@@ -21,6 +21,11 @@ const AGENCY_SEAT_ELSEWHERE: readonly string[] = [
   '/v2-preview/screens/seats/member',
   '/v2-preview/screens/error/segment',
   '/v2-preview/screens/settings/agency',
+  '/v2-preview/screens/settings/integrations/agency',
+  '/v2-preview/screens/settings/integrations/agency/form',
+  '/v2-preview/screens/reports/proof-list',
+  '/v2-preview/screens/reports/proof-list/none',
+  '/v2-preview/screens/reports/proof-report',
 ];
 
 /** `path` may carry a moment's query (`?page=2`), which does not change the page's theme. */
