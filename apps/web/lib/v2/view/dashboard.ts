@@ -751,6 +751,22 @@ function offered(
   return done || owner !== 'later';
 }
 
+/**
+ * The site the set-up card is about: the first site, or, while its first check has no result, the
+ * oldest other one whose page already has its settings.
+ */
+function siteToSetUp(v: AccountView): Site {
+  const first = primarySite(v);
+  if (resultChecks(v, first.id).length) return first;
+  return (
+    primarySites(v)
+      .filter((s) => resultChecks(v, s.id).length)
+      .sort(
+        (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
+      )[0] ?? first
+  );
+}
+
 function setup(
   v: AccountView,
   site: Site,
@@ -788,8 +804,12 @@ function setup(
       action: done || act === null ? null : { ...act, context: `for ${subject}` },
     });
   };
+  // Only a site page with a result draws the settings card. Before that the link would open a page
+  // with no settings on it, so the row says what is left and offers no control.
   const settings = (label: string) =>
-    action('sitePage', label, { id: site.id }, { query: `#${SITE_SETTINGS_ANCHOR}` });
+    resultChecks(v, site.id).length
+      ? action('sitePage', label, { id: site.id }, { query: `#${SITE_SETTINGS_ANCHOR}` })
+      : null;
   if (g.slack) {
     item(
       'slack',
@@ -1340,7 +1360,7 @@ export function dashboardView(
             run: runCheck(false),
           }
         : null,
-    setup: setup(v, primary, firstRun, trial, next, features),
+    setup: setup(v, siteToSetUp(v), firstRun, trial, next, features),
     threeKinds:
       firstRun && trial
         ? {
