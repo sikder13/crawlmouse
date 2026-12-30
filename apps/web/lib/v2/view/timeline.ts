@@ -1,0 +1,494 @@
+/**
+ * The Timeline of one site (issue #696): what each day's watch found, a row a day, as a view model.
+ * Pure: it reads nothing, and the caller passes one site's records, which its viewer may read. Days
+ * and times are the account's zone's.
+ *
+ * - A day is unchanged only when a look of it succeeded. A day with no look, or whose looks failed or
+ *   were refused, is not checked.
+ * - `readEvents` limits the events to the plan's history. Looks are held to the same start here.
+ * - Text quoted from the site (summaries, robots.txt lines) is passed on as strings, never as markup.
+ */
+import { VerdictSchema, type Change } from '@crawlmouse/types/v2';
+import type { TimelineDay } from '../../../components/v2/shared/TimelineTable';
+import type { Tier } from '../../entitlement-v2';
+import { TIMELINE_COPY as COPY } from '../copy/timeline';
+import { calendarDays, dayDate, hourMinuteZoned, listOf, sameDay } from '../format';
+import { howSeen } from '../monitor/five-parts';
+import type { LookKind, LookResult } from '../monitor/look-store';
+import { verdictClass, type VerdictClass } from '../monitor/sentinel';
+import type { Delivery } from '../record/read-deliveries';
+import { AGENCY_HISTORY_MONTHS, historyStart, PRO_HISTORY_DAYS } from '../record/read-events';
+import type { StatusLineView } from './status-line';
+
+const DAY_MS = 86_400_000;
+/** How many days the crawler strip shows. */
+export const STRIP_DAYS = 30;
+
+/** The columns of `public.looks` the Timeline reads. */
+export interface TimelineLook {
+  id: string;
+  kind: LookKind;
+  started_at: string;
+  finished_at: string | null;
+  outcome: LookResult['outcome'];
+  read_count: number;
+  failed_count: number;
+  /**
+   * Each crawler's access by its name, as a class (`watched_pages.last_state` names them) or as a
+   * verdict. Nothing writes this column yet; any other value reads as not checked.
+   */
+  crawler_access: Readonly<Record<string, unknown>> | null;
+}
+
+export interface TimelineInput {
+  /** What `readEvents` answered. */
+  events: readonly Change[];
+  looks: readonly TimelineLook[];
+  deliveries: readonly Delivery[];
+  plan: Tier;
+  /** The account's time zone. */
+  zone: string;
+  now: string;
+}
+
+/** A row of the shared table, and what found its changes in words: "Daily watch". */
+export interface TimelineRow extends TimelineDay {
+  seenBy: readonly string[];
+}
+
+export type StripAccess = Exclude<VerdictClass, 'unknown'> | 'not_checked';
+
+export interface CrawlerStrip {
+  crawler: string;
+  /** STRIP_DAYS days, oldest first, today last. */
+  days: { day: string; access: StripAccess }[];
+}
+
+export interface RobotsBeforeAfter {
+  /** "Sun 27 Dec": the day the change was found. */
+  day: string;
+  at: string;
+  /** One for each crawler whose rules changed; `crawler` is null when every crawler's did alike. */
+  changes: {
+    key: string;
+    crawler: string | null;
+    before: readonly string[];
+    after: readonly string[];
+  }[];
+}
+
+export type TimelineState =
+  /** Checked today, and nothing changed. */
+  | 'unchanged'
+  /** Something changed today. */
+  | 'changed'
+  /** No earlier day is recorded. */
+  | 'first'
+  | 'unchecked'
+  | 'free';
+
+export interface TimelineView {
+  state: TimelineState;
+  head: { title: string; body: string };
+  rows: TimelineRow[];
+  strip: CrawlerStrip[];
+  robots: RobotsBeforeAfter | null;
+  /** What the plan keeps; null on Free, which keeps none. */
+  history: string | null;
+}
+
+/** One day's records, before they are worded. */
+interface Day {
+  /** Newest first; the id settles one instant. */
+  events: Change[];
+  /** What succeeded on the day: the looks, and when each last did. */
+  read: { look: TimelineLook; at: string }[];
+  /** A look that found a change ended on this day. */
+  changed: boolean;
+}
+
+const time = (ts: string) => Date.parse(ts);
+const endOf = (l: TimelineLook) => l.finished_at ?? l.started_at;
+const latest = (times: readonly string[]): string | null =>
+  times.reduce<string | null>((a, b) => (a === null || time(b) > time(a) ? b : a), null);
+
+/**
+ * When a look is known to have read the site; none when it failed or was refused, or looked at a
+ * competitor. The hourly robots.txt reads share one row for each UTC day, which can fall on two of the
+ * account's days: both ends count when no read failed, and only the last read when it is known to have
+ * succeeded.
+ */
+function readTimes(l: TimelineLook, zone: string): string[] {
+  if (l.kind === 'rival_look' || l.outcome === 'failed' || l.outcome === 'refused') return [];
+  const end = endOf(l);
+  if (l.kind !== 'hourly_robots_day') return [end];
+  if (l.read_count <= l.failed_count) return [];
+  if (l.failed_count === 0) return sameDay(l.started_at, end, zone) ? [end] : [l.started_at, end];
+  return l.outcome === 'unchanged' || sameDay(l.started_at, end, zone) ? [end] : [];
+}
+
+/** The date `ago` days before `now`'s date in the zone, as "Sun 27 Dec". */
+function dayNamer(now: string, zone: string): (ago: number) => string {
+  // Counted on the calendar, not in hours: a day can be 23 or 25 hours long.
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: zone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(now));
+  const midnight = Date.parse(`${today}T00:00:00.000Z`);
+  return (ago) => dayDate(new Date(midnight - ago * DAY_MS).toISOString(), 'UTC');
+}
+
+/** Each day from the first recorded to today, by how many days ago it was; today is the first. */
+function daysOf({ events, looks, zone, now }: TimelineInput): Day[] {
+  // A record a moment ahead of `now` is today's.
+  const ago = (ts: string) => Math.max(0, calendarDays(ts, now, zone));
+  const found = new Map<number, Day>();
+  const at = (n: number): Day => {
+    const day = found.get(n) ?? { events: [], read: [], changed: false };
+    found.set(n, day);
+    return day;
+  };
+  at(0);
+  for (const e of events) at(ago(e.detected_at)).events.push(e);
+  for (const l of looks) {
+    if (l.kind === 'rival_look') continue;
+    const day = at(ago(endOf(l)));
+    // An hourly change always has its own event, on the day it was read.
+    if (l.outcome === 'changed' && l.kind !== 'hourly_robots_day') day.changed = true;
+    for (const t of readTimes(l, zone)) at(ago(t)).read.push({ look: l, at: t });
+  }
+  for (const day of found.values()) {
+    day.events.sort(
+      (a, b) =>
+        time(b.detected_at) - time(a.detected_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+    );
+  }
+  return Array.from({ length: Math.max(...found.keys()) + 1 }, (_, n) => at(n));
+}
+
+const isChanged = (d: Day) => d.events.length > 0 || d.changed;
+/** When the day was last seen to be read, or null when it was not checked. */
+const checkedAt = (d: Day) =>
+  latest([...d.read.map((r) => r.at), ...d.events.map((e) => e.detected_at)]);
+
+// ── the row ──────────────────────────────────────────────────────────────────────────────────
+
+const LOOK_SOURCE: Record<Exclude<LookKind, 'manual_look'>, string> = {
+  daily_look: 'daily_look',
+  hourly_robots_day: 'hourly_robots_read',
+  deploy_look: 'deploy_look',
+  rival_look: 'rival_look',
+};
+const kindLabel = (kind: LookKind) =>
+  kind === 'manual_look' ? COPY.manualLook : howSeen({ source: LOOK_SOURCE[kind] });
+
+type KindOf = (lookId: string) => LookKind | undefined;
+
+/** How one event was seen; a source with no label says nothing, not even its evidence. */
+function seenOf(e: Change, kindOf: KindOf): { by: string | null; evidence: TimelineDay['seen'] } {
+  const kind = e.source == null && e.look_id ? kindOf(e.look_id) : undefined;
+  const by = kind ? kindLabel(kind) : howSeen(e);
+  if (e.source != null && by === null) return { by, evidence: [] };
+  return { by, evidence: e.evidence ? [e.evidence.class] : [] };
+}
+
+const isHourly = (e: Change, kindOf: KindOf) =>
+  e.source === 'hourly_robots_read' ||
+  (e.source == null && !!e.look_id && kindOf(e.look_id) === 'hourly_robots_day');
+
+const RANK: Record<TimelineDay['level'], number> = {
+  urgent: 3,
+  worth_knowing: 2,
+  for_the_record: 1,
+  recovered: 0,
+};
+
+/** What an event is worth: what its incident's messages said, else its own severity. */
+function levelOf(e: Change, deliveries: readonly Delivery[]): TimelineDay['level'] {
+  if (e.kind === 'resolved') return 'recovered';
+  const told = e.incident_id
+    ? deliveries.find((d) => d.incident_id === e.incident_id && d.message_kind !== 'recovered')
+    : undefined;
+  if (told) return told.level;
+  return e.severity === 'bad'
+    ? 'urgent'
+    : e.severity === 'warn'
+      ? 'worth_knowing'
+      : 'for_the_record';
+}
+
+/** Everyone a message reached: by the changes' own record, and the messages sent on the day. */
+function toldOf(
+  events: readonly Change[],
+  sent: readonly Delivery[],
+  all: readonly Delivery[],
+  stamp: (ts: string) => string,
+): string {
+  const lines = [
+    ...sent.map((d) =>
+      COPY.sentTo(d.destination_label, COPY.channels[d.channel], stamp(d.sent_at!)),
+    ),
+    ...events.flatMap((e) => {
+      const n = e.notified;
+      if (!n) return [];
+      // A message the deliveries record already, with whom it reached, is not said twice.
+      const channels = n.channels.filter(
+        (c) =>
+          !all.some((d) => e.incident_id && d.incident_id === e.incident_id && d.channel === c),
+      );
+      if (channels.length === 0) return [];
+      const by = channels.map((c) =>
+        c === 'slack' && n.slack_channel
+          ? `${COPY.channels.slack} ${n.slack_channel}`
+          : COPY.channels[c],
+      );
+      return [COPY.sentTo(null, listOf(by), stamp(n.sent_at))];
+    }),
+  ];
+  return lines.length > 0 ? [...new Set(lines)].join('; ') : COPY.nothingSent;
+}
+
+// ── the strip and robots.txt ─────────────────────────────────────────────────────────────────
+
+const CLASSES: ReadonlySet<unknown> = new Set<StripAccess>([
+  'allowed',
+  'blocked',
+  'challenged',
+  'refused',
+]);
+
+function accessOf(value: unknown): StripAccess {
+  if (CLASSES.has(value)) return value as StripAccess;
+  const verdict = VerdictSchema.safeParse(value);
+  const read = verdict.success ? verdictClass(verdict.data) : 'unknown';
+  return read === 'unknown' ? 'not_checked' : read;
+}
+
+/** Each crawler's access on each of the last STRIP_DAYS days, by the day's last look that says. */
+function stripOf(days: readonly Day[], name: (ago: number) => string): CrawlerStrip[] {
+  const shown = Array.from({ length: STRIP_DAYS }, (_, n) => {
+    const access = new Map<string, StripAccess>();
+    const reads = [...(days[n]?.read ?? [])].sort((a, b) => time(a.at) - time(b.at));
+    for (const { look } of reads) {
+      for (const [crawler, value] of Object.entries(look.crawler_access ?? {})) {
+        const said = accessOf(value);
+        if (said !== 'not_checked' || !access.has(crawler)) access.set(crawler, said);
+      }
+    }
+    return { day: name(n), access };
+  }).reverse();
+  return [...new Set(shown.flatMap((d) => [...d.access.keys()]))].sort().map((crawler) => ({
+    crawler,
+    days: shown.map((d) => ({ day: d.day, access: d.access.get(crawler) ?? 'not_checked' })),
+  }));
+}
+
+/** The lines as they were and are; the cause's diff only for a row that holds neither. */
+const linesOf = (e: Change) =>
+  e.before == null && e.after == null
+    ? { before: e.cause?.diff?.removed ?? [], after: e.cause?.diff?.added ?? [] }
+    : { before: e.before ?? [], after: e.after ?? [] };
+
+/** The newest robots.txt change that quotes a line, for every crawler it was found for. */
+function robotsOf(
+  days: readonly Day[],
+  name: (ago: number) => string,
+  stamp: (ts: string) => string,
+): RobotsBeforeAfter | null {
+  const quoting = (d: Day) =>
+    d.events
+      .filter((e) => e.where.startsWith('robots.txt'))
+      .map((e) => ({ e, ...linesOf(e) }))
+      .filter((c) => c.before.length + c.after.length > 0);
+  for (const [ago, day] of days.entries()) {
+    const found = quoting(day);
+    const newest = found[0]?.e.detected_at;
+    if (newest === undefined) continue;
+    return {
+      day: name(ago),
+      at: stamp(newest),
+      changes: found
+        .filter((c) => time(c.e.detected_at) === time(newest))
+        .map(({ e, before, after }) => ({ key: e.id, crawler: e.ua, before, after })),
+    };
+  }
+  return null;
+}
+
+// ── the page ─────────────────────────────────────────────────────────────────────────────────
+
+/** The input with looks held to where the plan's history starts. */
+function kept(input: TimelineInput): TimelineInput {
+  const since = historyStart(input.plan, new Date(input.now));
+  return since === null
+    ? { ...input, events: [], looks: [] }
+    : { ...input, looks: input.looks.filter((l) => time(endOf(l)) >= since.getTime()) };
+}
+
+const historyOf = (plan: Tier, rows: number): string | null =>
+  plan === 'free'
+    ? null
+    : plan === 'pro'
+      ? // Ninety days back from midday touch 91 dates.
+        COPY.proHistory(Math.min(rows, PRO_HISTORY_DAYS), PRO_HISTORY_DAYS)
+      : COPY.agencyHistory(rows, AGENCY_HISTORY_MONTHS);
+
+function headOf(
+  days: readonly Day[],
+  name: (ago: number) => string,
+): Pick<TimelineView, 'state' | 'head'> {
+  const today = days[0]!;
+  const checked = checkedAt(today) !== null;
+  const { head } = COPY;
+  if (isChanged(today)) {
+    return {
+      state: 'changed',
+      head: { title: head.changed.title(today.events.length), body: head.changed.body },
+    };
+  }
+  if (days.length === 1) {
+    return {
+      state: 'first',
+      head: {
+        title: head.first.title,
+        body: checked ? head.first.checked : head.first.unchecked,
+      },
+    };
+  }
+  if (!checked) {
+    const last = days.findIndex((d) => checkedAt(d) !== null);
+    return {
+      state: 'unchecked',
+      head: {
+        title: head.unchecked.title,
+        body: last === -1 ? COPY.neverChecked : COPY.lastChecked(name(last)),
+      },
+    };
+  }
+  const last = days.findIndex(isChanged);
+  return {
+    state: 'unchanged',
+    head: {
+      title: head.unchanged.title,
+      body: last === -1 ? COPY.noChangeShown : COPY.lastChange(name(last)),
+    },
+  };
+}
+
+export function timelineView(input: TimelineInput): TimelineView {
+  const { plan, zone, now, deliveries } = input;
+  if (plan === 'free') {
+    const { title, body } = COPY.head.free;
+    return {
+      state: 'free',
+      head: { title, body: body(PRO_HISTORY_DAYS) },
+      rows: [],
+      strip: [],
+      robots: null,
+      history: null,
+    };
+  }
+  const { looks } = input;
+  const days = daysOf(kept(input));
+  const name = dayNamer(now, zone);
+  const clock = (ts: string) => hourMinuteZoned(ts, zone);
+  const kinds = new Map(looks.map((l) => [l.id, l.kind]));
+  const kindOf: KindOf = (id) => kinds.get(id);
+  // A test message tells nobody of anything.
+  const sent = deliveries.filter((d) => d.status === 'sent' && d.message_kind !== 'test');
+
+  const rows = days.map((d, ago): TimelineRow => {
+    const day = name(ago);
+    // A message sent on another date than its row's says which.
+    const stamp = (ts: string) =>
+      calendarDays(ts, now, zone) === ago ? clock(ts) : `${clock(ts)} on ${dayDate(ts, zone)}`;
+    const told = toldOf(
+      d.events,
+      sent.filter((x) => Math.max(0, calendarDays(x.sent_at!, now, zone)) === ago),
+      sent,
+      stamp,
+    );
+    const base = { day, told };
+    const readBy = [...new Set(d.read.flatMap((r) => kindLabel(r.look.kind) ?? []))];
+    if (d.events.length > 0) {
+      const seen = d.events.map((e) => seenOf(e, kindOf));
+      return {
+        ...base,
+        level: d.events.map((e) => levelOf(e, sent)).reduce((a, b) => (RANK[b] > RANK[a] ? b : a)),
+        result: COPY.results.changed,
+        changed: d.events
+          .map((e) =>
+            isHourly(e, kindOf) ? COPY.readAt(e.summary, clock(e.detected_at)) : e.summary,
+          )
+          .join('. '),
+        seen: [...new Set(seen.flatMap((s) => s.evidence))],
+        seenBy: [...new Set(seen.flatMap((s) => s.by ?? []))],
+      };
+    }
+    if (d.changed) {
+      return {
+        ...base,
+        level: 'for_the_record',
+        result: COPY.results.changed,
+        changed: COPY.changeElsewhere,
+        seen: [],
+        seenBy: readBy,
+      };
+    }
+    const checked = d.read.length > 0;
+    return {
+      ...base,
+      // Not checked has a shape of its own, so it is not taken for unchanged.
+      level: checked ? 'for_the_record' : 'worth_knowing',
+      result: checked ? COPY.results.unchanged : COPY.results.unchecked,
+      changed: checked ? COPY.noChange : COPY.noLook,
+      seen: [],
+      seenBy: readBy,
+    };
+  });
+
+  return {
+    ...headOf(days, name),
+    rows,
+    strip: stripOf(days, name),
+    robots: robotsOf(days, name, clock),
+    history: historyOf(plan, rows.length),
+  };
+}
+
+/**
+ * The status line in one sentence, for `StatusLine` to draw: an open incident first, then whether
+ * today was checked. Null on Free, which is not watched.
+ */
+export function timelineStatus(
+  input: TimelineInput,
+  openIncidents: number,
+  href: { timeline: string; incident: string; checkNow: string },
+): StatusLineView | null {
+  if (input.plan === 'free') return null;
+  const { status } = COPY;
+  if (openIncidents > 0) {
+    return {
+      state: 'urgent',
+      sentence: status.incident(openIncidents),
+      action: { label: status.openIncident, href: href.incident },
+    };
+  }
+  const today = daysOf(kept(input))[0]!;
+  const at = checkedAt(today);
+  if (at === null) {
+    return {
+      state: 'unchecked',
+      sentence: status.unchecked,
+      action: { label: status.checkNow, href: href.checkNow },
+    };
+  }
+  const clock = hourMinuteZoned(at, input.zone);
+  return {
+    state: 'unchanged',
+    sentence: isChanged(today) ? status.changedQuietly(clock) : status.unchanged(clock),
+    action: { label: status.openTimeline, href: href.timeline },
+  };
+}
