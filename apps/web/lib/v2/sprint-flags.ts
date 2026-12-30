@@ -6,6 +6,7 @@
  * deployment.
  */
 import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -30,4 +31,44 @@ export function sprintPreviewUsers(env: Env = process.env): string[] {
     .split(',')
     .map((id) => id.trim())
     .filter((id) => id !== '');
+}
+
+/** Reads a sprint switch's value, for a switch whose reader is in another file. */
+export { read as sprintSwitch };
+
+/**
+ * Whether a switch is on for the person looking, by the verified user id of their session. Give null
+ * for a signed-out visitor and for a page, metadata or sitemap built for no one: on at `1` only.
+ */
+export function sprintOnForUser(
+  state: SprintSwitch,
+  userId: string | null | undefined,
+  env: Env = process.env,
+): boolean {
+  if (state !== 'preview') return state === 'on';
+  return userId != null && sprintPreviewUsers(env).includes(userId);
+}
+
+/**
+ * Whether a switch is on for an account, for work with no one signed in: in preview, the account
+ * needs an active seat held by a listed user. `sb` is the service-role client.
+ */
+export async function sprintOnForAccount(
+  state: SprintSwitch,
+  sb: SupabaseClient,
+  accountId: string,
+  env: Env = process.env,
+): Promise<boolean> {
+  if (state !== 'preview') return state === 'on';
+  const users = sprintPreviewUsers(env);
+  if (users.length === 0) return false;
+  const { data, error } = await sb
+    .from('seats')
+    .select('id')
+    .eq('account_id', accountId)
+    .eq('status', 'active')
+    .in('user_id', users)
+    .limit(1);
+  if (error) throw new Error(`sprint preview: reading seats: ${error.code ?? 'error'}`);
+  return (data ?? []).length > 0;
 }

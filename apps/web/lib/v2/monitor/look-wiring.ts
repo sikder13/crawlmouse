@@ -12,7 +12,7 @@ import { GLOBAL_LOOKS_PER_HOUR } from '../../limits';
 import { checkRateLimit } from '../../rate-limit';
 import { workerClientFromEnv } from '../../worker-client/client';
 import { recordEvent, type LookEvent } from '../record/record-event';
-import { monitoringEngine, sprintPreviewUsers } from '../sprint-flags';
+import { monitoringEngine, sprintOnForAccount } from '../sprint-flags';
 import { supabaseLookStore } from './look-store';
 import { pagesRequested, type ManualLookDeps } from './manual-look';
 import type { LookGate, RobotsDeps } from './robots-functions';
@@ -26,19 +26,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /** Whether the engine is on for an account: for every one, or in preview for the lab accounts. */
 export async function engineOn(env: Env, sb: SupabaseClient, accountId: string): Promise<boolean> {
-  const engine = monitoringEngine(env);
-  if (engine !== 'preview') return engine === 'on';
-  const users = sprintPreviewUsers(env);
-  if (users.length === 0) return false;
-  const { data, error } = await sb
-    .from('seats')
-    .select('id')
-    .eq('account_id', accountId)
-    .eq('status', 'active')
-    .in('user_id', users)
-    .limit(1);
-  if (error) throw new Error(`sprint preview: reading seats: ${error.code ?? 'error'}`);
-  return (data ?? []).length > 0;
+  return sprintOnForAccount(monitoringEngine(env), sb, accountId, env);
 }
 
 const gate = (env: Env, sb: SupabaseClient): LookGate => ({
