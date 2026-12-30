@@ -70,6 +70,95 @@ function segments(values: readonly (number | null)[], xs: readonly number[]): st
   return out;
 }
 
+/** A note's character width in the text face, in viewBox units: an estimate, 0.6 em of its 11px. */
+const NOTE_CHAR = 6.6;
+/** A note's ink above and below its baseline, in viewBox units. */
+const NOTE_ASCENT = 10;
+const NOTE_DESCENT = 3;
+/** The gap between the plot's left edge and a note that starts there. */
+const NOTE_INSET = 8;
+/** The lowest a note's ink may reach: above the axis labels, whose baseline is at 180. */
+const NOTE_FLOOR = 168;
+
+interface Box {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+const overlaps = (a: Box, b: Box) =>
+  a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Whether a series' line passes through a box, with a unit to spare for its stroke. */
+function lineCrosses(values: readonly (number | null)[], xs: readonly number[], box: Box) {
+  return values.some((v, i) => {
+    const next = values[i + 1];
+    if (v === null || next === null || next === undefined) return false;
+    const [xa, xb] = [xs[i]!, xs[i + 1]!];
+    const [from, to] = [Math.max(xa, box.left), Math.min(xb, box.right)];
+    if (from > to) return false;
+    const at = (x: number) => y(v) + ((x - xa) / (xb - xa)) * (y(next) - y(v));
+    const [ya, yb] = [at(from), at(to)];
+    return Math.min(ya, yb) - 1 < box.bottom && Math.max(ya, yb) + 1 > box.top;
+  });
+}
+
+/**
+ * Where the note is written. It ends just before the second-to-last check, above its series' first
+ * score, when it fits between there and the plot's left edge. Otherwise (two checks, or a long note
+ * on three) it starts inside the plot, at the nearest height above or below that score where it
+ * meets neither line nor the marker (#742).
+ */
+function placeNote(
+  text: string,
+  score: number,
+  xs: readonly number[],
+  lines: readonly (readonly (number | null)[])[],
+  taken: readonly Box[],
+): { x: number; y: number; textAnchor: 'start' | 'end' } {
+  const width = text.length * NOTE_CHAR;
+  const end = xs[xs.length - 2]! - 12;
+  const above = y(score) - 5;
+  if (end - width >= X0) return { x: end, y: above, textAnchor: 'end' };
+
+  const x = X0 + NOTE_INSET;
+  const below = y(score) + NOTE_ASCENT + 4;
+  const clear = (baseline: number) => {
+    const box = {
+      left: x,
+      right: x + width,
+      top: baseline - NOTE_ASCENT,
+      bottom: baseline + NOTE_DESCENT,
+    };
+    return (
+      box.top >= 0 &&
+      box.bottom <= NOTE_FLOOR &&
+      !taken.some((t) => overlaps(box, t)) &&
+      !lines.some((values) => lineCrosses(values, xs, box))
+    );
+  };
+  for (let step = 0; step < H; step++) {
+    if (clear(above - step)) return { x, y: above - step, textAnchor: 'start' };
+    if (clear(below + step)) return { x, y: below + step, textAnchor: 'start' };
+  }
+  return { x, y: above, textAnchor: 'start' };
+}
+
+/** The space the marker's square and its words take. */
+function markerBoxes(text: string, x: number, score: number): Box[] {
+  const baseline = y(score) + 15;
+  return [
+    { left: x - 4, right: x + 4, top: y(score) - 4, bottom: y(score) + 4 },
+    {
+      left: x - 8 - text.length * NOTE_CHAR,
+      right: x - 8,
+      top: baseline - NOTE_ASCENT,
+      bottom: baseline + NOTE_DESCENT,
+    },
+  ];
+}
+
 /**
  * Two grades across a site's checks, as an inline SVG. The drawing is hidden from assistive
  * technology; the table under it, read instead, lists every value at every check (D9).
@@ -145,9 +234,13 @@ export function GradeHistory({
           {note && first(note.series) !== undefined ? (
             <text
               className={styles.note}
-              x={xs[n - 2]! - 12}
-              y={y(first(note.series)!) - 5}
-              textAnchor="end"
+              {...placeNote(
+                note.text,
+                first(note.series)!,
+                xs,
+                series.map((s) => s.values),
+                marker && marked != null ? markerBoxes(marker.text, xs[marker.index]!, marked) : [],
+              )}
             >
               {note.text}
             </text>
