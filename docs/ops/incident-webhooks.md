@@ -12,7 +12,7 @@ A webhook is sent for an account when all of these hold:
   ([`incident-storage-switch.md`](incident-storage-switch.md));
 - `V2_WEBHOOKS_AND_DEPLOY_HOOKS` is on for it: `1` for every account, or `preview` for an account with an
   active seat held by a user id in `V2_SPRINT_PREVIEW_USERS`;
-- `INCIDENT_PAGE_READY` in `incident-delivery.ts` is true. It is `false`, so nothing is sent today.
+- `INCIDENT_PAGE_READY` in `incident-delivery.ts` is true. It is, so the switches above control sending.
 
 The switches are unset by default. With only the webhook switch off, email and Slack go out as before and
 the webhook's row is stored `suppressed`, `webhook_switch_off`. That message is not sent later. A preview

@@ -103,10 +103,10 @@ import { checkWebhookUrl } from './webhook-url';
 type Env = Readonly<Record<string, string | undefined>>;
 
 /**
- * Whether `/alerts/<id>` answers its `confirm` links (deliverable 6). It does not yet, and each message
- * links there, so nothing is sent. The part that ships that page sets this to true.
+ * Whether `/alerts/<id>`, where each message links, answers its `confirm` links. It does. The switches
+ * still control sending: with V2_MONITORING_ENGINE or V2_INCIDENT_ALERTS off, nothing is sent.
  */
-export const INCIDENT_PAGE_READY: boolean = false;
+export const INCIDENT_PAGE_READY: boolean = true;
 
 /** Urgent incidents told per site and UTC day. */
 export const URGENT_PER_DAY = 3;

@@ -679,18 +679,19 @@ describe('the incident page (issue #703)', () => {
 
   it('is not linked to, so the digest is sent while the page cannot show an incident', async () => {
     await seen(w.siteId, 'AI readability moved from B to C');
-    expect(deps().pageReady).toBeUndefined();
-    expect(await work().sendDigest(due())).toMatchObject({ sent: 1 });
+    expect(await work({ pageReady: false }).sendDigest(due())).toMatchObject({ sent: 1 });
     expect(sent[0]!.html + sent[0]!.text).not.toContain('/alerts/');
   });
 
-  it('holds a digest that links to an incident until it is ready', async () => {
+  it('holds a digest that links to an incident until it is ready, as it ships', async () => {
     await seen(w.siteId, 'AI readability moved from B to C');
-    expect(await digestWork(deps(), linking).sendDigest(due())).toMatchObject({ sent: 0 });
+    const held = digestWork(deps({ pageReady: false }), linking);
+    expect(await held.sendDigest(due())).toMatchObject({ sent: 0 });
     expect(sent).toEqual([]);
     await w.rows(`delete from public.email_sends`);
     await w.rows(`delete from public.incident_deliveries`);
-    const ready = digestWork(deps({ pageReady: true }), linking);
-    expect(await ready.sendDigest(due())).toMatchObject({ sent: 1 });
+    // Production gives no `pageReady`, so the digest reads INCIDENT_PAGE_READY.
+    expect(deps().pageReady).toBeUndefined();
+    expect(await digestWork(deps(), linking).sendDigest(due())).toMatchObject({ sent: 1 });
   });
 });
