@@ -363,6 +363,17 @@ export const PREVIEWS: PreviewEntry[] = [
   // The stand-in Free account has sent nothing, so there is no open fix to act on.
   { path: '/v2-preview/screens/alerts/free', name: 'Alerts, free', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/alerts/slack-failed', name: 'Alerts, Slack failed', kind: 'screen' },
+  // Issue #646, behind V2_MONITORING_UI. A Free account with nothing found has nothing to act on.
+  { path: '/v2-preview/screens/incidents', name: 'Incidents', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/incidents/free',
+    name: 'Incidents, free, none yet',
+    kind: 'screen',
+    orange: 0,
+  },
+  { path: '/v2-preview/screens/incidents/rules', name: 'Incidents, the rules', kind: 'screen' },
+  { path: '/v2-preview/screens/incidents/sent', name: 'Incidents, the sent log', kind: 'screen' },
+  { path: '/v2-preview/screens/incidents/incident', name: 'One incident', kind: 'screen' },
   { path: '/v2-preview/screens/reports', name: 'Final-Reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/agency',
