@@ -8,6 +8,7 @@ import { fixture } from '../fixtures';
 import { firstRunNow } from './account';
 import { CAPABILITIES } from './agencies';
 import { estimateRecord, PARTS } from './ai-estimate-records';
+import { sitePage } from './site';
 import {
   ACCOUNT_ACTIONS,
   dashboardView,
@@ -529,6 +530,57 @@ describe('V2R dashboard fixes: what the dashboard reads (QA dashboard walk, 24 N
     expect(w.blockedElsewhere.map((b) => [b.host, b.ua])).toEqual([
       ['example-outfitter.com', 'GPTBot'],
     ]);
+  });
+
+  describe('the set-up links open a page that has the settings card (#653)', () => {
+    /** The account with no competitor or staging copy, and no result for the hosts given. */
+    const without = (...hosts: string[]) => {
+      const d = structuredClone(bad);
+      d.sites = d.sites.filter((s) => s.staging_of_site_id === null);
+      for (const s of d.sites) s.competitor_hosts = [];
+      const ids = d.sites.filter((s) => hosts.includes(s.host)).map((s) => s.id);
+      d.checks = d.checks.filter((c) => !ids.includes(c.site_id));
+      return d;
+    };
+    const linksOf = (d: typeof bad) =>
+      dashboardView(d, { accountId: BAD_ACCOUNT, now: bad.as_of })
+        .setup!.items.filter((i) => i.key !== 'slack')
+        .map((i) => [i.key, i.action?.href ?? null]);
+    const kindAt = (d: typeof bad, href: string) =>
+      sitePage(
+        d,
+        { accountId: BAD_ACCOUNT, now: bad.as_of },
+        /^\/sites\/([^#]+)#settings$/.exec(href)![1]!,
+      ).kind;
+
+    it('the first site’s, once it has a result', () => {
+      const d = without();
+      const links = linksOf(d);
+      const href = '/sites/50000000-0000-4000-8000-000000000001#settings';
+      expect(links).toEqual([
+        ['competitor', href],
+        ['staging', href],
+      ]);
+      expect(kindAt(d, href)).toBe('site');
+    });
+
+    it('the next site’s, while the first site has no result and so no settings card', () => {
+      const d = without('example-outfitter.com');
+      const links = linksOf(d);
+      expect(links.map(([k]) => k)).toEqual(['competitor', 'staging']);
+      for (const [key, href] of links) {
+        expect(href, key!).not.toContain('50000000-0000-4000-8000-000000000001');
+        expect(kindAt(d, href!), key!).toBe('site');
+      }
+    });
+
+    it('nowhere, while no site has a result', () => {
+      const d = without(...bad.sites.map((s) => s.host));
+      expect(linksOf(d)).toEqual([
+        ['competitor', null],
+        ['staging', null],
+      ]);
+    });
   });
 
   it('D-15: the schedule link opens the first site’s settings card by its anchor', () => {

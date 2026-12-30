@@ -1084,7 +1084,13 @@ function notServedCard(check: Check, statuses: readonly number[], kept: boolean)
   };
 }
 
-/** The third card when no fix was found and not everything was measured: it names what was not. */
+/** The third card's label when findings are listed and none of them is in Fix now. */
+const REVIEW_LABEL = 'Needs your review';
+
+/**
+ * The third card when not everything was measured and no fix leads: it names what was not. It says
+ * "No fix found" only when `findings`, the count the fixes table above it heads, is zero.
+ */
 function unmeasuredCard(check: Check, kept: boolean, findings: number): NoFixCard {
   const out = check.crawlers.filter(isAi).filter((c) => c.verdict === 'not_measured');
   const parts = [
@@ -1099,7 +1105,7 @@ function unmeasuredCard(check: Check, kept: boolean, findings: number): NoFixCar
   ].filter(Boolean);
   return {
     kind: 'unmeasured',
-    label: 'No fix found',
+    label: findings === 0 ? 'No fix found' : REVIEW_LABEL,
     title: 'Not everything was measured',
     body: [
       // With findings held for review, "nothing to fix" would contradict the fixes table below.
@@ -1147,7 +1153,7 @@ function reviewCard(triage: Triage, fixHref: (fixId: string) => string): NoFixCa
   ].filter(Boolean);
   return {
     kind: 'review',
-    label: 'Needs your review',
+    label: REVIEW_LABEL,
     title: `No confirmed fix to start with. ${capitalise(numberWord(n))} ${plural(n, 'finding needs', 'findings need')} a look first.`,
     body: [...counts, `Start with “${top.title}”.`, why].join(' '),
     action: { label: `Review: ${top.title}`, href: fixHref(top.id) },
