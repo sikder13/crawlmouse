@@ -48,28 +48,40 @@ export function buildExecutiveSummary(s: PublicReportSnapshot): string[] {
   // S3 — the biggest issues, or an honest positive when the site is clean. Orphans use the true
   // headline count; other categories use their finding counts. Sorted by count desc (deterministic).
   const issues: Array<{ phrase: string; count: number }> = [];
-  if (s.orphanCount > 0) issues.push({ phrase: issuePhrase(findingMeta('orphan'), s.orphanCount), count: s.orphanCount });
+  if (s.orphanCount > 0)
+    issues.push({
+      phrase: issuePhrase(findingMeta('orphan'), s.orphanCount),
+      count: s.orphanCount,
+    });
   const perCat = new Map<string, number>();
   for (const f of s.findings) {
     if (f.category === 'orphan') continue; // headline-counted above
     perCat.set(f.category, (perCat.get(f.category) ?? 0) + 1);
   }
-  for (const [cat, count] of perCat) issues.push({ phrase: issuePhrase(findingMeta(cat), count), count });
+  for (const [cat, count] of perCat)
+    issues.push({ phrase: issuePhrase(findingMeta(cat), count), count });
   // Code-unit order, NOT localeCompare: the phrases now carry capitals ('JavaScript-…'), and
   // collation ordering is ICU-dependent where code-unit ordering is not. This output is frozen
   // into a permanent report, so its tie-break must not vary with the runtime's locale data.
-  issues.sort((a, b) => b.count - a.count || (a.phrase < b.phrase ? -1 : a.phrase > b.phrase ? 1 : 0));
+  issues.sort(
+    (a, b) => b.count - a.count || (a.phrase < b.phrase ? -1 : a.phrase > b.phrase ? 1 : 0),
+  );
   if (issues.length === 0) {
-    out.push(`No structural internal-linking issues stood out — the site’s internal linking is in good shape.`);
+    out.push(
+      `No structural internal-linking issues stood out — the site’s internal linking is in good shape.`,
+    );
   } else {
     const top = issues.slice(0, 3).map((i) => i.phrase);
-    const list = top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;
+    const list =
+      top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;
     out.push(`The biggest issues are ${list}.`);
   }
 
   // S4 — the achievable grade (only when a projection exists), framed as a GRADE gain.
   if (s.projected && s.projected.grade !== s.grade) {
-    out.push(`Addressing the prioritised fixes below could lift the grade toward ${s.projected.grade}.`);
+    out.push(
+      `Addressing the prioritised fixes below could lift the grade toward ${s.projected.grade}.`,
+    );
   }
 
   return out;
@@ -94,7 +106,13 @@ export function summarizeFindings(s: PublicReportSnapshot): FindingSummaryGroup[
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([category, count]) => {
       const meta = findingMeta(category);
-      return { category: category as FindingCategory, label: meta.label, what: meta.what, why: meta.why, count };
+      return {
+        category: category as FindingCategory,
+        label: meta.label,
+        what: meta.what,
+        why: meta.why,
+        count,
+      };
     });
 }
 

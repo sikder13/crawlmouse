@@ -1,6 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import type { ConfidenceBand, FixDiagnosis, FreeFix, ProjectedGrade } from '@crawlmouse/types';
-import { actionPacketClipboardText, estimateBasisText, gaugeDashoffset, gaugeTier, gradeGap, informationalFindings, lockedCureCount, relativeImpactLabel, severityLabel, sortedLedger } from './result-logic';
+import {
+  actionPacketClipboardText,
+  estimateBasisText,
+  gaugeDashoffset,
+  gaugeTier,
+  gradeGap,
+  informationalFindings,
+  lockedCureCount,
+  relativeImpactLabel,
+  severityLabel,
+  sortedLedger,
+} from './result-logic';
 import { estimateFixture, freeFixture } from './__fixtures__/client-audit-v2';
 import { BENGALI_ENCODED_URL } from '@/lib/__fixtures__/spec041-fixtures';
 
@@ -112,7 +123,11 @@ describe('gauge (D0)', () => {
 // ─────────────────────────────────────────────────────────────────────────────
 describe('estimateBasisText — the number in the banner is the crawled count', () => {
   const band = (crawled: number, estimatedTotal: number | null) => ({
-    pointEstimate: 81.39, grade: 'B', lower: 76, upper: 86, confidence: 'high' as const,
+    pointEstimate: 81.39,
+    grade: 'B',
+    lower: 76,
+    upper: 86,
+    confidence: 'high' as const,
     basis: { crawled, estimatedTotal, method: 'sitemap' as const },
     isEstimate: true,
   });
