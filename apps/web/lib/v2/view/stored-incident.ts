@@ -6,7 +6,7 @@
  * nothing. The parts can quote the site and are handed on as text.
  */
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
-import type { IncidentPageRead, StoredIncident } from '../monitor/incident-state';
+import type { StoredIncident, StoredIncidentRead } from '../monitor/incident-stored';
 import { readerRole, viewAt, type AccountDataset, type Viewer } from './account';
 import { accountShellView } from './account-shell';
 import {
@@ -58,7 +58,7 @@ function answers(i: StoredIncident, page: string): LinkView[] {
 export function storedIncidentView(
   d: AccountDataset,
   viewer: Viewer,
-  { incident: i, site }: Pick<IncidentPageRead, 'incident' | 'site'>,
+  { incident: i, site }: StoredIncidentRead,
   links: AlertsLinks = ALERTS_LINKS,
 ): IncidentView {
   const v = viewAt(d, viewer);
