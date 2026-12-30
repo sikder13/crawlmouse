@@ -1956,6 +1956,22 @@
         "escaping": "n/a — no HTML output (JSON, plain text or a redirect)",
         "abuse": "pass — recorded first (:40), then the magic-link route's own per-email bucket (:42-46), then Supabase Auth with shouldCreateUser false (lib/v2/ops/sign-in-link.ts)"
       }
+    },
+    {
+      "kind": "route",
+      "path": "app/api/incidents/[id]/state/route.ts",
+      "ruling": "keep",
+      "reason": "acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, through its own switch module rather than a flags reader",
+      "evidence": "apps/web/lib/security/route-policy.ts:217",
+      "checks": {
+        "input": "pass — [id] a uuid (:85); a strict JSON body of at most 8 KB: one of two actions, and an optional note of 1 to 500 characters (:29-36, :39-59)",
+        "output": "pass — 404 with one body for a missing incident, another account's or one outside the seat's sites (:85-94), before the role (:104) and the plan (:107); answers the incident's own timestamps and close reason only (:122-125)",
+        "cache": "pass — POST",
+        "redirect": "n/a — answers JSON",
+        "errors": "pass — a fixed code for every refusal; a failed read throws, and nothing is written (:91, :103)",
+        "escaping": "n/a — no HTML output (JSON)",
+        "abuse": "pass — the owner or an account manager on a paid plan only; a repeat writes nothing; sends no mail and crawls nothing"
+      }
     }
   ],
   "findings": [

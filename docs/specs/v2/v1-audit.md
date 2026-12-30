@@ -83,11 +83,11 @@ show up through the items that use them (A-7, B-F8).
 | --- | ---: | ---: | ---: | ---: |
 | page | 20 | 6 | 0 | 26 |
 | metadata | 43 | 0 | 0 | 43 |
-| route | 31 | 9 | 0 | 40 |
+| route | 32 | 9 | 0 | 41 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
 | table | 21 | 7 | 0 | 28 |
-| **all** | 118 | 25 | 0 | 143 |
+| **all** | 119 | 25 | 0 | 144 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -278,6 +278,7 @@ rows that matter here are reproduced below so this repository holds the basis of
 | route | `app/api/internal/checks/[id]/rerun/route.ts` | keep | the support console's re-run of a failed check (CC-33 D2) | apps/web/lib/security/route-policy.ts:173 |
 | route | `app/api/internal/checks/[id]/replay/route.ts` | keep | the operator's replay of a check whose save failed, from its stored built file (issue #492) | apps/web/lib/security/route-policy.ts:191 |
 | route | `app/api/internal/accounts/[id]/sign-in-link/route.ts` | keep | the support console's re-send of a sign-in link (CC-33 D2) | apps/web/lib/security/route-policy.ts:179 |
+| route | `app/api/incidents/[id]/state/route.ts` | keep | acknowledges or accepts a stored incident (issue #663); a 404 while either incident switch is off, through its own switch module rather than a flags reader | apps/web/lib/security/route-policy.ts:217 |
 <!-- /v1-inventory:rulings -->
 <!-- prettier-ignore-end -->
 
@@ -373,6 +374,7 @@ is the verdict word; the full verdict with its evidence is the entry's `checks` 
 | `app/api/internal/checks/[id]/rerun/route.ts` | keep | pass | pass | pass | pass | pass | n/a | pass |
 | `app/api/internal/checks/[id]/replay/route.ts` | keep | pass | pass | pass | n/a | pass | n/a | pass |
 | `app/api/internal/accounts/[id]/sign-in-link/route.ts` | keep | pass | pass | pass | pass | pass | n/a | pass |
+| `app/api/incidents/[id]/state/route.ts` | keep | pass | pass | pass | n/a | pass | n/a | pass |
 <!-- /v1-inventory:checks -->
 <!-- prettier-ignore-end -->
 

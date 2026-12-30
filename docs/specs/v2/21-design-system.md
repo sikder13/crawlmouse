@@ -575,6 +575,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Field                                               | `/v2-preview/field`                                        | primitive |                                       |
 | Select                                              | `/v2-preview/select`                                       | primitive |                                       |
 | Switch                                              | `/v2-preview/switch`                                       | primitive |                                       |
+| IncidentConfirm                                     | `/v2-preview/incident-confirm`                             | primitive |                                       |
 | PageShell                                           | `/v2-preview/page-shell`                                   | primitive |                                       |
 | AccountShell                                        | `/v2-preview/account-shell`                                | primitive |                                       |
 | AccountSwitcher, two accounts                       | `/v2-preview/account-shell/switcher`                       | primitive |                                       |

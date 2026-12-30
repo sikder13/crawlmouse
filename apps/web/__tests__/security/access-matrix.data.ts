@@ -676,6 +676,21 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/incidents/[id]/state',
+    v2: true,
+    identity: 'signed-in owner or account manager covering the incident’s site, on Pro or Agency',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Acknowledges or accepts a stored incident. The incident’s site is read through the caller’s session and `is_member_for_site` asked first, so another account’s incident and one outside the seat’s sites are the 404 of a missing one; then the owner and an account manager may (`edit_account_alerts`), and a developer or any other role is 403. A Free account is 402; an active trial is not. A 404 unless V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS are both on for the account, and in preview for the signed-in user too. The write is conditional on the incident still being open.',
+    check: at('app/api/incidents/[id]/state/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/incidents/[id]/state/route.db.test.ts',
+      'a developer seat is 403 role_refused and writes nothing',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/fixes/[id]/state',
     v2: true,
     identity: 'signed-in seat covering the fix’s site, any role',
@@ -2359,6 +2374,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/fixes/[id]/retest/route.ts',
       'apps/web/app/api/fixes/[id]/state/route.ts',
       'apps/web/app/api/hooks/deploy/[hook]/route.ts',
+      'apps/web/app/api/incidents/[id]/state/route.ts',
       'apps/web/app/api/me/route.ts',
       'apps/web/app/api/report-files/[id]/download/route.ts',
       'apps/web/app/api/report-files/[id]/share/route.ts',

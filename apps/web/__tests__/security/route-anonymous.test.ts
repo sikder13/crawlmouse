@@ -43,6 +43,13 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => recorder('admin') }));
 vi.mock('@/lib/stripe', () => ({ stripe: recorder('stripe') }));
 vi.mock('@/lib/inngest', () => ({ inngest: recorder('inngest') }));
+// The shipped reader of V2_INCIDENT_ALERTS is off until the variable may be read (its own comment), so
+// the route would answer 404 before the session: the switches are stood in as they will be read.
+vi.mock('@/lib/v2/monitor/incident-state-switch', async (original) => ({
+  ...(await original<object>()),
+  incidentSwitches: (await import('@/lib/v2/monitor/test-support/incident-switches'))
+    .connectedSwitches,
+}));
 vi.mock('@/lib/auth/door-deps', () => ({ doorDeps: () => recorder('door') }));
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: async (key: string) => {
@@ -89,6 +96,7 @@ const ANONYMOUS: Record<
   'api/fixes/[id]/packet': { status: 401, body: { code: 'auth_required' } },
   'api/fixes/[id]/retest': { status: 401, body: { code: 'auth_required' } },
   'api/fixes/[id]/state': { status: 401, body: { code: 'auth_required' } },
+  'api/incidents/[id]/state': { status: 401, body: { code: 'auth_required' } },
   // CC-33: the support console's actions answer anyone but an operator as an unknown address.
   'api/internal/accounts/[id]/sign-in-link': { status: 404, body: { code: 'not_found' } },
   'api/internal/checks/[id]/replay': { status: 404, body: { code: 'not_found' } },
@@ -150,6 +158,9 @@ beforeEach(() => {
   vi.stubEnv('CRAWL_PAUSED', '');
   // The seat purchase answers 404 with V2_BILLING unset, before it reads the session.
   vi.stubEnv('V2_BILLING', '1');
+  // The incident state route answers 404 before the session while either of its switches is off.
+  vi.stubEnv('V2_MONITORING_ENGINE', '1');
+  vi.stubEnv('V2_INCIDENT_ALERTS', '1');
 });
 afterEach(() => vi.unstubAllEnvs());
 

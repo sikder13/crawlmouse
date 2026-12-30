@@ -213,6 +213,14 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { route: 'api/fixes/[id]/packet', methods: ['GET'], class: 'member', origin: 'any' },
   { route: 'api/fixes/[id]/retest', methods: ['POST'], class: 'member', origin: 'strict' },
   { route: 'api/fixes/[id]/state', methods: ['GET'], class: 'member', origin: 'any' },
+  // Issue #663: "I'm on it" and "This is intended", a 404 while either incident switch is off.
+  {
+    route: 'api/incidents/[id]/state',
+    methods: ['POST'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
+  },
   {
     route: 'api/checks/[id]/notify',
     methods: ['POST'],
