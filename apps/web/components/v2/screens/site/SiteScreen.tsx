@@ -18,8 +18,8 @@ import { SecretValue } from './SecretValue';
 import { SiteHead } from './SiteHeads';
 import { CardHead } from '../account/parts';
 import { verdictCell } from '../account/verdict-cells';
-import { CopyText } from '../segment/CopyText';
 import { AlertSwitch } from './AlertSwitch';
+import { CopyPrompt } from './CopyPrompt';
 import { FullRenderControl } from '../full-render/FullRenderControl';
 import type { FullRenderControlView } from '../../../../lib/v2/account/full-render-view';
 import { FIX_PLACE_HEADER, SITE_COPY } from '../../../../lib/v2/copy/site';
@@ -139,7 +139,7 @@ export function SiteScreen({
       <Card as="section" className={`${shared.panel} ${styles.fixes}`} id={SITE_FIXES_ANCHOR}>
         <CardHead title={fixes.title} sub={fixes.rows.length ? fixes.sub : null}>
           {fixes.copyAll ? (
-            <CopyText text={fixes.copyAll.text}>{fixes.copyAll.label}</CopyText>
+            <CopyPrompt href={fixes.copyAll.href}>{fixes.copyAll.label}</CopyPrompt>
           ) : null}
         </CardHead>
         {fixes.rows.length ? (

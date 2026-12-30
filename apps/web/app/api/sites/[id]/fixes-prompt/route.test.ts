@@ -1,8 +1,8 @@
 /**
  * GET /api/sites/[id]/fixes-prompt (issue #683). Run on PGlite with every migration applied: the
  * session client is the PostgREST stand-in as the signed-in user (row security applies), the service
- * role is the stand-in without one. The text is compared with the one the site page itself draws,
- * and with one joined here from the stored rows.
+ * role is the stand-in without one. The text is compared with one joined here from the stored rows,
+ * and is asked for at the address the site page's own button fetches.
  */
 import type { PGlite } from '@electric-sql/pglite';
 import { buildCheck } from '@crawlmouse/engine/v2/pipeline';
@@ -127,18 +127,27 @@ const get = async (id: string, query = '') => {
   return [res.status, await res.json()] as [number, { prompt?: string }];
 };
 
-/** What the site page puts behind its button, opened at `search`. */
-async function copyAllText(id: string, search: Record<string, string>): Promise<string | null> {
+/** The site page's button, opened at `search`; null where it shows none. */
+async function buttonOf(id: string, search: Record<string, string> = {}) {
   const page = (await SitePage({
     params: Promise.resolve({ id }),
     searchParams: Promise.resolve(search),
   })) as ReactElement<{
     children: ReactElement<{
-      children: ReactElement<{ data: { fixes: { copyAll: { text: string } | null } } }>;
+      children: ReactElement<{
+        data: { fixes?: { copyAll: { label: string; href: string } | null } };
+      }>;
     }>;
   }>;
-  return page.props.children.props.children.props.data.fixes.copyAll?.text ?? null;
+  return page.props.children.props.children.props.data.fixes?.copyAll ?? null;
 }
+
+/** What the route answers at the address the button fetches. */
+const pressed = (id: string, button: { href: string } | null) => {
+  const { pathname, search } = new URL(button!.href, 'https://crawlmouse.com');
+  expect(pathname).toBe(`/api/sites/${id}/fixes-prompt`);
+  return get(id, search);
+};
 
 /** The text joined from the stored rows ranked `from` to `to`, by the fix's number. */
 async function joined(db: PGlite, from: number, to: number) {
@@ -156,12 +165,13 @@ async function joined(db: PGlite, from: number, to: number) {
 }
 
 describe('GET /api/sites/[id]/fixes-prompt', () => {
-  it('returns the site page’s text for a site whose fixes fit one page', async () => {
-    const shown = await copyAllText(kept, {});
+  it('returns every packet still to do, at the address the site page’s button fetches', async () => {
     const stored = await joined(paid, 1, 50);
     expect(stored.count).toBeGreaterThan(1);
-    expect(shown).toBe(stored.text);
-    expect(await get(kept)).toEqual([200, { prompt: shown }]);
+    const button = await buttonOf(kept);
+    expect(button!.label).toBe('Copy all as one prompt');
+    expect(await pressed(kept, button)).toEqual([200, { prompt: stored.text }]);
+    expect(await get(kept)).toEqual([200, { prompt: stored.text }]);
   });
 
   describe('for a site with more than one page of fixes', () => {
@@ -199,18 +209,26 @@ describe('GET /api/sites/[id]/fixes-prompt', () => {
       h.db = many;
     });
 
-    it('returns the site page’s text for each page, and no other page’s fixes', async () => {
+    it('returns the fixes of the page the table shows, which the button names, and no other page’s', async () => {
       const first = await joined(many, 1, 50);
       const second = await joined(many, 51, 60);
       expect(second.count).toBe(9);
       expect(first.text).not.toBe(second.text);
-      for (const [page, stored] of [
-        ['1', first],
-        ['2', second],
+      for (const [search, page, stored] of [
+        [{}, 1, first],
+        [{ fixes: 'all' }, 1, first],
+        [{ fixes: 'all', page: '2' }, 2, second],
+        // The folded table shows the first page whatever page is named, and so does one past the last.
+        [{ page: '2' }, 1, first],
+        [{ fixes: 'all', page: '3' }, 1, first],
       ] as const) {
-        const shown = await copyAllText(kept, { fixes: 'all', page });
-        expect(shown, `page ${page}`).toBe(stored.text);
-        expect(await get(kept, `?page=${page}`), `page ${page}`).toEqual([200, { prompt: shown }]);
+        const said = JSON.stringify(search);
+        const button = await buttonOf(kept, search);
+        expect(button, said).toEqual({
+          label: `Copy ${stored.count} of 60 as one prompt`,
+          href: `/api/sites/${kept}/fixes-prompt?page=${page}`,
+        });
+        expect(await pressed(kept, button), said).toEqual([200, { prompt: stored.text }]);
       }
       const [, { prompt }] = await get(kept, '?page=2');
       expect(prompt).toContain('Grown fix 60');
@@ -270,10 +288,31 @@ describe('GET /api/sites/[id]/fixes-prompt', () => {
     h.db = free;
     expect(await get(kept)).toEqual([402, { code: 'upgrade_required', gate: 'packets' }]);
     expect(h.made).toEqual(['supabaseServer']);
+    expect(await buttonOf(kept)).toBeNull();
   });
 
   it('404 no_packet for a site with no result yet, where the page shows no button', async () => {
     expect(await get(unchecked)).toEqual([404, { code: 'no_packet' }]);
+    expect(await buttonOf(unchecked)).toBeNull();
+  });
+
+  it('404 no_packet, and no button, where no fix still to do has a packet', async () => {
+    const TODO = `status in ('open', 'reopened', 'unable_to_verify')`;
+    for (const change of [
+      `update public.site_fixes set packet = null where site_id = $1 and ${TODO}`,
+      `update public.site_fixes set status = 'marked_done' where site_id = $1 and ${TODO}`,
+    ]) {
+      const copy = (await paid.clone()) as PGlite;
+      try {
+        await copy.query(change, [kept]);
+        h.db = copy;
+        expect(await get(kept), change).toEqual([404, { code: 'no_packet' }]);
+        expect(await buttonOf(kept), change).toBeNull();
+      } finally {
+        h.db = paid;
+        await copy.close();
+      }
+    }
   });
 
   it('reads with the service role only tables the site page reads with it', async () => {
@@ -281,7 +320,7 @@ describe('GET /api/sites/[id]/fixes-prompt', () => {
     await get(kept);
     const route = tables();
     h.admin.length = 0;
-    await copyAllText(kept, {});
+    await buttonOf(kept);
     const page = tables();
     expect(route.has('site_fixes')).toBe(true);
     expect([...route].filter((t) => !page.has(t))).toEqual([]);

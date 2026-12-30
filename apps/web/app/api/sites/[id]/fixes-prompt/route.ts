@@ -4,14 +4,15 @@ import { readAccount, siteOfCaller, withSitePackets } from '@/lib/v2/account/pag
 import { isId, notFound, paywall, refuse } from '@/lib/v2/account/route';
 import { readEntitlement } from '@/lib/v2/account/viewer-read';
 import { fixPageOf } from '@/lib/v2/fix-page';
-import { sitePage } from '@/lib/v2/view/site';
+import { fixesPrompt } from '@/lib/v2/view/site';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * The text of the site page's "Copy all as one prompt" button (issue #683), as `{prompt}`: the
- * site page's own view of the same records, so the two hold the same packets in the same order.
+ * The text the site page's "Copy all as one prompt" button copies (issue #683), as `{prompt}`. The
+ * button fetches it when pressed; the page reads no packet. The records and the choice of fixes are
+ * the site page's own (`copiedFixes`, view/site.ts), so the button counts the fixes this joins.
  * `?page=` is the page of a site's fixes, read as the site page reads it with `?fixes=all`.
  *
  * Refused as GET /api/fixes/[id]/packet refuses: a 404 with V2_CHECKS_PUBLIC unset, 401
@@ -42,8 +43,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const fixPage = fixPageOf({ page: pages.length === 1 ? pages[0] : pages });
   const read = await readAccount(session, site.accountId, site.seatId, now, { page: fixPage });
   const d = await withSitePackets(read, id, fixPage);
-  const view = sitePage(d, read.viewer, id, undefined, { allFixes: true, fixPage });
-  const copyAll = view.kind === 'site' ? view.site.fixes.copyAll : null;
-  if (copyAll === null) return refuse(404, 'no_packet');
-  return Response.json({ prompt: copyAll.text });
+  const prompt = fixesPrompt(d, read.viewer, id, fixPage);
+  if (prompt === null) return refuse(404, 'no_packet');
+  return Response.json({ prompt });
 }

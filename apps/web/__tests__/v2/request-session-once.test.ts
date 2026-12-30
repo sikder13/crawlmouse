@@ -10,9 +10,12 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { PGlite } from '@electric-sql/pglite';
+import { buildCheck } from '@crawlmouse/engine/v2/pipeline';
+import type { BatchResult, CrawlPage } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ReactElement, ReactNode } from 'react';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { recordedBuild } from '../../../../packages/engine/fixtures/v2/build/recorded';
 import { inRequest } from '../helpers/request-scope';
 
 interface Sent {
@@ -46,12 +49,17 @@ async function track<T>(name: string, send: () => PromiseLike<T>): Promise<T> {
   }
 }
 
+/** A read of `site_fixes` that asks for the packets' bodies. */
+const PACKET_READ = 'site_fixes with packets';
+
 /**
- * What a read is counted as: a count-only select is a HEAD request, and the viewer's list of the
- * caller's own seats (`readViewer`) is told apart from the other reads of `seats` a page makes.
+ * What a read is counted as: a count-only select is a HEAD request, a read of the fixes' packets is
+ * told apart from the other reads of the fixes, and the viewer's list of the caller's own seats
+ * (`readViewer`) from the other reads of `seats` a page makes.
  */
 function selected(table: string, [columns, options]: unknown[]): string {
   if ((options as { head?: boolean } | undefined)?.head) return `HEAD ${table}`;
+  if (table.endsWith('site_fixes') && /\*|\bpacket\b/.test(String(columns))) return PACKET_READ;
   return table === 'seats' && columns === 'id, account_id, role, theme' ? 'viewer seats' : table;
 }
 
@@ -134,11 +142,14 @@ import { AccountStateScreen } from '@/components/v2/screens/account/AccountState
 import {
   addSeat,
   keptSite,
+  makePaid,
   person,
   removeSeat,
   type Person,
 } from '@/lib/v2/account/sites-test-support';
 import { loadViewer } from '@/lib/v2/account/viewer';
+import { pageVantage, persistBuiltCheck } from '@/lib/v2/pipeline/persist';
+import { pglitePersistDb, seedRunningCheck } from '@/lib/v2/pipeline/test-support/pglite';
 import AccountLayout from '@/app/(account)/layout';
 import SettingsPage from '@/app/(account)/settings/page';
 import AgencyLayout from '@/app/agency/layout';
@@ -216,13 +227,15 @@ const dashboard = () =>
 const alerts = () =>
   Promise.all([AlertsPage({ searchParams: none }), mountIn(AlertsLayout({ children: null }))]);
 /** The site page: its own layout refuses before the page runs, beside the outer layout's mount. */
-const site = (id: string) => () =>
-  Promise.all([
-    Promise.resolve(SiteLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
-      SitePage({ params: Promise.resolve({ id }), searchParams: none }),
-    ),
-    mountIn(SitesLayout({ children: null })),
-  ]);
+const site =
+  (id: string, search: Record<string, string> = {}) =>
+  () =>
+    Promise.all([
+      Promise.resolve(SiteLayout({ children: null, params: Promise.resolve({ id }) })).then(() =>
+        SitePage({ params: Promise.resolve({ id }), searchParams: Promise.resolve(search) }),
+      ),
+      mountIn(SitesLayout({ children: null })),
+    ]);
 const settings = () =>
   Promise.all([
     (SettingsPage as (p: object) => Promise<ReactNode>)({ searchParams: none }),
@@ -277,6 +290,86 @@ describe('one request, one session read and one viewer read', () => {
       { name: 'sites', round: 4 },
       { name: 'HEAD checks', round: 5 },
     ]);
+  });
+});
+
+/**
+ * The site page of a checked site, by how it is reached (issue #683). A full page load and a client
+ * navigation from another section each render the two layouts and the page; a navigation between the
+ * pages of one site's fixes renders the page alone. The root layout, which only a full load renders,
+ * reads nothing. Router prefetches are not counted.
+ */
+describe('/sites/[id] of a checked site reads no packet', () => {
+  /** The live fixes the site is brought to for its second page: 50 and 10. */
+  const TOTAL = 60;
+  let gus: Person;
+  let checked: string;
+
+  beforeAll(async () => {
+    gus = await person(db, 'gus');
+    const input = recordedBuild();
+    checked = input.site.id;
+    await seedRunningCheck(db, { ...input.site, account_id: gus.accountId }, input.check);
+    await persistBuiltCheck(pglitePersistDb(db), {
+      built: buildCheck(input),
+      vantage: pageVantage(
+        (input.batches as BatchResult[]).flatMap((b): CrawlPage[] =>
+          b.kind === 'crawl' ? b.pages : [],
+        ),
+      ),
+      map_path: null,
+      read: [],
+    });
+  }, 300_000);
+
+  const counted = async (search: Record<string, string> = {}) => {
+    const within = () =>
+      SitePage({
+        params: Promise.resolve({ id: checked }),
+        searchParams: Promise.resolve(search),
+      });
+    const of = async (render: () => Promise<unknown>) => {
+      const { sent } = await request(gus, render);
+      return { calls: sent.length, packets: count(sent, PACKET_READ) };
+    };
+    // The account's default alert rules are written on a first visit.
+    await of(within);
+    return { load: await of(site(checked, search)), within: await of(within) };
+  };
+
+  it('on Free', async () => {
+    expect(await counted()).toEqual({
+      load: { calls: 38, packets: 0 },
+      within: { calls: 36, packets: 0 },
+    });
+  });
+
+  it('on Pro, for a site whose fixes fit one page', async () => {
+    await makePaid(db, gus.accountId, 'pro');
+    expect(await counted()).toEqual({
+      load: { calls: 43, packets: 0 },
+      within: { calls: 41, packets: 0 },
+    });
+  });
+
+  it('on Pro, on the second page of a site’s fixes', async () => {
+    await db.query(
+      `with own as (select count(*)::int as n from public.site_fixes
+                     where site_id = $1 and rank is not null),
+            model as (select * from public.site_fixes
+                       where site_id = $1 and packet is not null and status = 'open'
+                       order by rank limit 1)
+       insert into public.site_fixes
+       select (jsonb_populate_record(null::public.site_fixes, to_jsonb(model) || jsonb_build_object(
+                'id', gen_random_uuid(), 'fingerprint', substr(md5('grown ' || i), 1, 16),
+                'number', 20000 + i, 'rank', i))).*
+         from model, own, generate_series(own.n + 1, $2::int) as i`,
+      [checked, TOTAL],
+    );
+    expect(await counted({ fixes: 'all', page: '2' })).toEqual({
+      load: { calls: 44, packets: 0 },
+      within: { calls: 42, packets: 0 },
+    });
   });
 });
 

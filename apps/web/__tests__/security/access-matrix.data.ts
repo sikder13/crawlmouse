@@ -1984,9 +1984,10 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567); and
-    // `withComparedFixes`: the verified fixes of a site that dataset holds, and two counts (#541).
-    calls: 3,
+    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
+    // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
+    // verified fixes of a site that dataset holds, and two counts (#541).
+    calls: 4,
   },
   {
     path: 'apps/web/lib/v2/account/settings-pages.ts',
