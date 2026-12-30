@@ -41,7 +41,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   // A page named twice is no page number, as in the site page's own query.
   const pages = new URL(req.url).searchParams.getAll('page');
   const fixPage = fixPageOf({ page: pages.length === 1 ? pages[0] : pages });
-  const read = await readAccount(session, site.accountId, site.seatId, now, { page: fixPage });
+  const read = await readAccount(session, site.accountId, site.seatId, now, {
+    page: fixPage,
+    userId: user.id,
+  });
   const d = await withSitePackets(read, id, fixPage);
   const prompt = fixesPrompt(d, read.viewer, id, fixPage);
   if (prompt === null) return refuse(404, 'no_packet');

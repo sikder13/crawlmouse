@@ -178,8 +178,8 @@ describe('the two switches', () => {
     const on = (users: string, accountId = w.accountId) =>
       incidentsOn(gate(preview(users)), w.sb, accountId);
     expect(await on(`${NOBODY}, ${w.userId}`)).toBe(true);
-    // An address is no user id: the seat read refuses it, so it turns nothing on.
-    await expect(on('owner@example.test')).rejects.toThrow('22P02');
+    // An address is no user id: the preview read leaves it out, so it turns nothing on.
+    expect(await on('owner@example.test')).toBe(false);
     // The other account's seat carries the named user's address and another user's id.
     await w.rows(
       `update public.seats set invited_email = 'owner@example.test' where account_id = $1`,
