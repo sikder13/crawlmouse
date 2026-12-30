@@ -86,8 +86,8 @@ show up through the items that use them (A-7, B-F8).
 | route | 32 | 9 | 0 | 41 |
 | inngest | 2 | 2 | 0 | 4 |
 | cron | 1 | 1 | 0 | 2 |
-| table | 13 | 7 | 0 | 20 |
-| **all** | 111 | 25 | 0 | 136 |
+| table | 21 | 7 | 0 | 28 |
+| **all** | 119 | 25 | 0 | 144 |
 <!-- /v1-inventory:counts -->
 <!-- prettier-ignore-end -->
 
@@ -263,6 +263,14 @@ rows that matter here are reproduced below so this repository holds the basis of
 | table | `public.frontier_politeness` | keep | kept; audit_id becomes check_id | ARCH-2 §2 legacy-table table and §6.1 migration 009 (~/crawlmouse-plan/ARCH-2.md) |
 | table | `public.persist_row_slices` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the slices of an oversized row while a check is saved | infra/supabase/migrations/20261224123154_e2_staged_persist.sql:117 |
 | table | `public.persist_state` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: a staged save's lineages and withheld fixes until it finishes | infra/supabase/migrations/20261224123154_e2_staged_persist.sql:151 |
+| table | `public.fix_originals` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the frozen failing URLs of a fix, by generation | infra/supabase/migrations/20261227165854_reporting_t1_fix_originals.sql:104 |
+| table | `public.fix_rechecks` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: each re-check result of a fix | infra/supabase/migrations/20261227165854_reporting_t1_fix_originals.sql:135 |
+| table | `public.incidents` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the incidents that group a site's changes | infra/supabase/migrations/20261229000001_ticket_0b_shared_record.sql:98 |
+| table | `public.looks` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the monitoring looks of a site | infra/supabase/migrations/20261229000002_sprint_looks_and_watched_pages.sql:17 |
+| table | `public.watched_pages` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the pages a site watches between full checks | infra/supabase/migrations/20261229000002_sprint_looks_and_watched_pages.sql:75 |
+| table | `public.incident_deliveries` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the delivery ledger of incident alerts | infra/supabase/migrations/20261229000004_sprint_incidents_and_delivery.sql:88 |
+| table | `public.webhook_destinations` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the outgoing webhook destinations of an account | infra/supabase/migrations/20261229000005_sprint_webhooks_and_deploy_hooks.sql:16 |
+| table | `public.client_alert_routes` | keep | kept; a v2 table, listed because its migration's file name has no _v2_: the per-client alert routes of an Agency account | infra/supabase/migrations/20261229000006_sprint_agency_client_routing.sql:17 |
 | page | `/internal` (`app/internal/page.tsx`) | keep | the support console's search (CC-33 D2); flag-free, staff only | docs/specs/v2/33-operations.md (CC-33 D2: the support console, staff only) |
 | page | `/internal/accounts/[id]` (`app/internal/accounts/[id]/page.tsx`) | keep | one account in the support console (CC-33 D2); flag-free, staff only | docs/specs/v2/33-operations.md (CC-33 D2: the support console, staff only) |
 | metadata | `app/internal/layout.tsx` | keep | the support console's layout: v2 tokens, noindex, force-dynamic (CC-33 D2) | apps/web/app/internal/layout.tsx:1 |

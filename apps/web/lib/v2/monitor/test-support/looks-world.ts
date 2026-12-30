@@ -84,6 +84,22 @@ create unique index if not exists changes_look_idempotency_uq
   on public.changes (look_id, kind, subject, "where", ua, fix_id) nulls not distinct
   where check_id is null;
 grant select, insert, update, delete on public.looks, public.watched_pages to service_role;
+-- The test database records the order in which looks were stored. created_at defaults to the
+-- transaction's time, and two transactions can have the same time; ids are random.
+create schema looks_test;
+create table looks_test.insertion_order (
+  look_id uuid primary key references public.looks (id) on delete cascade,
+  position bigint generated always as identity
+);
+create function looks_test.record_insertion() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into looks_test.insertion_order (look_id) values (new.id);
+  return new;
+end;
+$$;
+create trigger looks_test_record_insertion after insert on public.looks
+  for each row execute function looks_test.record_insertion();
 `;
 
 export const HOST = 'shop.lab.crawlmouse.com';
@@ -128,8 +144,10 @@ export async function looksWorld(): Promise<LooksWorld> {
     rows,
     looks: (kind) =>
       rows(
-        `select *, day::text as day from public.looks where site_id = $1 and kind = $2
-          order by looks.day, started_at`,
+        `select looks.*, looks.day::text as day from public.looks
+          join looks_test.insertion_order on insertion_order.look_id = looks.id
+          where looks.site_id = $1 and looks.kind = $2
+          order by looks.day, looks.started_at, insertion_order.position`,
         [siteId, kind],
       ),
     changes: () =>
