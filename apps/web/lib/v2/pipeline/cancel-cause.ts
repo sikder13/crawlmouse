@@ -7,7 +7,7 @@
  * The reverse does not hold. A person can cancel late, and a check cancelled while it was paused keeps
  * the start time of the run before the pause, so a long time says nothing of which it was.
  */
-import { PACE } from './limits';
+import { PACE } from '../../../../../inngest/full-render-time';
 
 /**
  * A check stopped sooner than this after its start was cancelled: half the finish timeout. The run's
