@@ -156,6 +156,26 @@ describe('each check fails on what it guards', () => {
       'create materialized view research.zz_mv as select 1 as x; grant select on research.zz_mv to anon',
       'research.zz_mv: anon holds SELECT on the table',
     ],
+    [
+      'grant select (body) on public.looks to authenticated',
+      'public.looks.body: authenticated holds SELECT on the column; not declared',
+    ],
+    [
+      'grant select (url_vault_secret_id) on public.webhook_destinations to authenticated',
+      'public.webhook_destinations.url_vault_secret_id: authenticated holds SELECT on the column; not declared',
+    ],
+    [
+      'grant select (signing_vault_secret_id) on public.webhook_destinations to authenticated',
+      'public.webhook_destinations.signing_vault_secret_id: authenticated holds SELECT on the column; not declared',
+    ],
+    [
+      'grant select (slack_vault_secret_id) on public.client_alert_routes to authenticated',
+      'public.client_alert_routes.slack_vault_secret_id: authenticated holds SELECT on the column; not declared',
+    ],
+    [
+      'grant select (destination_hash) on public.incident_deliveries to authenticated',
+      'public.incident_deliveries.destination_hash: authenticated holds SELECT on the column; not declared',
+    ],
   ])('01: %s', async (mutation, expected) => {
     await expectFinding('01-', mutation, expected);
   });

@@ -46,6 +46,24 @@ export interface RobotsRead {
   body: string;
 }
 
+/** What a look compares robots.txt with, and when the hourly reads last read it so. */
+export interface RobotsBaseline extends RobotsRead {
+  /** Null when a read that failed may have come after it. */
+  readAt: string | null;
+}
+
+/**
+ * When a day's text was last read, or null when the row does not say. `finishedAt` moves on a read that
+ * failed too: a day that is not `changed` has its latest read's outcome, and one that is says only how
+ * many failed.
+ */
+export const lastReadAt = (
+  d: Pick<RobotsDay, 'outcome' | 'readCount' | 'failedCount' | 'finishedAt'>,
+): string | null =>
+  d.readCount > 0 && (d.outcome === 'unchanged' || (d.outcome === 'changed' && d.failedCount === 0))
+    ? d.finishedAt
+    : null;
+
 export interface LookStore {
   /** The site's daily look on `day`, opened when it has none yet. */
   openDaily(siteId: string, day: string, at: string): Promise<string>;
@@ -60,7 +78,7 @@ export interface LookStore {
   settle(lookId: string, result: LookResult, at: string): Promise<void>;
   robotsDay(siteId: string, day: string): Promise<RobotsDay | null>;
   /** The last robots.txt the hourly reads read, on a day before `day` when given; null for none. */
-  robotsLast(siteId: string, day?: string): Promise<RobotsRead | null>;
+  robotsLast(siteId: string, day?: string): Promise<RobotsBaseline | null>;
   /** Opens the day's row with no read counted yet, holding what was last read. */
   openRobotsDay(siteId: string, day: string, at: string, last: RobotsRead | null): Promise<string>;
   /** Counts one read into the day's row; throws when another read counted since `readCount`. */
@@ -204,7 +222,7 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
     async robotsLast(siteId, day) {
       const read = sb
         .from('looks')
-        .select('content_hash, body')
+        .select('content_hash, body, outcome, read_count, failed_count, finished_at')
         .eq('site_id', siteId)
         .eq('kind', 'hourly_robots_day')
         .not('content_hash', 'is', null);
@@ -214,7 +232,16 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
         .maybeSingle();
       check('reading the last robots.txt', error);
       return data
-        ? { contentHash: data.content_hash as string, body: (data.body ?? '') as string }
+        ? {
+            contentHash: data.content_hash as string,
+            body: (data.body ?? '') as string,
+            readAt: lastReadAt({
+              outcome: data.outcome as RobotsDay['outcome'],
+              readCount: data.read_count as number,
+              failedCount: data.failed_count as number,
+              finishedAt: data.finished_at as string,
+            }),
+          }
         : null;
     },
 
