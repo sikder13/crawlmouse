@@ -27,7 +27,7 @@ export const UNSUBSCRIBE_COPY = {
   title: 'Unsubscribe',
   ask: {
     alerts: 'Stop alert emails to this address?',
-    summary: 'Stop the weekly summary email to this address?',
+    summary: 'Stop the Monday summary and the weekly incident digest to this address?',
     address: 'Stop audit email to this address?',
   },
   button: 'Unsubscribe',
@@ -35,15 +35,16 @@ export const UNSUBSCRIBE_COPY = {
    * trial reminder carry no unsubscribe link (templates/account-links.ts, trial-reminder.ts). */
   scope: {
     alerts:
-      'This stops alert emails only. The weekly summary has its own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+      'This stops alert emails only. The Monday summary and the weekly incident digest have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
     summary:
-      'This stops the weekly summary only. Alert emails have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+      'This stops both the Monday summary and the weekly incident digest. Alert emails have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
     address:
       'This stops audit results, follow-ups, fixes, alerts, summaries and client reports to this address, including a result you ask for later. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
   },
   done: {
     alerts: 'Done. Alerts are no longer emailed to this address.',
-    summary: 'Done. The weekly summary is no longer emailed to this address.',
+    summary:
+      'Done. The Monday summary and the weekly incident digest are no longer emailed to this address.',
     address: 'Done. Audit email is no longer sent to this address.',
   },
   refused: {
