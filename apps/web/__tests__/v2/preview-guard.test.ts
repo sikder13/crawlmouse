@@ -287,6 +287,7 @@ describe('v2 stays out of live pages', () => {
       'app/seats/page.tsx',
       'app/sites/[id]/page.tsx',
       'app/timeline/page.tsx',
+      'app/timeline/watched-pages/page.tsx',
       'app/unsubscribe/page.tsx',
       'app/v2-developers/page.tsx',
       'app/v2-home/page.tsx',

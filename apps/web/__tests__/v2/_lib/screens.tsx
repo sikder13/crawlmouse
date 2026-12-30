@@ -73,6 +73,11 @@ import { ChangesLogScreen } from '../../../components/v2/screens/changes-log/Cha
 import { CompetitorsScreen } from '../../../components/v2/screens/competitors/CompetitorsScreen';
 import { TIMELINE_PREVIEWS } from '../../../app/(v2-preview)/v2-preview/_preview/timeline';
 import { TimelinePreviewScreen } from '../../../app/(v2-preview)/v2-preview/_preview/timeline-screen';
+import { WatchedPages } from '../../../components/v2/screens/site/WatchedPages';
+import {
+  WATCHED_PAGES_PREVIEWS,
+  watchedPagesPreview,
+} from '../../../app/(v2-preview)/v2-preview/_preview/watched-pages';
 import { InviteScreen } from '../../../components/v2/screens/invite/InviteScreen';
 import { SeatsScreen } from '../../../components/v2/screens/seats/SeatsScreen';
 import { ProofScreen } from '../../../components/v2/screens/proof/ProofScreen';
@@ -237,6 +242,12 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
     Object.entries(TIMELINE_PREVIEWS).map(([path, state]) => [
       path,
       () => <TimelinePreviewScreen state={state} />,
+    ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(WATCHED_PAGES_PREVIEWS).map(([path, state]) => [
+      path,
+      () => <WatchedPages data={watchedPagesPreview(state)} />,
     ]),
   ),
 };

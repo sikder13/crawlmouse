@@ -438,6 +438,23 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  // The section's orange element is "Add page", which only an owner is offered.
+  {
+    path: '/v2-preview/screens/timeline/watched-pages',
+    name: 'Timeline, watched pages',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/timeline/watched-pages/empty',
+    name: 'Timeline, watched pages, none yet',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/timeline/watched-pages/read-only',
+    name: 'Timeline, watched pages, read-only',
+    kind: 'screen',
+    orange: 0,
+  },
   // Issue #500. Its orange element adds a competitor to the first site that has none.
   { path: '/v2-preview/screens/competitors', name: 'Competitors', kind: 'screen' },
   // CC-31, the agency's workspace. The matrix's orange element is setup's next step while there is

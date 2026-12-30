@@ -37,6 +37,15 @@
   flex: 0 0 0;
 }
 
+.watched {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--v2-field-h);
+  font-size: var(--v2-text-small);
+  color: var(--v2-sec);
+  text-decoration: underline;
+}
+
 /* A host longer than a phone is wide does not push the button off the page. */
 .pick > :first-child {
   min-width: 0;
@@ -165,7 +174,7 @@
 }
 
 @media (max-width: 1023px) {
-  .top :is(select, button) {
+  .top :is(select, button, a) {
     min-height: 44px;
   }
 }
