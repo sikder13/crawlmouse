@@ -117,6 +117,18 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice of the check’s fixes in the engine’s order: the ones Free opens (FREE_FIXES); no string is cut.',
   ],
   [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const hosts = new Map(found.slice(0, SITES_MAX).map((s) => [s.id, s.host]));',
+    'ARRAY slice of the site rows read for the Alerts list, to its limit; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const shownOpen = open.slice(0, LIST_MAX);',
+    'ARRAY slice of the open incident rows of the Alerts list, to its limit; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/incident-list.ts :: const shownClosed = recent.slice(0, LIST_MAX - shownOpen.length);',
+    'ARRAY slice of the closed incident rows of the Alerts list, to the places the open ones leave; the page says when any were left out (issue #740). No string is cut.',
+  ],
+  [
     'apps/web/lib/v2/monitor/alert-rules.ts :: .slice(0, k)',
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
