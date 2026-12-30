@@ -223,6 +223,88 @@ describe('readViewer', () => {
   });
 });
 
+describe('the entitlement and the switcher list are read together (issue #676)', () => {
+  it('neither waits for the other: each is held until both have been sent', async () => {
+    const owner = await person('together');
+    const { accountId } = await personalAccount(db, owner.userId);
+    let sent = 0;
+    let release!: () => void;
+    const both = new Promise<void>((resolve) => (release = resolve));
+    const session = postgrestOver(db, {
+      as: { userId: owner.userId },
+      before: async ([from]) => {
+        if (from![1] !== 'accounts') return;
+        if (++sent === 2) release();
+        // One after the other, the second is never sent and the first is refused here.
+        const late = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('the second read was not sent')), 2_000).unref(),
+        );
+        await Promise.race([both, late]);
+      },
+    });
+    const r = await readViewer(
+      { session, admin: postgrestOver(db), now: () => NOW },
+      { id: owner.userId, email: owner.email },
+    );
+    expect(r).toMatchObject({ kind: 'viewer', viewer: { account: { id: accountId } } });
+    expect(sent).toBe(2);
+    expect(r).toEqual(await read(owner));
+  });
+
+  type Answer = { data: unknown; error: { message: string } | null };
+  /** One owner's seat, and the answers of the two `accounts` reads: the entitlement asks for one row. */
+  const answering = (entitlement: Answer, list: Answer) => {
+    const from = (table: string) => {
+      const seats = { data: [{ id: 's1', account_id: 'a1', role: 'owner', theme: 'system' }] };
+      let answer: unknown = table === 'seats' ? { ...seats, error: null } : list;
+      const chain: Record<string, unknown> = {
+        then: (ok: (v: unknown) => unknown) => Promise.resolve(answer).then(ok),
+        maybeSingle: () => ((answer = entitlement), chain),
+      };
+      for (const m of ['select', 'eq', 'in', 'is']) chain[m] = () => chain;
+      return chain;
+    };
+    return readViewer({ session: { from }, admin: { from }, now: () => NOW } as never, {
+      id: 'u1',
+      email: null,
+    });
+  };
+  const none: Answer = { data: null, error: null };
+  const down = (message: string): Answer => ({ data: null, error: { message } });
+
+  it('no entitlement is no_account, whatever the list answered', async () => {
+    const expected = { kind: 'no_account', userId: 'u1' };
+    expect(await answering(none, { data: [], error: null })).toEqual(expected);
+    expect(await answering(none, down('list down'))).toEqual(expected);
+  });
+
+  it('a failure in either read throws, the entitlement’s first', async () => {
+    const row = {
+      id: 'a1',
+      kind: 'personal',
+      name: null,
+      state: 'free',
+      tier: 'free',
+      past_due_tier: null,
+      past_due_since: null,
+      trial_variant: null,
+      trial_ends_at: null,
+      trial_used_at: null,
+      timezone: 'UTC',
+      seat_limit: 1,
+      site_limit: 1,
+      competitor_limit: 0,
+      state_history: [],
+    };
+    const ok: Answer = { data: row, error: null };
+    await expect(answering(ok, down('list down'))).rejects.toThrow('accounts list failed');
+    await expect(answering(down('row down'), { data: [], error: null })).rejects.toThrow(
+      'accounts read failed: row down',
+    );
+    await expect(answering(down('row down'), down('list down'))).rejects.toThrow('row down');
+  });
+});
+
 describe('readEntitlement', () => {
   it("reads each account a user sits on at that account's own tier", async () => {
     const u = await person('both');

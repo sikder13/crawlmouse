@@ -569,10 +569,9 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
       [site, accountId],
     );
     const unguarded = postgrestOver(db);
-    const now = new Date();
-    expect(await siteOfCaller(unguarded, userId, site, now)).not.toBeNull();
+    expect(await siteOfCaller(unguarded, userId, site)).not.toBeNull();
     await db.query(`update public.accounts set deleted_at = now() where id = $1`, [accountId]);
-    expect(await siteOfCaller(unguarded, userId, site, now)).toBeNull();
+    expect(await siteOfCaller(unguarded, userId, site)).toBeNull();
   });
 
   it('a person with one seat has no switcher in the rail', async () => {
