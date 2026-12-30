@@ -8,6 +8,14 @@ export const FIX_CHANGES: CopyChange[] = [
   {
     screen: 'fix',
     kind: 'ruling',
+    locked: 'Copy as a prompt for your coding tool',
+    rendered: 'Copy as a prompt',
+    source:
+      'Owner ruling, issue #653 (from #608): the button’s words are short; its accessible name keeps “for your coding tool”',
+  },
+  {
+    screen: 'fix',
+    kind: 'ruling',
     locked: 'Mark it done and we re-crawl the 158 pages now, about 2 minutes.',
     rendered:
       'Mark it done and we re-crawl the 158 pages now, which takes about 2 minutes, as long as this check took.',

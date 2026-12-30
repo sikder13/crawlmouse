@@ -11,6 +11,13 @@ export type FixResultEvent = Extract<
   { kind: 'verified' | 'reopened' | 'unable_to_verify' }
 >;
 
+/**
+ * What a fix says when its re-check found it again: the fix page's status line and its proof card
+ * share this phrase.
+ */
+export const foundAgainLine = (at: string): string =>
+  `Still open: the re-check of ${at} found it again.`;
+
 /** The event each status was set by. A status not named here was set by no re-check's result. */
 const EVENT_OF: Partial<Record<Fix['status'], FixResultEvent['kind']>> = {
   verified_resolved: 'verified',

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { switcherPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { shellPreview, switcherPreview } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { SUPPORT_COPY } from '../../lib/v2/copy/support';
 import { supportMailto } from '../../lib/v2/support/mailto';
 import type { SegmentErrorProps } from '../../components/v2/screens/support/SegmentError';
@@ -55,6 +55,8 @@ beforeEach(() => {
 let root: Root | null = null;
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  window.history.replaceState(null, '', '/');
   act(() => root?.unmount());
   root = null;
   document.body.innerHTML = '';
@@ -166,6 +168,27 @@ describe('the frame around a page that failed (issue #642)', () => {
     },
   );
 
+  it.each([
+    ['', 'Today'],
+    ['?view=clients', 'Clients'],
+  ])(
+    'at /agency%s marks %s once the frame of a reader with the Today board answers',
+    async (q, label) => {
+      vi.stubEnv('V2_AGENCY_TODAY', '1');
+      const own = shellPreview('withheld');
+      shellAnswer.mockImplementation(async () => Response.json(own));
+      const { default: Boundary } = await import('../../app/agency/error');
+      nav.path = '/agency';
+      window.history.replaceState(null, '', `/agency${q}`);
+      const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
+      expect(
+        [...host.querySelectorAll('aside nav [aria-current="page"] > span:first-child')].map(
+          (e) => e.textContent,
+        ),
+      ).toEqual([label]);
+    },
+  );
+
   it('has the reader’s own menu and a switcher that posts, once their frame answers', async () => {
     const own = switcherPreview('two');
     shellAnswer.mockImplementation(async () => Response.json(own));
@@ -261,14 +284,14 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
   });
 
   // The card says what the support email carries, from the values the mailto is built from.
-  it('lists what the support email already says, and only what it says', async () => {
+  it('lists what the support email will include, and only that', async () => {
     const { default: Boundary } = await load();
     nav.path = path;
     for (const id of [EVENT, '']) {
       sentry.id = id;
       const host = await mount(Boundary, { error: new Error('boom'), reset: vi.fn() });
       const card = host.querySelector('section[aria-labelledby]')!;
-      expect(card.querySelector('h2')!.textContent).toBe('What the support email already says');
+      expect(card.querySelector('h2')!.textContent).toBe('What your email to support will include');
       const rows = [...card.querySelectorAll('dt')].map((d) => [
         d.textContent,
         d.nextElementSibling!.textContent,
@@ -277,7 +300,7 @@ describe.each(BOUNDARIES)('app/%s/error.tsx', (_segment, path, load) => {
         ['Page', path],
         ...(path.startsWith('/sites/') ? [['Site', SITE]] : []),
         ...(id ? [['Reference', 'The one above, so we can find the error’s report.']] : []),
-        ['First line for you', 'What were you doing when it happened?'],
+        ['Add one line of your own', 'What were you doing when it happened?'],
       ]);
       const mail = decodeURIComponent(
         [...host.querySelectorAll('a')]

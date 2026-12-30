@@ -20,6 +20,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/registry';
 import {
   ACCOUNT_ELEMENTS,
+  BOARD_ELEMENTS,
   CC27_ELEMENTS,
   CC31_ELEMENTS,
   MONITORING_ELEMENTS,
@@ -187,6 +188,7 @@ describe('Account previews: no two controls share a name a row header does not s
     ...ACCOUNT_ELEMENTS,
     ...CC27_ELEMENTS,
     ...CC31_ELEMENTS,
+    ...BOARD_ELEMENTS,
     ...MONITORING_ELEMENTS,
   };
   const paths = Object.keys(elements);

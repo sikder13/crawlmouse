@@ -107,7 +107,7 @@ describe('structureView: the map', () => {
         positions: {},
       },
     );
-    expect(some.map!.caption).toBe('1 of 214 pages crawled');
+    expect(some.map!.caption).toBe('1 of 214 pages shown');
   });
 });
 

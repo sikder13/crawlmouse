@@ -205,10 +205,6 @@ const INVENTORY: [entry: string, why: string][] = [
     "STRING slices of a 32-character hex digest into a UUID's groups: `[0-9a-f]` only (CC-41).",
   ],
   [
-    'apps/web/app/audit/[id]/_crawl/LiveCrawl.tsx :: const utcClock = (iso: string) => `${iso.slice(11, 16)} UTC`;',
-    'Not a cut of crawled text: the hours and minutes of an ISO timestamp the pipeline wrote (progress.jobs eta_at, owner rule R2).',
-  ],
-  [
     'apps/web/lib/v2/pipeline/test-support/second-check.ts :: return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;',
     "STRING slices of a sha256 hex digest into a UUID's groups for a test check's copied rows: `[0-9a-f]` only, never crawled text, written only to a test database (owner rule R3 fixtures).",
   ],
@@ -292,6 +288,10 @@ const INVENTORY: [entry: string, why: string][] = [
       '(CC-20a). No string is indexed.',
   ],
   [
+    'apps/web/app/sites/[id]/OpenAtHash.tsx :: const id = window.location.hash.slice(1);',
+    'NOT crawled text: drops the leading ASCII `#` of the address bar’s own hash, so the cut cannot split a surrogate pair. The result only looks up an element by its id; never persisted or rendered (#653).',
+  ],
+  [
     'apps/web/app/audit/[id]/_lib/failure-copy.ts :: const named = hosts.slice(0, HOSTS_NAMED);',
     'ARRAY slice of whole host names a failed check redirected to: the first three are named in the ' +
       'sentence and the rest are COUNTED in it ("and 2 other hosts", CTO note 068), so nothing is ' +
@@ -313,12 +313,6 @@ const INVENTORY: [entry: string, why: string][] = [
     'STRING slice of a read key after its fixed ASCII `fix:` prefix, which the same line has just ' +
       "checked (issue #584): the cut is at the prefix's end, so it cannot split a surrogate pair. The " +
       'rest is the fix id in the page address, not crawled text, and it is only used to look a fix up.',
-  ],
-  [
-    'apps/web/lib/v2/pipeline/load-fixes.ts :: .flatMap((l) => triageOf(check, l, { packeted }).fixNow.slice(0, 1))',
-    'ARRAY slice of the fixes the overview recommends, in order (`fixNow`, an array of fix records), ' +
-      'keeping the first of each list so its packet is read; where the site stopped the crawl, the ' +
-      'second list is the fixes its pages support (S-610). No string is cut.',
   ],
   [
     'apps/web/lib/v2/account/fix-rows.ts :: chunks.push(ids.slice(i, i + IDS_PER_REQUEST));',
@@ -559,7 +553,7 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
-    "apps/web/lib/report-content.ts :: const list = top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;",
+    "apps/web/lib/report-content.ts :: top.length === 1 ? top[0] : `${top.slice(0, -1).join(', ')} and ${top[top.length - 1]}`;",
     'array slice \u2014 cannot split a surrogate pair',
   ],
   [
@@ -590,10 +584,6 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'inngest/persist-helpers.ts :: .slice(0, FINGERPRINT_PERSIST_MAX_STRATA);',
     'array slice \u2014 cannot split a surrogate pair',
-  ],
-  [
-    'apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `${day}, ${d.toISOString().slice(11, 16)} UTC`;',
-    "Not a cut of crawled text: the hours and minutes of the check's start, an ISO timestamp of our own clock, in the running page's credit line.",
   ],
   [
     "apps/web/components/v2/screens/crawl/CrawlScreen.tsx :: return `…${chars.slice(1 - SHORT_PATH).join('')}`;",
@@ -670,6 +660,10 @@ const INVENTORY: [entry: string, why: string][] = [
   [
     'apps/web/lib/v2/view/site.ts :: const shown = all.slice(-SHOWN_CHECKS);',
     'ARRAY slice over check records in the CC-26 account previews (development-only, never persisted): no string is indexed, so no surrogate pair can be split. The six latest checks the grades and the crawler grid show; the heading states how many.',
+  ],
+  [
+    "apps/web/lib/v2/copy/client-before-after.ts :: ? `${on ? `${on}, ` : ''}AI readability was withheld because the${line.slice('The'.length)}`",
+    'NOT crawled text: drops the leading ASCII `The` of our own sentence (`startsWith(EDGE_SENTENCE)` guards it), so the cut cannot split a surrogate pair. Shown on the client before-and-after page, never persisted (#653).',
   ],
   [
     'apps/web/lib/v2/view/client-before-after.ts :: : openRead.slice(fixesBefore(page), fixesBefore(page + 1));',

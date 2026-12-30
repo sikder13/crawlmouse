@@ -13,6 +13,7 @@ import { accessView } from '../../lib/v2/view/segment/access';
 import type { SegmentKey } from '../../lib/v2/view/segment/frame';
 import {
   ACCOUNT_ELEMENTS,
+  BOARD_ELEMENTS,
   CC27_ELEMENTS,
   CC31_ELEMENTS,
   MONITORING_ELEMENTS,
@@ -186,6 +187,7 @@ describe('verdict copy guard', () => {
         ...Object.keys(ACCOUNT_ELEMENTS),
         ...Object.keys(CC27_ELEMENTS),
         ...Object.keys(CC31_ELEMENTS),
+        ...Object.keys(BOARD_ELEMENTS),
         ...Object.keys(MONITORING_ELEMENTS),
       ].sort(),
     );
@@ -195,6 +197,7 @@ describe('verdict copy guard', () => {
     ...ACCOUNT_ELEMENTS,
     ...CC27_ELEMENTS,
     ...CC31_ELEMENTS,
+    ...BOARD_ELEMENTS,
     ...MONITORING_ELEMENTS,
   };
   it.each(Object.keys(accountElements))(

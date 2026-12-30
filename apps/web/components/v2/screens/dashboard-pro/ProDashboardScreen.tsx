@@ -4,6 +4,7 @@ import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
 import { Table, type TableColumn } from '../../Table';
+import { VisuallyHidden } from '../../VisuallyHidden';
 import { PRO_DASHBOARD_COPY as COPY } from '../../../../lib/v2/copy/dashboard-pro';
 import { hostSegments } from '../../../../lib/v2/host-breaks';
 import type { HeadlineAction, ProDashboardView } from '../../../../lib/v2/view/dashboard-pro';
@@ -45,6 +46,7 @@ function Act({ a }: { a: HeadlineAction }) {
   return (
     <Button href={a.href} variant={variant}>
       {a.label}
+      {a.context ? <VisuallyHidden>{` ${a.context}`}</VisuallyHidden> : null}
     </Button>
   );
 }

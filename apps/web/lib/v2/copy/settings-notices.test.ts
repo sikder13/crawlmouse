@@ -32,6 +32,7 @@ const SOURCES = [
   'lib/v2/account/deletion.ts',
   'app/api/alert-rules/route.ts',
   'lib/v2/account/alert-rules.ts',
+  'app/api/sites/[id]/alert-route/route.ts',
 ];
 
 /** The SQL functions whose codes reach the delete step through `account_deletion_blocked`. */

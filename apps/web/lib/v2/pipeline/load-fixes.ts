@@ -4,8 +4,8 @@
  * thousands of fixes is most of a page's time. A page shows less than that:
  *
  * - `overview`: the fixes live at the check, which its table lists or adds up, without their packets;
- *   the packet of the one it recommends first; and the fixes the check resolved, which its "What
- *   changed" door links to.
+ *   the packet of the one its first card recommends (`recommendedFix`), none when it recommends no
+ *   fix; and the fixes the check resolved, which its "What changed" door links to.
  * - `map`: an index of the live fixes (`INDEX_COLUMNS`), which it counts and links pages to.
  * - `fix:<id>`: that fix whole and its events, the fix after it, the fixes that share its title, and
  *   the index, for "Fix 2 · 2 of 14". A resolved fix's page also reads what the site had proven.
@@ -27,7 +27,7 @@ import {
 } from '@crawlmouse/types/v2';
 import { eventsOfFixes, FIX_COLUMNS, packetedFixIds } from '../account/fix-rows';
 import { fixesAsOf, supportedFixes } from '../dataset-lookups';
-import { triageOf } from '../view/result';
+import { recommendedFix, triageOf } from '../view/result';
 import { fixEventFromRow, fixFromRow } from './rows';
 import type { CheckReader } from './types';
 
@@ -209,10 +209,14 @@ export async function shownFixes(
   });
 
   if (overview) {
+    // The fix each list's card recommends. The fixes waited on are read beside its packet, not before
+    // it: they only name a wait (`effectHeadline`), and never change which fix is recommended.
+    const held = [...fixes.values()];
     const leads = new Map(
-      lists
-        .flatMap((l) => triageOf(check, l, { packeted }).fixNow.slice(0, 1))
-        .map(({ fix }) => [fix.id, fix]),
+      lists.flatMap((l) => {
+        const lead = recommendedFix(triageOf(check, l, { packeted }), held);
+        return lead ? [[lead.fix.id, lead.fix] as const] : [];
+      }),
     );
     const resolvedHere = (await changes).flatMap((c) =>
       c.kind === 'resolved' && c.fix_id !== null && !fixes.has(c.fix_id) ? [c.fix_id] : [],

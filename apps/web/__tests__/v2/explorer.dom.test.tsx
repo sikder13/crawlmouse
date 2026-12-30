@@ -193,6 +193,28 @@ describe('the explorer’s controls', () => {
     });
     expect(host.textContent).toContain('No page on this map matches “/no-such-page”.');
   });
+
+  it('groups the thousands of the pages a search matches', () => {
+    const map = mapPreview('bad-site');
+    const extra = Array.from({ length: 1204 }, (_, i) => `/bulk/${i}`);
+    const order = [...map.order, ...extra];
+    const nodes = [...map.nodes, ...extra.map((path) => ({ ...map.nodes[0]!, path }))];
+    const host = mount(<Explorer data={{ ...map, order, nodes }} />);
+    const input = host.querySelector<HTMLInputElement>('#v2-map-find')!;
+    act(() => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+      set.call(input, '/');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => {
+      input.form!.requestSubmit();
+    });
+    act(() => vi.advanceTimersByTime(300));
+    expect(order).toHaveLength(1212);
+    expect(host.querySelector('p[role="status"]')!.textContent).toMatch(
+      /^1,212 of 1,212 pages match; /,
+    );
+  });
 });
 
 describe('the explorer’s one orange element follows the page selected', () => {
@@ -281,7 +303,11 @@ describe('the framework switch, operated', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     const host = page();
     const name = copyButton(host).textContent;
-    expect(name).toBe('Copy as a prompt for your coding tool');
+    // Short on the button; the name a screen reader says keeps what the prompt is for (#653).
+    expect(name).toBe('Copy as a prompt');
+    expect(copyButton(host).getAttribute('aria-label')).toBe(
+      'Copy as a prompt for your coding tool',
+    );
     await act(async () => copyButton(host).click());
     click(toggles(host)[1]!);
     expect(copyButton(host).textContent).toBe(name);

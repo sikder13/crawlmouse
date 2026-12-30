@@ -19,6 +19,7 @@ import {
   freeBackViewer,
   shellPreview,
 } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { AGENCY_MONTHLY } from '../../lib/billing/prices';
 import { viewAt } from '../../lib/v2/view/account';
 import { accountShellView } from '../../lib/v2/view/account-shell';
 import { ACCOUNT_NAV, AGENCY_NAV } from '../../lib/v2/view/account-actions';
@@ -149,6 +150,20 @@ describe('AccountShell', () => {
       'Plan & billing',
       'Trial · 8 days left',
     ]);
+  });
+
+  it('scrolls the entries alone: the plan card stands between them and the foot, outside the scroll', () => {
+    const host = mount(
+      <AccountShell nav={NAV} card={<p>card</p>}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    const scroll = rail(host).querySelector('[data-v2-rail-scroll]')!;
+    const card = rail(host).querySelector('[data-v2-rail-card]')!;
+    expect([...scroll.children].map((c) => c.tagName)).toEqual(['NAV']);
+    expect(card.textContent).toBe('card');
+    expect(card.previousElementSibling).toBe(scroll);
+    expect(card.nextElementSibling).toBe(rail(host).querySelector('[data-v2-rail-foot]'));
   });
 
   it('puts the page in the one <main>, after a top bar, with no site footer', () => {
@@ -446,6 +461,15 @@ describe('AccountFrame', () => {
     const plan = host.querySelector('[data-v2-rail-foot] a[href="/settings/plan"]')!;
     expect(plan.lastElementChild!.textContent).toBe(`Trial · ${shell.trial!.left}`);
   });
+
+  it('writes no plan and price under Plan & billing on Agency: the card over the foot has them', () => {
+    const host = mount(CC31_ELEMENTS['/v2-preview/screens/agency']!());
+    const card = host.querySelector('[data-v2-rail-card]')!;
+    expect(card.textContent).toContain(`Agency · $${AGENCY_MONTHLY} a month`);
+    const foot = host.querySelector('[data-v2-rail-foot]')!;
+    expect(foot.querySelector('a[href="/settings/plan"]')!.textContent).toBe('Plan & billing');
+    expect(foot.textContent).not.toContain('$');
+  });
 });
 
 describe('the rail’s entries (the Menu board, issue #642)', () => {
@@ -552,7 +576,7 @@ describe('the rail’s plan line and Pro tags (v2-dashboard-pro.html and -free.h
     expect(shellPreview('home').planLine).toMatch(/^Trial · /);
   });
 
-  it('reads "Free" on Free and the price on paid Pro, by the billing period', () => {
+  it('reads "Free" on Free, and nothing on paid Pro, whatever the billing period', () => {
     const free = accountShellView(viewAt(freeBackDataset(), freeBackViewer()), 'Sites', {
       role: 'owner',
     });
@@ -574,8 +598,8 @@ describe('the rail’s plan line and Pro tags (v2-dashboard-pro.html and -free.h
       );
       return accountShellView(viewAt(d, freeBackViewer()), 'Sites', { role: 'owner' }).planLine;
     };
-    expect(paid(1)).toBe('$19 a month');
-    expect(paid(12)).toBe('$190 a year');
+    expect(paid(1)).toBeNull();
+    expect(paid(12)).toBeNull();
   });
 
   it('tags Reports and Competitors "Pro" on Free only, draws the tags, and marks neither coming', () => {

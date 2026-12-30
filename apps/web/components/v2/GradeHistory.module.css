@@ -68,6 +68,78 @@
   fill: var(--v2-bad);
 }
 
+/* `fill`: the drawing at its card's content width and one height, on a desktop as on a phone. Its
+   lettering is text beside the stretched lines, at the size of the tables' headers (Table.module.css). */
+.filled {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr);
+  gap: 8px;
+  padding: 8px 16px 0;
+  color: var(--v2-mut);
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  line-height: 1.25;
+}
+
+.fillPlot {
+  display: block;
+  width: 100%;
+  height: 200px;
+  overflow: visible;
+}
+
+/* The stretch moves the lines' points and leaves their width and dashes as drawn. */
+.fillPlot :is(line, polyline) {
+  vector-effect: non-scaling-stroke;
+}
+
+.fillTicks,
+.fillDays {
+  position: relative;
+}
+
+.fillTicks span {
+  position: absolute;
+  right: 0;
+  transform: translateY(-50%);
+  font-variant-numeric: tabular-nums;
+}
+
+.fillDays {
+  grid-column: 2;
+  height: 1.25em;
+}
+
+.fillDays span {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.fillDays [data-v2-end='start'] {
+  transform: none;
+  text-align: left;
+}
+
+.fillDays [data-v2-end='end'] {
+  transform: translateX(-100%);
+  text-align: right;
+}
+
+/* A phone sets each day over its month, so six dates stand side by side at the full size. */
+@media (max-width: 760px) {
+  .fillDays {
+    height: 2.5em;
+  }
+
+  .fillDays span {
+    width: min-content;
+    white-space: normal;
+  }
+}
+
 /* Notes written under the chart, shown only where a phone fits it (below). */
 .phoneNotes {
   display: none;

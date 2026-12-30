@@ -378,6 +378,7 @@ describe('a state-changing API request from another site is refused before the r
       'api/seats/switch',
       'api/sites',
       'api/sites/[id]',
+      'api/sites/[id]/alert-route',
       'api/sites/[id]/alert-rules',
       'api/sites/[id]/checks',
       'api/sites/[id]/manual-look',

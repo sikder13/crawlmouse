@@ -163,6 +163,21 @@ const ROUTES: readonly Spec[] = [
     calls: 2,
   },
   {
+    path: 'api/sites/[id]/alert-route',
+    v2: true,
+    identity: 'signed-in owner or account manager of an Agency account, whose seat covers the site',
+    gate: 'seat_may',
+    action: 'edit_account_alerts',
+    detail:
+      'Reads and saves one client site’s alert route, behind V2_AGENCY_TODAY (a 404 while it is off, or at `preview` for a user it does not list). `readSite` through the session hides a site outside the seat (404); `seat_may(edit_account_alerts)` refuses a developer (403), and a tier below Agency is a 403. The answer holds a webhook’s last four characters or host, never its address or its Vault secret’s id.',
+    check: at('app/api/sites/[id]/alert-route/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/sites/[id]/alert-route/route.test.ts',
+      'R6: a developer is refused, and a scoped manager reaches only the site their seat covers',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/sites/[id]/alert-rules',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -1800,7 +1815,8 @@ const ENTRIES: readonly Spec[] = [
     v2: true,
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
-    detail: 'Report files of the sites the seat covers.',
+    detail:
+      'Report files of the sites the seat covers, and with V2_PROOF_REPORTS_V1 on, the proof reports of the same sites, whose looks, incidents and watched pages are read through the session.',
     check: at('lib/v2/account/settings-dataset.ts', 'sitesInScope'),
     proof: by(
       'app/reports/page.test.tsx',
@@ -1814,7 +1830,7 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat covering the report’s site',
     gate: 'member_for_site',
     detail:
-      'One report file: read through the session under `reports_member_read`, then `memberProof`.',
+      'One report file: read through the session under `reports_member_read`, then `memberProof`. With V2_PROOF_REPORTS_V1 on, also one month’s proof report of a site among those the session reads (`sitesInScope`), a 404 for any other (app/reports/proof-reports.test.tsx).',
     check: at('app/reports/[id]/page.tsx', 'memberProof'),
     proof: by(
       'app/s/view/[reportId]/page.test.tsx',
@@ -2097,7 +2113,8 @@ const LIBS: readonly Spec[] = [
     ),
     // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
     // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
-    // verified fixes of a site that dataset holds, and two counts (#541).
+    // verified fixes of a site that dataset holds, and its counts (#541), with one page of that site's
+    // open fixes for the page's filter (S-653).
     calls: 4,
   },
   {
@@ -2523,6 +2540,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/seats/id/[id]/resend/route.ts',
       'apps/web/app/api/seats/id/[id]/route.ts',
       'apps/web/app/api/seats/route.ts',
+      'apps/web/app/api/sites/[id]/alert-route/route.ts',
       'apps/web/app/api/sites/[id]/alert-rules/route.ts',
       'apps/web/app/api/sites/[id]/checks/route.ts',
       'apps/web/app/api/sites/[id]/route.ts',

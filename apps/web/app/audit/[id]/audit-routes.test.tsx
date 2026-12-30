@@ -15,7 +15,10 @@ import { metadata as notFoundMetadata } from '../../not-found';
 
 vi.mock('server-only', () => ({}));
 // The pages read the seat's theme from the session (F-292); a visitor here has none.
-vi.mock('@/lib/v2/account/session-theme', () => ({ sessionTheme: async () => null }));
+vi.mock('@/lib/v2/account/session-theme', () => ({
+  sessionTheme: async () => null,
+  sessionSeat: async () => ({ theme: null, zone: null }),
+}));
 
 const readAudit =
   vi.fn<(id: string, edges: EdgeRead, fixes?: FixRead) => Promise<CheckRead | null>>();

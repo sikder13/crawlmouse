@@ -25,6 +25,7 @@ const NOTICE_MS = 3000;
 export function CopyText({
   text,
   children,
+  ariaLabel,
   variant = 'quiet',
   size = 'sm',
   fix,
@@ -32,6 +33,8 @@ export function CopyText({
 }: {
   text: string;
   children: string;
+  /** The accessible name where the words shown are short; it begins with them. */
+  ariaLabel?: string;
   variant?: ButtonVariant;
   size?: ButtonSize;
   /** A fix's packet: a copy that succeeds on an audit page sends one `fix_copied` (A-2). */
@@ -69,7 +72,7 @@ export function CopyText({
 
   return (
     <>
-      <Button variant={variant} size={size} onClick={() => void copy()}>
+      <Button variant={variant} size={size} ariaLabel={ariaLabel} onClick={() => void copy()}>
         {children}
       </Button>
       <span role="status" className={styles.notice}>

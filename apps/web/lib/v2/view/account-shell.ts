@@ -15,7 +15,6 @@ import { billingOpenTo } from '../../billing/flags';
 import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, usd } from '../../billing/prices';
 import { GATES, type Tier } from '../../entitlement-v2';
 import { ACCOUNT_COPY as COPY } from '../copy/account';
-import { formatPlanPrice } from '../copy/plan-price';
 import { AGENCY_RAIL_COPY as AGENCY } from '../copy/agency';
 import { calendarDays, dayDate, dayMonth, daysBefore, hourMinuteZoned } from '../format';
 import { count, plural } from '../words';
@@ -33,6 +32,7 @@ import { agencyTodayOn, monitoringUiOn } from '../sprint-switch';
 import {
   ACCOUNT_NAV,
   AGENCY_NAV,
+  EVERY_CLIENT_HREF,
   TIMELINE_LABEL,
   TODAY_PATH,
   action,
@@ -120,8 +120,8 @@ export interface ShellView {
    */
   me: { account: string; line: string; email: string | null };
   /**
-   * The line under Plan & billing: the trial's days left, the Agency plan card's title, "Free", or
-   * a paid plan's price by its billing period ("$19 a month", "$190 a year").
+   * The line under Plan & billing: the trial's days left, or "Free". A paid plan has none: its price
+   * is not repeated in the foot.
    */
   planLine: string | null;
   /** The signed-in seat's theme. */
@@ -325,13 +325,7 @@ const PRO_TAGGED = new Set<string>(['Reports', 'Competitors']);
 
 function planLineOf(v: AccountView, shell: ShellView): string | null {
   if (shell.trial) return `Trial · ${shell.trial.left}`;
-  if (shell.plan) return shell.plan.title;
-  if (v.tier === 'free') return PLAN_NAMES.free;
-  if (v.tier === 'pro' && v.account.billing_period_months !== null) {
-    const interval = v.account.billing_period_months === 12 ? 'year' : 'month';
-    return `${formatPlanPrice('pro', interval)} a ${interval}`;
-  }
-  return null;
+  return v.tier === 'free' ? PLAN_NAMES.free : null;
 }
 
 /** The account as the rail names it, its plan and sites, and the reader's address (`ShellView.me`). */
@@ -417,12 +411,15 @@ export interface RailFacts {
 
 /**
  * An entry as the reader's switches have it: Changes reads Timeline with V2_MONITORING_UI on, and
- * Today opens its page with V2_AGENCY_TODAY on. With both off, the entry as listed.
+ * with V2_AGENCY_TODAY on Today opens the board at /agency and Clients the matrix beside it. With both
+ * off, the entry as listed.
  */
 function switched(n: RailEntry, userId: string | null): Pick<RailEntry, 'label' | 'href'> {
   if (n.label === 'Changes' && monitoringUiOn(userId))
     return { label: TIMELINE_LABEL, href: n.href };
   if (n.label === 'Today' && agencyTodayOn(userId)) return { label: n.label, href: TODAY_PATH };
+  if (n.label === 'Clients' && agencyTodayOn(userId))
+    return { label: n.label, href: EVERY_CLIENT_HREF };
   return { label: n.label, href: n.href };
 }
 
@@ -457,6 +454,15 @@ export function railView(
       tag: tier === 'free' && PRO_TAGGED.has(n.label) ? PLAN_NAMES.pro : null,
     };
   });
+}
+
+/**
+ * The agency home's frame while it shows the Today board: Today marked in place of Clients. As given
+ * where Today is no link, the switch being off (the board's previews).
+ */
+export function todayShell(shell: ShellView): ShellView {
+  if (!shell.nav.some((n) => n.label === 'Today' && n.href !== null)) return shell;
+  return { ...shell, nav: shell.nav.map((n) => ({ ...n, current: n.label === 'Today' })) };
 }
 
 /**

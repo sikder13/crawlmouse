@@ -23,7 +23,7 @@ describe.each(SEGMENT_VARIANTS)('Readable without JavaScript, %s', (variant) => 
     const primaries = html.match(/<[^>]*data-v2-primary=""[^>]*>[^<]*/g) ?? [];
     expect(primaries).toHaveLength(1);
     expect(primaries[0]).toMatch(
-      data.fixes.open.length ? />Copy as a prompt for your coding tool$/ : />Next: Site structure/,
+      data.fixes.open.length ? />Copy as a prompt$/ : />Next: Site structure/,
     );
   });
 

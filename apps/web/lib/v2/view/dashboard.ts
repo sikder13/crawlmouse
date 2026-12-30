@@ -17,6 +17,7 @@ import { ALL_SHOWN, isSoon, type Features } from '../features';
 import { formatPlanPrice } from '../copy/plan-price';
 import { TRIAL_DAYS } from '../copy/account';
 import { DASHBOARD_COPY as COPY, SETUP_COPY } from '../copy/dashboard';
+import { SITE_COPY } from '../copy/site';
 import { fixesAsOf } from '../dataset-lookups';
 import {
   calendarDays,
@@ -454,7 +455,8 @@ function lastCheck(v: AccountView, site: Site): string {
   // named here, because the record does not hold one.
   if (result?.status === 'partial') parts.push('partial');
   if (ended && ended !== result && ended.status === 'failed') parts.push('latest check failed');
-  for (const f of v.inFlight.filter((x) => x.siteId === site.id)) parts.push(`check ${f.status}`);
+  for (const f of v.inFlight.filter((x) => x.siteId === site.id))
+    parts.push(SITE_COPY.underWay[f.status]);
   return parts.join(' · ');
 }
 
@@ -751,6 +753,22 @@ function offered(
   return done || owner !== 'later';
 }
 
+/**
+ * The site the set-up card is about: the first site, or, while its first check has no result, the
+ * oldest other one whose page already has its settings.
+ */
+function siteToSetUp(v: AccountView): Site {
+  const first = primarySite(v);
+  if (resultChecks(v, first.id).length) return first;
+  return (
+    primarySites(v)
+      .filter((s) => resultChecks(v, s.id).length)
+      .sort(
+        (a, b) => instant(a.created_at) - instant(b.created_at) || a.id.localeCompare(b.id),
+      )[0] ?? first
+  );
+}
+
 function setup(
   v: AccountView,
   site: Site,
@@ -788,8 +806,12 @@ function setup(
       action: done || act === null ? null : { ...act, context: `for ${subject}` },
     });
   };
+  // Only a site page with a result draws the settings card. Before that the link would open a page
+  // with no settings on it, so the row says what is left and offers no control.
   const settings = (label: string) =>
-    action('sitePage', label, { id: site.id }, { query: `#${SITE_SETTINGS_ANCHOR}` });
+    resultChecks(v, site.id).length
+      ? action('sitePage', label, { id: site.id }, { query: `#${SITE_SETTINGS_ANCHOR}` })
+      : null;
   if (g.slack) {
     item(
       'slack',
@@ -1146,7 +1168,9 @@ export function dashboardView(
   // runs monthly, Q4), so it is named without one; the preview's stand-in is weekly by construction.
   const nextText = nextAt ? `${next ? 'next check' : 'next weekly check'} ${nextAt}` : null;
   const trialEnds = trial ? `trial ends ${dayDate(v.account.trial_ends_at!, zone)}` : null;
-  const flight = v.inFlight.filter((f) => f.siteId === primary.id).map((f) => `check ${f.status}`);
+  const flight = v.inFlight
+    .filter((f) => f.siteId === primary.id)
+    .map((f) => SITE_COPY.underWay[f.status]);
   // The sites that hold a slot: a staging copy is not a sixth site (F-097).
   const slotsHeld = primarySites(v).length;
   // The rows the table lists that hold no slot, counted from the same records as the slots.
@@ -1340,7 +1364,7 @@ export function dashboardView(
             run: runCheck(false),
           }
         : null,
-    setup: setup(v, primary, firstRun, trial, next, features),
+    setup: setup(v, siteToSetUp(v), firstRun, trial, next, features),
     threeKinds:
       firstRun && trial
         ? {

@@ -33,7 +33,7 @@ export function CardHead({
   children,
 }: {
   title: string;
-  sub?: string | null;
+  sub?: ReactNode;
   large?: boolean;
   children?: ReactNode;
 }) {

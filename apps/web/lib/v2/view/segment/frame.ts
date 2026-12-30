@@ -5,7 +5,7 @@
  */
 import { technicalSeoShown, type Check, type FixSection } from '@crawlmouse/types/v2';
 import { findCheck, siteOf } from '../../dataset-lookups';
-import { dateTimeUtc, dayTimeUtc, percent } from '../../format';
+import { dateTimeZoned, dayTimeZoned, percent } from '../../format';
 import { keptUntilOf } from '../result';
 import { linksFacts } from './links-facts';
 import { countingWords } from './signal-count';
@@ -120,6 +120,11 @@ export interface SegmentOptions {
    * mentions. The previews show it; a page that has no such control passes false.
    */
   rerun?: boolean;
+  /**
+   * The time zone every time on the page is in, the reader's account's (#653). Omitted, UTC, and
+   * Changes reads its rows by the clock of the account that keeps the site.
+   */
+  zone?: string;
 }
 
 export interface SegmentLink {
@@ -200,7 +205,7 @@ export function segmentFrame(
   d: ViewDataset,
   checkId: string,
   key: SegmentKey,
-  { asFirstSeen = false, hrefs = NO_HREFS, plan = 'free' }: SegmentOptions = {},
+  { asFirstSeen = false, hrefs = NO_HREFS, plan = 'free', zone = 'UTC' }: SegmentOptions = {},
 ): SegmentFrame {
   const check = findCheck(d, checkId);
   const at = SEGMENT_KEYS.indexOf(key);
@@ -212,8 +217,8 @@ export function segmentFrame(
     key,
     domain: siteOf(d, check).host,
     title: SEGMENTS[key].title,
-    auditOf: check.finished_at ? `Audit of ${dateTimeUtc(check.finished_at)}` : null,
-    keptUntil: keptUntil === null ? null : dayTimeUtc(keptUntil),
+    auditOf: check.finished_at ? `Audit of ${dateTimeZoned(check.finished_at, zone)}` : null,
+    keptUntil: keptUntil === null ? null : dayTimeZoned(keptUntil, zone),
     ...asksOf(d, check, keptUntil === null, plan, hrefs),
     tabs: [
       { label: 'Overview', href: hrefs.overview, current: false },

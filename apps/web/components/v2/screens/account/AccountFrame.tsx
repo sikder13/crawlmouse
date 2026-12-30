@@ -54,6 +54,7 @@ export function AccountFrame({
           <TrialCard
             title={p.title}
             left={p.counts}
+            leftIsDetail
             note={p.note}
             aside={p.billing ? <Link href={p.billing.href as Route}>{p.billing.label}</Link> : null}
           />

@@ -41,6 +41,11 @@
   color: var(--v2-fg2);
 }
 
+/* An agency's cards (issue 647): at most about 90 characters a line. */
+.measure {
+  max-width: 64ch;
+}
+
 .state {
   flex-shrink: 0;
 }
@@ -73,6 +78,46 @@
   font-weight: 500;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* One client's alert route (issue 647): a column of fields, each with its line under it. */
+.routeForm {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin: 0;
+  padding: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.field input {
+  width: 100%;
+}
+
+.tick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: var(--v2-text-ui);
+}
+
+/* The field's focus ring (Field.module.css) on the native checkbox, which is not a Field. */
+.tick input:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+.routeActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 @media (max-width: 760px) {

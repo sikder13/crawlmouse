@@ -657,6 +657,18 @@ describe('A check that stopped early', () => {
   });
 });
 
+describe('The partial headline’s page counts', () => {
+  it('groups the thousands', () => {
+    const { readOf, gradedFrom } = PRO_DASHBOARD_COPY.headline;
+    expect(readOf(2000, 12901, 'granitepeak.example')).toBe(
+      'We could read 2,000 of the 12,901 pages on granitepeak.example.',
+    );
+    expect(gradedFrom('Technical SEO', 'C+ 66', 1890)).toBe(
+      'Technical SEO C+ 66 is from the 1,890 pages we could grade.',
+    );
+  });
+});
+
 describe('The first check, running', () => {
   const early = () => {
     const d = structuredClone(bad);

@@ -27,10 +27,17 @@ import { ClientReportsScreen } from '../../components/v2/screens/agency/ReportsS
 import { fixture } from '../../lib/v2/fixtures';
 import { ACCOUNT_ACTIONS } from '../../lib/v2/view/account-actions';
 import { agencyReportsView, CLIENT_REPORT_ROUTES } from '../../lib/v2/view/agency-reports';
-import { CC31_ELEMENTS } from './_lib/screens';
+import { BOARD_ELEMENTS, CC31_ELEMENTS } from './_lib/screens';
 import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
 
-const render = (path: string) => renderToStaticMarkup(CC31_ELEMENTS[path]!());
+/** The agency's screens: CC-31's, and issue #647's Today board. */
+const ELEMENTS = {
+  ...CC31_ELEMENTS,
+  ...Object.fromEntries(
+    Object.entries(BOARD_ELEMENTS).filter(([path]) => path.includes('/screens/agency/')),
+  ),
+};
+const render = (path: string) => renderToStaticMarkup(ELEMENTS[path]!());
 const main = (html: string) => html.slice(html.indexOf('<main'));
 const primaries = (html: string) => html.match(/data-v2-primary=""/g) ?? [];
 const MATRIX = '/v2-preview/screens/agency';
@@ -213,9 +220,17 @@ describe('the paged before-and-after preview', () => {
       html,
       card,
       rows: [...card.querySelectorAll('tbody tr th')].map((th) => th.textContent!.split(' · ')[0]),
-      links: [...card.querySelectorAll('a')].map((a) => [
-        a.textContent!.match(/^(Next|Previous) \d+/)?.[0],
+      // Every link of the card but the filter's, which are in its nav.
+      links: [...card.querySelectorAll('a')]
+        .filter((a) => !a.closest('nav'))
+        .map((a) => [
+          a.textContent!.match(/^((Next|Previous) \d+|(First|Last) page)/)?.[0],
+          a.getAttribute('href')!.split('/before-after')[1],
+        ]),
+      filter: [...card.querySelectorAll('nav a')].map((a) => [
+        a.textContent,
         a.getAttribute('href')!.split('/before-after')[1],
+        a.getAttribute('aria-current'),
       ]),
     };
   };
@@ -225,7 +240,10 @@ describe('the paged before-and-after preview', () => {
   it('lists findings 1 to 50 on page 1, with Next 50', () => {
     const { rows, links, card } = draw(moments[0]!.query);
     expect(rows).toEqual(fixes(1));
-    expect(links).toEqual([['Next 50', '?page=2#open-findings']]);
+    expect(links).toEqual([
+      ['Next 50', '?page=2#open-findings'],
+      ['Last page', '?page=3#open-findings'],
+    ]);
     expect(card.textContent).toContain('1–50 shown, of 150');
   });
 
@@ -237,6 +255,48 @@ describe('the paged before-and-after preview', () => {
       ['Next 50', '?page=3#open-findings'],
     ]);
     expect(card.textContent).toContain('51–100 shown, of 150');
+  });
+
+  it('opens a page by its number with a GET form, which keeps the filter', () => {
+    const form = draw('page=2&state=open').card.querySelector('form')!;
+    expect(form.getAttribute('method')).toBe('get');
+    expect(form.getAttribute('action')).toMatch(/\/before-after#open-findings$/);
+    const select = form.querySelector('select')!;
+    expect(form.querySelector(`label[for="${select.id}"]`)!.textContent).toBe('Go to page');
+    expect([...select.options].map((o) => o.value)).toEqual(['1', '2', '3']);
+    expect(form.textContent).toContain('of 3');
+    expect(form.querySelector('button')!.getAttribute('type')).toBe('submit');
+    const data = new select.ownerDocument.defaultView!.FormData(form);
+    expect([...data.entries()]).toEqual([
+      ['state', 'open'],
+      ['page', '2'],
+    ]);
+    expect([...draw('').card.querySelectorAll('form input')]).toEqual([]);
+  });
+
+  it('filters by status with links, the one in force marked, and pages within it', () => {
+    const { filter, links, card } = draw('page=2&state=open');
+    expect(filter).toEqual([
+      ['all · 150', '#open-findings', null],
+      ['open · 150', '?state=open#open-findings', 'true'],
+      ['open again · 0', '?state=reopened#open-findings', null],
+      ['marked done, not verified · 0', '?state=marked_done#open-findings', null],
+      ['could not verify · 0', '?state=unable_to_verify#open-findings', null],
+    ]);
+    expect(links).toEqual([
+      ['Previous 50', '?page=1&state=open#open-findings'],
+      ['Next 50', '?page=3&state=open#open-findings'],
+    ]);
+    expect(card.querySelector('nav')!.getAttribute('aria-label')).toBe('Filter the open findings');
+  });
+
+  it('an unknown status lists them all; one with no finding says so and keeps the filter', () => {
+    expect(draw('state=nonsense').html).toBe(draw('').html);
+    const none = draw('state=reopened');
+    expect(none.rows).toEqual([]);
+    expect(none.card.textContent).toContain('No open finding has this status.');
+    expect(none.filter).toHaveLength(5);
+    expect(none.card.querySelector('form')).toBeNull();
   });
 
   it('counts the 150 and the one verified fix, and compares the rest as the unpaged preview does', () => {
@@ -261,7 +321,7 @@ describe('each agency preview', () => {
   const ours = PREVIEWS.filter((p) => p.path === MATRIX || p.path.startsWith(`${MATRIX}/`));
 
   it('is in the registry, and the registry lists no other', () => {
-    expect(ours.map((p) => p.path).sort()).toEqual(Object.keys(CC31_ELEMENTS).sort());
+    expect(ours.map((p) => p.path).sort()).toEqual(Object.keys(ELEMENTS).sort());
   });
 
   it.each(ours.map((p) => [p.path, p.orange ?? 1] as const))(
@@ -271,8 +331,13 @@ describe('each agency preview', () => {
     },
   );
 
-  it.each(Object.keys(CC31_ELEMENTS))('%s posts each form to a known route', (path) => {
+  it.each(Object.keys(ELEMENTS))('%s posts each form to a known route', (path) => {
     for (const f of forms(render(path))) {
+      // The one form that changes nothing: the page jump, which reads its own page again.
+      if (path.endsWith('/before-after/paged') && f.method === 'get') {
+        expect(f.action).toBe(`/agency/clients/${GRANITEPEAK_SITE}/before-after#open-findings`);
+        continue;
+      }
       expect(f.method).toBe('post');
       expect(
         ROUTES.some((r) => r.test(f.action!)),
@@ -700,7 +765,8 @@ describe('client reports for a reader who is not offered the forms', () => {
     for (const file of [
       'agency/MatrixScreen.tsx',
       'agency/ClientScreen.tsx',
-      'agency/BeforeAfterScreen.tsx',
+      // The before-and-after page's tables, and issue #647's.
+      'agency/StackedTable.tsx',
       'agency/ReportsScreen.tsx',
       'seats/SeatsScreen.tsx',
     ]) {

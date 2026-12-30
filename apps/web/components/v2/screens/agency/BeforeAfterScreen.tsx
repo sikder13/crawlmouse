@@ -1,57 +1,44 @@
-import type { ReactNode } from 'react';
+import { Button } from '../../Button';
 import { Card } from '../../Card';
+import { Select } from '../../Select';
 import { StatusPill } from '../../StatusPill';
-import { Table, type TableColumn } from '../../Table';
 import { BEFORE_AFTER_COPY as COPY } from '../../../../lib/v2/copy/client-before-after';
 import { OPEN_FINDINGS_ANCHOR } from '../../../../lib/v2/view/account-actions';
-import type { BeforeAfterView } from '../../../../lib/v2/view/client-before-after';
+import type { BeforeAfterView, PageJumpView } from '../../../../lib/v2/view/client-before-after';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead } from '../account/parts';
+import { FilterGroup } from '../changes-log/ChangesLogScreen';
 import shared from '../account/AccountScreen.module.css';
 import styles from './AgencyScreen.module.css';
+import { StackedTable } from './StackedTable';
 
-/**
- * One of the page's tables. A phone stacks each row, so a cell after the first carries its column's
- * name, drawn there only, unless its content says that name (`saysName`: the Proof link). The header
- * row is what a screen reader reads, and the roles keep the rows read as a table.
- */
-function StackedTable({
-  label,
-  columns,
-  rows,
-}: {
-  label: string;
-  columns: (TableColumn & { saysName?: boolean })[];
-  rows: { key: string; cells: ReactNode[] }[];
-}) {
+/** "Page [2] of 3" and Go: a GET form, so it opens the page without script. */
+function PageJump({ jump }: { jump: PageJumpView }) {
+  const J = COPY.open.jump;
   return (
-    <div className={styles.stacked}>
-      <Table
-        label={label}
-        shade
-        rowHeader
-        roles
-        className={shared.rowHeaded}
-        columns={columns}
-        rows={rows.map((r) => ({
-          key: r.key,
-          cells: r.cells.map((cell, i) =>
-            i === 0 || columns[i]!.saysName ? (
-              cell
-            ) : (
-              <>
-                <span className={styles.cellName} aria-hidden="true">
-                  {columns[i]!.header}
-                </span>
-                {cell}
-              </>
-            ),
-          ),
+    <form method="get" action={jump.action} className={styles.jump}>
+      {Object.entries(jump.fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <span aria-hidden="true">{J.page}</span>
+      <Select
+        id="open-findings-page"
+        label={J.label}
+        hideLabel
+        name="page"
+        options={Array.from({ length: jump.pages }, (_, i) => ({
+          value: String(i + 1),
+          label: String(i + 1),
         }))}
+        defaultValue={String(jump.page)}
       />
-    </div>
+      <span>{jump.of}</span>
+      <Button type="submit" size="sm">
+        {J.go}
+      </Button>
+    </form>
   );
 }
 
@@ -104,7 +91,11 @@ export function BeforeAfterScreen({
           label={COPY.measures.label}
           columns={[
             { header: M.measure },
-            { header: measures.beforeLabel, numeric: true },
+            {
+              header: measures.beforeLabel,
+              numeric: true,
+              saysName: measures.afterLabel === null,
+            },
             ...(measures.afterLabel === null
               ? []
               : [
@@ -166,6 +157,11 @@ export function BeforeAfterScreen({
         className={`${shared.panel} ${styles.openFindings}`}
       >
         <CardHead title={open.title} />
+        {open.filter ? (
+          <nav className={styles.filters} aria-label={COPY.open.filter.label}>
+            <FilterGroup name={open.filter.name} links={open.filter.links} />
+          </nav>
+        ) : null}
         {open.rows.length ? (
           <StackedTable
             label={COPY.open.label}
@@ -185,10 +181,11 @@ export function BeforeAfterScreen({
           <div className={shared.note}>{open.empty}</div>
         )}
         {open.pages ? (
-          <div className={shared.foot}>
+          <div className={`${shared.foot} ${styles.pager}`}>
             <span>{open.pages.shown}</span>
+            <PageJump jump={open.pages.jump} />
             <span className={shared.actions}>
-              {[open.pages.previous, open.pages.more].map((a) =>
+              {[open.pages.first, open.pages.previous, open.pages.more, open.pages.last].map((a) =>
                 a ? <ActionControl key={a.label} action={a} variant="quiet" /> : null,
               )}
             </span>
