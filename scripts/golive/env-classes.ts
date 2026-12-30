@@ -77,6 +77,8 @@ export const OPTIONAL_ENV: Why = {
     'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
     'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
+  V2_STAGING_SUPABASE_COUNTER:
+    'unset counts nothing; `1` or `preview` logs the Supabase calls of each request the two lab users make, on the staging environment only, and production refuses it in code (issue #699, lib/supabase/call-recorder.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',
@@ -125,6 +127,8 @@ export const SWITCH_FLAGS: Why = {
 export const PLATFORM_ENV: Why = {
   VERCEL: 'Vercel system variable',
   VERCEL_ENV: 'Vercel system variable',
+  VERCEL_TARGET_ENV:
+    'Vercel system variable, the custom environment’s name where there is one (`staging`)',
   VERCEL_GIT_COMMIT_SHA: 'Vercel system variable',
   NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA:
     'Vercel system variable, exposed to the browser build when system variables are on',
