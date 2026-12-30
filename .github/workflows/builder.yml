@@ -94,7 +94,7 @@ jobs:
     needs: gate
     if: needs.gate.result == 'success' && needs.gate.outputs.proceed == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 300
     permissions:
       contents: read
       pull-requests: read
@@ -170,15 +170,32 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL https://claude.ai/install.sh | bash -s 2.1.357
-          printf '#!/bin/sh\nunset CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_ACTION\nexec "%s" "$@"\n' "$HOME/.local/bin/claude" > "$RUNNER_TEMP/claude"
+          printf '#!/bin/sh\nunset CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_ACTION\nif [ "$1" != "--version" ] && [ -f "$RUNNER_TEMP/builder-helpers/builder-progress.py" ]; then\n  python3 -I "$RUNNER_TEMP/builder-helpers/builder-progress.py" start "$$" </dev/null >/dev/null 2>&1 || true\nfi\nexec "%s" "$@"\n' "$HOME/.local/bin/claude" > "$RUNNER_TEMP/claude"
           chmod +x "$RUNNER_TEMP/claude"
           "$RUNNER_TEMP/claude" --version
+
+      # Keep trusted copies outside the checkout. The command wrapper starts the
+      # monitor during Implement so its output reaches that step's live log.
+      - name: Prepare progress and recovery
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          BUILDER_RECOVERY_PUBLIC_KEY: ${{ vars.BUILDER_RECOVERY_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/builder-helpers"
+          chmod 700 "$RUNNER_TEMP/builder-helpers"
+          cp .github/workflows/scripts/builder-recovery.py .github/workflows/scripts/builder-progress.py "$RUNNER_TEMP/builder-helpers/"
+          python3 -I "$RUNNER_TEMP/builder-helpers/builder-recovery.py" prepare
 
       # Commits, pushes, pull requests and comments are made as the repository owner. The token
       # is the owner's fine-grained token for this repository only, and the git identity below
       # overrides the identity the action configures.
       - name: Implement
+        timeout-minutes: 285
         env:
+          BASH_MAX_TIMEOUT_MS: '7200000'
+          BUILDER_RECOVERY_PUBLIC_KEY: ${{ vars.BUILDER_RECOVERY_PUBLIC_KEY }}
           GIT_AUTHOR_NAME: Udaay Sikder
           GIT_AUTHOR_EMAIL: ${{ vars.GIT_AUTHOR_EMAIL || '26153373+sikder13@users.noreply.github.com' }}
           GIT_COMMITTER_NAME: Udaay Sikder
@@ -234,7 +251,34 @@ jobs:
             --add-dir /tmp/builder
             --allowedTools "Read,Edit,Write,Glob,Grep,LS,Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr create:*),Bash(gh pr comment:*),Bash(gh issue comment:*),Bash(git:*),Bash(pnpm:*),Bash(node:*),Bash(ls:*),Bash(rg:*)"
             --append-system-prompt 'Read CLAUDE.md and docs/OPERATING-RULES.md before editing. Implement only the acceptance criteria in the issue. Add or adjust tests. Run pnpm lint, pnpm typecheck, and the tests that cover the change before pushing. Open a pull request whose title starts with the issue S-ID and whose body contains a Closes line for that issue. Use conventional commits. Do not name a coding assistant or its vendor. Do not add a co-author trailer or a generated-by footer. Do not edit migrations, workflow files, env files, or Stripe webhook signature checks.'
-            --settings '{"includeCoAuthoredBy":false,"attribution":{"commit":"","pr":"","sessionUrl":false}}'
+            --settings '{"includeCoAuthoredBy":false,"attribution":{"commit":"","pr":"","sessionUrl":false},"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"python3 -I \"$RUNNER_TEMP/builder-helpers/builder-progress.py\" hook","timeout":10}]}]}}'
+
+      - name: Prepare recovery data
+        id: recovery
+        if: always()
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          BUILDER_RECOVERY_PUBLIC_KEY: ${{ vars.BUILDER_RECOVERY_PUBLIC_KEY }}
+          RECOVERY_GITHUB_TOKEN: ${{ secrets.BUILDER_GH_TOKEN }}
+          RECOVERY_SESSION_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -f "$RUNNER_TEMP/builder-helpers/builder-recovery.py" ]; then
+            python3 -I "$RUNNER_TEMP/builder-helpers/builder-recovery.py" finalize
+            python3 -I "$RUNNER_TEMP/builder-helpers/builder-progress.py" replay
+          fi
+
+      - name: Save recovery artifact
+        if: always() && steps.recovery.outcome == 'success' && steps.recovery.outputs.saved == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: build-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/builder-recovery/recovery.tar.age
+          if-no-files-found: error
+          retention-days: 3
 
       # After every build, print the final result text, the turn count, and each denied tool
       # call, so the cause is visible without turning on full output (these logs are public).
