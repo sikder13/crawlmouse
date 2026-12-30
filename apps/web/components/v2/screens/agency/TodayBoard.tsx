@@ -13,7 +13,7 @@ import { RowButton } from './RowButton';
 import { StackedTable } from './StackedTable';
 
 /**
- * The Today board (issue #647, V2_AGENCY_TODAY): what needs the agency this morning, then every
+ * The Today board (issue #647, V2_AGENCY_TODAY): what needs the agency now, then every
  * client site in one table, urgent first and unchanged last.
  */
 export function TodayBoard({ data }: { data: TodayView }) {

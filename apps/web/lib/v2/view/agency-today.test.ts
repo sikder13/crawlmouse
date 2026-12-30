@@ -3,7 +3,13 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { TODAY_CLIENTS, TODAY_NOW } from '../../fixtures/v2/today';
 import type { ShellView } from './account-shell';
-import { agencyTodayView, TODAY_ORDER, todayGroup, type TodayClient } from './agency-today';
+import {
+  agencyTodayView,
+  partOfDay,
+  TODAY_ORDER,
+  todayGroup,
+  type TodayClient,
+} from './agency-today';
 
 const shell = {} as ShellView;
 const INDIANA = 'America/Indiana/Indianapolis';
@@ -172,10 +178,24 @@ describe('the sentences in other mornings', () => {
     expect(v.headline.lead).toMatch(/One client recovered and two were not checked\.$/);
   });
 
-  it('says "today" after noon', () => {
-    expect(view([outfitter], '2026-12-28T13:00:00-05:00').headline.title).toContain(
-      'needs you today',
-    );
+  it.each([
+    ['00:00', 'this morning'],
+    ['11:59', 'this morning'],
+    ['12:00', 'this afternoon'],
+    ['17:59', 'this afternoon'],
+    ['18:00', 'this evening'],
+    ['23:59', 'this evening'],
+  ])('at %s on the account’s clock the headline says "%s"', (time, words) => {
+    const now = `2026-12-28T${time}:00-05:00`;
+    expect(partOfDay(now, INDIANA)).toBe(words);
+    expect(view([outfitter], now).headline.title).toBe(`1 of 1 client needs you ${words}.`);
+  });
+
+  it('reads the part of the day in the zone it is given, not in UTC', () => {
+    const now = '2026-12-28T17:30:00.000Z';
+    expect(partOfDay(now, INDIANA)).toBe('this afternoon');
+    expect(partOfDay(now, 'America/Los_Angeles')).toBe('this morning');
+    expect(partOfDay(now, 'Europe/Berlin')).toBe('this evening');
   });
 
   it('puts the longest-standing urgent change first', () => {

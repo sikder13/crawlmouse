@@ -42,7 +42,7 @@ export interface TodayClient {
     | { outcome: 'missed'; at: string; status: number; tries: number; next: string };
   /** The site's open change, if it has one. */
   open: { severity: 'urgent' | 'worth_knowing'; since: string; finding: TodayFinding } | null;
-  /** A change this morning's look saw end. */
+  /** A change the last look saw end. */
   recovery: {
     at: string;
     since: string;
@@ -210,6 +210,12 @@ function firstSentence(c: TodayClient, zone: string): string {
   return `${c.host}: ${findingText(finding, zone)}`;
 }
 
+/** The part of the day it is on the zone's clock: morning before 12:00, evening from 18:00. */
+export function partOfDay(now: string, zone: string): string {
+  const hour = Number(hourMinute(now, zone).split(':')[0]);
+  return hour < 12 ? 'this morning' : hour < 18 ? 'this afternoon' : 'this evening';
+}
+
 function titleOf(total: number, n: Record<TodayGroup, number>, when: string): string {
   const clients = `${count(total)} ${plural(total, 'client', 'clients')}`;
   const need =
@@ -264,7 +270,6 @@ export function agencyTodayView(
   ) as Record<TodayGroup, number>;
   const urgent = sorted.find((c) => todayGroup(c) === 'urgent') ?? null;
   const rows = sorted.map((c) => rowOf(c, now, zone));
-  const morning = Number(hourMinute(now, zone).split(':')[0]) < 12;
   const summary: [TodayGroup, string][] = [
     ['urgent', 'urgent'],
     ['worth_knowing', 'worth knowing'],
@@ -279,7 +284,7 @@ export function agencyTodayView(
     headline: {
       situation: urgent ? 'today-urgent' : 'today-quiet',
       meta,
-      title: titleOf(clients.length, n, morning ? 'this morning' : 'today'),
+      title: titleOf(clients.length, n, partOfDay(now, zone)),
       lead: lead.length ? lead.join(' ') : 'Every client site was looked at, and nothing changed.',
       actions:
         urgent?.action.href != null
