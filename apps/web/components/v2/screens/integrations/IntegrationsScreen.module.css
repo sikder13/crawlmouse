@@ -108,6 +108,12 @@
   font-size: var(--v2-text-ui);
 }
 
+/* The field's focus ring (Field.module.css) on the native checkbox, which is not a Field. */
+.tick input:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
 .routeActions {
   display: flex;
   flex-wrap: wrap;
