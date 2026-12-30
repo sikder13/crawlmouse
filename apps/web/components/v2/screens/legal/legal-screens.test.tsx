@@ -16,6 +16,7 @@ import { TermsScreen } from './TermsScreen';
 import { AupScreen } from './AupScreen';
 import { SubprocessorsScreen } from './SubprocessorsScreen';
 import { BotScreen } from './BotScreen';
+import { ContactScreen } from './ContactScreen';
 import { StatusScreen } from '../status/StatusScreen';
 import { AiReadinessCheckerScreen } from '../ai-readiness/AiReadinessCheckerScreen';
 import lf from '../../longform/longform.module.css';
@@ -190,6 +191,7 @@ const SCREENS: [string, () => ReactElement][] = [
   ['aup', () => <AupScreen />],
   ['subprocessors', () => <SubprocessorsScreen />],
   ['bot', () => <BotScreen />],
+  ['contact', () => <ContactScreen />],
   ['status', () => <StatusScreen report={{ version: '1.2.3', commit: 'abc1234' } as never} />],
   ['ai-readiness-checker', () => <AiReadinessCheckerScreen />],
 ];

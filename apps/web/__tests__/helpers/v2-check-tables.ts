@@ -540,6 +540,15 @@ export const ROWS = {
     claimed_at: T1,
     updated_at: T1,
   }),
+  // The sprint database set. Seeded directly by seedWorld; these builders only name the tables.
+  fix_originals: (): Row => ({}),
+  fix_rechecks: (): Row => ({}),
+  incidents: (): Row => ({}),
+  looks: (): Row => ({}),
+  watched_pages: (): Row => ({}),
+  incident_deliveries: (): Row => ({}),
+  webhook_destinations: (): Row => ({}),
+  client_alert_routes: (): Row => ({}),
 } as const;
 
 /** A valid research.check_runs row (the ledger is not in `public`, so not in ROWS). */
@@ -633,6 +642,17 @@ export const TABLES_RENDER_BUDGET: readonly NewTable[] = [
 export const TABLES_FULL_RENDER: readonly NewTable[] = ['full_render_uses'];
 /** The public tables the staged-persist migration (20261224123154) creates. */
 export const TABLES_STAGED_PERSIST: readonly NewTable[] = ['persist_row_slices', 'persist_state'];
+/** The public tables Ticket 1, Ticket 0b and the sprint changes create. */
+export const TABLES_SPRINT: readonly NewTable[] = [
+  'fix_originals',
+  'fix_rechecks',
+  'incidents',
+  'looks',
+  'watched_pages',
+  'incident_deliveries',
+  'webhook_destinations',
+  'client_alert_routes',
+];
 /** The tables 003 creates. */
 export const NEW_TABLES = (Object.keys(ROWS) as NewTable[])
   .filter(
@@ -648,7 +668,8 @@ export const NEW_TABLES = (Object.keys(ROWS) as NewTable[])
       !TABLES_041.includes(t) &&
       !TABLES_RENDER_BUDGET.includes(t) &&
       !TABLES_FULL_RENDER.includes(t) &&
-      !TABLES_STAGED_PERSIST.includes(t),
+      !TABLES_STAGED_PERSIST.includes(t) &&
+      !TABLES_SPRINT.includes(t),
   )
   .sort();
 /** Every public table 003, 006b, 008, 026b, 027b, 028, 029, 033, CC-38's and CC-41's migrations create. */
@@ -740,6 +761,11 @@ export async function seedWorld(db: Db, tag: string): Promise<World> {
     `select to_regclass('public.persist_state')::text as t`,
   );
   const withStagedPersist = ps[0]!.t !== null;
+  // Nor, migrated before the sprint database set, its new tables.
+  const { rows: sp } = await db.query<{ t: string | null }>(
+    `select to_regclass('public.looks')::text as t`,
+  );
+  const withSprint = sp[0]!.t !== null;
   // A database migrated before 006d (the revert tests of 003 to 006c) has no identity columns.
   const { rows: identity } = await db.query<{ n: number }>(
     `select count(*)::int as n from pg_attribute
@@ -867,6 +893,144 @@ export async function seedWorld(db: Db, tag: string): Promise<World> {
     }
     const fixId = randomUUID();
     await put('site_fixes', ROWS.site_fixes(fixId, siteId, checkId, ++k), { id: fixId }, scope);
+    if (withSprint) {
+      // Ticket 1: the fix's frozen originals, and one re-check of them by this site's check.
+      const fixRow = ROWS.site_fixes(fixId, siteId, checkId, k);
+      await put(
+        'fix_originals',
+        {
+          fix_id: fixId,
+          generation: 1,
+          fingerprint: fixRow.fingerprint,
+          rule_id: fixRow.type,
+          rule_version: 1,
+          urls: ['https://seed.example/original'],
+          baseline_check_id: checkId,
+          baseline_kind: 'first_seen',
+        },
+        { fix_id: fixId, generation: 1 },
+        scope,
+      );
+      const recheck = randomUUID();
+      await put(
+        'fix_rechecks',
+        {
+          id: recheck,
+          fix_id: fixId,
+          generation: 1,
+          check_id: checkId,
+          last_confirmed_check_id: checkId,
+          confirmed_count: 1,
+          failed_urls: ['https://seed.example/original'],
+          rule_version: 1,
+        },
+        { id: recheck },
+        scope,
+      );
+      // Ticket 0b and sprint Changes 1 and 3: an incident, a look and a watched page of the site.
+      const incident = randomUUID();
+      await put(
+        'incidents',
+        {
+          id: incident,
+          site_id: siteId,
+          opened_at: T1,
+          level: 'worth_knowing',
+          cause_key: 'seed-' + scope,
+        },
+        { id: incident },
+        scope,
+      );
+      const look = randomUUID();
+      await put(
+        'looks',
+        {
+          id: look,
+          site_id: siteId,
+          kind: 'daily_look',
+          day: '2026-10-20',
+          started_at: T1,
+          outcome: 'unchanged',
+        },
+        { id: look },
+        scope,
+      );
+      const watched = randomUUID();
+      await put(
+        'watched_pages',
+        {
+          id: watched,
+          site_id: siteId,
+          account_id: accountId,
+          url: 'https://seed.example/watched',
+          path: '/watched',
+        },
+        { id: watched },
+        scope,
+      );
+      const delivery = randomUUID();
+      await put(
+        'incident_deliveries',
+        {
+          id: delivery,
+          incident_id: incident,
+          site_id: siteId,
+          account_id: accountId,
+          idempotency_key: 'seed-' + delivery,
+          message_kind: 'opened',
+          level: 'worth_knowing',
+          channel: 'email',
+          destination_hash: SHA(++k),
+          status: 'pending',
+        },
+        { id: delivery },
+        scope,
+      );
+      // Sprint Changes 4 and 5: a per-site webhook and a per-site client route. Their entitlement
+      // triggers want a paid or Agency account, which this seeded account is not, so the seed
+      // writes these rows as the table owner with user triggers off, then turns them back on.
+      const webhook = randomUUID();
+      await db.exec(
+        'alter table public.webhook_destinations disable trigger webhook_destinations_entitlement_check',
+      );
+      try {
+        await put(
+          'webhook_destinations',
+          {
+            id: webhook,
+            account_id: accountId,
+            site_id: siteId,
+            label: 'Seed webhook',
+            url_vault_secret_id: randomUUID(),
+            signing_vault_secret_id: randomUUID(),
+            url_host: 'hooks.example',
+            url_last4: 'abcd',
+          },
+          { id: webhook },
+          scope,
+        );
+      } finally {
+        await db.exec(
+          'alter table public.webhook_destinations enable trigger webhook_destinations_entitlement_check',
+        );
+      }
+      const route = randomUUID();
+      await db.exec(
+        'alter table public.client_alert_routes disable trigger client_alert_routes_agency_check',
+      );
+      try {
+        await put(
+          'client_alert_routes',
+          { id: route, account_id: accountId, site_id: siteId },
+          { id: route },
+          scope,
+        );
+      } finally {
+        await db.exec(
+          'alter table public.client_alert_routes enable trigger client_alert_routes_agency_check',
+        );
+      }
+    }
     if (with026b) {
       const req = randomUUID();
       await put(
