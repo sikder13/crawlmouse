@@ -27,7 +27,7 @@ function Chart({ chart }: { chart: ProofReport['chart'] }) {
                 { name: COPY.ai, values: chart.ai, dashed: true },
               ]}
               caption={chart.caption}
-              fitOnPhone
+              fill
             />
           </div>
           {/* The table a screen reader gets in the drawing's place names both lines itself. */}
