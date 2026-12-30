@@ -33,11 +33,11 @@ export const SUPPORT_COPY = {
       'The reference appears here once the report reaches us; the support email works without it.',
     /** The card that says what the support email carries: each row only when the email has it. */
     email: {
-      title: 'What the support email already says',
+      title: 'What your email to support will include',
       page: 'Page',
       site: 'Site',
       reference: { term: 'Reference', text: 'The one above, so we can find the error’s report.' },
-      firstLine: 'First line for you',
+      firstLine: 'Add one line of your own',
     },
   },
   /** The last resort (`global-error.tsx`): the root layout itself failed. */
