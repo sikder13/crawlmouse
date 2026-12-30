@@ -243,10 +243,11 @@ def open_step_log(pid):
         if cur <= 1:
             break
         cur = info["ppid"]
+    # The action process is the closest match to the live step log. The process
+    # just below Runner.Worker is only a fallback: on a runner that process is the
+    # step shell, so trying it first sends progress to the job log even when the
+    # action process is further down the chain.
     candidates = []
-    for index, (current, info) in enumerate(chain):
-        if info["comm"] == "Runner.Worker" and index > 0:
-            candidates.append(chain[index - 1][0])
     for current, _ in chain:
         try:
             with open(f"/proc/{current}/cmdline", "rb") as f:
@@ -255,6 +256,9 @@ def open_step_log(pid):
                 candidates.append(current)
         except OSError:
             pass
+    for index, (current, info) in enumerate(chain):
+        if info["comm"] == "Runner.Worker" and index > 0:
+            candidates.append(chain[index - 1][0])
     for current in candidates:
         try:
             return os.open(f"/proc/{current}/fd/1", os.O_WRONLY | os.O_APPEND)

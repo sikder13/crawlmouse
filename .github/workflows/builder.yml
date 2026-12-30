@@ -170,7 +170,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL https://claude.ai/install.sh | bash -s 2.1.357
-          printf '#!/bin/sh\nunset CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_ACTION\nif [ "$1" != "--version" ] && [ -f "$RUNNER_TEMP/builder-helpers/builder-progress.py" ]; then\n  python3 -I "$RUNNER_TEMP/builder-helpers/builder-progress.py" start "$$" </dev/null >/dev/null 2>&1 || true\nfi\nexec "%s" "$@"\n' "$HOME/.local/bin/claude" > "$RUNNER_TEMP/claude"
+          printf "#!/bin/sh\nunset CLAUDE_CODE_ENTRYPOINT CLAUDE_CODE_ACTION\nif [ \"\$1\" != \"--version\" ] && [ -f \"\$RUNNER_TEMP/builder-helpers/builder-progress.py\" ]; then\n  python3 -I \"\$RUNNER_TEMP/builder-helpers/builder-progress.py\" start \"\$\$\" </dev/null >/dev/null 2>&1 || true\nfi\nexec \"%s\" \"\$@\"\n" "$HOME/.local/bin/claude" > "$RUNNER_TEMP/claude"
           chmod +x "$RUNNER_TEMP/claude"
           "$RUNNER_TEMP/claude" --version
 
