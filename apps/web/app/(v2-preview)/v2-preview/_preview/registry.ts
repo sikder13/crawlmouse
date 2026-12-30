@@ -101,6 +101,13 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/screens/crawl/failed', name: 'Crawl, failed', kind: 'screen' },
   { path: '/v2-preview/screens/crawl/expired', name: 'Crawl, expired', kind: 'screen' },
   { path: '/v2-preview/screens/result', name: 'Final-Result', kind: 'screen' },
+  // S-653: fixes to make, and none that moves a grade: the page recommends none, so nothing is orange.
+  {
+    path: '/v2-preview/screens/result/no-gain',
+    name: 'Result, no fix moves a grade',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/result/clean', name: 'Result, clean bill', kind: 'screen' },
   { path: '/v2-preview/screens/result/challenged', name: 'Result, withheld', kind: 'screen' },
   {
