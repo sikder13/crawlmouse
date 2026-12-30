@@ -143,7 +143,7 @@ const rowOf = (html: string, id: string) => madeRows(html).find((r) => r.html.in
 
 describe('/reports', () => {
   it('the proof page a member opens from a row has a document title of its own, and stays out of search results', async () => {
-    const { metadata } = await import('./[id]/page');
+    const { metadata } = await import('../[id]/page');
     expect(metadata).toEqual({
       title: 'Report',
       robots: { index: false, follow: false },

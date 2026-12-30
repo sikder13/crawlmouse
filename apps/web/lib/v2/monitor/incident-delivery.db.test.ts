@@ -10,6 +10,7 @@ import { incidentAlertTemplate } from '../mail/templates/incident-alert';
 import { incidentRecoveryTemplate } from '../mail/templates/incident-recovery';
 import type { RenderedMail } from '../mail/types';
 import { recordSighting } from './confirm-read';
+import type { Destination } from './delivery-rules';
 import { buildFiveParts, type FiveParts } from './five-parts';
 import {
   incidentDelivery,
@@ -78,6 +79,14 @@ async function openMany(count: number, siteId = w.siteId) {
   for (let n = 1; n <= count; n++) ids.push(await open(textLoss(`/page-${n}`), PARTS, siteId));
   return ids;
 }
+/** The world's reach, with this webhook among those who can be told. */
+const reaching =
+  (hook: Destination & { channel: 'webhook' }): IncidentDeliveryDeps['reach'] =>
+  async (...of) => {
+    const reach = await w.deps().reach(...of);
+    const webhook = { ...hook, webhookId: 'hook', usable: true };
+    return { ...reach, everyone: [...reach.everyone, webhook] };
+  };
 const messages = () => w.mails.length + w.posts.length;
 const rowCount = async () => (await w.rows(`select id from public.incident_deliveries`)).length;
 
@@ -487,18 +496,22 @@ describe('a webhook', () => {
   } as const;
   const resolveDestinations = async () => [HOOK];
 
-  it('is left alone, with no row, while no sender is connected', async () => {
+  it('is stored as not sent, once, while no sender is connected', async () => {
     const id = await open();
     const { sendWebhook } = w.deps().delivery;
     const delivery = { resolveDestinations, sendWebhook };
-    expect(await w.deliver(id, { delivery })).toMatchObject({ sent: 0, failed: 0 });
-    expect(await rowCount()).toBe(0);
+    expect(await w.deliver(id, { delivery })).toMatchObject({ sent: 0, failed: 0, suppressed: 1 });
+    expect(await w.deliver(id, { delivery })).toMatchObject({ sent: 0, failed: 0, suppressed: 0 });
+    expect(await w.told(id)).toEqual(['suppressed webhook_not_connected webhook']);
+    expect([messages(), await rowCount()]).toEqual([0, 1]);
   });
 
   it('is told once it opens and once it ends when one is', async () => {
-    const sendWebhook = vi.fn(async (_to: unknown, _payload: WebhookPayload) => undefined);
+    const sendWebhook = vi.fn(
+      async (_to: unknown, _payload: WebhookPayload) => ({ ok: true, httpStatus: 200 }) as const,
+    );
     const id = await open();
-    const over = { delivery: { resolveDestinations, sendWebhook } };
+    const over = { reach: reaching(HOOK), delivery: { resolveDestinations, sendWebhook } };
     await w.deliver(id, over);
     await w.deliver(id, over);
     await store().recover(id, at());
@@ -541,12 +554,16 @@ describe('X1: text the site wrote', () => {
         ...(await deps.delivery.resolveDestinations(...of)),
         hook,
       ],
-      sendWebhook: async (_to, payload) => void bodies.push(JSON.stringify(payload)),
+      sendWebhook: async (_to, payload) => {
+        bodies.push(JSON.stringify(payload));
+        return { ok: true, httpStatus: 200 };
+      },
     };
+    const reach = reaching(hook);
     const id = await open(textLoss(path), parts);
-    await w.deliver(id, { delivery });
+    await w.deliver(id, { delivery, reach });
     await store().recover(id, at());
-    await w.deliver(id, { delivery });
+    await w.deliver(id, { delivery, reach });
     expect([w.mails.length, w.posts.length, bodies.length]).toEqual([4, 2, 2]);
 
     for (const mail of w.mails) {

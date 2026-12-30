@@ -7,18 +7,12 @@ import { ProofReportScreen } from '@/components/v2/screens/reports-proof/ProofRe
 import { ProofScreen } from '@/components/v2/screens/proof/ProofScreen';
 import { REPORT_BACK } from '@/lib/v2/copy/proof';
 import { checksPublicEnabled } from '@/lib/auth/flags';
-import { supabaseAdmin } from '@/lib/supabase/admin';
-import { sessionUser } from '@/lib/supabase/session-user';
-import { isId } from '@/lib/v2/account/route';
 import { SeatTheme } from '@/components/v2/SeatTheme';
-import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { sessionTheme } from '@/lib/v2/account/session-theme';
-import { readProofEvidence } from '@/lib/v2/reports/proof-evidence';
-import { isProofId, proofMonth, proofRecord } from '@/lib/v2/reports/proof-record';
-import { memberProof, pageCapture } from '@/lib/v2/reports/share-proof';
-import { supabaseShareFiles } from '@/lib/v2/reports/share-store';
+import { isProofId } from '@/lib/v2/reports/proof-record';
+import { openProofReport, openReport } from '@/lib/v2/reports/report-page';
+import { pageCapture } from '@/lib/v2/reports/share-proof';
 import { proofReportsOn } from '@/lib/v2/screen-flags';
-import { viewAt } from '@/lib/v2/view/account';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { proofReportsShell, proofReportView } from '@/lib/v2/view/proof-reports';
 import { proofView } from '@/lib/v2/view/proof';
@@ -46,21 +40,13 @@ export const metadata: Metadata = {
  */
 export default async function ReportProofPage({ params }: { params: Promise<{ id: string }> }) {
   if (!checksPublicEnabled()) return notFound();
-  const { session, user } = await sessionUser();
   const { id } = await params;
-  if (!user) redirect(loginPath(`/reports/${encodeURIComponent(id)}`));
   if (proofReportsOn() && isProofId(id)) {
-    const page = await readSettingsPage();
-    if (page.kind !== 'account' || page.tier === 'free') return notFound();
-    const view = viewAt(page.d, page.viewer);
-    const month = proofMonth(view, id);
-    if (month === null) return notFound();
-    const record = proofRecord(
-      view,
-      month,
-      await readProofEvidence(session, month),
-      page.d.changes,
-    );
+    // Read once for the layout and this page.
+    const { user, report } = await openProofReport(id);
+    if (!user) redirect(loginPath(`/reports/${encodeURIComponent(id)}`));
+    if (report === null) return notFound();
+    const { page, record } = report;
     const shell = proofReportsShell(page.d, page.viewer, page.role);
     return (
       <LiveActions>
@@ -70,14 +56,12 @@ export default async function ReportProofPage({ params }: { params: Promise<{ id
       </LiveActions>
     );
   }
-  if (!isId(id)) return notFound();
-  const admin = supabaseAdmin();
-  // The theme is read beside the proof, with the user already read, and never fails the page.
-  const [proof, theme] = await Promise.all([
-    memberProof({ session, admin, files: supabaseShareFiles(admin) }, id),
-    sessionTheme({ session, user }),
-  ]);
+  // Read once for the layout and this page.
+  const { session, user, proof } = await openReport(id);
+  if (!user) redirect(loginPath(`/reports/${encodeURIComponent(id)}`));
   if (proof === null) return notFound();
+  // With the user already read; it never fails the page.
+  const theme = await sessionTheme({ session, user });
   await (
     await pageCapture()
   )('proof_viewed', { accountId: proof.accountId, userId: user.id }, { via: 'account' });

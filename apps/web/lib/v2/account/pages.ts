@@ -6,6 +6,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cache } from 'react';
 import { instant, type Fix, type FixEvent } from '@crawlmouse/types/v2';
+import type { Tier } from '../../entitlement-v2';
 import { supabaseAdmin } from '../../supabase/admin';
 import { onFixPage, pageShown, pageWithin, type OpenState } from '../fix-page';
 import { supabaseCheckReader } from '../pipeline/load';
@@ -172,26 +173,32 @@ export async function withComparedFixes(
 /**
  * The live site a page opens, read with the caller's client: null for a site that does not exist,
  * one removed, or one on an account the caller has no active seat on (row security hides it).
- * Otherwise the site's account and the caller's seat there. The site's layout and its page both ask,
- * and share one read within a server render, for the same client, caller and site.
+ * Otherwise the site's account and the caller's seat there, with the account's tier when it was read
+ * and whether the site is a staging copy, from the same rows. A site's or a client's layout and its
+ * page both ask, and share one read within a server render, for the same client, caller and site.
  */
 export const siteOfCaller = cache(
   async (
     session: SupabaseClient,
     userId: string,
     siteId: string,
-  ): Promise<{ accountId: string; seatId: string } | null> => {
+  ): Promise<{ accountId: string; seatId: string; tier: Tier; staging: boolean } | null> => {
     const site = await session
       .from('sites')
-      .select('id, account_id')
+      .select('id, account_id, staging_of_site_id')
       .eq('id', siteId)
       .is('removed_at', null)
       .maybeSingle();
     if (site.error) throw new Error(`site page: sites read failed: ${site.error.message}`);
-    const accountId = (site.data as { account_id: string | null } | null)?.account_id;
-    if (!accountId) return null;
-    // Whether the account is there for this caller; the time decides its tier, which is not read here.
-    if ((await readEntitlement(session, accountId, new Date())) === null) return null;
+    const row = site.data as {
+      account_id: string | null;
+      staging_of_site_id: string | null;
+    } | null;
+    if (!row?.account_id) return null;
+    const accountId = row.account_id;
+    // Null when the account is not there for this caller.
+    const entitlement = await readEntitlement(session, accountId, new Date());
+    if (entitlement === null) return null;
     const seat = await session
       .from('seats')
       .select('id')
@@ -201,6 +208,7 @@ export const siteOfCaller = cache(
       .maybeSingle();
     if (seat.error) throw new Error(`site page: seats read failed: ${seat.error.message}`);
     const seatId = (seat.data as { id: string } | null)?.id;
-    return seatId ? { accountId, seatId } : null;
+    if (!seatId) return null;
+    return { accountId, seatId, tier: entitlement.tier, staging: row.staging_of_site_id !== null };
   },
 );

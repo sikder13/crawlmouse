@@ -47,9 +47,9 @@ type Load = () => Promise<{ default: ComponentType }>;
 const SEGMENTS: [string, string, string, Load][] = [
   ['dashboard/v2', 'list', 'the dashboard', () => import('../../app/dashboard/v2/loading')],
   ['sites/[id]', 'detail', 'the site', () => import('../../app/sites/[id]/loading')],
-  ['reports', 'list', 'reports', () => import('../../app/reports/loading')],
+  ['reports/(list)', 'list', 'reports', () => import('../../app/reports/(list)/loading')],
   ['reports/[id]', 'document', 'the report', () => import('../../app/reports/[id]/loading')],
-  ['agency', 'list', 'clients', () => import('../../app/agency/loading')],
+  ['agency/(list)', 'list', 'clients', () => import('../../app/agency/(list)/loading')],
   [
     'agency/clients/[siteId]',
     'detail',
@@ -57,7 +57,7 @@ const SEGMENTS: [string, string, string, Load][] = [
     () => import('../../app/agency/clients/[siteId]/loading'),
   ],
   ['agency/reports', 'list', 'client reports', () => import('../../app/agency/reports/loading')],
-  ['alerts', 'list', 'alerts', () => import('../../app/alerts/loading')],
+  ['alerts/(list)', 'list', 'alerts', () => import('../../app/alerts/(list)/loading')],
   ['changes', 'list', 'changes', () => import('../../app/changes/loading')],
   ['timeline', 'list', 'timeline', () => import('../../app/timeline/loading')],
   ['competitors', 'list', 'competitors', () => import('../../app/competitors/loading')],
@@ -147,7 +147,7 @@ describe.each(SEGMENTS)('app/%s/loading.tsx', (segment, shape, label, load) => {
 
 describe('the skeleton’s shapes', () => {
   it('a list draws table rows, a detail two summary cards, settings form fields', async () => {
-    const list = mount((await import('../../app/reports/loading')).default);
+    const list = mount((await import('../../app/reports/(list)/loading')).default);
     expect(list.querySelectorAll('[data-v2-skeleton-row]').length).toBeGreaterThan(0);
     expect(list.querySelectorAll('[data-v2-skeleton-field]')).toHaveLength(0);
     act(() => root?.unmount());
@@ -192,7 +192,7 @@ describe('the skeleton’s shapes', () => {
       string
     >;
     const shapes = [
-      ['list', () => import('../../app/reports/loading')],
+      ['list', () => import('../../app/reports/(list)/loading')],
       ['detail', () => import('../../app/sites/[id]/loading')],
       ['settings', () => import('../../app/(account)/settings/loading')],
     ] as const;

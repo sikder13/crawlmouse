@@ -27,11 +27,13 @@ import {
 } from '@/lib/v2/account/sites-store';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { agencyCaptureFor } from '@/lib/v2/agency/events';
+import { clientListHref } from '@/lib/v2/view/client-list';
 import { startLimits } from '../checks/_lib/start-limits';
 
 /**
  * The pages a form posts this from, and is sent back to when it is refused: the dashboard, and for
- * an agency the client matrix. A form from any other page goes back to the dashboard.
+ * an agency the client matrix, posted from /agency and answered at the client list's address
+ * (`clientListHref`). A form from any other page goes back to the dashboard.
  */
 const DASHBOARD = '/dashboard';
 const MATRIX = '/agency';
@@ -98,15 +100,18 @@ async function strandedResend(
  */
 export async function POST(req: Request) {
   if (!checksPublicEnabled()) return notFound();
-  const back = backFrom(req, DASHBOARD) === MATRIX ? MATRIX : DASHBOARD;
-  if (isCrawlPaused()) return refuseTo(req, back, 503, 'paused');
-  if (!pipelineEnabled()) return refuseTo(req, back, 503, 'unavailable');
+  const fromMatrix = backFrom(req, DASHBOARD) === MATRIX;
+  // The caller is not read yet; the matrix shows a notice at either of its addresses.
+  const unread = fromMatrix ? clientListHref(null) : DASHBOARD;
+  if (isCrawlPaused()) return refuseTo(req, unread, 503, 'paused');
+  if (!pipelineEnabled()) return refuseTo(req, unread, 503, 'unavailable');
 
   const sb = await supabaseServer();
   const {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) return refuse(401, 'auth_required');
+  const back = fromMatrix ? clientListHref(user.id) : DASHBOARD;
 
   const viewer = await loadViewer();
   if (viewer.kind === 'signed_out') return refuse(401, 'auth_required');
@@ -166,7 +171,7 @@ export async function POST(req: Request) {
       await capture('check_started', key, checkStarted('first_audit', added.checkId));
       // From the matrix, back to it, where the new client is a row; else to the new site's page.
       return body.kind === 'form'
-        ? respond('form', back === MATRIX ? MATRIX : `/sites/${added.siteId}`)
+        ? respond('form', fromMatrix ? back : `/sites/${added.siteId}`)
         : Response.json({ siteId: added.siteId, checkId: added.checkId }, { status: 201 });
     }
     case 'exists':
