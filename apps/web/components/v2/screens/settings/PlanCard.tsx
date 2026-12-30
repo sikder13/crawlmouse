@@ -8,7 +8,8 @@ import styles from './SettingsScreen.module.css';
 
 /**
  * The plan card: the plan and its days, usage against the limits, the Keep, the prices and the
- * terms. Settings carries it beside the account's forms; Settings › Plan carries it alone.
+ * terms. Settings carries it beside the account's forms; Settings › Plan carries it alone. Both pass
+ * the frame `planOnPage`, so it is the page's one plan card.
  */
 export function PlanCard({
   plan,
@@ -20,7 +21,7 @@ export function PlanCard({
   return (
     <Card as="section" className={shared.panel}>
       <CardHead large title={plan.title} />
-      <div className={styles.plan}>
+      <div className={styles.plan} data-v2-plan-card="">
         <div className={styles.planHead}>
           <span className={styles.planName}>{plan.name}</span>
           {plan.left ? <span className={shared.mono}>{plan.left}</span> : null}

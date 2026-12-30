@@ -3,12 +3,18 @@
  * registered changes applied (lib/v2/copy/settings.ts) and nothing else; one orange element, Save;
  * every form posts to a known route and is stopped; the email field is filled from the account.
  */
+import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { PlanScreen } from '../../components/v2/screens/settings/PlanScreen';
 import { SettingsScreen } from '../../components/v2/screens/settings/SettingsScreen';
-import { settingsPreview } from '../../app/(v2-preview)/v2-preview/_preview/screens';
+import {
+  settingsAgencyPreview,
+  settingsPreview,
+} from '../../app/(v2-preview)/v2-preview/_preview/screens';
 import { ACCOUNT_ACTIONS } from '../../lib/v2/view/account-actions';
 import { CC27B_ROUTES } from '../../lib/v2/view/settings';
+import { ACCOUNT_ELEMENTS, CC27_ELEMENTS, CC31_SEAT_ELEMENTS } from './_lib/screens';
 import { expected, firstDifference, locked, renderedText, withoutShell } from './_lib/lock';
 
 const render = (name: 'home' | 'clean') =>
@@ -59,6 +65,68 @@ describe('Settings against Final-Settings', () => {
     expect(input).toContain('value="you@company.com"');
     expect(input).toContain('aria-describedby="account-email-hint"');
     expect(html).toContain('id="account-email-hint"');
+  });
+});
+
+describe('one plan card (issue #771)', () => {
+  const draw = (path: string) =>
+    new JSDOM(
+      renderToStaticMarkup(
+        { ...ACCOUNT_ELEMENTS, ...CC27_ELEMENTS, ...CC31_SEAT_ELEMENTS }[path]!(),
+      ),
+    ).window.document;
+  const RAIL_CARD = 'aside [data-v2-rail-card]';
+  const PAGE_CARD = 'main [data-v2-plan-card]';
+
+  it.each([
+    ['a trial', '/v2-preview/screens/settings'],
+    ['Free', '/v2-preview/screens/settings/free'],
+    ['Agency', '/v2-preview/screens/settings/agency'],
+    ['the plan page', '/v2-preview/screens/settings/plan'],
+  ])('Settings, %s: the page draws the plan card and the rail draws none', (_name, path) => {
+    const doc = draw(path);
+    expect(doc.querySelectorAll(PAGE_CARD)).toHaveLength(1);
+    expect(doc.querySelectorAll(RAIL_CARD)).toHaveLength(0);
+  });
+
+  it('the plan page of an Agency account outside a trial draws one too', () => {
+    const data = settingsAgencyPreview();
+    expect(data.shell.plan).not.toBeNull();
+    const doc = new JSDOM(renderToStaticMarkup(<PlanScreen data={data} />)).window.document;
+    expect(doc.querySelectorAll(PAGE_CARD)).toHaveLength(1);
+    expect(doc.querySelectorAll(RAIL_CARD)).toHaveLength(0);
+  });
+
+  it.each([
+    ['the dashboard', '/v2-preview/screens/dashboard'],
+    ['Alerts', '/v2-preview/screens/alerts'],
+    ['Integrations', '/v2-preview/screens/settings/integrations'],
+    ['deleting the account', '/v2-preview/screens/settings/delete'],
+    ['Seats, on a trial', '/v2-preview/screens/seats/pro-full'],
+    ['Seats, on Agency', '/v2-preview/screens/seats'],
+  ])('%s keeps the rail’s card, and has no other', (_name, path) => {
+    const doc = draw(path);
+    expect(doc.querySelectorAll(RAIL_CARD)).toHaveLength(1);
+    expect(doc.querySelectorAll(PAGE_CARD)).toHaveLength(0);
+  });
+
+  it('leaves the rail’s foot as other pages have it: Plan & billing, the address and Log out', () => {
+    const foot = (path: string) => {
+      const el = draw(path).querySelector('[data-v2-rail-foot]')!;
+      return {
+        plan: el.querySelector('[data-v2-rail-plan]')!.textContent,
+        email: el.querySelector('[data-v2-rail-email]')!.textContent,
+        logOut: el.querySelector('form[action="/api/auth/logout"] button')!.textContent,
+      };
+    };
+    const settings = foot('/v2-preview/screens/settings');
+    expect(settings).toEqual({
+      plan: 'Plan & billingTrial · 8 days left',
+      email: 'you@company.com',
+      logOut: 'Log out',
+    });
+    expect(foot('/v2-preview/screens/settings/plan')).toEqual(settings);
+    expect(foot('/v2-preview/screens/alerts')).toEqual(settings);
   });
 });
 
