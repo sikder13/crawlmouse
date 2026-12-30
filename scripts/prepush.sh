@@ -5,6 +5,25 @@ set -euo pipefail
 # the screen-pictures check, unit tests for each changed package, and, when migrations or
 # rollbacks change, the web and scripts tests that read the schema. Paste the final summary
 # block into the PR.
+#
+# --fast (pnpm prepush:fast) runs the same steps, but for unit tests it runs the tests related to
+# the changed files and the sweep tests, in place of each changed package's whole suite.
+# scripts/fast-tests.mjs lists them. CI still runs the whole suites on the pull request.
+
+mode=full
+command_name="pnpm prepush"
+for arg in "$@"; do
+  case "$arg" in
+    --fast)
+      mode=fast
+      command_name="pnpm prepush:fast"
+      ;;
+    *)
+      echo "prepush: unknown argument: $arg (usage: pnpm prepush, or pnpm prepush:fast)" >&2
+      exit 2
+      ;;
+  esac
+done
 
 case "${NODE_OPTIONS:-}" in
   *--max-old-space-size=*) ;;
@@ -73,8 +92,51 @@ echo "==> [5/6] screen-pictures"
 node scripts/check-screen-pictures.mjs "$base"
 t_pictures=$(($(date +%s) - t0))
 
+# fast mode: run each group of the plan from scripts/fast-tests.mjs. A group is a package's tests that
+# run with the same flags, and it holds at least one file, so vitest never starts without a filter.
+fast_tests() {
+  local plan groups group pkg kind files flags counts
+  plan=$(node scripts/fast-tests.mjs "$base" "$schema_changed")
+  mapfile -t groups < <(printf '%s\n' "$plan" | awk -F '\t' 'NF == 4 && !seen[$1 FS $2]++ { print $1 FS $2 }')
+  if [ "${#groups[@]}" -eq 0 ]; then
+    echo "prepush: scripts/fast-tests.mjs listed no tests; refusing to pass" >&2
+    exit 1
+  fi
+  tested_desc=""
+  if [ "$schema_changed" -eq 1 ]; then schema_desc=""; fi
+  for group in "${groups[@]}"; do
+    pkg=${group%%$'\t'*}
+    kind=${group#*$'\t'}
+    mapfile -t files < <(printf '%s\n' "$plan" | awk -F '\t' -v p="$pkg" -v k="$kind" '$1 == p && $2 == k { print $3 }')
+    case "$kind" in
+      schema) flags=(--maxWorkers=2 --minWorkers=1) ;;
+      serial) flags=(--no-file-parallelism) ;;
+      *) flags=() ;;
+    esac
+    echo "+ pnpm --filter $pkg exec vitest run ${flags[*]:+${flags[*]} }--passWithNoTests=false (${#files[@]} $kind test file(s))"
+    printf '    %s\n' "${files[@]}"
+    pnpm --filter "$pkg" exec vitest run "${flags[@]}" --passWithNoTests=false "${files[@]}"
+    if [ "$kind" = schema ]; then
+      schema_desc="${schema_desc:+$schema_desc, }${pkg#@crawlmouse/} ${#files[@]} test file(s)"
+    else
+      counts=$(printf '%s\n' "$plan" | awk -F '\t' -v p="$pkg" -v k="$kind" \
+        '$1 == p && $2 == k { n[$4]++ } END { printf "%d related, %d sweep", n["related"], n["sweep"] }')
+      tested_desc="${tested_desc:+$tested_desc; }${pkg#@crawlmouse/}$([ "$kind" = serial ] && echo " serial" || true): $counts"
+    fi
+  done
+  if [ "$run_templates" -eq 1 ]; then
+    echo "+ pnpm test:templates"
+    pnpm test:templates
+    tested_desc="$tested_desc; email-templates"
+  fi
+}
+
 t0=$(date +%s)
-echo "==> [6/6] unit tests for changed packages"
+if [ "$mode" = fast ]; then
+  echo "==> [6/6] unit tests related to changed files, and sweep tests"
+else
+  echo "==> [6/6] unit tests for changed packages"
+fi
 declare -A pkg_seen=()
 pkg_list=()
 run_templates=0
@@ -101,8 +163,26 @@ for f in "${changed_files[@]}"; do
   fi
 done
 
+# A change under infra/supabase/migrations or infra/supabase/rollbacks, whether added, changed,
+# deleted or renamed, committed or not.
+schema_desc="not run (no migration or rollback changed)"
+schema_changed=0
+while IFS= read -r f; do
+  case "$f" in
+    infra/supabase/migrations/* | infra/supabase/rollbacks/*) schema_changed=1 ;;
+    infra/supabase/email-templates/*) if [ "$mode" = fast ]; then run_templates=1; fi ;;
+  esac
+done < <(
+  {
+    git -c core.quotePath=false diff --name-only --no-renames "$base"
+    git -c core.quotePath=false ls-files --others --exclude-standard
+  } | sort -u
+)
+
 tested_desc=""
-if [ "${#pkg_list[@]}" -eq 0 ] && [ "$run_templates" -eq 0 ]; then
+if [ "$mode" = fast ]; then
+  fast_tests
+elif [ "${#pkg_list[@]}" -eq 0 ] && [ "$run_templates" -eq 0 ]; then
   echo "no workspace package files changed; skipping package unit tests"
   tested_desc="none (no package files changed)"
 else
@@ -119,23 +199,11 @@ else
     tested_desc="${tested_desc:+$tested_desc }email-templates"
   fi
 fi
-# schema tests: a change under infra/supabase/migrations or infra/supabase/rollbacks (added,
-# changed, deleted or renamed, committed or not) changes the schema that web and scripts tests
-# read, even when no package file changed (#638). Run those tests, unless the package's whole
-# suite already ran above. scripts/schema-tests.mjs finds them from the tree.
-schema_desc="not run (no migration or rollback changed)"
-schema_changed=0
-while IFS= read -r f; do
-  case "$f" in
-    infra/supabase/migrations/* | infra/supabase/rollbacks/*) schema_changed=1 ;;
-  esac
-done < <(
-  {
-    git -c core.quotePath=false diff --name-only --no-renames "$base"
-    git -c core.quotePath=false ls-files --others --exclude-standard
-  } | sort -u
-)
-if [ "$schema_changed" -eq 1 ]; then
+# schema tests: a migration or rollback change changes the schema that web and scripts tests read,
+# even when no package file changed (#638). Run those tests, unless the package's whole suite already
+# ran above. scripts/schema-tests.mjs finds them from the tree. In fast mode they are a group of the
+# plan that fast_tests ran.
+if [ "$mode" = full ] && [ "$schema_changed" -eq 1 ]; then
   echo "==> migrations or rollbacks changed: unit tests that read the schema"
   schema_list=$(node scripts/schema-tests.mjs)
   schema_desc=""
@@ -159,7 +227,7 @@ t_total=$(($(date +%s) - start_all))
 
 echo ""
 echo "=== PREPUSH GATE PASSED ==="
-echo "command: pnpm prepush"
+echo "command: ${command_name}"
 echo "head: ${head_sha} (base: ${base_short}, changed files: ${#existing_files[@]})"
 echo "prettier: PASS (${t_prettier}s)"
 echo "lint: PASS (${t_lint}s)"

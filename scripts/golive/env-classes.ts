@@ -73,8 +73,10 @@ export const OPTIONAL_ENV: Why = {
     'unset sends the check-notify email as before; `1` has it say when a score was withheld (issue #537, lib/v2/mail/flags.ts)',
   V2_RUNNING_FIRST_RESULTS:
     'unset shows the running audit as before; `1` adds the first results card and the long-audit email request, `preview` adds them for V2_SPRINT_PREVIEW_USERS alone (issue #643, lib/v2/sprint-flags.ts)',
+  V2_MONITORING_ENGINE:
+    'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
-    'unset gives no account a switch set to `preview`; the user ids of the lab accounts, separated by commas (issue #643, lib/v2/sprint-flags.ts)',
+    'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
   ADMIN_SECRET: 'unset, the admin takedown route refuses every request (closed by default)',
   DEPLOY_HOOK_SECRET:
     'unset or under 32 characters, every deploy hook answers 503 not_configured (closed by default)',

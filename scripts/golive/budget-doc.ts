@@ -24,8 +24,11 @@ import {
   planVerdict,
   monthlyFloor,
   monthlyTotal,
+  needsSprintSwitch,
   oneMail,
+  robotsReadsPerSiteMonthly,
   scenarios,
+  sprintMonthly,
   v1Floor,
 } from './budget';
 
@@ -39,7 +42,11 @@ const CHECK_COUNTS = [100, 1_000, 5_000] as const;
 
 export async function renderBudget(): Promise<string> {
   // The canary is no flag's (SIGNIN_CANARY_TO): stated under the floor, outside its table.
-  const crons = FUNCTIONS.filter((f) => f.runsPerDay > 0 && f.registration !== 'SIGNIN_CANARY_TO');
+  // Nor is a sprint switch's cron.
+  const crons = FUNCTIONS.filter(
+    (f) => f.runsPerDay > 0 && f.registration !== 'SIGNIN_CANARY_TO' && !needsSprintSwitch(f),
+  );
+  const sprint = FUNCTIONS.filter((f) => f.runsPerDay > 0 && needsSprintSwitch(f));
   const canary = FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO');
   // `|` (one flag of the two is enough) would end a table cell: written as "or".
   const reg = (f: (typeof FUNCTIONS)[number]) => f.registration.split('|').join(' or ');
@@ -79,6 +86,11 @@ export async function renderBudget(): Promise<string> {
     ...canary.map(
       (f) =>
         `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} steps idle: ${f.stepsHow}) runs once \`SIGNIN_CANARY_TO\` is set, whatever the flags, and adds ${n(canaryMonthly())} executions a month.`,
+    ),
+    '',
+    ...sprint.map(
+      (f) =>
+        `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} step idle: ${f.stepsHow}) runs once \`V2_MONITORING_ENGINE\` is set too, and adds ${n(sprintMonthly())} executions a month. Each site it asks for adds ${n(robotsReadsPerSiteMonthly())} a month, one read an hour.`,
     ),
     '',
     '### The floor after each switch-on step',

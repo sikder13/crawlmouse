@@ -1,8 +1,27 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { monitoringEngine, runningFirstResultsFor, sprintPreviewUsers } from './sprint-flags';
 
-vi.mock('server-only', () => ({}));
+describe('monitoringEngine (issue #641)', () => {
+  it.each([
+    [undefined, 'off'],
+    ['', 'off'],
+    ['0', 'off'],
+    ['true', 'off'],
+    ['PREVIEW', 'off'],
+    ['preview', 'preview'],
+    ['1', 'on'],
+    [' 1\n', 'on'],
+  ])('reads %j as %s', (value, is) => {
+    expect(monitoringEngine({ V2_MONITORING_ENGINE: value })).toBe(is);
+  });
+});
 
-const { runningFirstResultsFor } = await import('./sprint-flags');
+describe('sprintPreviewUsers', () => {
+  it('names the listed users, and nobody when unset', () => {
+    expect(sprintPreviewUsers({})).toEqual([]);
+    expect(sprintPreviewUsers({ V2_SPRINT_PREVIEW_USERS: ' a, b,,' })).toEqual(['a', 'b']);
+  });
+});
 
 const LAB = 'f2b0a6de-3a57-4f0e-9c55-0a1b2c3d4e5f';
 const users = { V2_SPRINT_PREVIEW_USERS: `other, ${LAB} ,` };

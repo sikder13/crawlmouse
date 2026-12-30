@@ -5,12 +5,15 @@
  * (questions.md Q4): the owner compares the count Inngest shows for the app with this one, after the
  * step's redeploy and after a rollback.
  */
-import { FUNCTIONS, registered, type Flag } from './budget';
+import { FUNCTIONS, registered, type Flag, type SprintSwitch } from './budget';
 import { STEPS, flagsAfter, type Step } from './steps';
 
-/** The functions Inngest lists once `step` is done, failure handlers included. */
-export function syncedFunctionCount(step: Step): number {
-  const on = new Set<Flag>(flagsAfter(step));
+/** The functions Inngest lists once `step` is done, failure handlers included, every sprint switch off. */
+export const syncedFunctionCount = (step: Step): number => syncedWithSprint(step, []);
+
+/** The same with the sprint switches in `sprint` set as well. */
+export function syncedWithSprint(step: Step, sprint: readonly SprintSwitch[]): number {
+  const on = new Set<Flag | SprintSwitch>([...flagsAfter(step), ...sprint]);
   return FUNCTIONS.filter((f) => registered(f, on)).reduce((n, f) => n + (f.onFailure ? 2 : 1), 0);
 }
 
