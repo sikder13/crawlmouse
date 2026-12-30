@@ -868,6 +868,29 @@
     },
     {
       "kind": "metadata",
+      "path": "app/timeline/error.tsx",
+      "ruling": "keep",
+      "reason": "error boundary of the Timeline (issue #696): the v2 error screen with a retry, the support link and the Sentry event id",
+      "evidence": "apps/web/app/timeline/error.tsx:7",
+      "checks": {
+        "input": "n/a — reads no param, query or body; the path it puts in the support link is the browser's own, kept only when it matches the builder's pattern (lib/v2/support/mailto.ts)",
+        "output": "pass — the error is sent to Sentry, not rendered; the screen shows its event id only (components/v2/screens/support/SegmentError.tsx)",
+        "cache": "n/a — a client boundary, rendered in the browser after an error; nothing of its own is cached",
+        "redirect": "n/a — no redirect and no next/returnTo param in the file",
+        "errors": "pass — no message, stack or digest in the markup",
+        "escaping": "pass — JSX text only; the mailto's values are encoded and each is dropped unless it has its field's shape (lib/v2/support/mailto.ts)",
+        "abuse": "n/a — no action that costs money or sends mail"
+      }
+    },
+    {
+      "kind": "metadata",
+      "path": "app/timeline/loading.tsx",
+      "ruling": "keep",
+      "reason": "loading state of the Timeline (issue #696): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
+      "evidence": "apps/web/app/timeline/loading.tsx:5"
+    },
+    {
+      "kind": "metadata",
       "path": "app/competitors/error.tsx",
       "ruling": "keep",
       "reason": "error boundary of Competitors (U-1): the v2 error screen with a retry, the support link and the Sentry event id",

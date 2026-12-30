@@ -1490,6 +1490,7 @@ const ENTRIES: readonly Spec[] = [
       'app/reports/layout.tsx',
       'app/seats/layout.tsx',
       'app/sites/layout.tsx',
+      'app/timeline/layout.tsx',
     ] as const
   ).map(
     (layout): Spec => ({
@@ -1617,6 +1618,19 @@ const ENTRIES: readonly Spec[] = [
     proof: by(
       PAGES_TEST,
       '/changes: a developer sees the client their seat covers alone, and a stranger neither',
+    ),
+  },
+  {
+    path: 'apps/web/app/timeline/page.tsx',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'One site’s changes, looks, messages and open incidents, read with the caller’s own session; a site that is not a live one of the viewer’s account is a 404 and nothing of it is read.',
+    check: at('lib/v2/account/timeline-read.ts', 'readSites'),
+    proof: by(
+      'app/timeline/page.test.tsx',
+      'is a 404 for a site of another account, a removed one and a malformed id, and reads no history',
     ),
   },
   {

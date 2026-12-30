@@ -1,0 +1,90 @@
+/**
+ * The Timeline screen as data (issue #696): the frame, the site shown, the open incident that comes
+ * first, and the timeline's own view (`timelineView`). Pure, as that is.
+ */
+import type { Tier } from '../../entitlement-v2';
+import type { OpenIncident, TimelineSite } from '../account/timeline-read';
+import { TIMELINE_COPY as COPY } from '../copy/timeline';
+import { FivePartsSchema } from '../monitor/five-parts';
+import { viewerShell, type FrameViewer, type ShellView } from './account-shell';
+import {
+  timelineView,
+  type TimelineEvent,
+  type TimelineInput,
+  type TimelineView,
+} from './timeline';
+
+export const TIMELINE_PATH = '/timeline';
+
+export interface TimelineScreenView {
+  shell: ShellView;
+  /** The account's sites and the one shown; null for an account with none. */
+  site: { id: string; host: string; options: { value: string; label: string }[] } | null;
+  /** The open incident to read first: what changed, and its page. */
+  incident: { text: string; href: string } | null;
+  /** Null for an account with no site. */
+  view: TimelineView | null;
+}
+
+type Reader = FrameViewer & { tier: Tier; limits: { sites: number } };
+
+const RANK: Record<OpenIncident['level'], number> = {
+  urgent: 2,
+  worth_knowing: 1,
+  for_the_record: 0,
+};
+
+/** The open incident worth the most, the newest of those: in its own words, else its change's. */
+export function incidentShown(
+  incidents: readonly OpenIncident[],
+  events: readonly TimelineEvent[],
+): TimelineScreenView['incident'] {
+  const [first] = [...incidents].sort(
+    (a, b) => RANK[b.level] - RANK[a.level] || Date.parse(b.opened_at) - Date.parse(a.opened_at),
+  );
+  if (!first) return null;
+  const parts = FivePartsSchema.safeParse(first.five_part);
+  return {
+    text: parts.success
+      ? parts.data.what_changed
+      : (events.find((e) => e.incident_id === first.id)?.summary ?? COPY.incidentOpen),
+    href: `/alerts/${encodeURIComponent(first.id)}`,
+  };
+}
+
+const frame = (viewer: Reader, sites: readonly TimelineSite[]) =>
+  viewerShell(viewer, {
+    current: 'Changes',
+    hosts: sites.filter((s) => !s.staging).map((s) => s.host),
+    siteLimit: viewer.limits.sites,
+  });
+
+export const noSiteTimeline = (viewer: Reader): TimelineScreenView => ({
+  shell: frame(viewer, []),
+  site: null,
+  incident: null,
+  view: null,
+});
+
+export function timelineScreenView(
+  viewer: Reader,
+  read: {
+    sites: readonly TimelineSite[];
+    site: TimelineSite;
+    input: TimelineInput;
+    incidents: readonly OpenIncident[];
+  },
+): TimelineScreenView {
+  const { sites, site, input, incidents } = read;
+  return {
+    shell: frame(viewer, sites),
+    site: {
+      id: site.id,
+      host: site.host,
+      options: sites.map((s) => ({ value: s.id, label: s.host })),
+    },
+    // Free is not watched, and shows no history.
+    incident: input.plan === 'free' ? null : incidentShown(incidents, input.events),
+    view: timelineView(input),
+  };
+}

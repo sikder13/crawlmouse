@@ -59,6 +59,7 @@ const SEGMENTS: [string, string, string, Load][] = [
   ['agency/reports', 'list', 'client reports', () => import('../../app/agency/reports/loading')],
   ['alerts', 'list', 'alerts', () => import('../../app/alerts/loading')],
   ['changes', 'list', 'changes', () => import('../../app/changes/loading')],
+  ['timeline', 'list', 'timeline', () => import('../../app/timeline/loading')],
   ['competitors', 'list', 'competitors', () => import('../../app/competitors/loading')],
   ['seats', 'list', 'seats', () => import('../../app/seats/loading')],
   [
