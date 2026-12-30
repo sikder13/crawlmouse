@@ -580,10 +580,10 @@ describe('a detail page, its layout and the mount share one request’s reads', 
     }
     expect(counts).toEqual({
       // Three more than its before-and-after page: today's monitoring status (issue #696).
-      '/agency/clients/[siteId]': 40,
-      '/agency/clients/[siteId]/before-after': 37,
-      '/reports/[id]': 10,
-      '/alerts/[id]': 34,
+      '/agency/clients/[siteId]': 33,
+      '/agency/clients/[siteId]/before-after': 30,
+      '/reports/[id]': 9,
+      '/alerts/[id]': 27,
     });
   });
 
