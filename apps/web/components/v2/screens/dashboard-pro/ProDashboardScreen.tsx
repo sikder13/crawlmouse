@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
@@ -47,11 +47,16 @@ function Act({ a }: { a: HeadlineAction }) {
   );
 }
 
-/** The headline card: the dashboard's, and the Reports page's, which names its own situations. */
+/**
+ * The headline card: the dashboard's, and the Reports and Alerts pages', which name their own
+ * situations. `children` are controls that are not links, after the actions.
+ */
 export function HeadlineCard({
   h,
+  children,
 }: {
   h: Omit<ProDashboardView['headline'], 'situation'> & { situation: string };
+  children?: ReactNode;
 }) {
   return (
     <section
@@ -65,11 +70,12 @@ export function HeadlineCard({
             {h.title}
           </Heading>
           <p className={styles.lead}>{h.lead}</p>
-          {h.actions.length ? (
+          {h.actions.length || children ? (
             <div className={styles.do}>
               {h.actions.map((a) => (
                 <Act key={a.label} a={a} />
               ))}
+              {children}
             </div>
           ) : null}
         </div>

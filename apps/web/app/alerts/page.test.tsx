@@ -42,8 +42,10 @@ vi.mock('@/lib/v2/account/pages', () => ({
 }));
 
 import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { AlertsScreen } from '@/components/v2/screens/alerts/AlertsScreen';
+import { AlertsTabs } from '@/components/v2/screens/alerts/AlertsTabs';
 import { ChangesLogScreen } from '@/components/v2/screens/changes-log/ChangesLogScreen';
 import { REFUSAL_SENTENCES } from '@/lib/v2/copy/settings-notices';
 import { fixture } from '@/lib/v2/fixtures';
@@ -144,6 +146,40 @@ describe('/alerts, signed in', () => {
     expect([data.fired.rows, data.rules.rows]).toEqual([[], []]);
     expect(data.fired.empty).toMatch(/^Nothing has been sent yet\./);
     expect(data.rules.empty).toBeTruthy();
+  });
+});
+
+describe('/alerts and V2_MONITORING_UI (issue #646)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(fixture('bad-site').as_of));
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    h.viewer = signedIn();
+    h.dataset = fixture('bad-site');
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each(['', 'true'])('at %j the page is as before, whatever ?tab= says', async (flag) => {
+    const before = renderToStaticMarkup(await PAGES.alerts());
+    vi.stubEnv('V2_MONITORING_UI', flag);
+    const el = await PAGES.alerts({ tab: 'rules' });
+    expect(((el.props as { children: El }).children as El).type).toBe(AlertsScreen);
+    expect(renderToStaticMarkup(el)).toBe(before);
+    expect(before).not.toContain('Sent log');
+  });
+
+  it.each([
+    [undefined, 'incidents'],
+    ['rules', 'rules'],
+    ['sent', 'sent'],
+  ])('at 1, ?tab=%s draws the %s, says it is sample data and seeds no rule', async (tab, shown) => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    const el = await child(PAGES.alerts({ tab }));
+    expect(el.type).toBe(AlertsTabs);
+    expect((el.props.data as { tab: string }).tab).toBe(shown);
+    expect(el.props.notice).toMatchObject({ text: expect.stringMatching(/^Sample data\./) });
+    expect(h.read).toEqual([{ accountId: BAD, seatId: OWNER }]);
+    expect(h.seeded).toEqual([]);
   });
 });
 

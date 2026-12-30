@@ -18,7 +18,12 @@ import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PREVIEWS } from '../../app/(v2-preview)/v2-preview/_preview/registry';
-import { ACCOUNT_ELEMENTS, CC27_ELEMENTS, CC31_ELEMENTS } from './_lib/screens';
+import {
+  ACCOUNT_ELEMENTS,
+  CC27_ELEMENTS,
+  CC31_ELEMENTS,
+  MONITORING_ELEMENTS,
+} from './_lib/screens';
 
 const CONTROLS = [
   'a[href]',
@@ -178,11 +183,16 @@ describe('the checker itself', () => {
 });
 
 describe('Account previews: no two controls share a name a row header does not separate', () => {
-  const elements = { ...ACCOUNT_ELEMENTS, ...CC27_ELEMENTS, ...CC31_ELEMENTS };
+  const elements = {
+    ...ACCOUNT_ELEMENTS,
+    ...CC27_ELEMENTS,
+    ...CC31_ELEMENTS,
+    ...MONITORING_ELEMENTS,
+  };
   const paths = Object.keys(elements);
   it('covers every account preview in the registry', () => {
     const account = PREVIEWS.map((p) => p.path).filter((p) =>
-      /\/screens\/(dashboard|site|changes-log|competitors|alerts|reports|settings|trial-end|agency|fix-account)(\/|$)/.test(
+      /\/screens\/(dashboard|site|changes-log|competitors|alerts|incidents|reports|settings|trial-end|agency|fix-account)(\/|$)/.test(
         p,
       ),
     );
