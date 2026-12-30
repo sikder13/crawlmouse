@@ -21,7 +21,7 @@ import {
 } from './incident-functions';
 import { incidentStore } from './incidents-store';
 import { supabaseLookStore } from './look-store';
-import { engineOn } from './look-wiring';
+import { engineOn, pagesDeps, robotsDeps } from './look-wiring';
 import { startManualLook } from './manual-look';
 import { robotsWork } from './robots-functions';
 import { supabaseSentinelStore } from './sentinel-store';
@@ -79,7 +79,7 @@ const worker = {
 } as unknown as WorkerClient;
 
 const deps = (over: Partial<IncidentDeps> = {}, sb = w.sb): IncidentDeps => ({
-  ...incidentDeps(env, sb),
+  ...incidentDeps(env, sb, { engineOn, robotsDeps, pagesDeps }),
   paused: () => false,
   now: () => clock,
   fetch,

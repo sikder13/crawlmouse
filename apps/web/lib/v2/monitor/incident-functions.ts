@@ -44,18 +44,18 @@ import {
   incidentStore,
   MAX_PAGE,
   type IncidentCursor,
+  type IncidentGate,
   type IncidentStore,
   type StoredIncident,
 } from './incidents-store';
 import type { LookKind, LookResult, LookStore } from './look-store';
-import { engineOn, pagesDeps, robotsDeps } from './look-wiring';
 import { inLists } from './paged';
-import { lookable, type LookGate } from './robots-functions';
+import { lookable, type LookGate, type RobotsDeps } from './robots-functions';
 import { fetchRobots } from './robots-hourly';
 import { pickPages } from './sentinel';
 import { supabaseSentinelStore } from './sentinel-store';
 import type { BaselineTest, SentinelStore, WatchableSite } from './sentinel-work';
-import { readPage, StateSchema, type PageTest } from './watched-pages-look';
+import { readPage, StateSchema, type PagesDeps, type PageTest } from './watched-pages-look';
 import { shownChanges } from './withheld-seo';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -589,11 +589,21 @@ export function supabaseEngineRows(sb: SupabaseClient, accountId: string): Engin
   };
 }
 
+/**
+ * look-wiring.ts's own, which a caller gives. That file reaches the rate limiter's service-role client,
+ * and may be imported only by what a gated route runs, which this is not until a function is registered.
+ */
+export interface LookWiring {
+  engineOn: IncidentGate['engineOn'];
+  robotsDeps(env: Env, sb: SupabaseClient): RobotsDeps;
+  pagesDeps(env: Env, sb: SupabaseClient): PagesDeps;
+}
+
 /** What the work runs on in production, over the service-role client a caller gives. */
-export function incidentDeps(env: Env, sb: SupabaseClient): IncidentDeps {
-  const gate = { env, engineOn };
-  const robots = robotsDeps(env, sb);
-  const { worker, nonce } = pagesDeps(env, sb);
+export function incidentDeps(env: Env, sb: SupabaseClient, wiring: LookWiring): IncidentDeps {
+  const gate = { env, engineOn: wiring.engineOn };
+  const robots = wiring.robotsDeps(env, sb);
+  const { worker, nonce } = wiring.pagesDeps(env, sb);
   return {
     enabled: () => incidentSwitches(env) !== 'off',
     on: (accountId) => incidentsOn(gate, sb, accountId),

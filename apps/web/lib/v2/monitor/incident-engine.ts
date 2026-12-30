@@ -215,18 +215,20 @@ function robotsRow(c: Change, e: Evidence): Found[] {
 const scopeOf = (e: Evidence, ua: string, path: string, to: string): string =>
   to === 'blocked' && closedByRobots(e.robots.body, ua, [path]).length > 0 ? 'robots' : path;
 
-const cut = (line: string, at: string): [string, string] => {
-  const i = line.lastIndexOf(at);
-  return [line.substring(0, i), line.substring(i + at.length)];
+/** What a line names and what it became, either side of its last separator. */
+const halves = (line: string, at: string): [string, string] => {
+  const parts = line.split(at);
+  const now = parts.pop() ?? '';
+  return [parts.join(at), now];
 };
 
 /** A watched page's row: a line each for its status, its words and each crawler that moved. */
 function pageRow(c: Change, e: Evidence): Found[] {
   const { before, after } = lines(c);
   return after.flatMap((line, i) => {
-    const [field, now] = cut(line, ' ');
+    const [field, now] = halves(line, ' ');
     if (field === 'words') {
-      return text(c, null, c.where, Number(cut(before[i] ?? '', ' ')[1]), Number(now));
+      return text(c, null, c.where, Number(halves(before[i] ?? '', ' ')[1]), Number(now));
     }
     if (!TOKENS.includes(field)) return [];
     const to = now as VerdictClass;
@@ -241,10 +243,10 @@ function dailyRow(c: Change, e: Evidence): Found[] {
   const watched = pathsOf(e);
   const pathOf = (template: string) => e.templates.get(template) ?? template;
   return after.flatMap((line, i) => {
-    const [template, now] = cut(line, ': ');
+    const [template, now] = halves(line, ': ');
     const path = pathOf(template);
     if (c.subject === 'text_without_js') {
-      const was = parseInt(cut(before[i] ?? '', ': ')[1], 10);
+      const was = parseInt(halves(before[i] ?? '', ': ')[1], 10);
       return text(c, c.ua, path, was, parseInt(now, 10));
     }
     const to = now as VerdictClass;
