@@ -44,6 +44,8 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/field', name: 'Field', kind: 'primitive' },
   { path: '/v2-preview/select', name: 'Select', kind: 'primitive' },
   { path: '/v2-preview/switch', name: 'Switch', kind: 'primitive' },
+  // Issue #663: what an incident email's link shows on the incident's page, ready to confirm.
+  { path: '/v2-preview/incident-confirm', name: 'IncidentConfirm', kind: 'primitive' },
   { path: '/v2-preview/page-shell', name: 'PageShell', kind: 'primitive' },
   { path: '/v2-preview/account-shell', name: 'AccountShell', kind: 'primitive' },
   // CC-31: the rail of a person with seats on several accounts.
