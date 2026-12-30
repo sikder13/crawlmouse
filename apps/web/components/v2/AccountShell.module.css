@@ -513,11 +513,13 @@
   color: var(--v2-mut);
 }
 
-/* v2-alerts.html cuts the address with an ellipsis; here it wraps instead, so all of it is read
-   (tests/visual/layout.spec.ts: text fits where it is shown). An address that fits looks the same. */
+/* One line, cut with an ellipsis as v2-alerts.html cuts it; the title holds the whole address. An
+   address that fits is drawn whole. */
 .email {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .me .signOut {
