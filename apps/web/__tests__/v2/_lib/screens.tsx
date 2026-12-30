@@ -78,6 +78,11 @@ import { CompetitorsScreen } from '../../../components/v2/screens/competitors/Co
 import { siteStatusPreview } from '../../../app/(v2-preview)/v2-preview/_preview/monitoring-status';
 import { TIMELINE_PREVIEWS } from '../../../app/(v2-preview)/v2-preview/_preview/timeline';
 import { TimelinePreviewScreen } from '../../../app/(v2-preview)/v2-preview/_preview/timeline-screen';
+import { WatchedPages } from '../../../components/v2/screens/site/WatchedPages';
+import {
+  WATCHED_PAGES_PREVIEWS,
+  watchedPagesPreview,
+} from '../../../app/(v2-preview)/v2-preview/_preview/watched-pages';
 import { InviteScreen } from '../../../components/v2/screens/invite/InviteScreen';
 import { SeatsScreen } from '../../../components/v2/screens/seats/SeatsScreen';
 import { ProofScreen } from '../../../components/v2/screens/proof/ProofScreen';
@@ -268,6 +273,12 @@ export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/incidents/stored/history': () => (
     <IncidentScreen data={storedIncidentHistoryPreview()} />
+  ),
+  ...Object.fromEntries(
+    Object.entries(WATCHED_PAGES_PREVIEWS).map(([path, state]) => [
+      path,
+      () => <WatchedPages data={watchedPagesPreview(state)} />,
+    ]),
   ),
 };
 

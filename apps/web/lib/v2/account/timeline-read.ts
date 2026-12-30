@@ -54,7 +54,10 @@ export type TimelineRead =
 type Row = Record<string, unknown>;
 
 /** The account's live sites the caller's seat covers, oldest first. */
-async function readSites(session: SupabaseClient, accountId: string): Promise<TimelineSite[]> {
+export async function readSites(
+  session: SupabaseClient,
+  accountId: string,
+): Promise<TimelineSite[]> {
   const rows = await pagedRows<{ id: string; host: string; staging_of_site_id: string | null }>(
     'timeline: sites',
     (from, to) =>

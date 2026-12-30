@@ -149,6 +149,20 @@ const ROUTES: readonly Spec[] = [
     ),
   },
   {
+    path: 'api/sites/[id]/watched-pages',
+    v2: true,
+    identity: 'signed-in seat covering the site, in its viewer account; the owner to add or remove',
+    gate: 'member_for_site',
+    detail:
+      'Lists the site’s watched pages with the caller’s own session, and adds or removes one with the service role. The check is `readSite` through the session: row security (`is_member_for_site`) hides the site from a seat outside it, and the route answers 404, as it does for a removed site and for one that is not of the account the caller acts in (`viewerFor`). A write is refused to a seat that is not the owner’s, and an addition on Free. The row’s account is the site’s and its author the caller’s seat; a removal names the site.',
+    check: at('app/api/sites/[id]/watched-pages/route.ts', 'readSite'),
+    proof: by(
+      'app/api/sites/[id]/watched-pages/route.test.ts',
+      'a developer reads the pages of their site and may not write; a site outside the seat is a 404',
+    ),
+    calls: 2,
+  },
+  {
     path: 'api/sites/[id]/alert-rules',
     v2: true,
     identity: 'signed-in seat covering the site, any role',
@@ -1661,6 +1675,19 @@ const ENTRIES: readonly Spec[] = [
     ),
   },
   {
+    path: 'apps/web/app/timeline/watched-pages/page.tsx',
+    v2: true,
+    identity: 'signed-in seat, in its viewer account',
+    gate: 'member_for_site',
+    detail:
+      'One site’s watched pages, read with the caller’s own session; a site that is not a live one of the viewer’s account is a 404 and none of its pages is read.',
+    check: at('lib/v2/account/timeline-read.ts', 'readSites'),
+    proof: by(
+      'app/timeline/watched-pages/page.test.tsx',
+      'is a 404 for a site of another account, a removed one and a malformed id, and reads no pages',
+    ),
+  },
+  {
     path: 'apps/web/app/competitors/page.tsx',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
@@ -2499,6 +2526,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/sites/[id]/alert-rules/route.ts',
       'apps/web/app/api/sites/[id]/checks/route.ts',
       'apps/web/app/api/sites/[id]/route.ts',
+      'apps/web/app/api/sites/[id]/watched-pages/route.ts',
       'apps/web/app/api/sites/route.ts',
       'apps/web/app/api/takedown/route.ts',
       'apps/web/app/api/unsubscribe/route.ts',

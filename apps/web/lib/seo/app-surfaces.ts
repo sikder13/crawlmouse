@@ -19,6 +19,7 @@ export const APP_SURFACES: readonly string[] = [
   '/alerts',
   '/changes',
   '/timeline',
+  '/timeline/watched-pages',
   '/competitors',
   '/billing',
   '/seats',

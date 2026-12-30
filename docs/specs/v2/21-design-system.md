@@ -692,6 +692,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
 | Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |
 | Timeline, Free                                      | `/v2-preview/screens/timeline/free`                        | screen    |                                       |
+| Timeline, watched pages                             | `/v2-preview/screens/timeline/watched-pages`               | screen    |                                       |
+| Timeline, watched pages, none yet                   | `/v2-preview/screens/timeline/watched-pages/empty`         | screen    |                                       |
+| Timeline, watched pages, read-only                  | `/v2-preview/screens/timeline/watched-pages/read-only`     | screen    |                                       |
 | Competitors                                         | `/v2-preview/screens/competitors`                          | screen    |                                       |
 | Final-Ag-Matrix                                     | `/v2-preview/screens/agency`                               | screen    |                                       |
 | Clients, none yet                                   | `/v2-preview/screens/agency/no-client`                     | screen    |                                       |

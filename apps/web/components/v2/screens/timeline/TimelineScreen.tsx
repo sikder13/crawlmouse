@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { TIMELINE_COPY as COPY } from '../../../../lib/v2/copy/timeline';
+import { WATCHED_PAGES_COPY } from '../../../../lib/v2/copy/watched-pages';
 import { TIMELINE_PATH, type TimelineScreenView } from '../../../../lib/v2/view/timeline-screen';
+import { watchedPagesHref } from '../../../../lib/v2/view/watched-pages';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Select } from '../../Select';
@@ -35,9 +37,10 @@ export function TimelineScreen({
   const earlier = view?.rows.slice(NEWEST_DAYS) ?? [];
   const picker = site !== null && site.options.length > 1;
   const check = view && view.state !== 'free' ? checkNow : null;
+  const watched = site && view && view.state !== 'free' ? watchedPagesHref(site.id) : null;
   return (
     <AccountFrame shell={data.shell}>
-      {picker || check ? (
+      {picker || check || watched ? (
         <div className={styles.top}>
           {picker ? (
             <form method="get" action={TIMELINE_PATH} className={styles.pick}>
@@ -54,6 +57,11 @@ export function TimelineScreen({
             </form>
           ) : null}
           {check}
+          {watched ? (
+            <a href={watched} className={styles.watched}>
+              {WATCHED_PAGES_COPY.link}
+            </a>
+          ) : null}
         </div>
       ) : null}
 

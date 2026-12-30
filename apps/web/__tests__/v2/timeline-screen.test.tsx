@@ -359,6 +359,24 @@ describe('"Check now"', () => {
   });
 });
 
+describe('the watched pages link', () => {
+  const link = (el: Element) =>
+    [...el.querySelectorAll('a')].find((a) => text(a) === 'Watched pages');
+
+  it('leads to the pages of the site shown, and is not there on Free', () => {
+    const { id: site } = timelinePreview('unchanged').site!;
+    expect(link(preview('unchanged'))!.getAttribute('href')).toBe(
+      `/timeline/watched-pages?site=${site}`,
+    );
+    expect(link(preview('free'))).toBeUndefined();
+  });
+
+  it('adds nothing to the menu', () => {
+    const { nav } = timelinePreview('unchanged').shell;
+    expect(nav.filter((n) => /watched/i.test(`${n.label} ${n.href}`))).toEqual([]);
+  });
+});
+
 describe('the site picker', () => {
   it('lists the account’s sites in the picker, the one shown chosen', () => {
     const select = preview('unchanged').querySelector('form select')!;
