@@ -60,7 +60,7 @@ import {
   type IncidentsWorld,
 } from '@/lib/v2/monitor/test-support/incidents-world';
 import IncidentPage from './[id]/page';
-import AlertsPage from './page';
+import AlertsPage from './(list)/page';
 
 const HOST = 'shop.lab.crawlmouse.com';
 const NOW = new Date('2026-12-30T12:00:00.000Z');

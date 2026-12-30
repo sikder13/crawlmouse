@@ -128,7 +128,7 @@ vi.mock('@/lib/v2/pipeline/load', async (original) => ({
 }));
 vi.mock('../../../../inngest/client', () => ({ inngest: { send: async () => ({ ids: ['x'] }) } }));
 
-import AgencyPage from '@/app/agency/page';
+import AgencyPage from '@/app/agency/(list)/page';
 import ClientPage from '@/app/agency/clients/[siteId]/page';
 import BeforeAfterPage from '@/app/agency/clients/[siteId]/before-after/page';
 import ClientReportsPage from '@/app/agency/reports/page';
@@ -140,7 +140,7 @@ import { PUT as PUT_SCHEDULE } from '@/app/api/report-files/schedules/site/[site
 import { POST as MAKE_REPORT } from '@/app/api/reports/route';
 import { POST as RECHECK } from '@/app/api/sites/[id]/checks/route';
 import { PATCH as EDIT_SITE } from '@/app/api/sites/[id]/route';
-import ReportsPage from '@/app/reports/page';
+import ReportsPage from '@/app/reports/(list)/page';
 import ReportProofPage from '@/app/reports/[id]/page';
 import { GET as OPEN_LINK } from '@/app/s/[token]/route';
 import SitePage from '@/app/sites/[id]/page';

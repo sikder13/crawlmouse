@@ -73,7 +73,7 @@ function failing(admin: SupabaseClient): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
-import AlertsPage from '@/app/alerts/page';
+import AlertsPage from '@/app/alerts/(list)/page';
 import IntegrationsPage from '@/app/(account)/settings/integrations/page';
 
 let w: ScopeWorld;

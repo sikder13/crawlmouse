@@ -58,7 +58,7 @@ import { INCIDENTS_COPY as COPY } from '@/lib/v2/copy/incidents';
 import { siteReach } from '@/lib/v2/monitor/incident-delivery';
 import { SENT_SITES_MAX } from '@/lib/v2/monitor/sent-list';
 import { incidentsWorld, type IncidentsWorld } from '@/lib/v2/monitor/test-support/incidents-world';
-import AlertsPage from './page';
+import AlertsPage from './(list)/page';
 
 const HOST = 'shop.lab.crawlmouse.com';
 const NOW = new Date('2026-12-30T12:00:00.000Z');

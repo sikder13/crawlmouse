@@ -824,10 +824,10 @@
     },
     {
       "kind": "metadata",
-      "path": "app/agency/loading.tsx",
+      "path": "app/agency/(list)/loading.tsx",
       "ruling": "keep",
       "reason": "loading state of Clients, the agency's matrix (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
-      "evidence": "apps/web/app/agency/loading.tsx:5"
+      "evidence": "apps/web/app/agency/(list)/loading.tsx:5"
     },
     {
       "kind": "metadata",
@@ -854,10 +854,10 @@
     },
     {
       "kind": "metadata",
-      "path": "app/alerts/loading.tsx",
+      "path": "app/alerts/(list)/loading.tsx",
       "ruling": "keep",
       "reason": "loading state of the Alerts page (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
-      "evidence": "apps/web/app/alerts/loading.tsx:5"
+      "evidence": "apps/web/app/alerts/(list)/loading.tsx:5"
     },
     {
       "kind": "metadata",
@@ -960,10 +960,10 @@
     },
     {
       "kind": "metadata",
-      "path": "app/reports/loading.tsx",
+      "path": "app/reports/(list)/loading.tsx",
       "ruling": "keep",
       "reason": "loading state of Reports and exports (U-1): the v2 route skeleton (components/v2/screens/support/RouteSkeleton.tsx); reads no data",
-      "evidence": "apps/web/app/reports/loading.tsx:5"
+      "evidence": "apps/web/app/reports/(list)/loading.tsx:5"
     },
     {
       "kind": "metadata",

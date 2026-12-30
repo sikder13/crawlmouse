@@ -92,7 +92,7 @@ Which client makes each read of a site, check, fix, packet, alert, change or rep
 | Re-check                                                                    | `app/api/sites/[id]/checks/route.ts`                                      | caller, then service role by site id       | `is_member_for_site`                                   |
 | Mark done, packet, email a developer                                        | `app/api/fixes/[id]/*/route.ts`, `lib/v2/account/fixes.ts`                | caller, then service role by fix id        | `is_member_for_fix`                                    |
 | A check's pages, stream, cancel, notify                                     | `readableCheck` (`lib/v2/pipeline/public.ts`)                             | service role, then caller                  | the caller's `sites` read for a kept site              |
-| The Alerts page, the Changes log                                            | `app/alerts/page.tsx`, `app/changes/page.tsx`                             | as the dashboard's dataset                 | the ids `sitesInScope` returned                        |
+| The Alerts page, the Changes log                                            | `app/alerts/(list)/page.tsx`, `app/changes/page.tsx`                      | as the dashboard's dataset                 | the ids `sitesInScope` returned                        |
 | A site's alert switch                                                       | `app/api/sites/[id]/alert-rules/route.ts`                                 | caller, then service role by site id       | `is_member_for_site`                                   |
 | A site's next check                                                         | `readNextChecks` (`lib/v2/account/sites-store.ts`)                        | service role                               | ids the dataset or `siteOfCaller` returned             |
 | Making and downloading a report                                             | `app/api/reports/route.ts`, `app/api/report-files/[id]/download/route.ts` | caller, then service role by the row's ids | `is_member_for_site`, `seat_may`, the `reports` policy |
@@ -287,7 +287,7 @@ line for no site are each said "for the sites in your seat"; the page hands the 
 seat, which `readSettingsPage`'s viewer does not name.
 `pnpm --filter @crawlmouse/web exec vitest run __tests__/v2/seats.test.tsx lib/v2/view/agency-reports.test.ts -t 'covers some clients'`
 and
-`pnpm --filter @crawlmouse/web exec vitest run lib/v2/view/reports.test.ts app/reports/page.test.tsx -t 'seat'`.
+`pnpm --filter @crawlmouse/web exec vitest run lib/v2/view/reports.test.ts 'app/reports/(list)/page.test.tsx' -t 'seat'`.
 
 Invitation mail is bounded by the day for an account (`INVITE_MAIL_PER_DAY`, `lib/v2/agency/seats.ts`:
 fewer in a trial than on a paid plan) and at 10 an hour for a client address, an invite and a resend
@@ -413,7 +413,7 @@ through the state machine's `next()`, which is where the webhook's reading ends.
 
 ### `/agency`
 
-`app/agency/page.tsx` renders `agencyHomeView` (`lib/v2/view/agency-matrix.ts`) for the account the
+`app/agency/(list)/page.tsx` renders `agencyHomeView` (`lib/v2/view/agency-matrix.ts`) for the account the
 caller acts in, in `MatrixScreen`:
 
 | The account acted in                                                            | The page                                                           |
@@ -550,8 +550,11 @@ no sideways scroll. `tests/visual/before-after-fit.spec.ts` measures it at 390px
 
 `noindex`, `force-dynamic`, a 404 while `V2_CHECKS_PUBLIC` is off, and the sign-in page for a caller
 who is not signed in. Each has a document title of its own ("Clients", "Client"), as `/seats`
-("Seats") and `/reports/[id]` ("Report") have; each page's test reads its `metadata`. Neither has a `loading.tsx`: `find apps/web/app -name loading.tsx` prints no
-file in this tree.
+("Seats") and `/reports/[id]` ("Report") have; each page's test reads its `metadata`.
+
+A client that is not the caller's to open is an HTTP 404 (issue #733): `clients/[siteId]/layout.tsx`
+refuses it above the folder's `loading.tsx`, and the list keeps its own `loading.tsx` in `(list)/`.
+`pnpm --filter @crawlmouse/web exec vitest run __tests__/v2/detail-loading-boundaries.test.ts 'app/agency/clients/[siteId]/layout.test.tsx'`.
 
 Previews, in `app/(v2-preview)/v2-preview/_preview/agency.ts`: the matrix; no client; a client not
 checked; a first check queued; one seat; no report sent; a seat that covers one client; the gate;
@@ -864,7 +867,7 @@ a file is stored is asked in one place in that file, `storedIn`, which the Repor
 and the signed-in proof page both read.
 
 ```bash
-pnpm --filter @crawlmouse/web exec vitest run app/reports/page.test.tsx lib/v2/view/reports.test.ts __tests__/v2/reports.test.tsx
+pnpm --filter @crawlmouse/web exec vitest run 'app/reports/(list)/page.test.tsx' lib/v2/view/reports.test.ts __tests__/v2/reports.test.tsx
 ```
 
 ### Client report schedules
@@ -1295,7 +1298,7 @@ The callers on a tree: `grep -rnE "'(seat_invited|seat_accepted|report_generated
   read it with the service role for the account the caller's session returned, and only when its
   history holds an Agency trial (`lib/v2/account/trial-consent.ts`). A trial with no consent
   recorded is refused by name (`accountFromRow`).
-  `pnpm --filter @crawlmouse/web exec vitest run app/agency/page.test.tsx lib/v2/account/rows.test.ts`
+  `pnpm --filter @crawlmouse/web exec vitest run 'app/agency/(list)/page.test.tsx' lib/v2/account/rows.test.ts`
 - **Which account a billing request with no account acts on.** The account the caller acts in (the
   switcher's, §5), when it is one of their seats; otherwise the account of their one owner seat, or,
   with several, their personal account (CC-29 Q26): `ownedAccountId`, `lib/billing/owner.ts`.
