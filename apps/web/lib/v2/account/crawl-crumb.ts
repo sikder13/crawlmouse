@@ -3,20 +3,33 @@
  * signed out, without one account to act in, or on Free; on a paid plan, the first link of their own
  * rail (`crawlCrumb`). It reads the viewer as the signed-in screens do (`loadViewer`). It is cosmetic,
  * so it never fails the page: any error reads as "Free audit".
+ *
+ * With it comes the time zone of the account the reader acts in, for the page's times (#653): null
+ * for a reader with none to act in, and on any error.
  */
 import 'server-only';
+import { knownZone } from '../../auth/schedule';
 import { FREE_AUDIT_CRUMB, crawlCrumb, type CrawlCrumb } from '../view/crawl';
 import { loadViewer, type ViewerResult } from './viewer';
 
-/** The crumb for the viewer `load` returns; "Free audit" on any error. */
-export async function crumbForViewer(load: () => Promise<ViewerResult>): Promise<CrawlCrumb> {
+export interface CrawlReader {
+  crumb: CrawlCrumb;
+  zone: string | null;
+}
+
+const NO_READER: CrawlReader = { crumb: FREE_AUDIT_CRUMB, zone: null };
+
+/** The crumb and the zone for the viewer `load` returns; "Free audit" and no zone on any error. */
+export async function crawlReaderOf(load: () => Promise<ViewerResult>): Promise<CrawlReader> {
   try {
     const result = await load();
-    return result.kind === 'viewer' ? crawlCrumb(result.viewer.tier) : FREE_AUDIT_CRUMB;
+    if (result.kind !== 'viewer') return NO_READER;
+    const { tier, account } = result.viewer;
+    return { crumb: crawlCrumb(tier), zone: knownZone(account.timezone) };
   } catch {
-    return FREE_AUDIT_CRUMB;
+    return NO_READER;
   }
 }
 
-/** The crumb for this request's reader, from its session cookie. */
-export const sessionCrawlCrumb = (): Promise<CrawlCrumb> => crumbForViewer(loadViewer);
+/** The crumb and the zone for this request's reader, from its session cookie. */
+export const sessionCrawlReader = (): Promise<CrawlReader> => crawlReaderOf(loadViewer);

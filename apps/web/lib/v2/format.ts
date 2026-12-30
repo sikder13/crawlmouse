@@ -17,14 +17,7 @@ function parts(ts: string, opts: Intl.DateTimeFormatOptions, timeZone = 'UTC') {
 
 /** "25 Oct 2026, 02:34 UTC". */
 export function dateTimeUtc(ts: string): string {
-  const p = parts(ts, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  return `${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute} UTC`;
+  return dateTimeZoned(ts, 'UTC');
 }
 
 /** "Sun 25 Oct 2026, 02:34 UTC": when a shared report's check finished. */
@@ -134,6 +127,17 @@ export function hourMinuteZoned(ts: string, timeZone: string): string {
 /** "Thu 14:12 EST": the weekday and time with its zone named (D-17). */
 export function weekdayTimeZoned(ts: string, timeZone: string): string {
   return `${weekdayTime(ts, timeZone)} ${zoneName(ts, timeZone)}`;
+}
+
+/** "24 Oct 2026, 22:34 EDT", in the given zone, which it names (D-17). */
+export function dateTimeZoned(ts: string, timeZone: string): string {
+  const p = parts(ts, { day: 'numeric', month: 'short', year: 'numeric' }, timeZone);
+  return `${p.day} ${p.month} ${p.year}, ${hourMinuteZoned(ts, timeZone)}`;
+}
+
+/** "Sat 24 Oct 2026, 22:31 EDT": the same with its weekday. */
+export function weekdayDateTimeZoned(ts: string, timeZone: string): string {
+  return `${dayDateYear(ts, timeZone)}, ${hourMinuteZoned(ts, timeZone)}`;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

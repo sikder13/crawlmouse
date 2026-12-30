@@ -18,6 +18,8 @@ import {
   hourMinute,
   hourMinuteZoned,
   weekdayTimeZoned,
+  dateTimeZoned,
+  weekdayDateTimeZoned,
   zoneName,
   nextWeekly,
   sameDay,
@@ -243,6 +245,9 @@ describe('times that name their zone', () => {
     expect(hourMinuteZoned('2026-10-30T10:02:00Z', INDY)).toBe('06:02 EDT');
     expect(hourMinuteZoned('2026-11-06T11:00:00Z', INDY)).toBe('06:00 EST');
     expect(weekdayTimeZoned('2026-10-29T23:40:00Z', INDY)).toBe('Thu 19:40 EDT');
+    expect(dateTimeZoned('2026-10-25T02:34:00Z', INDY)).toBe('24 Oct 2026, 22:34 EDT');
+    expect(dateTimeZoned('2026-12-02T15:40:00Z', INDY)).toBe('2 Dec 2026, 10:40 EST');
+    expect(weekdayDateTimeZoned('2026-10-25T02:31:00Z', INDY)).toBe('Sat 24 Oct 2026, 22:31 EDT');
   });
   it('names UTC as UTC', () => {
     expect(zoneName('2026-11-25T06:32:00Z', 'UTC')).toBe('UTC');

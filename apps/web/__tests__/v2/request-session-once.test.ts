@@ -138,6 +138,7 @@ import {
   removeSeat,
   type Person,
 } from '@/lib/v2/account/sites-test-support';
+import { sessionCrawlReader } from '@/lib/v2/account/crawl-crumb';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import AccountLayout from '@/app/(account)/layout';
 import SettingsPage from '@/app/(account)/settings/page';
@@ -266,6 +267,23 @@ describe('one request, one session read and one viewer read', () => {
       expect(summary((await request(ann, render)).sent).calls).toBe(calls);
     },
   );
+
+  // The running audit's page (/audit/[id]/overview) reads its crumb and its times' zone from the
+  // viewer: the zone sends no call of its own (#653).
+  it('the running audit’s reader sends what reading the viewer sends, and no more', async () => {
+    await db.query('update accounts set timezone = $1 where id = $2', [
+      'America/Indiana/Indianapolis',
+      ann.accountId,
+    ]);
+    const { out, sent } = await request(ann, sessionCrawlReader);
+    expect(out.zone).toBe('America/Indiana/Indianapolis');
+    expect(sent).toEqual((await request(ann, loadViewer)).sent);
+    const both = await request(ann, () => Promise.all([sessionCrawlReader(), loadViewer()]));
+    expect(both.sent).toHaveLength(sent.length);
+    const signedOut = await request(null, sessionCrawlReader);
+    expect(signedOut.out.zone).toBeNull();
+    expect(signedOut.sent.map((s) => s.name)).toEqual(['getUser']);
+  });
 
   it('the shell of /alerts reads the entitlement and the switcher list in one round', async () => {
     const { sent } = await request(ann, alertsShell);
