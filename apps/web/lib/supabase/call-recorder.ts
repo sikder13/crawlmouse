@@ -212,7 +212,7 @@ export class CallRecorder {
       }
       if (this.who !== 'lab') return;
       const write = this.options.write ?? ((line: string) => console.log(line));
-      write(JSON.stringify(this.line()));
+      write(JSON.stringify({ event: 'supabase.calls', ...this.line() }));
     } catch {
       // A line that cannot be written is lost. The request is not.
     }
@@ -224,7 +224,6 @@ export class CallRecorder {
     const byKind: Partial<Record<CallKind, number>> = {};
     for (const c of calls) byKind[c.kind] = (byKind[c.kind] ?? 0) + 1;
     return {
-      event: 'supabase.calls',
       part,
       requestId,
       route,

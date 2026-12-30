@@ -1079,6 +1079,14 @@ const INVENTORY: [entry: string, why: string][] = [
     'apps/web/lib/v2/reports/pdf.ts :: parseInt(hex.slice(5, 7), 16) / 255,',
     'NOT crawled text: `fromHex` reads the blue pair of a `#rrggbb` colour, and its only callers pass the `PDF_TOKENS` constants (`--v2-fg`, `--v2-mut`, `--v2-line`) defined beside it, ASCII hex the module wrote. Nothing cut is persisted or rendered as text (S-426).',
   ],
+  [
+    "apps/web/lib/supabase/call-recorder.ts :: endpoint: ['storage', ...rest.slice(0, words), bucket, ...path].join('/'),",
+    "ARRAY slice of a Supabase Storage address's path segments, to the leading ones found in the fixed STORAGE_WORDS list (`object`, `sign`, …); no string is cut. The object's own path is written as `:path`, so no crawled text is in it, and the result goes to a staging server log line only (S-699).",
+  ],
+  [
+    'apps/web/lib/supabase/call-recorder.ts :: calls: calls.slice(0, MAX_CALLS_LISTED),',
+    'ARRAY slice of the call records a staging server log line lists (method, table or endpoint name, timings, status), to MAX_CALLS_LISTED; `callsOmitted` on the same line counts the rest. No string is cut, and a record holds no crawled text (S-699).',
+  ],
 ];
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
