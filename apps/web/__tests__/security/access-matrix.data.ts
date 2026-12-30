@@ -1972,7 +1972,8 @@ const LIBS: readonly Spec[] = [
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
     // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567); and
-    // `withComparedFixes`: the verified fixes of a site that dataset holds, and two counts (#541).
+    // `withComparedFixes`: the verified fixes of a site that dataset holds, and its counts (#541), with one
+    // page of that site's open fixes for the page's filter (S-653).
     calls: 3,
   },
   {

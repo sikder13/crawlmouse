@@ -520,8 +520,12 @@ screen, and the client's page links to it. It reads the stored checks, fixes and
 needs no table or column of its own. The account's read holds a page of each site's fixes (issue
 #572). For a client with more, the database counts the fixes each of the two checks knew of, and the
 page reads the verified ones, which it lists (`withComparedFixes`). The open findings are listed 50 at
-a time (`?page=`), with "Next 50" and "Previous 50" under the list; the other open ones are
-counted and not read. `pnpm --filter @crawlmouse/web exec vitest run lib/v2/account/fix-pages.db.test.ts`.
+a time (`?page=`), with "Next 50" and "Previous 50" under the list, the first and last page where those
+two do not lead there, and "Page [2] of 3", a GET form that opens a page by its number (S-653). A page
+past the last is the last. Over a list of more than one page, links cut it to one status (`?state=`
+`open`, `reopened`, `marked_done` or `unable_to_verify`; anything else lists them all), each with its
+count; the pages are then that status's, and every link and the form keep it. The other open findings
+are counted and not read. `pnpm --filter @crawlmouse/web exec vitest run lib/v2/account/fix-pages.db.test.ts`.
 
 - **Score.** Both grades at each check and the move between them. "Not compared", with the reason under
   the table, where a grade is withheld, the two checks have different `grade_version`s, or a job the

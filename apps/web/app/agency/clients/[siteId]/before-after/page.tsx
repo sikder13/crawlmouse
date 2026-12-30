@@ -12,7 +12,7 @@ import { readAccount, siteOfCaller, withComparedFixes } from '@/lib/v2/account/p
 import { isId } from '@/lib/v2/account/route';
 import { viewerFor } from '@/lib/v2/account/viewer';
 import { noticeLine } from '@/lib/v2/copy/notices';
-import { fixPageOf } from '@/lib/v2/fix-page';
+import { fixPageOf, openStateOf } from '@/lib/v2/fix-page';
 import { agencyGate } from '@/lib/v2/view/agency-matrix';
 import { clientBeforeAfterView } from '@/lib/v2/view/client-before-after';
 
@@ -47,8 +47,9 @@ export default async function ClientBeforeAfterPage({
   if (site === null) notFound();
   const query = await searchParams;
   const fixPage = fixPageOf(query);
+  const state = openStateOf(query);
   const [read, found] = await Promise.all([
-    readAccount(session, site.accountId, site.seatId, now, { page: fixPage }),
+    readAccount(session, site.accountId, site.seatId, now, state ? {} : { page: fixPage }),
     viewerFor(session, user),
   ]);
   const { d, viewer } = read;
@@ -65,9 +66,10 @@ export default async function ClientBeforeAfterPage({
       </LiveActions>
     );
   }
-  const compared = await withComparedFixes(read, siteId);
+  const compared = await withComparedFixes(read, siteId, { page: fixPage, state });
   const page = clientBeforeAfterView(compared.d, viewer, siteId, reader, {
     page: fixPage,
+    state,
     known: compared.known,
   });
   if (page === null) notFound();

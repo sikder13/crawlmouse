@@ -7,7 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { cache } from 'react';
 import { instant, type Fix, type FixEvent } from '@crawlmouse/types/v2';
 import { supabaseAdmin } from '../../supabase/admin';
-import { onFixPage, pageShown } from '../fix-page';
+import { onFixPage, pageShown, pageWithin, type OpenState } from '../fix-page';
 import { supabaseCheckReader } from '../pipeline/load';
 import { resultChecks, viewAt, type AccountDataset, type Viewer } from '../view/account';
 import { checksKnownTo, type KnownFixes } from '../view/client-before-after';
@@ -15,7 +15,10 @@ import { todo } from '../view/site';
 import { loadAccountDataset } from './dataset';
 import {
   countFirstSeenBy,
+  countLiveByState,
+  eventsOfFixes,
   fixesById,
+  livePage,
   measuredEvents,
   withPackets,
   type FixesAsked,
@@ -73,47 +76,71 @@ export async function withSitePackets(
 /**
  * What the before-and-after page (issue #541) needs of a site whose fixes the account's read did not
  * hold whole: how many fixes each of its two checks knew of, counted by the database, and the fixes a
- * check verified by the latest one, which the page lists. The open fixes are not read here: the
- * account's read holds the page of them that is shown. A site read whole needs neither, and one the
- * viewer's records do not hold reads nothing.
+ * check verified by the latest one, which the page lists. Where the open fixes fill more than one page
+ * it also has how many are in each state, for the filter. The page of open fixes is in the account's
+ * read already, unless the address asks for one state (`state`) or for a page past the last (the last
+ * is shown): that page is read here. A site read whole needs none of these, and one the viewer's
+ * records do not hold reads nothing.
  */
 export async function withComparedFixes(
   { d, viewer }: AccountRead,
   siteId: string,
+  { page = 1, state = null }: { page?: number; state?: OpenState | null } = {},
 ): Promise<{ d: AccountDataset; known?: KnownFixes }> {
-  if (!d.fixesLeftOut?.[siteId]) return { d };
+  const leftOut = d.fixesLeftOut?.[siteId];
+  if (!leftOut) return { d };
   const v = viewAt(d, viewer);
   const results = resultChecks(v, siteId);
   const [before, latest] = [results[0], results.at(-1)];
   if (!before || !latest) return { d };
   const admin = supabaseAdmin();
   const records = supabaseCheckReader(admin);
-  const [knownBefore, knownLatest, events] = await Promise.all([
+  const { live } = leftOut;
+  const [knownBefore, knownLatest, events, states] = await Promise.all([
     countFirstSeenBy(admin, siteId, checksKnownTo(v.d, before)),
     countFirstSeenBy(admin, siteId, checksKnownTo(v.d, latest)),
     measuredEvents(
       records,
       results.map((c) => c.id),
     ),
+    live === null ? undefined : countLiveByState(admin, siteId),
   ]);
   const last = new Map<string, FixEvent['kind']>();
   const end = instant(latest.finished_at!);
   for (const e of [...events].sort((a, b) => instant(a.at) - instant(b.at)))
     if (instant(e.at) <= end) last.set(e.fix_id, e.kind);
-  // A fix the records hold came with its whole history (`accountFixes`).
-  const held = new Set(d.fixes.map((f) => f.id));
-  const fixes = await fixesById(
-    records,
-    [...last].filter(([id, kind]) => kind === 'verified' && !held.has(id)).map(([id]) => id),
-  );
+  // A fix the records hold came with its whole history (`accountFixes`), and so do those listed.
+  const inRead = new Set(d.fixes.map((f) => f.id));
+  const shown = live === null || !states ? page : pageWithin(page, state ? states[state] : live);
+  const listed =
+    live !== null && (state !== null || shown !== page)
+      ? await livePage(admin, siteId, shown, state)
+      : [];
+  const further = listed.filter((f) => !inRead.has(f.id));
+  const held = new Set([...inRead, ...further.map((f) => f.id)]);
+  const [fixes, history] = await Promise.all([
+    fixesById(
+      records,
+      [...last].filter(([id, kind]) => kind === 'verified' && !held.has(id)).map(([id]) => id),
+    ),
+    eventsOfFixes(
+      records,
+      further.filter((f) => f.status !== 'open'),
+    ),
+  ]);
   const added = new Set(fixes.map((f) => f.id));
   return {
     d: {
       ...d,
-      fixes: [...d.fixes, ...fixes],
-      fix_events: [...d.fix_events, ...events.filter((e) => added.has(e.fix_id))],
+      fixes: [...d.fixes, ...further, ...fixes],
+      fix_events: [...d.fix_events, ...history, ...events.filter((e) => added.has(e.fix_id))],
     },
-    known: { before: knownBefore, latest: knownLatest },
+    known: {
+      before: knownBefore,
+      latest: knownLatest,
+      ...(states ? { states } : {}),
+      ...(state ? { listed: new Set(listed.map((f) => f.id)) } : {}),
+    },
   };
 }
 

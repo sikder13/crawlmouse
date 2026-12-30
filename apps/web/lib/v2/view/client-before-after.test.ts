@@ -11,6 +11,7 @@ import {
   KESTREL_ACCOUNT_ID,
 } from '../../../app/(v2-preview)/v2-preview/_preview/agency';
 import { BEFORE_AFTER_COPY as COPY } from '../copy/client-before-after';
+import { openStateOf, type OpenState } from '../fix-page';
 import { fixture } from '../fixtures';
 import type { Viewer } from './account';
 import { agencyClientView } from './agency-client';
@@ -401,8 +402,120 @@ describe('the open findings, 50 at a time', () => {
     });
   });
 
-  it('a page past the last is the first', () => {
-    expect(page(4, 120)).toEqual(page(1, 120));
+  it('a page past the last is the last', () => {
+    expect(page(4, 120)).toEqual(page(3, 120));
+    expect(page(9999, 120)).toEqual(page(3, 120));
+  });
+
+  it('first and last are offered where the links beside them do not go', () => {
+    const ends = (n: number) => {
+      const p = page(n, 230).pages!;
+      return [p.first, p.previous, p.more, p.last].map((a) => a && [a.label, a.href]);
+    };
+    expect(ends(1)).toEqual([null, null, ['Next 50', href(2)], ['Last page', href(5)]]);
+    expect(ends(2)).toEqual([
+      null,
+      ['Previous 50', href(1)],
+      ['Next 50', href(3)],
+      ['Last page', href(5)],
+    ]);
+    expect(ends(4)).toEqual([
+      ['First page', href(1)],
+      ['Previous 50', href(3)],
+      ['Next 30', href(5)],
+      null,
+    ]);
+    expect(ends(5)).toEqual([['First page', href(1)], ['Previous 50', href(4)], null, null]);
+  });
+
+  it('the page jump names the page shown and how many there are', () => {
+    expect(page(2, 120).pages!.jump).toEqual({
+      action: `/agency/clients/${GRANITEPEAK_SITE}/before-after#open-findings`,
+      page: 2,
+      pages: 3,
+      of: 'of 3',
+      fields: {},
+    });
+  });
+
+  describe('by status', () => {
+    const base = `/agency/clients/${GRANITEPEAK_SITE}/before-after`;
+    /** 160 open findings: every fourth could not be verified (40), the rest are open (120). */
+    const mixed = withOpen(160);
+    for (const [i, f] of mixed.fixes.filter((f) => f.site_id === GRANITEPEAK_SITE).entries())
+      if (i % 4 === 3) f.status = 'unable_to_verify';
+    const listed = (data: FixtureDataset, state: OpenState | null, n = 1) => {
+      const v = clientBeforeAfterView(data, northwind, GRANITEPEAK_SITE, {}, { page: n, state });
+      if (v?.kind !== 'compared') throw new Error(`got ${v?.kind}`);
+      return v.open;
+    };
+
+    it('offers each status with its count, the one in force marked', () => {
+      expect(listed(mixed, null).filter!.links).toEqual([
+        { label: 'all · 160', href: `${base}#open-findings`, current: true },
+        { label: 'open · 120', href: `${base}?state=open#open-findings`, current: false },
+        { label: 'open again · 0', href: `${base}?state=reopened#open-findings`, current: false },
+        {
+          label: 'marked done, not verified · 0',
+          href: `${base}?state=marked_done#open-findings`,
+          current: false,
+        },
+        {
+          label: 'could not verify · 40',
+          href: `${base}?state=unable_to_verify#open-findings`,
+          current: false,
+        },
+      ]);
+      const on = listed(mixed, 'open').filter!.links.filter((l) => l.current);
+      expect(on.map((l) => l.label)).toEqual(['open · 120']);
+    });
+
+    it('pages through that status alone, and keeps it in every link and in the jump', () => {
+      const last = listed(mixed, 'open', 3);
+      expect(last.title).toBe(COPY.open.title(160));
+      expect(last.rows).toHaveLength(20);
+      expect(last.rows.every((r) => r.status.label === 'open')).toBe(true);
+      expect(last.pages).toMatchObject({
+        shown: '101–120 shown, of 120',
+        first: { href: `${base}?page=1&state=open#open-findings` },
+        previous: { href: `${base}?page=2&state=open#open-findings` },
+        more: null,
+        last: null,
+        jump: { page: 3, pages: 3, fields: { state: 'open' } },
+      });
+      expect(listed(mixed, 'open', 4)).toEqual(last);
+      // Each finding of the status is on one page of it.
+      const seen = [1, 2, 3].flatMap((n) => listed(mixed, 'open', n).rows.map((r) => r.key));
+      expect(new Set(seen).size).toBe(120);
+    });
+
+    it('a status that fits one page has no pages; one with no finding says so', () => {
+      const few = listed(mixed, 'unable_to_verify', 7);
+      expect(few.rows).toHaveLength(40);
+      expect([few.pages, few.empty]).toEqual([null, null]);
+      const none = listed(mixed, 'reopened');
+      expect(none).toMatchObject({ rows: [], pages: null, empty: COPY.open.filter.empty });
+      expect(none.filter!.links).toHaveLength(5);
+    });
+
+    it('a list that fits one page has no filter, whatever the address asks for', () => {
+      expect(listed(withOpen(50), 'reopened')).toEqual(listed(withOpen(50), null));
+      expect(listed(withOpen(50), null).filter).toBeNull();
+    });
+  });
+});
+
+describe('the state an address asks for', () => {
+  it.each([
+    ['open', 'open'],
+    ['unable_to_verify', 'unable_to_verify'],
+    ['verified_resolved', null],
+    ['OPEN', null],
+    ['', null],
+    [['open', 'reopened'], null],
+    [undefined, null],
+  ])('?state=%s is %s', (state, want) => {
+    expect(openStateOf({ state })).toBe(want);
   });
 });
 
