@@ -123,7 +123,9 @@ describe('the incident previews (S-660)', () => {
     expect(recovery.subject).toBe(
       'ChatGPT search is allowed again on example-outfitter.com, after 3 h 12 min',
     );
-    expect(recovery.text).toContain('What changed: robots.txt now blocks OAI-SearchBot\n');
+    expect(recovery.text).toContain(
+      'What changed: robots.txt allows OAI-SearchBot again\nWhat it was: robots.txt blocked OAI-SearchBot\nWhere: ',
+    );
     const digest = mailPreview('weekly-digest')!.render();
     expect(digest.text.match(/How it was seen: .*/g)).toEqual([
       'How it was seen: Daily watch',

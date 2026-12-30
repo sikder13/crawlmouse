@@ -38,3 +38,46 @@ export function incidentSentence(
     ? `The page ${page} lost most of its text on ${on}`
     : `The page ${page} has its text back on ${on}, after ${lasted}`;
 }
+
+/** What an ended incident's change came to: the state now, and the change in the past tense. */
+export interface RecoveredChange {
+  /** Null when the change does not say what blocked the crawler, so no state now is claimed. */
+  recovered: string | null;
+  was: string;
+}
+
+/** Crawler tokens as a change lists them: "A", "A and B", "A, B and C", "A, B, C, D, E and 2 more". */
+const TOKEN = '[A-Za-z0-9][A-Za-z0-9._-]*';
+const TOKENS = `(${TOKEN}(?:, ${TOKEN})*(?: and (?:\\d+ more|${TOKEN}))?)`;
+const ROBOTS_BLOCKS = [
+  new RegExp(`^robots\\.txt now blocks ${TOKENS}$`),
+  new RegExp(`^${TOKENS} (?:is|are) blocked by robots\\.txt$`),
+];
+const SITE_BLOCKS = new RegExp(`^${TOKENS} (?:is|are) blocked or refused by the site$`);
+
+/**
+ * The two sentences a recovery shows for `whatChanged`, the change the incident opened with. A block's
+ * are read from that change, so they name its crawler tokens and what blocked them; one in other words
+ * gets the past tense alone. A text loss's name the incident's page.
+ */
+export function recoveredChange(what: IncidentWhat, whatChanged: string): RecoveredChange {
+  if (what.condition === 'text_loss') {
+    const page = oneLine(what.page, SENTENCE_BOUNDS.page);
+    return {
+      recovered: `The page ${page} has its text back`,
+      was: `The page ${page} lost most of its text`,
+    };
+  }
+  const change = whatChanged.trim();
+  for (const pattern of ROBOTS_BLOCKS) {
+    const who = pattern.exec(change)?.[1];
+    if (who)
+      return { recovered: `robots.txt allows ${who} again`, was: `robots.txt blocked ${who}` };
+  }
+  const who = SITE_BLOCKS.exec(change)?.[1];
+  if (who) {
+    return { recovered: `The site allows ${who} again`, was: `The site blocked or refused ${who}` };
+  }
+  const crawler = oneLine(what.crawler, SENTENCE_BOUNDS.crawler);
+  return { recovered: null, was: `${crawler} was blocked or refused` };
+}

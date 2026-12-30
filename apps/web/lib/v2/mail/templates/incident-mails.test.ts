@@ -328,20 +328,132 @@ describe('the recovery', () => {
     expect(headings(text)).toEqual([back, back]);
   });
 
-  it('keeps what changed and where, in order, and drops the rest', () => {
-    expect(mail.text).toContain(
-      `\n\nWhat changed: ${parts.what_changed}\nWhere: ${parts.where}\n\nOpen the incident: `,
-    );
-    expect(
-      inOrder(mail.html, [
-        '>What changed</p>',
-        `>${parts.what_changed}</p>`,
-        '>Where</p>',
-        `>${parts.where}</p>`,
-      ]),
-    ).not.toContain(-1);
+  /** The recovery's labelled lines, from each part, for a change and a condition. */
+  const rowsOf = (what_changed: string, what: IncidentRecoveryInput['what']) => {
+    const m = incidentRecoveryTemplate({ ...recovery, what, parts: { ...parts, what_changed } });
+    const block = m.text.split('\n\n')[1]!;
+    return {
+      text: block.split('\n').map((l) => l.split(/: (.*)/s).slice(0, 2)),
+      html: [
+        ...m.html.matchAll(/<p class="em-mut"[^>]*>([^<]*)<\/p><p class="em-tx"[^>]*>([^<]*)</g),
+      ].map((r) => [r[1], r[2]]),
+      both: m.text + m.html,
+    };
+  };
+
+  it.each([
+    [
+      'robots.txt, in the preview’s words',
+      'robots.txt now blocks OAI-SearchBot',
+      alert.what,
+      'robots.txt allows OAI-SearchBot again',
+      'robots.txt blocked OAI-SearchBot',
+    ],
+    [
+      'robots.txt, one crawler',
+      'OAI-SearchBot is blocked by robots.txt',
+      alert.what,
+      'robots.txt allows OAI-SearchBot again',
+      'robots.txt blocked OAI-SearchBot',
+    ],
+    [
+      'robots.txt, several crawlers',
+      'Claude-SearchBot, OAI-SearchBot and PerplexityBot are blocked by robots.txt',
+      alert.what,
+      'robots.txt allows Claude-SearchBot, OAI-SearchBot and PerplexityBot again',
+      'robots.txt blocked Claude-SearchBot, OAI-SearchBot and PerplexityBot',
+    ],
+    [
+      'robots.txt, more crawlers than are listed',
+      'Bingbot, ChatGPT-User, Claude-SearchBot, Googlebot, OAI-SearchBot and 2 more are blocked by robots.txt',
+      alert.what,
+      'robots.txt allows Bingbot, ChatGPT-User, Claude-SearchBot, Googlebot, OAI-SearchBot and 2 more again',
+      'robots.txt blocked Bingbot, ChatGPT-User, Claude-SearchBot, Googlebot, OAI-SearchBot and 2 more',
+    ],
+    [
+      'the site, one crawler',
+      'OAI-SearchBot is blocked or refused by the site',
+      alert.what,
+      'The site allows OAI-SearchBot again',
+      'The site blocked or refused OAI-SearchBot',
+    ],
+    [
+      'the site, several crawlers',
+      'OAI-SearchBot and PerplexityBot are blocked or refused by the site',
+      alert.what,
+      'The site allows OAI-SearchBot and PerplexityBot again',
+      'The site blocked or refused OAI-SearchBot and PerplexityBot',
+    ],
+    [
+      'text loss',
+      '/products lost most of its text: it had 800 words',
+      textLoss,
+      'The page /products has its text back',
+      'The page /products lost most of its text',
+    ],
+    [
+      'text loss on a path that reads like a sentence',
+      '/is-blocked/now-blocks lost most of its text: it had 800 words',
+      { condition: 'text_loss', page: '/is-blocked/now-blocks' } as const,
+      'The page /is-blocked/now-blocks has its text back',
+      'The page /is-blocked/now-blocks lost most of its text',
+    ],
+  ])('says what is so now, what it was, then where: %s', (_, change, what, now, was) => {
+    const rows = rowsOf(change, what);
+    const expected = [
+      ['What changed', now],
+      ['What it was', was],
+      ['Where', parts.where],
+    ];
+    expect(rows.text).toEqual(expected);
+    expect(rows.html).toEqual(expected);
+    expect(rows.both).not.toContain(change);
+    if (now.startsWith('The site')) expect(rows.both).not.toContain('robots.txt blocked');
+  });
+
+  it.each([
+    'OAI-SearchBot gets a 403',
+    'OAI-SearchBot is blocked by robots.txt, and more',
+    'Something else is blocked by robots.txt',
+  ])('claims no state now for a block in words it does not know: %s', (change) => {
+    const rows = rowsOf(change, alert.what);
+    const expected = [
+      ['What had changed', 'ChatGPT search was blocked or refused'],
+      ['Where', parts.where],
+    ];
+    expect(rows.text).toEqual(expected);
+    expect(rows.html).toEqual(expected);
+    expect(rows.both).not.toMatch(/What changed|What it was|\bnow\b/);
+  });
+
+  it('leaves the alert and the digest with the change as it was told', () => {
+    for (const change of [
+      'OAI-SearchBot is blocked by robots.txt',
+      'OAI-SearchBot is blocked or refused by the site',
+      '/products lost most of its text: it had 800 words',
+    ]) {
+      const told = { ...parts, what_changed: change };
+      const mails = [
+        incidentAlertTemplate({ ...alert, parts: told }),
+        weeklyDigestTemplate({
+          ...digest,
+          sites: [{ ...digest.sites[0]!, items: [item({ parts: told })] }],
+        }),
+      ];
+      for (const m of mails) {
+        expect(m.text).toContain(`What changed: ${change}\nWhere: ${parts.where}\n`);
+        expect(
+          inOrder(m.html, ['>What changed</p>', `>${change}</p>`, '>Where</p>']),
+        ).not.toContain(-1);
+        expect(m.text + m.html).not.toMatch(/What it was|What had changed/);
+      }
+    }
+  });
+
+  it('drops the rest', () => {
     const both = mail.text + mail.html;
     for (const gone of [
+      parts.what_changed,
       ...LABELS.slice(2),
       parts.likely_cause,
       parts.next_step,

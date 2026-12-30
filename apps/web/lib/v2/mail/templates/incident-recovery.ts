@@ -1,8 +1,8 @@
 /**
  * The recovery message (S-645): one email to each recipient told about an incident, when it ends. Its
  * heading says what recovered and how long the incident lasted, from the read that opened it to the
- * look that found it over; under it, what had changed and where, and the link to the incident. Rendered
- * by the development-only preview (previews.ts); nothing sends it.
+ * look that found it over; under it, the state now, what it was and where, and the link to the
+ * incident. Rendered by the development-only preview (previews.ts); nothing sends it.
  *
  * Outside strings and links are held as in the incident alert (incident-alert.ts).
  */
@@ -41,7 +41,7 @@ export const incidentRecoveryTemplate: Template<IncidentRecoveryInput> = (input)
     text: [
       title,
       '',
-      recoveryPartsText(input.parts),
+      recoveryPartsText(input.what, input.parts),
       '',
       `${INCIDENT_COPY.openIncident}: ${incident}`,
       '',
@@ -50,7 +50,10 @@ export const incidentRecoveryTemplate: Template<IncidentRecoveryInput> = (input)
     ].join('\n'),
     html: layout({
       title,
-      body: [recoveryPartsHtml(input.parts), button(incident, INCIDENT_COPY.openIncident)].join(''),
+      body: [
+        recoveryPartsHtml(input.what, input.parts),
+        button(incident, INCIDENT_COPY.openIncident),
+      ].join(''),
       why: INCIDENT_RECOVERY_COPY.why,
       unsubscribeUrl: input.unsubscribeUrl,
     }),

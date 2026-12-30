@@ -4,13 +4,8 @@
  * bounded and escaped here.
  */
 import { dayDate } from '../../format';
-import {
-  FIVE_PARTS_COPY,
-  fivePartLines,
-  type FivePart,
-  type FiveParts,
-} from '../../monitor/five-parts';
-import type { IncidentWhat } from '../../monitor/incident-sentence';
+import { FIVE_PARTS_COPY, fivePartLines, type FiveParts } from '../../monitor/five-parts';
+import { recoveredChange, type IncidentWhat } from '../../monitor/incident-sentence';
 import { count, plural } from '../../words';
 import { html, oneLine } from '../escape';
 import { SUBJECT_MAX } from '../headers';
@@ -32,6 +27,9 @@ export const INCIDENT_COPY = {
   open: 'Open the site',
   /** The alert's and the recovery's button. */
   openIncident: 'Open the incident',
+  /** The recovery's labels for the change the incident opened with. */
+  was: 'What it was',
+  hadChanged: 'What had changed',
 };
 
 /** "Fri 30 Oct at 06:02 EDT", on the account's clock. */
@@ -81,15 +79,29 @@ export const partsHtml = (parts: FiveParts, source: string | null): string =>
 export const partsText = (parts: FiveParts, source: string | null): string =>
   linesText(fivePartLines(parts, source));
 
-/** The parts a recovery message keeps. */
-const RECOVERY_PARTS = ['what_changed', 'where'] as const satisfies readonly FivePart[];
+/**
+ * A recovery's lines: the state now, what it was, and where. Without a state now, what it was stands
+ * alone under "What had changed".
+ */
+function recoveryLines(what: IncidentWhat, parts: FiveParts): Line[] {
+  const { recovered, was } = recoveredChange(what, parts.what_changed);
+  const { labels } = FIVE_PARTS_COPY;
+  return [
+    ...(recovered === null
+      ? [{ label: INCIDENT_COPY.hadChanged, text: was }]
+      : [
+          { label: labels.what_changed, text: recovered },
+          { label: INCIDENT_COPY.was, text: was },
+        ]),
+    { label: labels.where, text: parts.where },
+  ];
+}
 
-const recoveryLines = (parts: FiveParts): Line[] =>
-  RECOVERY_PARTS.map((key) => ({ label: FIVE_PARTS_COPY.labels[key], text: parts[key] }));
+export const recoveryPartsHtml = (what: IncidentWhat, parts: FiveParts): string =>
+  linesHtml(recoveryLines(what, parts));
 
-export const recoveryPartsHtml = (parts: FiveParts): string => linesHtml(recoveryLines(parts));
-
-export const recoveryPartsText = (parts: FiveParts): string => linesText(recoveryLines(parts));
+export const recoveryPartsText = (what: IncidentWhat, parts: FiveParts): string =>
+  linesText(recoveryLines(what, parts));
 
 const MINUTE = 60_000;
 

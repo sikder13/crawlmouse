@@ -26,6 +26,11 @@ const MAILS = [
     path: '/mail-preview/incident-recovery?site=lab',
     subject: `ChatGPT search is allowed again on ${LAB_PREVIEW_HOST}, after 3 h 12 min`,
     heading: `ChatGPT search is allowed again on ${LAB_PREVIEW_HOST}, after 3 h 12 min`,
+    rows: [
+      'What changedrobots.txt allows OAI-SearchBot again',
+      'What it wasrobots.txt blocked OAI-SearchBot',
+      `Wherehttps://${LAB_PREVIEW_HOST}/robots.txt`,
+    ],
     links: [['Open the incident', `/alerts/${ID}`]],
     absent: ['I’m on it', 'This is intended', 'Open the site'],
   },
@@ -49,6 +54,7 @@ for (const m of MAILS) {
     const mail = page.frameLocator('[data-mail-frame]');
     await expect(mail.getByRole('heading', { level: 1 })).toHaveText(m.heading);
     await expect(mail.locator('body')).toContainText(LAB_PREVIEW_HOST);
+    if ('rows' in m) await expect(mail.locator('.em-ln')).toHaveText([...m.rows]);
     for (const [name, path] of m.links) {
       const link = mail.getByRole('link', { name, exact: true });
       await expect(link).toBeVisible();
