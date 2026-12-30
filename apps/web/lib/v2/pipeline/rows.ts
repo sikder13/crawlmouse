@@ -164,13 +164,17 @@ const CHANGE_OPTIONAL_WHEN_NULL = [
   'look_id',
 ] as const;
 
+/** The fields recordEvent writes as null for a look's event, which are read back as null. */
+const LOOK_NULLS_KEPT: ReadonlySet<string> = new Set(['source', 'evidence', 'before', 'after']);
+
 export function changeFromRow(row: Row): Change {
   const read: Row = { ...row };
-  // recordEvent writes evidence, before and after explicitly, as null when the look has none.
-  // Readers give those nulls back as written. Columns missing from an older row stay absent.
+  // recordEvent writes source, evidence, before and after explicitly, as null when the look has
+  // none (a manual look has no source). Readers give those nulls back as written. Columns missing
+  // from an older row stay absent.
   const fromLook = row.look_id !== null && row.look_id !== undefined;
   for (const key of CHANGE_OPTIONAL_WHEN_NULL) {
-    if (fromLook && (key === 'evidence' || key === 'before' || key === 'after')) continue;
+    if (fromLook && LOOK_NULLS_KEPT.has(key)) continue;
     if (read[key] === null) delete read[key];
   }
   return contractRecord(ChangeSchema, read);
