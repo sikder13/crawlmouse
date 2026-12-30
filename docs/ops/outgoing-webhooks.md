@@ -16,7 +16,8 @@ The settings are `apps/web/app/api/integrations/webhook/route.ts`, the sender is
 
 The route also needs `V2_CHECKS_PUBLIC=1`. The retry function, `crawlmouse.webhook.retry`, also needs
 `V2_PIPELINE=1`. A change applies on the next deployment. After it, resync Inngest: the switch adds one
-function, so the app lists 47 in place of 46, or 50 with `V2_MONITORING_ENGINE` set as well.
+function, so the app lists 47 in place of 46. With `V2_MONITORING_ENGINE` set as well it lists 51: that
+switch's three, and the deploy look (`docs/ops/site-deploy-hooks.md`).
 
 Turned off while a retry is waiting, that retry ends without sending, and its delivery stays `failed`
 with the time it was due. Turning the switch on again does not restart it.
