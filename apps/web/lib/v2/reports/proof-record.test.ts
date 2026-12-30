@@ -139,9 +139,86 @@ describe('a proof report’s id and month', () => {
 });
 
 describe('the grades', () => {
-  it('go from the first check of the month to its last, with no rounding into another letter', () => {
-    const before = check('c0', '2026-11-29T11:00:00.000Z', { ai_readability: ai(20, 'F') });
-    const p = report(view({ checks: [before, FIRST, LAST] }));
+  const NOVEMBER = '2026-11-29T11:00:00.000Z';
+  const before = (over: Partial<Check> = {}) =>
+    check('c0', NOVEMBER, { technical_seo: seo(55, 'D'), ai_readability: ai(20, 'F'), ...over });
+  const stands = (p: ReturnType<typeof report>) =>
+    p.stands.rows.slice(0, 2).map((r) => [r.value, r.note]);
+  const NONE_EARLIER = 'The site’s history holds no earlier full audit to compare with.';
+
+  it('go from the last check before the month to its last', () => {
+    const older = check('c-1', '2026-11-15T11:00:00.000Z');
+    const p = report(view({ checks: [LAST, before(), older, FIRST] }));
+    expect(p.title).toBe(
+      'In December, one.example went from F to A- for AI readability, and no fix was proven.',
+    );
+    expect(stands(p)).toEqual([
+      ['B+ 83.99', 'was D 55.0 on Sun 29 Nov'],
+      ['A- 88.0', 'was F 20.0 on Sun 29 Nov'],
+    ]);
+    expect(p.chart!.ai).toEqual([20, 60, 88]);
+    expect(p.lead).toBe('It covers Tue 1 Dec to Thu 10 Dec.');
+    // One check in the month is enough, and another site's is no baseline.
+    expect(stands(report(view({ checks: [before(), LAST] })))[1]![1]).toBe(
+      'was F 20.0 on Sun 29 Nov',
+    );
+    const others = view({ checks: [before({ site_id: OTHER }), LAST] });
+    expect(report(others).lead).toContain(NONE_EARLIER);
+  });
+
+  it('leave out a check before the month that is older than the plan’s history', () => {
+    // Pro reads 90 days back from 10 December: to 11 September.
+    const at = (day: string) => {
+      const checks = [check('old', `${day}T12:00:00.000Z`), LAST];
+      return report(view({ checks }));
+    };
+    expect(at('2026-09-10').lead).toContain(NONE_EARLIER);
+    expect(stands(at('2026-09-10'))[1]).toEqual(['A- 88.0', null]);
+    expect(stands(at('2026-09-12'))[1]).toEqual(['A- 88.0', 'was C 60.0 on Sat 12 Sept']);
+  });
+
+  it('with one check and none before it say there is nothing earlier to compare with', () => {
+    const p = report(view({ checks: [LAST] }));
+    expect(p.title).toContain('one.example was graded A- for AI readability');
+    expect(p.lead).toBe(`It covers Tue 1 Dec to Thu 10 Dec. ${NONE_EARLIER}`);
+    expect(stands(p)).toEqual([
+      ['B+ 83.99', null],
+      ['A- 88.0', null],
+    ]);
+    expect(p.chart).toBeNull();
+  });
+
+  it('are not compared with a check before the month graded at another version', () => {
+    const other = before({ grade_version: '1.0.0' });
+    const p = report(view({ checks: [other, FIRST, LAST] }));
+    expect(stands(p)[1]).toEqual(['A- 88.0', 'was C 60.0 on Wed 2 Dec']);
+    expect(p.chart!.ai).toEqual([60, 88]);
+    const changed =
+      'How grades are worked out changed after the full audit on Sun 29 Nov, so a grade is compared only from';
+    expect(p.notMeasured).toContain(`${changed} Wed 2 Dec.`);
+    // With one check in the month there is an earlier one, so it is not said that there is none.
+    const one = report(view({ checks: [other, LAST] }));
+    expect(stands(one)[1]).toEqual(['A- 88.0', null]);
+    expect(one.lead).toBe('It covers Tue 1 Dec to Thu 10 Dec.');
+    expect(one.notMeasured).toContain(`${changed} Wed 9 Dec.`);
+  });
+
+  it('withheld before the month are no number: the first one given after it is compared', () => {
+    const withheld = before({ ai_readability: ai(null, null) });
+    const p = report(view({ checks: [withheld, FIRST, LAST] }));
+    expect(stands(p)).toEqual([
+      ['B+ 83.99', 'was D 55.0 on Sun 29 Nov'],
+      ['A- 88.0', 'was C 60.0 on Wed 2 Dec'],
+    ]);
+    expect(p.chart!.ai).toEqual([null, 60, 88]);
+    expect(p.notMeasured).toContain('AI readability was not graded at 1 of the 3 full audits.');
+    const one = report(view({ checks: [withheld, LAST] }));
+    expect(stands(one)[1]).toEqual(['A- 88.0', null]);
+    expect(one.title).toContain('was graded A- for AI readability');
+  });
+
+  it('go from the first check of the month where none came before, with no rounding into another letter', () => {
+    const p = report(view());
     expect(p.title).toBe(
       'In December, one.example went from C to A- for AI readability, and no fix was proven.',
     );
@@ -182,8 +259,11 @@ describe('the grades', () => {
     expect(p.notMeasured.join(' ')).toContain('a grade is compared only from Wed 9 Dec.');
   });
 
-  it('of a month with no check are not claimed', () => {
-    const p = report(view({ checks: [] }));
+  it.each([
+    ['at all', []],
+    ['but one before it', [before()]],
+  ])('of a month with no check %s are not claimed', (_, checks) => {
+    const p = report(view({ checks }));
     expect(p.title).toBe('In December, no full audit of one.example was run.');
     expect(p.chart).toBeNull();
     expect(p.chartNote).toBe('No full audit was run in this period, so there is no grade to draw.');

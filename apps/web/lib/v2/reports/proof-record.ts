@@ -5,7 +5,8 @@
  * reports the caller's own seat reads, and `proof-evidence.ts` reads the rest for one site.
  *
  * - grades: the month's finished and partial checks, each grade as the dashboard shows it (`seoOf`), and
- *   the AI grade a check gave, never an estimate (`aiGivenOf`, as the grade history draws it);
+ *   the AI grade a check gave, never an estimate (`aiGivenOf`, as the grade history draws it). They are
+ *   compared with the last such check before the month, when the plan's history holds one;
  * - fixes: the fixes a check of the month verified and none reopened after in it, from `fix_events`, with
  *   the pages each affected;
  * - days watched: the days a look read the site (`looks`) or a full audit finished;
@@ -39,6 +40,8 @@ export interface ProofMonth {
   period: { from: string; to: string };
   current: boolean;
   checks: Check[];
+  /** The last check before the period in the plan's history, which its grades are compared with. */
+  before: Check | null;
 }
 
 /** Whether `id` is written as a proof report's. It says nothing of whether the caller may read it. */
@@ -67,17 +70,23 @@ function monthOf(
   const kept = Math.min(
     ...[site.created_at, ...checks.map((c) => c.finished_at!)].map((at) => Date.parse(at)),
   );
+  const from = Math.max(Date.parse(begins), kept);
+  const before = results.filter((c) => {
+    const at = Date.parse(c.finished_at!);
+    return at >= since.getTime() && at < from;
+  });
   return {
     id: `${site.id}-${month}`,
     site: { id: site.id, host: site.host },
     month,
     period: {
-      from: new Date(Math.max(Date.parse(begins), kept)).toISOString(),
+      from: new Date(from).toISOString(),
       to:
         month === now ? v.now : new Date(Date.parse(monthStart(month, zone, 1)) - 1).toISOString(),
     },
     current: month === now,
     checks,
+    before: before.at(-1) ?? null,
   };
 }
 
@@ -262,7 +271,7 @@ export function proofRecord(
     zone,
     period: m.period,
     madeAt: v.now,
-    audits: m.checks.map((c) => ({
+    audits: [...(m.before ? [m.before] : []), ...m.checks].map((c) => ({
       at: c.finished_at!,
       technicalSeo: grade(seoOf(c)),
       aiReadability: grade(aiGivenOf(c)),

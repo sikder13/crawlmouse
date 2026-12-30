@@ -10,6 +10,8 @@ export const PROOF_REPORT_COPY = {
   noChart: 'One full audit was run, so there is no change to draw yet.',
   noAudit: 'No full audit was run in this period, so there is no grade to draw.',
   noGrade: 'No full audit in this period gave a grade, so there is nothing to draw.',
+  /** One full audit in the period and none before it: the site's history goes as far as the plan's. */
+  noEarlier: 'The site’s history holds no earlier full audit to compare with.',
   fixes: 'Fixes proven this month',
   noFixes: 'No fix was proven in this period.',
   incidents: 'Incidents and recoveries',

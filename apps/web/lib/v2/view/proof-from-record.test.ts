@@ -154,6 +154,7 @@ describe('what counts, and what does not', () => {
     expect(p.title).toMatch(
       /^In December, example-outfitter\.com was graded A- for AI readability/,
     );
+    expect(p.lead).toContain('The site’s history holds no earlier full audit to compare with.');
     expect(p.stands.rows[0]!.note).toBeNull();
   });
 
@@ -185,7 +186,9 @@ describe('every proof report listed has its record', () => {
     expect(p.title).toBe(
       'In November, example-outfitter.com was graded B- for AI readability, and no fix was proven.',
     );
-    expect(p.lead).toBe('It covers Sun 1 Nov to Mon 30 Nov.');
+    expect(p.lead).toBe(
+      'It covers Sun 1 Nov to Mon 30 Nov. The site’s history holds no earlier full audit to compare with.',
+    );
     expect(p.chart).toBeNull();
     expect(exampleProof('example-bakery-audit', INDIANA)).toBeNull();
   });

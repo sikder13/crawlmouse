@@ -258,11 +258,12 @@ describe('one report', () => {
   it('says the site’s own grades, fix, days and pages', async () => {
     const page = text(await open(december()));
     expect(page).toContain(
-      `In December, ${w.site1.host} went from C to A- for AI readability, and 1 fix was proven.`,
+      `In December, ${w.site1.host} went from D to A- for AI readability, and 1 fix was proven.`,
     );
     for (const said of [
       'B 81.5',
-      'was B- 70.0 on Wed 2 Dec',
+      // October's check: the last before the month, though December had one on the 2nd.
+      'was B 79.0 on Tue 20 Oct',
       '9 of 10 days',
       '17 pages affected',
       'No affected page still shows it',

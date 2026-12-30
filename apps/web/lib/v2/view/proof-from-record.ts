@@ -104,7 +104,7 @@ export interface ProofReport {
   period: string;
   made: string;
   title: string;
-  /** The period, then any incident still open at its end. */
+  /** The period, that its one audit has none to compare with, then any incident still open at its end. */
   lead: string;
   /** The verdicts the lead's "blocked" rests on: the open incident's it names (FACTS I2). */
   leadVerdicts: Verdict[];
@@ -216,6 +216,8 @@ function exampleGaps(r: ProofRecord, n: number, zone: string, missed: readonly s
 function storedGaps(
   s: StoredCoverage,
   audits: readonly RecordAudit[],
+  /** The last audit before the period, when its grade version keeps it from being compared. */
+  otherVersion: RecordAudit | null,
   zone: string,
   missed: readonly string[] | null,
 ): string[] {
@@ -249,7 +251,11 @@ function storedGaps(
       ? [
           `How grades are worked out changed in this period, so a grade is compared only from ${dayDate(since.at, zone)}.`,
         ]
-      : []),
+      : since && otherVersion
+        ? [
+            `How grades are worked out changed after the full audit on ${dayDate(otherVersion.at, zone)}, so a grade is compared only from ${dayDate(since.at, zone)}.`,
+          ]
+        : []),
     ...(s.watchList === null
       ? []
       : [
@@ -282,10 +288,13 @@ export function proofFromRecord(r: ProofRecord): ProofReport {
   const within = (at: string) =>
     Date.parse(at) >= Date.parse(period.from) && Date.parse(at) <= until;
 
-  // The last audit before the period, which it is compared with, then the period's own.
+  // The last audit before the period, which it is compared with, then the period's own. It is left out
+  // when it was graded at another version than the period's last, or the period has none to compare.
   const audits = byTime(r.audits).filter((a) => Date.parse(a.at) <= until);
-  const compared = audits.filter((a) => !within(a.at)).at(-1);
-  const shown = [...(compared ? [compared] : []), ...audits.filter((a) => within(a.at))];
+  const own = audits.filter((a) => within(a.at));
+  const before = audits.filter((a) => !within(a.at)).at(-1) ?? null;
+  const comparable = before !== null && before.version === own.at(-1)?.version;
+  const shown = own.length && comparable ? [before, ...own] : own;
   const seo = movement(shown, 'technicalSeo');
   const ai = movement(shown, 'aiReadability');
 
@@ -338,6 +347,7 @@ export function proofFromRecord(r: ProofRecord): ProofReport {
         : `${when}, ${gradeClause(r.host, ai)}, and ${proven}.`,
     lead: [
       `It covers ${dayDate(period.from, zone)} to ${dayDate(period.to, zone)}.`,
+      n === 1 && before === null ? COPY.noEarlier : null,
       openSentence(open, zone),
     ]
       .filter(Boolean)
@@ -387,7 +397,7 @@ export function proofFromRecord(r: ProofRecord): ProofReport {
         : { state: 'bad', label: COPY.stillOpen },
     })),
     notMeasured: r.stored
-      ? storedGaps(r.stored, shown, zone, missed)
+      ? storedGaps(r.stored, shown, comparable ? null : before, zone, missed)
       : exampleGaps(r, n, zone, missed ?? []),
   };
 }
