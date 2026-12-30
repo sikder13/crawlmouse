@@ -1080,10 +1080,6 @@ const INVENTORY: [entry: string, why: string][] = [
     'NOT crawled text: `fromHex` reads the blue pair of a `#rrggbb` colour, and its only callers pass the `PDF_TOKENS` constants (`--v2-fg`, `--v2-mut`, `--v2-line`) defined beside it, ASCII hex the module wrote. Nothing cut is persisted or rendered as text (S-426).',
   ],
   [
-    'apps/web/lib/v2/account/webhook-settings.ts :: url = { value: checked.url, host, last4: checked.url.slice(-4) };',
-    'STRING slice of a webhook URL a member saved, never crawled text: `checkWebhookUrl` returns the parsed `href`, which is ASCII (other characters are percent-encoded or punycode), so no surrogate pair can be split. Its last four characters are all that is shown of its path (issue #659).',
-  ],
-  [
     'apps/web/lib/v2/account/webhook-settings.ts :: label: input.label ?? current?.label ?? url!.host.slice(0, 120),',
     'STRING slice of the parsed host of a webhook URL a member saved, never crawled text: ASCII (punycode), so no surrogate pair can be split. It is the label when none is given, within its column (issue #659).',
   ],

@@ -76,8 +76,7 @@ type Returned = Omit<SavedDestination, 'created' | 'signing_changed'>;
  */
 export function memoryVault(db: () => PGlite) {
   const secrets = new Map<string, WebhookSecrets>();
-  const shown = (url: string | null) =>
-    url === null ? [null, null] : [new URL(url).hostname, url.slice(-4)];
+  const hostAndUrl = (url: string | null) => [url === null ? null : new URL(url).hostname, url];
 
   const vault: WebhookVault = {
     save: (s) =>
@@ -96,14 +95,14 @@ export function memoryVault(db: () => PGlite) {
           const { rows } = await tx.query<Returned>(
             `insert into public.webhook_destinations (account_id, site_id, label, url_host, url_last4,
                enabled, min_level, include_recovery, url_vault_secret_id, signing_vault_secret_id)
-             values ($1, $2, $3, $4, $5, coalesce($6, true), coalesce($7, 'worth_knowing'),
+             values ($1, $2, $3, $4, right($5, 4), coalesce($6, true), coalesce($7, 'worth_knowing'),
                coalesce($8, true), $9, $10)
              returning ${RETURNED}`,
             [
               s.accountId,
               s.siteId,
               s.label,
-              ...shown(s.url),
+              ...hostAndUrl(s.url),
               s.enabled,
               s.minLevel,
               s.includeRecovery,
@@ -116,11 +115,12 @@ export function memoryVault(db: () => PGlite) {
         }
         const { rows } = await tx.query<Returned>(
           `update public.webhook_destinations
-              set label = $2, url_host = coalesce($3, url_host), url_last4 = coalesce($4, url_last4),
+              set label = $2, url_host = coalesce($3, url_host),
+                  url_last4 = coalesce(right($4, 4), url_last4),
                   enabled = coalesce($5, enabled), min_level = coalesce($6, min_level),
                   include_recovery = coalesce($7, include_recovery)
             where id = $1 returning ${RETURNED}`,
-          [id, s.label, ...shown(s.url), s.enabled, s.minLevel, s.includeRecovery],
+          [id, s.label, ...hostAndUrl(s.url), s.enabled, s.minLevel, s.includeRecovery],
         );
         const had = secrets.get(id)!;
         const signingSecret = s.signingSecret ?? had.signingSecret;
