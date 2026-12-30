@@ -6,15 +6,21 @@
  */
 import type { PGlite } from '@electric-sql/pglite';
 import { instant, type Check, type Fix, type FixtureDataset } from '@crawlmouse/types/v2';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { recordedBuild } from '../../../../../packages/engine/fixtures/v2/build/recorded';
 import { doorDb } from '../../../__tests__/v2/_lib/door-pglite';
-import { fixesAsOf } from '../dataset-lookups';
+import { auditPage } from '../../../app/audit/[id]/_lib/page-data';
+import { AuditPageProvider } from '../../../components/v2/screens/result/AuditPage';
+import { ResultScreen } from '../../../components/v2/screens/result/ResultScreen';
+import { fixesAsOf, fixesShownAt } from '../dataset-lookups';
 import { FIXTURE_NAMES, fixture } from '../fixtures';
+import { CHECKS } from '../recordings';
 import { fixView } from '../view/fix';
 import { fixTicket } from '../view/fix-ticket';
 import { linkMapView } from '../view/link-map';
-import { resultView } from '../view/result';
+import { recommendedFix, resultView, triageOf, type ResultView } from '../view/result';
 import { fixReadOf, INDEX_COLUMNS, shownFixes, type FixRead } from './load-fixes';
 import { loadCheckFor } from './load-for';
 import {
@@ -221,10 +227,16 @@ describe('each page shows the same from the fixes it reads as from every fix', (
         shownBy(() => resultView(all, checkId, options)),
       );
     }
-    // At most the first fix's packet is read; where the site stopped the crawl, the first of each list.
-    expect(narrowed.fixes.filter((f) => f.packet !== null).length).toBeLessThanOrEqual(
-      check.coverage?.stopped?.site_stopped ? 2 : 1,
-    );
+    // Only the recommended fix's packet is read; where the site stopped the crawl, that of each list.
+    const packets = narrowed.fixes.filter((f) => f.packet !== null).map((f) => f.id);
+    expect(packets.length).toBeLessThanOrEqual(check.coverage?.stopped?.site_stopped ? 2 : 1);
+    const lead = recommendedFix(triageOf(check, fixesShownAt(all, check)), all.fixes)?.fix.id;
+    if (lead) expect(packets).toContain(lead);
+    else if (!check.coverage?.stopped?.site_stopped) expect(packets).toEqual([]);
+    // A fixture check with no structure figures has no view to draw.
+    const view = shownBy(() => resultView(all, checkId, { map: null, fixHref: (id) => id }));
+    const { first } = view as Partial<ResultView>;
+    if (first) expect(first.kind === 'fix' ? first.href : undefined).toBe(lead);
   });
 
   it('a check found to be refused only after its fixes were read shows the same (S-610)', async () => {
@@ -291,6 +303,74 @@ describe('each page shows the same from the fixes it reads as from every fix', (
     const { narrowed, asked } = await both(d, check.id, fixReadOf('not-a-fix'));
     expect(asked.some((a) => a.values.includes('not-a-fix'))).toBe(false);
     expect(narrowed.fixes.some((f) => f.id === 'not-a-fix')).toBe(false);
+  });
+});
+
+describe('the overview reads the steps of the fix it recommends (issue #689)', () => {
+  const FIX = { fixHref: (id: string) => `/fix/${id}`, map: null };
+  const FIX_NOW = resultView(fixture('bad-site'), CHECKS.badFirstAudit, FIX).triage.fixNow;
+
+  /** The first audit of `bad-site` with every fix at no effect but those `effects` names, as read. */
+  async function overview(effects: Record<string, [seo: number, ai: number]>) {
+    const d = structuredClone(fixture('bad-site')) as FixtureDataset;
+    for (const f of d.fixes)
+      Object.assign(f.effect, {
+        technical_seo: effects[f.id]?.[0] ?? 0,
+        technical_seo_pending_on: [],
+        ai_readability: effects[f.id]?.[1] ?? 0,
+        ai_readability_pending_on: [],
+        absorbed_by: null,
+      });
+    const { narrowed, packeted, asked } = await both(d, CHECKS.badFirstAudit, 'overview');
+    const view = resultView(narrowed, CHECKS.badFirstAudit, { ...FIX, packeted });
+    return {
+      d,
+      view,
+      markup: renderToStaticMarkup(
+        createElement(AuditPageProvider, {
+          page: auditPage(CHECKS.badFirstAudit, 'result'),
+          children: createElement(ResultScreen, { data: view, checkId: CHECKS.badFirstAudit }),
+        }),
+      ),
+      steps: asked.filter((a) => a.options.columns?.includes('packet') && a.column === 'id'),
+    };
+  }
+
+  /** The card of `id`, with its steps and copy control, from one read of that fix's packet alone. */
+  function expectSteps(
+    { d, view, markup, steps }: Awaited<ReturnType<typeof overview>>,
+    id: string,
+  ) {
+    const { change } = d.fixes.find((f) => f.id === id)!.packet!;
+    expect(steps.map((r) => r.values)).toEqual([[id]]);
+    if (view.first.kind !== 'fix') throw new Error(`no fix is recommended: ${view.first.kind}`);
+    expect(view.first.href).toBe(`/fix/${id}`);
+    for (const line of change) expect(view.first.steps).toContain(line);
+    expect(view.first.prompt).toBeTruthy();
+    expect(markup).toContain('Copy as a prompt for your coding tool');
+  }
+
+  it('when it is the first Fix now fix', async () => {
+    const [first, second] = FIX_NOW as [string, string];
+    const r = await overview({ [first]: [5, 0], [second]: [2, 0] });
+    expect(r.view.triage.fixNow[0]).toBe(first);
+    expectSteps(r, first);
+  });
+
+  it('when it is another fix than the one Fix now lists first', async () => {
+    // A gain on one grade and a larger loss on the other: recommended, and listed after the others.
+    const [, second] = FIX_NOW as [string, string];
+    const r = await overview({ [second]: [3, -5] });
+    expect(r.view.triage.fixNow.indexOf(second)).toBeGreaterThan(0);
+    expectSteps(r, second);
+  });
+
+  it('and reads none when no fix moves a grade', async () => {
+    const { view, markup, steps } = await overview({});
+    expect(view.triage.fixNow.length).toBeGreaterThan(0);
+    expect(view.first.title).toBe('No fix moves a grade.');
+    expect(steps).toEqual([]);
+    expect(markup).not.toContain('Copy as a prompt for your coding tool');
   });
 });
 

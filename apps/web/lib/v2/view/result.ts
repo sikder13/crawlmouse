@@ -1177,9 +1177,10 @@ function movesGrade(f: Fix, siteFixes: readonly Fix[]): boolean {
 /**
  * The fix the overview recommends, in its verdict and its first card alike: the edge fix to confirm
  * while its AI effect is not measured, else the Fix now fix that moves a grade with the highest
- * consequence (`compareFixes`, which orders by it first). Undefined when none does.
+ * consequence (`compareFixes`, which orders by it first). Undefined when none does. The overview's
+ * read asks here too, for the one fix whose steps it reads (pipeline/load-fixes.ts).
  */
-function recommendedFix(triage: Triage, siteFixes: readonly Fix[]): TriagedFix | undefined {
+export function recommendedFix(triage: Triage, siteFixes: readonly Fix[]): TriagedFix | undefined {
   const confirm = triage.fixNow.find(
     (t) =>
       t.confirm &&
@@ -1640,7 +1641,7 @@ export interface ResultOptions {
    * fix and its evidence unchanged. Omitted, none.
    */
   intentional?: ReadonlySet<string>;
-  /** Ids of the fixes with a packet, where only the first fix's was read (pipeline/load-fixes.ts). */
+  /** Ids of the fixes with a packet, where only the recommended fix's was read (load-fixes.ts). */
   packeted?: ReadonlySet<string>;
   /** Neither the check nor `link_edges` can say how many pages' links are not all held. */
   linksUncounted?: boolean;
