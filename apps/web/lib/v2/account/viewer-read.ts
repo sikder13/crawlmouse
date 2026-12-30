@@ -116,14 +116,17 @@ export async function readViewer(
   // the one thrown when both fail.
   const [entitlement, accounts] = await Promise.all([
     readEntitlement(deps.session, seat.account_id, deps.now()),
-    seatAccounts(deps.session, mine, user.email).then(
-      (list) => () => list,
-      (cause: unknown) => () => {
-        throw cause;
-      },
-    ),
+    mine.length === 1
+      ? null
+      : seatAccounts(deps.session, mine, user.email).then(
+          (list) => () => list,
+          (cause: unknown) => () => {
+            throw cause;
+          },
+        ),
   ]);
   if (entitlement === null) return { kind: 'no_account', userId: user.id };
+  const { id, kind, name } = entitlement.account;
   return {
     kind: 'viewer',
     viewer: {
@@ -131,7 +134,8 @@ export async function readViewer(
       email: user.email,
       seat: { id: seat.id, role: seat.role, theme: seat.theme },
       ...entitlement,
-      accounts: accounts(),
+      // One seat's list is the account just read, by the same filters: it is not asked for again.
+      accounts: accounts?.() ?? [{ id, kind, name, ownerEmail: null, firstSite: null }],
     },
   };
 }

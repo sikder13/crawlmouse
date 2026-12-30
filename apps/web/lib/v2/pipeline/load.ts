@@ -316,8 +316,15 @@ async function edgesByKeyset(sb: SupabaseClient, checkId: string) {
  * A CheckReader over supabase-js. Each list is read page after page, in primary-key order, until a
  * page comes back empty, so a server row cap below PAGE still returns every row; the values are
  * sent VALUES_PER_REQUEST at a time. An error throws, naming the table.
+ *
+ * `counted` has the first page say how many rows match, so a list that fits it is not asked for a
+ * second page. A list that does not, or an answer with no count, is read to its empty page as above.
+ * It is for an account's lists, which are short: the database counts what the filter matches.
  */
-export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
+export function supabaseCheckReader(
+  sb: SupabaseClient,
+  { counted = false }: { counted?: boolean } = {},
+): CheckReader {
   return {
     async rows(table, column, values, options: ReadOptions = {}) {
       const { where = {}, whereIn = {}, limit, columns, notNull } = options;
@@ -334,10 +341,13 @@ export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
         if (limit !== undefined && out.length >= limit) break;
         const chunk = values.slice(i, i + VALUES_PER_REQUEST);
         for (let from = 0; ; ) {
-          let query = sb
-            .from(table)
-            .select(columns?.join(', ') ?? '*')
-            .in(column, chunk);
+          const list = columns?.join(', ') ?? '*';
+          const asksCount = counted && limit === undefined && from === 0;
+          let query = (
+            asksCount
+              ? sb.from(table).select(list, { count: 'exact' })
+              : sb.from(table).select(list)
+          ).in(column, chunk);
           for (const [k, v] of Object.entries(where)) query = query.eq(k, v);
           for (const [k, v] of Object.entries(whereIn)) query = query.in(k, [...v]);
           if (notNull !== undefined) query = query.not(notNull, 'is', null);
@@ -349,10 +359,11 @@ export function supabaseCheckReader(sb: SupabaseClient): CheckReader {
             out.push(...(data as unknown as Record<string, unknown>[]));
             break;
           }
-          const { data, error } = await query.range(from, from + PAGE - 1);
+          const { data, error, count } = await query.range(from, from + PAGE - 1);
           if (error) throw new Error(`loadCheck: reading ${table}: ${error.code} ${error.message}`);
           if (data.length === 0) break;
           out.push(...(data as unknown as Record<string, unknown>[]));
+          if (asksCount && count === data.length) break;
           from += data.length;
         }
       }

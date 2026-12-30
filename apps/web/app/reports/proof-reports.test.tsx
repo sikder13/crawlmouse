@@ -231,14 +231,14 @@ describe('the list', () => {
     await list();
     expect(asked()).toMatchInlineSnapshot(`
       {
-        "accounts": 4,
+        "accounts": 3,
         "alert_rules": 2,
         "changes": 1,
         "checks": 1,
         "fix_events": 1,
         "incidents": 1,
         "looks": 1,
-        "member_role": 2,
+        "member_role": 1,
         "report_schedules": 1,
         "reports": 2,
         "seat_sites": 1,
@@ -314,14 +314,14 @@ describe('one report', () => {
     await open(december());
     expect(asked()).toMatchInlineSnapshot(`
       {
-        "accounts": 4,
+        "accounts": 3,
         "alert_rules": 2,
         "changes": 1,
         "checks": 1,
         "fix_events": 1,
         "incidents": 1,
         "looks": 1,
-        "member_role": 2,
+        "member_role": 1,
         "report_schedules": 1,
         "reports": 1,
         "seat_sites": 1,
