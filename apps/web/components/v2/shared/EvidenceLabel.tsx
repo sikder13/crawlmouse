@@ -1,7 +1,7 @@
+import type { Evidence } from '../../../lib/v2/view/timeline-day';
 import styles from './EvidenceLabel.module.css';
 
-/** How a result was seen. */
-export type Evidence = 'declared' | 'simulated' | 'observed';
+export type { Evidence };
 
 export const EVIDENCE: Readonly<Record<Evidence, { name: string; meaning: string }>> = {
   declared: {

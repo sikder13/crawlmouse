@@ -79,6 +79,21 @@ for (const width of WIDTHS) {
   }
 }
 
+// The Timeline at 1440 too (issue #696), the width its design is drawn at.
+for (const colorScheme of SCHEMES) {
+  test.describe(`1440px ${colorScheme}`, () => {
+    test.use({ viewport: { width: 1440, height: 900 }, colorScheme });
+
+    for (const p of PREVIEWS.filter((x) => x.path.startsWith('/v2-preview/screens/timeline'))) {
+      test(`${p.name}`, async ({ page }) => {
+        await openPreview(page, p.path);
+        await fitViewportToPage(page);
+        await expect(page).toHaveScreenshot(`${p.slug}-1440-${colorScheme}.png`);
+      });
+    }
+  });
+}
+
 // Each email template's preview at a mail client's widths, light and dark (CC-28 D2): the message's
 // HTML in its frame, between its subject and its text part.
 for (const width of MAIL_WIDTHS) {

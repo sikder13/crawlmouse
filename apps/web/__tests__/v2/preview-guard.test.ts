@@ -226,6 +226,8 @@ describe('v2 stays out of live pages', () => {
     // CC-28: the Alerts page and the changes log.
     join(WEB_ROOT, 'app', 'alerts'),
     join(WEB_ROOT, 'app', 'changes'),
+    // Issue #696: the Timeline, which /changes leads to where V2_MONITORING_UI is on.
+    join(WEB_ROOT, 'app', 'timeline'),
     // Issue #500: the rail's Competitors, each site beside the competitors named for it.
     join(WEB_ROOT, 'app', 'competitors'),
     // CC-31 workstream B2: the proof page, signed in and through a share link.
@@ -289,6 +291,8 @@ describe('v2 stays out of live pages', () => {
       'app/s/view/[reportId]/page.tsx',
       'app/seats/page.tsx',
       'app/sites/[id]/page.tsx',
+      'app/timeline/page.tsx',
+      'app/timeline/watched-pages/page.tsx',
       'app/unsubscribe/page.tsx',
       'app/v2-developers/page.tsx',
       'app/v2-home/page.tsx',

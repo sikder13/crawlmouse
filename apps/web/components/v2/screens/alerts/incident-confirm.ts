@@ -62,7 +62,10 @@ export function pendingConfirm(
  * the incident's id and one of the two words, so nothing else of the address, and no address a link
  * supplies, is carried. An id that is not one goes back to the list.
  */
-export function incidentLoginPath(id: string, value?: string | string[]): string {
+export function incidentLoginPath(
+  id: string,
+  value?: string | string[],
+): ReturnType<typeof loginPath> {
   if (!ID.test(id)) return loginPath('/alerts');
   const param = confirmParam(value);
   return loginPath(`/alerts/${id}${param === null ? '' : `?confirm=${param}`}`);

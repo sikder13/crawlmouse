@@ -1,8 +1,8 @@
 /**
- * The client-page and before-and-after previews are read by a seat whose saved theme is Dark. A page
- * wears this browser's stored theme, else the seat's (ThemeControl), and only then the device's, so
- * their light captures drew the dark page. visual.spec.ts stores the theme under test for these
- * before they load (`pinTheme` and `expectTheme`, pages.ts).
+ * The client-page, before-and-after and segment error previews are read by a seat whose saved theme
+ * is Dark. A page wears this browser's stored theme, else the seat's (ThemeControl), and only then
+ * the device's, so their light captures drew the dark page. visual.spec.ts stores the theme under
+ * test for these before they load (`pinTheme` and `expectTheme`, pages.ts).
  */
 const THEME_PINNED: readonly string[] = [
   '/v2-preview/screens/agency/client',
@@ -10,6 +10,7 @@ const THEME_PINNED: readonly string[] = [
   '/v2-preview/screens/agency/client/before-after',
   '/v2-preview/screens/agency/client/before-after/one-check',
   '/v2-preview/screens/agency/client/before-after/paged',
+  '/v2-preview/screens/error/segment',
 ];
 
 /** `path` may carry a moment's query (`?page=2`), which does not change the page's theme. */

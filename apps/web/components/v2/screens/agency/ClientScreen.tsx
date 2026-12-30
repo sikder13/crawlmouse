@@ -3,8 +3,10 @@ import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { CLIENT_COPY as COPY } from '../../../../lib/v2/copy/agency';
 import type { ClientView } from '../../../../lib/v2/view/agency-client';
+import type { MonitoringStatusView } from '../../../../lib/v2/view/monitoring-status';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringStatus } from '../account/MonitoringStatus';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead } from '../account/parts';
 import { GradeHalf } from '../site/SiteScreen';
@@ -18,10 +20,13 @@ import site from '../site/SiteScreen.module.css';
 export function ClientScreen({
   data,
   notice,
+  monitoring,
 }: {
   data: ClientView;
   /** A refused form's notice, on a live page. */
   notice?: NoticeView | null;
+  /** Today's monitoring status of the client; none where V2_MONITORING_UI is off. */
+  monitoring?: MonitoringStatusView | null;
 }) {
   const { header, grades, fixes, client } = data;
   const F = COPY.fixColumns;
@@ -39,6 +44,7 @@ export function ClientScreen({
           ))}
         </div>
       </header>
+      {monitoring ? <MonitoringStatus status={monitoring} /> : null}
       <Notice notice={notice} />
 
       <Card as="section" className={shared.panel}>

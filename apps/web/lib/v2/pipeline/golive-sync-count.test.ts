@@ -121,6 +121,58 @@ describe('the webhook switch', () => {
   });
 });
 
+// Issue #703: the incident functions need both of the sprint's switches. With either off the list is
+// what it is without them, and with both on they come after it.
+describe('the incident functions', () => {
+  const INCIDENTS = ['evaluate', 'confirm', 'deliver', 'digest-tick', 'digest-send'].map(
+    (name) => `crawlmouse-crawlmouse.incident.${name}`,
+  );
+  const syncedWith = async (step: (typeof STEPS)[number], engine: string, incidents: string) => {
+    const on = new Set<string>(flagsAfter(step));
+    for (const flag of FLAGS) vi.stubEnv(flag, on.has(flag) ? '1' : '');
+    vi.stubEnv('V2_MONITORING_ENGINE', engine);
+    vi.stubEnv('V2_INCIDENT_ALERTS', incidents);
+    const { inngestFunctions } = await import('./functions');
+    return configsOf(inngestFunctions(process.env)).map((c) => c.id);
+  };
+
+  it.each([
+    ['', ''],
+    ['1', ''],
+    ['1', '0'],
+    ['1', 'true'],
+    ['preview', ''],
+    ['', '1'],
+    ['0', '1'],
+    ['', 'preview'],
+  ])('are none with the engine at %j and the incidents at %j', async (engine, incidents) => {
+    const without = await syncedWith(5, engine, '');
+    expect(await syncedWith(5, engine, incidents)).toEqual(without);
+    expect(without.filter((id) => id.includes('.incident.'))).toEqual([]);
+    const looks = ['1', 'preview'].includes(engine);
+    expect(without).toHaveLength(looks ? 49 : 46);
+  });
+
+  it.each([
+    ['1', '1'],
+    ['1', 'preview'],
+    ['preview', '1'],
+    ['preview', 'preview'],
+  ])('are the last five with the engine at %j and the incidents at %j', async (engine, on) => {
+    const without = await syncedWith(5, engine, '');
+    expect(await syncedWith(5, engine, on)).toEqual([...without, ...INCIDENTS]);
+  });
+
+  it('wait for both pipeline flags, and are counted as the budget counts them', async () => {
+    const both = ['V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'] as const;
+    expect(await syncedWith(3, '1', '1')).toHaveLength(syncedWithSprint(3, both));
+    expect([3, 4, 5].map((step) => syncedWithSprint(step as 3 | 4 | 5, both))).toEqual([
+      16, 52, 54,
+    ]);
+    expect(syncedWithSprint(5, ['V2_INCIDENT_ALERTS'])).toBe(46);
+  });
+});
+
 // CC-GL D2 put the removed-site purge in the expiry's run as a step, not a function of its own. The
 // case above holds the serve route to budget.ts's table; this holds the table to the counts the
 // owner's checklist printed before that change, so a purge registered as a new function (in the

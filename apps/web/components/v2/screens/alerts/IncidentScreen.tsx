@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
 import { VisuallyHidden } from '../../VisuallyHidden';
@@ -16,15 +18,21 @@ import styles from './Incidents.module.css';
 /**
  * One incident (issue #646): the headline card with its three buttons, "Open the fix" the orange
  * one; the five parts and how it was seen; robots.txt before and after; who was told, and when.
+ *
+ * `confirm` is the answer the address asks to confirm (`IncidentConfirm`), under the headline. While
+ * it is shown, the links to the confirmations are not.
  */
 export function IncidentScreen({
   data,
   notice = null,
+  confirm = null,
 }: {
   data: IncidentView;
   notice?: Notice | null;
+  confirm?: ReactNode;
 }) {
   const T = INCIDENTS_TABLES.steps;
+  const answers = confirm ? [] : (data.answers ?? []);
   // The incident's verdicts vouch each "blocked" on the page (FACTS I2).
   const verdicts = data.head.verdicts.join(' ') || undefined;
   return (
@@ -41,9 +49,18 @@ export function IncidentScreen({
       <NoticeLine notice={notice} />
       <div data-v2-verdicts={verdicts}>
         <HeadlineCard h={headCard(data.head, 'incident')}>
-          {data.controls.length ? <UnsavedControls controls={data.controls} /> : null}
+          {data.controls.length ? (
+            <UnsavedControls controls={data.controls} />
+          ) : answers.length ? (
+            answers.map((a) => (
+              <Button key={a.href} href={a.href}>
+                {a.label}
+              </Button>
+            ))
+          ) : null}
         </HeadlineCard>
       </div>
+      {confirm}
 
       <Card as="section" className={shared.panel}>
         <CardHead title={COPY.partsTitle} />
@@ -93,6 +110,7 @@ export function IncidentScreen({
       {data.steps.length ? (
         <Card as="section" className={shared.panel}>
           <CardHead title={COPY.stepsTitle} />
+          {data.stepsNote ? <p className={styles.empty}>{data.stepsNote}</p> : null}
           <div data-v2-verdicts={verdicts}>
             <StackedTable
               label={T.label}

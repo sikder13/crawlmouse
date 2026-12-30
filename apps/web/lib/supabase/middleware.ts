@@ -1,5 +1,6 @@
 import { createServerClient, type CookieMethodsServer } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
+import { observingUser, type CallRecorder } from './call-recorder';
 
 /** Upper bound on the middleware Auth round-trip so a hung Auth endpoint can't stall Edge TTFB. */
 const AUTH_REFRESH_TIMEOUT_MS = 1500;
@@ -16,9 +17,27 @@ const defaultCreateClient: CreateMiddlewareClient = (cookies) =>
     { cookies },
   );
 
+/** The same client with its calls and its `getUser()` answer shown to `recorder` (staging only). */
+export const countedCreateClient =
+  (recorder: CallRecorder): CreateMiddlewareClient =>
+  (cookies) =>
+    observingUser(
+      createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+          cookies,
+          global: { fetch: (input, init) => recorder.send('user', fetch, input, init) },
+        },
+      ),
+      (answer) => recorder.sawUser(answer),
+    );
+
 /** True when the request carries a Supabase auth cookie (`sb-<ref>-auth-token[.n]`). */
 function hasSupabaseAuthCookie(req: NextRequest): boolean {
-  return req.cookies.getAll().some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
+  return req.cookies
+    .getAll()
+    .some((c) => c.name.startsWith('sb-') && c.name.includes('auth-token'));
 }
 
 /**

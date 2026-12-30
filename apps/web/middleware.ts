@@ -3,7 +3,14 @@ import { CONSENT_REQUIRED_COOKIE, isConsentRequiredCountry } from '@/lib/consent
 import { reportRefusal, reportedMethod, type Refusal } from '@/lib/security/refusal-event';
 import { isApiPath, isStateChanging, policyForPath } from '@/lib/security/route-policy';
 import { isCrossSite, isJsonBody, isSameOrigin } from '@/lib/security/same-origin';
-import { updateSession } from '@/lib/supabase/middleware';
+import {
+  CallRecorder,
+  REQUEST_ID_HEADER,
+  loadOf,
+  saysPrefetch,
+  supabaseCounterEnabled,
+} from '@/lib/supabase/call-recorder';
+import { countedCreateClient, updateSession } from '@/lib/supabase/middleware';
 import { checksPublicEnabled, pipelineEnabled, v2PublicPagesEnabled } from '@/lib/auth/flags';
 import { billingV2Enabled } from '@/lib/billing/flags';
 import {
@@ -24,7 +31,7 @@ import { isRewriteTarget, REWRITE_HEADER, rewriteOf, type RewriteFlag } from '@/
  * cookie.
  */
 export function guardApi(req: NextRequest, report: (r: Refusal) => void): NextResponse {
-  if (!isStateChanging(req.method)) return NextResponse.next();
+  if (!isStateChanging(req.method)) return passApi(req);
   const policy = policyForPath(req.nextUrl.pathname);
   const refuse = (reason: Refusal['reason'], status: Refusal['status'], body: object) => {
     report({
@@ -50,8 +57,12 @@ export function guardApi(req: NextRequest, report: (r: Refusal) => void): NextRe
       code: 'unsupported_media_type',
     });
   }
-  return NextResponse.next();
+  return passApi(req);
 }
+
+/** Untouched, but for the request id the staging call counter adds for the route to read. */
+const passApi = (req: NextRequest): NextResponse =>
+  supabaseCounterEnabled() ? NextResponse.next({ request: req }) : NextResponse.next();
 
 const REPORT_IMAGE = /^\/r\/[^/]+\/opengraph-image\/?$/;
 
@@ -171,7 +182,43 @@ function v2Rewrite(req: NextRequest, refreshed: NextResponse): NextResponse {
 }
 
 export function middleware(req: NextRequest, event: NextFetchEvent): Promise<NextResponse> {
-  return handleEdge(req, updateSession, (r) => event.waitUntil(reportRefusal(r)));
+  const report = (r: Refusal) => event.waitUntil(reportRefusal(r));
+  return supabaseCounterEnabled()
+    ? countedEdge(req, event, report)
+    : handleEdge(req, updateSession, report);
+}
+
+/**
+ * handleEdge with the staging Supabase call counter on (lib/supabase/call-recorder.ts, issue #699).
+ * The request gets an id of the server's own making, in place of any the caller sent; the server part
+ * reads it from the forwarded request, and the browser from the response. The session refresh is
+ * counted, and its line is written after the response, when a lab user made the request.
+ */
+async function countedEdge(
+  req: NextRequest,
+  event: NextFetchEvent,
+  report: (r: Refusal) => void,
+): Promise<NextResponse> {
+  const { pathname } = req.nextUrl;
+  const [, first = '', ...rest] = pathname.split('/');
+  const requestId = crypto.randomUUID();
+  const recorder = new CallRecorder({
+    part: 'middleware',
+    requestId,
+    // The first segment, when it is a plain word: a path can hold an id or a token, and the server
+    // part's line has the route.
+    route: `/${/^[a-z-]*$/.test(first) ? first : ':first'}${rest.length > 0 ? '/:rest' : ''}`,
+    load: loadOf(req.headers, isApiPath(pathname)),
+    prefetch: saysPrefetch(req.headers) ? true : null,
+    startedAt: performance.now(),
+    totalFrom: 'request',
+  });
+  req.headers.set(REQUEST_ID_HEADER, requestId);
+  const res = await handleEdge(req, (r) => updateSession(r, countedCreateClient(recorder)), report);
+  res.headers.set(REQUEST_ID_HEADER, requestId);
+  recorder.end();
+  event.waitUntil(recorder.flush());
+  return res;
 }
 
 // Every path but the PostHog reverse proxy (/ingest), the signed webhooks, Next internals and the

@@ -1,19 +1,11 @@
 import type { ReactNode } from 'react';
+import type { TimelineDay } from '../../../lib/v2/view/timeline-day';
 import { Table } from '../Table';
-import { EvidenceLabel, type Evidence } from './EvidenceLabel';
-import { StatusPill, type Level } from './StatusPill';
+import { EvidenceLabel } from './EvidenceLabel';
+import { StatusPill } from './StatusPill';
 import styles from './TimelineTable.module.css';
 
-export interface TimelineDay {
-  /** "Sun 27 Dec", in the account's zone: one row for each day. */
-  day: string;
-  level: Level;
-  /** The day's result in a word or two; the level's own name when left out. */
-  result?: string;
-  changed: string;
-  seen: readonly Evidence[];
-  told: string;
-}
+export type { TimelineDay };
 
 export const TIMELINE_COLUMNS = [
   'Day',
@@ -53,13 +45,17 @@ export function TimelineTable({
             <Named key="c" column={2}>
               {d.changed}
             </Named>,
-            <Named key="s" column={3}>
-              <span className={styles.seen}>
-                {d.seen.map((kind) => (
-                  <EvidenceLabel key={kind} kind={kind} />
-                ))}
-              </span>
-            </Named>,
+            // A day nothing looked at has nothing to name on a phone.
+            d.seenBy?.length || d.seen.length ? (
+              <Named key="s" column={3}>
+                <span className={styles.seen}>
+                  {d.seenBy?.length ? <span>{d.seenBy.join(', ')}</span> : null}
+                  {d.seen.map((kind) => (
+                    <EvidenceLabel key={kind} kind={kind} />
+                  ))}
+                </span>
+              </Named>
+            ) : null,
             <Named key="t" column={4}>
               {d.told}
             </Named>,

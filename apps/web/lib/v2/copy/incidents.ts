@@ -49,6 +49,23 @@ export const INCIDENTS_COPY = {
   showing: (shown: number, all: number, days: number) =>
     `Showing ${count(shown)} of ${count(all)} in the last ${days} days.`,
 
+  // The list of stored incidents (issue #740): what it holds, and what its limits left out.
+  storedList: {
+    sites: (n: number) => `${count(n)} ${plural(n, 'site', 'sites')}`,
+    someone: 'Someone',
+    more: (n: number) => `More than ${count(n)} incidents are open.`,
+    holds: (days: number, max: number) =>
+      `Open incidents are listed however old, and closed ones for ${days} days, up to ${count(max)} in all.`,
+    openCut: 'Older open incidents, and any closed ones, were left out.',
+    closedCut: 'Some closed in that time were left out: those that closed longest ago.',
+    sitesCut: (n: number) =>
+      `Only ${count(n)} of your sites were read, so incidents of the others were left out.`,
+    messagesCut: (n: number) =>
+      `Only the newest ${count(n)} messages were read, so “Who was told” may leave some out.`,
+    /** In "Who was told" where no message was found and not all were read. */
+    unknown: 'Open the incident to see',
+  },
+
   // Controls whose routes are not built: each says that nothing was saved or sent
   sendTest: 'Send a test alert',
   testSaid: 'Nothing was sent. Test alerts are not connected yet.',
@@ -72,6 +89,14 @@ export const INCIDENTS_COPY = {
     seen: 'How it was seen',
   },
   noParts: 'The parts of this incident are not recorded yet.',
+  // A stored incident's heading and state (issue #717), from what its row holds.
+  storedOpen: (host: string) => `An incident is open on ${host}.`,
+  storedRecovered: (host: string) => `The incident on ${host} has recovered.`,
+  storedClosed: (host: string) => `The incident on ${host} is closed.`,
+  storedTaken: (at: string) => `Someone has been on it since ${at}.`,
+  storedProven: 'A later read proved that the problem is gone.',
+  storedIntended: (at: string) => `It was marked as intended ${at}.`,
+  storedReplaced: 'Another incident took its place.',
   robotsTitle: 'robots.txt before and after',
   before: 'Before',
   after: 'After',
@@ -79,6 +104,37 @@ export const INCIDENTS_COPY = {
   stepsTitle: 'Who was told, and when',
   nobody: 'Nobody',
   nobodyYet: 'Nobody yet',
+  // A stored incident's history (issue #726): its own times, and the messages about it. What a message
+  // is says nothing of whether it went: its result does, and "Sent" is not "Delivered".
+  history: {
+    opened: 'The incident opened.',
+    acknowledged: 'Someone said they are on it.',
+    accepted: 'Someone marked it as intended.',
+    closed: 'The incident closed.',
+    /** In "To whom" of the incident's own times: "Nobody" would say that nobody was told. */
+    notAMessage: 'Not a message',
+    messages: {
+      opened: 'Alert that it opened',
+      escalated: 'Alert that nobody had answered',
+      recovered: 'Message that it recovered',
+      reminder: 'Reminder that it is open',
+    },
+    channels: { email: 'email', slack: 'Slack', webhook: 'webhook' },
+    /** Said for a destination with no label of its own. */
+    unnamed: { email: 'An email address', slack: 'Slack', webhook: 'A webhook' },
+    to: (label: string, by: string) => `${label}, by ${by}`,
+    results: {
+      acknowledged: 'Acknowledged',
+      accepted: 'Intended',
+      pending: 'Waiting',
+      sent: 'Sent',
+      failed: 'Failed',
+      suppressed: 'Not sent',
+    },
+    unread:
+      'The delivery history could not be read, so this list does not show who was told. Reload the page to try again.',
+    newest: (n: number) => `Only the newest ${count(n)} messages are listed.`,
+  },
 
   // The rules
   rulesTitle: (who: string, by: string) => `Urgent alerts reach ${who} at once, by ${by}.`,

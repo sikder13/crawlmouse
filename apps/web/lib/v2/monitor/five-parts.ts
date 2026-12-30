@@ -5,7 +5,7 @@
  * other key is refused, so a message written under older key names fails. How the change was seen is
  * not a sixth part. It is read from `changes.source` when the message is shown (`howSeen`).
  */
-import { toPersistableText } from '@crawlmouse/engine';
+import { toPersistableText } from '@crawlmouse/engine/text-safety';
 import { crawledText, type Change } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 

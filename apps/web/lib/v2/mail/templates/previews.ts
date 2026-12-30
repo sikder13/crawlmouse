@@ -290,6 +290,13 @@ const RENDERS: Record<MailPreviewSlug, (opts?: PreviewOptions) => RenderedMail> 
       week: digestCounts(7),
       previous: digestCounts(5),
     }),
+  'yearly-renewal': () =>
+    yearlyRenewal({
+      plan: 'pro',
+      renewsAt: '2026-12-08T02:41:00.000Z',
+      timezone: 'America/Indiana/Indianapolis',
+      amount: PRO_YEARLY,
+    }),
   'incident-alert': (opts) =>
     incidentAlertTemplate({
       ...incidentSample(opts),
@@ -312,13 +319,6 @@ const RENDERS: Record<MailPreviewSlug, (opts?: PreviewOptions) => RenderedMail> 
       unsubscribeUrl: opts?.unsubscribeUrl ?? UNSUBSCRIBE,
     });
   },
-  'yearly-renewal': () =>
-    yearlyRenewal({
-      plan: 'pro',
-      renewsAt: '2026-12-08T02:41:00.000Z',
-      timezone: 'America/Indiana/Indianapolis',
-      amount: PRO_YEARLY,
-    }),
 };
 
 // The text part framed as `buildOutgoing` frames it, so a preview shows what is sent.

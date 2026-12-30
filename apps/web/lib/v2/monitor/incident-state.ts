@@ -10,43 +10,25 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Change } from '@crawlmouse/types/v2';
-import { z } from 'zod';
 import { isId } from '../account/route';
 import { readSite } from '../account/sites';
-import { instantFromDb } from '../pipeline/rows';
 import { readEvents } from '../record/read-events';
-import { FivePartsSchema } from './five-parts';
-import { incidentsOnFor, type IncidentSwitches } from './incident-state-switch';
-import { LEVELS, accept, acknowledge, type Incident } from './incidents';
+import {
+  StoredIncidentSchema,
+  type StoredIncident,
+  type StoredIncidentRead,
+} from './incident-stored';
+import { incidentsOnFor } from './incident-state-switch';
+import { accept, acknowledge, type Incident } from './incidents';
+
+/** What the two switches are read from. */
+type Env = Readonly<Record<string, string | undefined>>;
 
 export const INCIDENT_ACTIONS = ['acknowledge', 'accept'] as const;
 export type IncidentAction = (typeof INCIDENT_ACTIONS)[number];
 
 /** The most a note holds, in characters as Postgres counts them (code points). */
 export const NOTE_MAX = 500;
-
-const at = z.string().transform((v) => instantFromDb(v));
-
-const StoredIncidentSchema = z.object({
-  id: z.string(),
-  site_id: z.string(),
-  cause_key: z.string(),
-  level: z.enum(LEVELS),
-  opened_at: at,
-  last_seen_at: at,
-  acknowledged_by: z.string().nullable(),
-  acknowledged_at: at.nullable(),
-  acknowledged_note: z.string().nullable(),
-  accepted_by: z.string().nullable(),
-  accepted_at: at.nullable(),
-  accepted_note: z.string().nullable(),
-  closed_at: at.nullable(),
-  close_reason: z.enum(['recovered', 'accepted', 'superseded']).nullable(),
-  five_part: FivePartsSchema.nullable(),
-});
-
-/** A row of `public.incidents`. Its text may quote the site: show it as text only. */
-export type StoredIncident = z.infer<typeof StoredIncidentSchema>;
 
 const COLUMNS = Object.keys(StoredIncidentSchema.shape).join(', ');
 
@@ -81,9 +63,11 @@ async function stored(
   return data === null ? null : StoredIncidentSchema.parse(data);
 }
 
+export type { StoredIncident };
+
 export interface IncidentPageRead {
   incident: StoredIncident;
-  site: { id: string; accountId: string; host: string };
+  site: StoredIncidentRead['site'];
   /** The incident's own events, newest first, as far back as the account's plan reads. */
   events: Change[];
 }
@@ -96,11 +80,11 @@ export interface IncidentPageRead {
  * other. It writes nothing.
  */
 export async function readIncidentForPage(
-  deps: { session: SupabaseClient; admin: SupabaseClient; switches: IncidentSwitches; now: Date },
+  deps: { session: SupabaseClient; admin: SupabaseClient; env: Env; now: Date },
   userId: string,
   id: string,
 ): Promise<IncidentPageRead | null> {
-  const { session, admin, switches, now } = deps;
+  const { session, admin, env, now } = deps;
   const siteId = await incidentSiteId(session, id);
   if (siteId === null) return null;
   const { data: member, error } = await session.rpc('is_member_for_site', { p_site: siteId });
@@ -108,7 +92,7 @@ export async function readIncidentForPage(
   if (member !== true) return null;
   const site = await readSite(session, siteId);
   if (site === null || site.removed_at !== null) return null;
-  if (!(await incidentsOnFor(switches, admin, { accountId: site.account_id, userId }))) return null;
+  if (!(await incidentsOnFor(env, admin, { accountId: site.account_id, userId }))) return null;
   const incident = await stored(session, id, siteId);
   if (incident === null) return null;
   const events = (await readEvents(admin, siteId, now)).filter((e) => e.incident_id === id);
@@ -167,7 +151,7 @@ function patchOf(change: IncidentChange, next: Incident, seatId: string, when: s
  */
 export async function changeIncident(
   sb: SupabaseClient,
-  switches: IncidentSwitches,
+  env: Env,
   change: IncidentChange,
 ): Promise<IncidentOutcome> {
   const { id, siteId, accountId, userId, action } = change;
@@ -196,7 +180,7 @@ export async function changeIncident(
     .maybeSingle();
   if (seat.error) failed('reading the seat', seat.error);
   if (seat.data === null) return { kind: 'not_found' };
-  if (!(await incidentsOnFor(switches, sb, { accountId, userId }))) return { kind: 'not_found' };
+  if (!(await incidentsOnFor(env, sb, { accountId, userId }))) return { kind: 'not_found' };
 
   const write = sb
     .from('incidents')

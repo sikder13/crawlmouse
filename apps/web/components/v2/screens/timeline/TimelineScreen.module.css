@@ -1,0 +1,195 @@
+/* The Timeline. Colours, type and space are the tokens'. */
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.pick {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* "Check now" and what it says, beside the button where there is room and under it where not. */
+.check {
+  display: flex;
+  flex: 1 1 280px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.said {
+  flex: 1 1 220px;
+  max-width: 64ch;
+  margin: 0;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+}
+
+.said:empty {
+  flex: 0 0 0;
+}
+
+.watched {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--v2-field-h);
+  font-size: var(--v2-text-small);
+  color: var(--v2-sec);
+  text-decoration: underline;
+}
+
+/* A host longer than a phone is wide does not push the button off the page. */
+.pick > :first-child {
+  min-width: 0;
+}
+
+.pick select {
+  max-width: 100%;
+}
+
+/* ── each crawler's days ── */
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(30, minmax(0, 1fr));
+  gap: 2px;
+  min-width: 358px;
+  max-width: 540px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.days li {
+  display: flex;
+  position: relative;
+}
+
+.mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+}
+
+.allowed {
+  color: var(--v2-ok);
+}
+
+.blocked,
+.refused {
+  color: var(--v2-bad);
+}
+
+.challenged {
+  color: var(--v2-warn);
+}
+
+.not_checked {
+  color: var(--v2-neu);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend {
+  justify-content: flex-start;
+  gap: 8px 16px;
+  margin: 0;
+  list-style: none;
+}
+
+.none {
+  margin: 0;
+  padding: 16px;
+  font-size: var(--v2-text-small);
+}
+
+/* ── robots.txt ── */
+
+.rules + .rules {
+  margin-top: 12px;
+}
+
+.ruleFor,
+.noLines {
+  margin: 0;
+  color: var(--v2-mut);
+}
+
+.lines {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-micro);
+  white-space: pre-wrap;
+}
+
+/* ── the days ── */
+
+.earlier {
+  border-top: 1px solid var(--v2-line2);
+}
+
+.earlier > summary {
+  padding: 12px 16px;
+  font-size: var(--v2-text-small);
+  font-weight: 500;
+  color: var(--v2-sec);
+  cursor: pointer;
+}
+
+.earlier > summary:hover {
+  text-decoration: underline;
+}
+
+.earlier > summary:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: -2px;
+}
+
+/* Said here as well as by the browser, so a reader of computed styles does not take the closed rows
+   for clipped text. */
+.earlier:not([open]) > div {
+  display: none;
+}
+
+.earlier[open] > div {
+  border-top: 1px solid var(--v2-line2);
+}
+
+.history {
+  margin: 0;
+}
+
+@media (max-width: 1023px) {
+  .top :is(select, button, a) {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 760px) {
+  .days {
+    min-width: 0;
+  }
+
+  .mark {
+    width: 100%;
+    max-width: 10px;
+  }
+
+  .state .mark {
+    width: 10px;
+  }
+}

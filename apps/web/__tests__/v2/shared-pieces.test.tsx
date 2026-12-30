@@ -146,6 +146,18 @@ describe('TimelineTable', () => {
     );
   });
 
+  it('says what found a change before its evidence, where a row says it', () => {
+    const cell = (over: Partial<TimelineDay>) =>
+      draw(<TimelineTable days={[day(over)]} />).querySelector('tbody td:nth-of-type(3)')!
+        .textContent;
+    expect(cell({})).toBe('How it was seenDeclaredSimulated');
+    expect(cell({ seenBy: ['Daily watch', 'You pressed Check now'] })).toBe(
+      'How it was seenDaily watch, You pressed Check nowDeclaredSimulated',
+    );
+    // Nothing looked: the cell is empty, with no column name left standing on a phone.
+    expect(cell({ seen: [], seenBy: [] })).toBe('');
+  });
+
   it('refuses two rows for one day', () => {
     expect(() => draw(<TimelineTable days={[day(), day()]} />)).toThrow('more than one row');
   });
@@ -177,6 +189,26 @@ describe('BeforeAfterCard', () => {
       'Likely cause',
       'Next step',
       'What we tested',
+    ]);
+  });
+
+  it('leaves out each fact and day the record does not say', () => {
+    const facts = (over: Partial<Parameters<typeof BeforeAfterCard>[0]>) =>
+      draw(
+        <BeforeAfterCard
+          level="urgent"
+          title="t"
+          meta="m"
+          before={{ body: 'a' }}
+          after={{ day: 'Sun 27 Dec', body: 'b' }}
+          {...over}
+        />,
+      );
+    expect(facts({}).querySelector('dl')).toBeNull();
+    expect(facts({}).querySelector('section')!.getAttribute('aria-label')).toBe('Before');
+    expect([...facts({ next: 'n' }).querySelectorAll('dl > *')].map((x) => x.textContent)).toEqual([
+      'Next step',
+      'n',
     ]);
   });
 

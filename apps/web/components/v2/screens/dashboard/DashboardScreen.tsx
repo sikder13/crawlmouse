@@ -10,8 +10,10 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import { SETUP_STATE } from '../../../../lib/v2/copy/dashboard';
 import { FIX_PLACE_HEADER, TAGGED_UA_LINE } from '../../../../lib/v2/copy/site';
 import type { DashboardView } from '../../../../lib/v2/view/dashboard';
+import type { MonitoringStatusView } from '../../../../lib/v2/view/monitoring-status';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
+import { MonitoringStatuses } from '../account/MonitoringStatus';
 import { Notice, type NoticeView } from '../account/Notice';
 import { CardHead, GradeText } from '../account/parts';
 import { FreeBody } from './FreeBody';
@@ -556,9 +558,12 @@ function Setup({ setup }: { setup: NonNullable<DashboardView['setup']> }) {
 export function DashboardScreen({
   data,
   notice,
+  monitoring,
 }: Props & {
   /** A refused form's notice, on a live page. */
   notice?: NoticeView | null;
+  /** Today's monitoring status of each watched site; none where V2_MONITORING_UI is off. */
+  monitoring?: readonly MonitoringStatusView[] | null;
 }) {
   return (
     <AccountFrame shell={data.shell}>
@@ -568,18 +573,26 @@ export function DashboardScreen({
           <FreeBody free={data.free} />
         </>
       ) : (
-        <PaidBody data={data} notice={notice} />
+        <PaidBody data={data} notice={notice} monitoring={monitoring} />
       )}
     </AccountFrame>
   );
 }
 
 /** The dashboard on a paid plan or a trial: the header, the strip, the panels and the sites. */
-function PaidBody({ data, notice }: Props & { notice?: NoticeView | null }) {
+function PaidBody({
+  data,
+  notice,
+  monitoring,
+}: Props & {
+  notice?: NoticeView | null;
+  monitoring?: readonly MonitoringStatusView[] | null;
+}) {
   return (
     <>
       <Header data={data} />
       <Notice notice={notice} />
+      {monitoring ? <MonitoringStatuses statuses={monitoring} /> : null}
       {data.startPro ? (
         <Card as="section" className={styles.startPro} data-v2-addition="">
           <CardHead large title={data.startPro.title} />

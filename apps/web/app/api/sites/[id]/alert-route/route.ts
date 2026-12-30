@@ -19,6 +19,7 @@ import {
   storableAddress,
   storableSlack,
   systemResolver,
+  type SaveRefusal,
 } from '@/lib/v2/agency/client-routes';
 import { agencyTodayOn } from '@/lib/v2/screen-flags';
 import { agencyToday } from '@/lib/v2/sprint-flags';
@@ -29,6 +30,11 @@ export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ id: string }> };
 
 const PAGE = '/settings/integrations';
+/** The status of a save that was refused; 400 for one not named here. */
+const STATUS: Partial<Record<SaveRefusal, number>> = {
+  address_unavailable: 503,
+  agency_required: 403,
+};
 
 /**
  * Where one client site's alerts go (issue #647), for the owner or an account manager of the Agency
@@ -87,15 +93,9 @@ async function handle(req: Request, { params }: Context, method: 'GET' | 'PUT' |
       : null;
     if (change.webhookUrl && webhook === null) return no(400, 'webhook_address_refused');
 
-    const saved = await saveClientRoute(supabaseAdmin(), site.account_id, id, change, {
-      slack,
-      webhook,
-    });
-    if (!saved.ok) {
-      if (saved.code === 'address_unavailable') return no(503, 'address_unavailable');
-      if (saved.code === 'agency_required') return no(403, 'agency_required');
-      return no(400, 'webhook_unknown');
-    }
+    const clients = { session: sb, admin: supabaseAdmin() };
+    const saved = await saveClientRoute(clients, site.account_id, id, change, { slack, webhook });
+    if (!saved.ok) return no(STATUS[saved.code] ?? 400, saved.code);
     if (form) return respond('form', `${PAGE}?saved=1`);
   }
   return Response.json(await readClientRoute(sb, site.account_id, { id, host: site.host }), {

@@ -30,7 +30,7 @@ const PAGES_MAX_BYTES = 64 * 1024 * 1024;
 /** Under what inngest/looks.ts waits for the batch (`PAGES_POLLS_S`). */
 export const PAGES_MAX_SECONDS = 240;
 
-const StateSchema = z.object({
+export const StateSchema = z.object({
   status: z.number().int().nullable(),
   words: z.number().int().min(0).nullable(),
   crawlers: z.record(z.string(), z.enum(['allowed', 'blocked', 'challenged', 'refused'])),

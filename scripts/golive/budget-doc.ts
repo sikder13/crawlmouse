@@ -19,6 +19,7 @@ import {
   allShapes,
   checkExecutions,
   cronPerDay,
+  evaluationsPerSiteMonthly,
   finishedFanOut,
   FINISHED_FAN_OUT,
   floorBySwitchOn,
@@ -31,6 +32,8 @@ import {
   robotsReadsPerSiteMonthly,
   scenarios,
   sprintMonthly,
+  sprintSwitchOf,
+  type SprintSwitch,
   v1Floor,
 } from './budget';
 
@@ -49,6 +52,11 @@ export async function renderBudget(): Promise<string> {
     (f) => f.runsPerDay > 0 && !OUTSIDE_STEPS.has(f.registration) && !needsSprintSwitch(f),
   );
   const sprint = FUNCTIONS.filter((f) => f.runsPerDay > 0 && needsSprintSwitch(f));
+  const perSite: Record<SprintSwitch, string> = {
+    V2_MONITORING_ENGINE: `Each site it asks for adds ${n(robotsReadsPerSiteMonthly())} a month, one read an hour.`,
+    V2_WEBHOOKS_AND_DEPLOY_HOOKS: 'It registers no cron.',
+    V2_INCIDENT_ALERTS: `With it each hourly read is evaluated too, ${n(evaluationsPerSiteMonthly())} a month for each site read, and so is each finished check.`,
+  };
   const canary = FUNCTIONS.filter((f) => f.registration === 'SIGNIN_CANARY_TO');
   const renewal = FUNCTIONS.filter((f) => f.registration === 'V2_YEARLY_RENEWAL_EMAIL');
   // `|` (one flag of the two is enough) would end a table cell: written as "or".
@@ -96,10 +104,13 @@ export async function renderBudget(): Promise<string> {
         `Nor is \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} steps idle: ${f.stepsHow}): it runs once \`V2_YEARLY_RENEWAL_EMAIL\` is set, and adds ${n(renewalMonthly())} executions a month.`,
     ),
     '',
-    ...sprint.map(
-      (f) =>
-        `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} step idle: ${f.stepsHow}) runs once \`V2_MONITORING_ENGINE\` is set too, and adds ${n(sprintMonthly())} executions a month. Each site it asks for adds ${n(robotsReadsPerSiteMonthly())} a month, one read an hour.`,
-    ),
+    ...sprint.flatMap((f) => {
+      const on = sprintSwitchOf(f)!;
+      return [
+        `Not in the floor: \`${f.id}\` (\`${f.file}\`, ${f.trigger}, ${f.steps} step${f.steps === 1 ? '' : 's'} idle: ${f.stepsHow}) runs once \`${on}\` is set too, and adds ${n(sprintMonthly(on))} executions a month. ${perSite[on]}`,
+        '',
+      ];
+    }),
     '',
     '### The floor after each switch-on step',
     '',

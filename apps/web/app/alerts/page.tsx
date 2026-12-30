@@ -9,6 +9,8 @@ import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
 import { shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
+import { LIST_MAX, MESSAGES_MAX, readStoredIncidents } from '@/lib/v2/monitor/incident-list';
+import { incidentsOpenTo } from '@/lib/v2/monitor/incident-state-switch';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
 import { readAccount } from '@/lib/v2/account/pages';
@@ -22,6 +24,7 @@ import { mailPepper } from '@/lib/v2/mail/address-hash';
 import { alertsView } from '@/lib/v2/view/alerts';
 import { alertsTabView, tabOf } from '@/lib/v2/view/incidents';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
+import { storedAlertsView } from '@/lib/v2/view/stored-alerts';
 import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
@@ -45,7 +48,9 @@ export const metadata: Metadata = {
  * only the URL's last four characters are kept.
  *
  * With V2_MONITORING_UI on (issue #646) it is the incidents, the rules or the sent log instead, by
- * `?tab=`.
+ * `?tab=`. With V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS on for the caller too, the incidents are the
+ * stored ones of the sites their seat covers (issue #740); a read that fails is the error page. The
+ * rules and the sent log are sample data still, and say so.
  */
 export default async function AlertsPage({
   searchParams,
@@ -56,14 +61,34 @@ export default async function AlertsPage({
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath('/alerts'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { account, seat, accounts, userId } = r.viewer;
+  const { userId, account, seat, accounts } = r.viewer;
   if (monitoringUiEnabled()) {
-    // Only the shell is the account's: the tabs are the boards' fixture, and the page says so.
-    const read = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
-      userId,
-    });
-    const { records, shell } = boardFor(read.d, read.viewer);
     const tab = tabOf((await searchParams).tab);
+    const session = await supabaseServer();
+    const now = new Date();
+    if (tab === 'incidents' && incidentsOpenTo(process.env, userId)) {
+      const [{ d, viewer }, list] = await Promise.all([
+        readAccount(session, account.id, seat.id, now, { userId }),
+        readStoredIncidents(
+          { session, admin: supabaseAdmin(), env: process.env, now },
+          { userId, accountId: account.id, timezone: account.timezone },
+        ),
+      ]);
+      // As one incident's page answers when the switches are not on for the account.
+      if (list === null) return notFound();
+      const data = storedAlertsView(d, viewer, list, {
+        incidents: LIST_MAX,
+        messages: MESSAGES_MAX,
+      });
+      return (
+        <LiveActions>
+          <AlertsTabs data={withSwitcher(data, accounts, account.id)} />
+        </LiveActions>
+      );
+    }
+    // Only the shell is the account's: the tabs are the boards' fixture, and the page says so.
+    const read = await readAccount(session, account.id, seat.id, now, { userId });
+    const { records, shell } = boardFor(read.d, read.viewer);
     return (
       <LiveActions>
         <AlertsTabs
