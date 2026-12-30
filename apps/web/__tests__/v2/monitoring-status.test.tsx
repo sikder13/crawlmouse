@@ -370,7 +370,9 @@ describe('the dashboard’s list', () => {
     expect({
       dashboard: await calls(PAGES.dashboard),
       site: await calls(() => PAGES.site(w.site1.id)),
-    }).toEqual({ dashboard: [33, 38], site: [44, 49] });
+      // The site page asks only which fixes have a packet; "Copy all as one prompt" reads the
+      // packets when pressed (issue #683). The status line adds five calls to each page.
+    }).toEqual({ dashboard: [33, 38], site: [43, 48] });
   });
 
   it('leaves the audit button as it is: a post to the site’s checks', async () => {
