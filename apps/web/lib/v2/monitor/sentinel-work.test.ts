@@ -4,6 +4,7 @@
  * starts a full check.
  */
 import { describe, expect, it } from 'vitest';
+import { CRAWLER_REGISTRY_V2 } from '@crawlmouse/engine/v2/pipeline';
 import type { Verdict } from '@crawlmouse/types/v2';
 import {
   WorkerError,
@@ -12,12 +13,13 @@ import {
   type WorkerClient,
 } from '../../worker-client/types';
 import type { LookEvent } from '../record/record-event';
-import type { LookResult } from './look-store';
+import type { CrawlerAccess, LookResult } from './look-store';
 import { sentinelHour } from './sentinel';
 import {
   SENTINEL_LOOK_BUDGET,
   SENTINEL_PAGE,
   SENTINEL_SEND_CHUNK,
+  declaredAccess,
   lookCheckId,
   sentinelWork,
   type BaselineTest,
@@ -305,9 +307,17 @@ describe('the stored daily look (issue #641)', () => {
   const LOOK_ID = id(777);
   const stored = (n: number) => ({ siteId: SITE, lookId: LOOK_ID, n });
 
-  function daily(poll?: PollResult, on = true, over: Partial<SentinelDeps> = {}) {
+  /** `robots`: the last robots.txt the hourly reads stored; null for none. */
+  function daily(
+    poll?: PollResult,
+    on = true,
+    over: Partial<SentinelDeps> = {},
+    robots: string | null = null,
+  ) {
     const opened: string[] = [];
     const settled: LookResult[] = [];
+    /** What each settle stored of the crawlers. */
+    const access: (CrawlerAccess | null | undefined)[] = [];
     const events: LookEvent[] = [];
     const pagesAsked: string[] = [];
     const h = harness(
@@ -316,7 +326,14 @@ describe('the stored daily look (issue #641)', () => {
           on: async () => on,
           store: {
             openDaily: async (siteId, day) => (opened.push(`${siteId} ${day}`), LOOK_ID),
-            settle: async (_id, result) => void settled.push(result),
+            settle: async (_id, result, _at, said) => {
+              settled.push(result);
+              access.push(said);
+            },
+            robotsLast: async (siteId) =>
+              robots === null || siteId !== SITE
+                ? null
+                : { contentHash: 'a'.repeat(64), body: robots, readAt: null },
           },
           record: async (e) => (events.push(e), true),
           watchedPages: async (_site, lookId) => pagesAsked.push(lookId),
@@ -326,7 +343,7 @@ describe('the stored daily look (issue #641)', () => {
       poll,
       [site(SITE, { ...PRO, id: 'account-1' })],
     );
-    return { ...h, opened, settled, events, pagesAsked };
+    return { ...h, opened, settled, access, events, pagesAsked };
   }
   const answer = (...tests: Record<string, unknown>[]): PollResult => ({
     status: 'done',
@@ -444,6 +461,127 @@ describe('the stored daily look (issue #641)', () => {
     await d.work.result('full-1', 'b:0', stored(2));
     expect(d.settled).toEqual([result]);
     expect(d.events).toEqual([]);
+  });
+
+  describe('and what it says of each crawler (issue #782)', () => {
+    const OPEN = 'User-agent: *\nDisallow: /cart\n';
+    const GPTBOT_SHUT = `${OPEN}\nUser-agent: GPTBot\nDisallow: /\n`;
+    const control = { identity_role: 'control', ua: null };
+    const access = async (poll: PollResult, robots: string | null = GPTBOT_SHUT) => {
+      const d = daily(poll, true, {}, robots);
+      await d.work.result('full-1', 'b:0', stored(2));
+      expect(d.settled).toHaveLength(1);
+      return d.access[0];
+    };
+
+    it('is one class a crawler, with the end of the look, and robots.txt is not asked', async () => {
+      expect(
+        await access(
+          answer(
+            { ua: 'GPTBot' },
+            { ua: 'ClaudeBot', verdict: 'disallowed_by_robots' },
+            { ua: 'PerplexityBot', verdict: 'refused_unverified' },
+            { ua: 'OAI-SearchBot', verdict: 'payment_required' },
+          ),
+        ),
+      ).toEqual({
+        GPTBot: 'allowed',
+        ClaudeBot: 'blocked',
+        PerplexityBot: 'challenged',
+        'OAI-SearchBot': 'refused',
+      });
+    });
+
+    it('leaves out the control, the canary, our own refusals and what was not measured', async () => {
+      expect(
+        await access(
+          answer(
+            control,
+            { identity_role: 'canary', ua: 'Googlebot' },
+            { ua: 'GPTBot' },
+            { ua: 'ClaudeBot', verdict: 'rate_limited' },
+            { ua: 'PerplexityBot', verdict: 'edge_blocks_automation' },
+            { ua: 'OAI-SearchBot', verdict: 'not_measured' },
+          ),
+        ),
+      ).toEqual({ GPTBot: 'allowed' });
+    });
+
+    it.each<[string, Verdict[], string]>([
+      [
+        'blocked first',
+        ['allowed', 'payment_required', 'challenged_ua', 'blocked_by_ua_rule'],
+        'blocked',
+      ],
+      ['then challenged', ['payment_required', 'challenged_ua', 'allowed'], 'challenged'],
+      ['then refused', ['allowed', 'payment_required', 'allowed'], 'refused'],
+      ['and no unmeasured page', ['not_measured', 'allowed', 'rate_limited'], 'allowed'],
+    ])('is the worst of a crawler’s pages: %s', async (_what, verdicts, worst) => {
+      const tests = verdicts.map((verdict, i) => ({ verdict, template_key: `/${i}` }));
+      for (const order of [tests, [...tests].reverse()]) {
+        expect(await access(answer(...order))).toEqual({ GPTBot: worst });
+      }
+    });
+
+    it('waits for the look that ends the row', async () => {
+      const d = daily(answer({ verdict: 'blocked_by_ua_rule', raw_status: 403 }));
+      await d.work.result('full-1', 'b:0', stored(1));
+      expect(d.access).toEqual([]);
+      await d.work.result('full-1', 'b:0', stored(2));
+      expect(d.access).toEqual([{ GPTBot: 'blocked' }]);
+    });
+
+    it.each<[string, PollResult]>([
+      ['the batch failed', { status: 'failed' }],
+      ['nothing answered', answer({ ...control, verdict: 'not_measured', raw_status: null })],
+      ['the site answered 5xx', answer({ verdict: 'not_measured', raw_status: 503 })],
+      ['we were refused', answer({ verdict: 'edge_blocks_automation', raw_status: 403 })],
+    ])('is what robots.txt declares when no page was read: %s', async (_what, poll) => {
+      const said = (await access(poll))!;
+      expect(Object.keys(said).sort()).toEqual(CRAWLER_REGISTRY_V2.map((c) => c.token).sort());
+      const { GPTBot, ...others } = said;
+      expect(GPTBot).toBe('blocked');
+      expect(new Set(Object.values(others))).toEqual(new Set(['allowed']));
+      expect(await access(poll, null)).toBeNull();
+    });
+
+    it('is what robots.txt declares when the look was not posted', async () => {
+      const d = daily(undefined, true, {}, GPTBOT_SHUT);
+      d.failPost(new WorkerError('busy', 503, 'busy'));
+      await d.work.look(SITE, DAY, 1);
+      expect(d.settled).toEqual([{ outcome: 'failed', reason: 'worker_busy' }]);
+      expect(d.access).toMatchObject([{ GPTBot: 'blocked', ClaudeBot: 'allowed' }]);
+    });
+
+    it('is nothing when a page was read and no crawler was measured on it', async () => {
+      expect(await access(answer(control, { verdict: 'not_measured' }))).toBeNull();
+    });
+  });
+});
+
+describe('what a robots.txt declares', () => {
+  const of = (...lines: string[]) => declaredAccess(lines.join('\n'));
+
+  it.each<[string, string[], string]>([
+    ['no rule', [], 'allowed'],
+    ['its own group, in any case', ['User-agent: gptbot', 'Disallow: /'], 'blocked'],
+    ['everyone’s group', ['User-agent: *', 'Disallow: /'], 'blocked'],
+    [
+      'its own group before everyone’s',
+      ['User-agent: *', 'Disallow: /', 'User-agent: GPTBot', 'Allow: /'],
+      'allowed',
+    ],
+    ['a part of the site', ['User-agent: *', 'Disallow: /cart'], 'allowed'],
+    ['an empty Disallow', ['User-agent: *', 'Disallow:'], 'allowed'],
+  ])('reads %s', (_what, lines, said) => {
+    expect(of(...lines).GPTBot).toBe(said);
+  });
+
+  it('matches Bingbot, whose robots.txt name is spelled in lower case', () => {
+    expect(of('User-agent: bingbot', 'Disallow: /')).toMatchObject({
+      Bingbot: 'blocked',
+      GPTBot: 'allowed',
+    });
   });
 });
 

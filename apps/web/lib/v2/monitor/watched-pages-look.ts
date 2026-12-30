@@ -17,10 +17,10 @@ import { z } from 'zod';
 import { batchIdOf, WorkerError, type WorkerClient } from '../../worker-client/types';
 import { evidenceAt, quotedLines, type LookEvent } from '../record/record-event';
 import { OURS, REFUSED_STATUS } from './daily-look';
-import type { LookResult, LookStore } from './look-store';
+import type { CrawlerAccess, LookResult, LookStore } from './look-store';
 import { lookable, type LookGate } from './robots-functions';
 import { verdictClass } from './sentinel';
-import type { SentinelStore } from './sentinel-work';
+import { crawlerAccess, type SentinelStore } from './sentinel-work';
 
 /** Pages one batch may hold (the worker's MAX_URLS_PER_BATCH); the database caps a site below it. */
 const PAGES_PER_BATCH = 50;
@@ -178,12 +178,18 @@ export function postable(pages: readonly WatchedPage[], host: string): WatchedPa
 export function pagesWork(deps: PagesDeps) {
   /**
    * Ends the look with what its pages said. A daily look's row is the crawler tests' to settle, so
-   * its pages only add a change to it.
+   * its pages only add a change to it. `access` is a manual look's alone, for the same reason.
    */
-  const settle = async (lookId: string, result: LookResult): Promise<void> => {
+  const settle = async (
+    lookId: string,
+    result: LookResult,
+    access: CrawlerAccess | null = null,
+  ): Promise<void> => {
     const look = await deps.looks.look(lookId);
-    if (look?.kind !== 'manual_look' && result.outcome !== 'changed') return;
-    await deps.looks.settle(lookId, result, new Date(deps.now()).toISOString());
+    const manual = look?.kind === 'manual_look';
+    if (!manual && result.outcome !== 'changed') return;
+    const at = new Date(deps.now()).toISOString();
+    await deps.looks.settle(lookId, result, at, manual ? access : null);
   };
 
   return {
@@ -253,14 +259,17 @@ export function pagesWork(deps: PagesDeps) {
       let changed = 0;
       let read = 0;
       let unread: Unread | null = null;
+      const told: PageTest[] = [];
       for (const page of postable(await deps.pages.enabled(siteId), site.host)) {
         const url = canonicalizeUrl(page.url);
-        const now = readPage(answer.data.access_tests.filter((t) => t.page_url === url));
+        const tests = answer.data.access_tests.filter((t) => t.page_url === url);
+        const now = readPage(tests);
         if ('outcome' in now) {
           unread ??= now;
           continue;
         }
         read += 1;
+        told.push(...tests);
         const before = page.lastState;
         const moved = before === null ? [] : pageDiff(before, now);
         if (moved.length > 0) {
@@ -301,6 +310,7 @@ export function pagesWork(deps: PagesDeps) {
           : read > 0
             ? { outcome: 'unchanged' }
             : (unread ?? { outcome: 'failed', reason: 'no_pages' }),
+        crawlerAccess(told),
       );
       return { status: 'done', changed };
     },
