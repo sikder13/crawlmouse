@@ -193,6 +193,36 @@ export const INCIDENTS_COPY = {
   sentEmpty: 'The first alert, digest or test sent is listed here with its result.',
   sentFoot: (days: number) =>
     `Every message is listed with its result, so a missed alert is visible. Kept ${days} days on Pro.`,
+
+  // The log of stored messages (issue #747). "Sent" is not "Delivered": no arrival is stored.
+  storedSent: {
+    kinds: {
+      opened: 'Incident opened',
+      escalated: 'Incident not answered',
+      recovered: 'Incident recovered',
+      reminder: 'Incident still open',
+      digest: 'Weekly digest',
+      test: 'Test alert',
+    },
+    channels: { email: 'Email', slack: 'Slack', webhook: 'Webhook' },
+    changed: (what: string) => `What changed: ${what}`,
+    recorded: (at: string) => `Recorded ${at}`,
+    bounced: 'The email bounced',
+    title: (failed: number, all: number, more: boolean) => {
+      const of = `${more ? 'the newest ' : ''}${count(all)} ${plural(all, 'message', 'messages')}`;
+      return failed ? `${count(failed)} of ${of} failed.` : `None of ${of} failed.`;
+    },
+    lastFailed: (at: string) => `The newest one that failed was recorded ${at}.`,
+    none: (days: number) => `No message in the last ${days} days.`,
+    empty: (days: number) =>
+      `An alert, digest or test from the last ${days} days is listed here with its result.`,
+    holds: (days: number, max: number) =>
+      `Messages of the last ${days} days are listed, up to ${count(max)}. “Sent” means that the message left us, not that it arrived.`,
+    older: 'Alerts sent by the older alert rules are not in this log.',
+    messagesCut: (n: number) => `Only the newest ${count(n)} are listed; older ones were left out.`,
+    sitesCut: (n: number) =>
+      `Only ${count(n)} of your sites were read, so messages about the others were left out.`,
+  },
 };
 
 /** The tables' names and column headers. */

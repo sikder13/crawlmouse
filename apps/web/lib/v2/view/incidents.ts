@@ -3,7 +3,8 @@
  * the rules and the sent log, as view models. Counts, durations, times and headings are worked out
  * here from the records given; the records' own sentences (what happened, the likely cause) are
  * printed as they are. The records come from the boards' fixture (`lib/fixtures/v2/monitoring-board.ts`);
- * stored incidents have views of their own (`stored-alerts.ts` and `stored-incident.ts`).
+ * stored incidents and messages have views of their own (`stored-alerts.ts`, `stored-incident.ts` and
+ * `stored-sent.ts`).
  */
 import type { Verdict } from '@crawlmouse/types/v2';
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';

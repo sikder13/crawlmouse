@@ -473,16 +473,14 @@ describe('the switches', () => {
     expect(html).not.toContain(COPY.sample);
   });
 
-  it.each(['rules', 'sent'])(
-    '?tab=%s is unchanged, and still says it is sample data',
-    async (tab) => {
-      await w.open();
-      const on = await isSample(tab);
-      expect(on).toContain(COPY.sendTest);
-      vi.stubEnv('V2_INCIDENT_ALERTS', '');
-      expect(await isSample(tab)).toBe(on);
-    },
-  );
+  // The sent log is the stored messages (issue #747): stored-sent.db.test.tsx.
+  it('?tab=rules is unchanged, and still says it is sample data', async () => {
+    await w.open();
+    const on = await isSample('rules');
+    expect(on).toContain(COPY.sendTest);
+    vi.stubEnv('V2_INCIDENT_ALERTS', '');
+    expect(await isSample('rules')).toBe(on);
+  });
 });
 
 describe('what one request asks of the database', () => {

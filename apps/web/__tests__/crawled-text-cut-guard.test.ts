@@ -129,6 +129,14 @@ const INVENTORY: [entry: string, why: string][] = [
     'ARRAY slice of the closed incident rows of the Alerts list, to the places the open ones leave; the page says when any were left out (issue #740). No string is cut.',
   ],
   [
+    'apps/web/lib/v2/monitor/sent-list.ts :: const sites = found.slice(0, SENT_SITES_MAX);',
+    'ARRAY slice of the site rows read for the Sent log, to its limit; the page says when any were left out (issue #747). No string is cut.',
+  ],
+  [
+    'apps/web/lib/v2/monitor/sent-list.ts :: const listed = recent.slice(0, SENT_MAX);',
+    'ARRAY slice of the message rows of the Sent log, to its limit; the page says when any were left out (issue #747). No string is cut.',
+  ],
+  [
     'apps/web/lib/v2/monitor/alert-rules.ts :: .slice(0, k)',
     "ARRAY slice of a fix's events in time order, up to the one that reopened it, to find the last marking done before it (F-254); no string is cut.",
   ],
