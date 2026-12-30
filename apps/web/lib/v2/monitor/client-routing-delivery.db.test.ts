@@ -342,7 +342,7 @@ describe('a route with a webhook', () => {
   });
 
   it('is told once when one is, unless the webhook is off', async () => {
-    const sendWebhook = vi.fn(async () => undefined);
+    const sendWebhook = vi.fn(async () => ({ ok: true, httpStatus: 200 }) as const);
     const over = () => ({ delivery: { ...w.deps().delivery, sendWebhook } });
     const hook = await webhook(w.siteId);
     await w.route({ webhookId: hook });

@@ -45,7 +45,8 @@ export function incidentSwitches(env: Env = process.env): SprintSwitch {
 
 /**
  * V2_WEBHOOKS_AND_DEPLOY_HOOKS: outgoing webhooks (issue #659), their settings route and their sender.
- * Off, the route answers 404, no retry function is registered and nothing is sent.
+ * Off, the route answers 404, no retry function is registered and nothing is sent. The incident sender
+ * asks it for the account, beside its own two switches (issue #754).
  */
 export function webhooksAndDeployHooks(env: Env = process.env): SprintSwitch {
   return read(env.V2_WEBHOOKS_AND_DEPLOY_HOOKS);
