@@ -307,12 +307,6 @@ const INVENTORY: [entry: string, why: string][] = [
       'rest is the fix id in the page address, not crawled text, and it is only used to look a fix up.',
   ],
   [
-    'apps/web/lib/v2/pipeline/load-fixes.ts :: .flatMap((l) => triageOf(check, l, { packeted }).fixNow.slice(0, 1))',
-    'ARRAY slice of the fixes the overview recommends, in order (`fixNow`, an array of fix records), ' +
-      'keeping the first of each list so its packet is read; where the site stopped the crawl, the ' +
-      'second list is the fixes its pages support (S-610). No string is cut.',
-  ],
-  [
     'apps/web/lib/v2/account/fix-rows.ts :: chunks.push(ids.slice(i, i + IDS_PER_REQUEST));',
     'ARRAY slice of the fix ids a read filters on, IDS_PER_REQUEST at a time (issue #567); every chunk ' +
       'is read. No string is cut, and the ids are our own, not crawled text.',
