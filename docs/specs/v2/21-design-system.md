@@ -673,6 +673,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | One incident                                        | `/v2-preview/screens/incidents/incident`                   | screen    |                                       |
 | A stored incident                                   | `/v2-preview/screens/incidents/stored`                     | screen    |                                       |
 | A stored incident, to confirm                       | `/v2-preview/screens/incidents/stored/confirm`             | screen    |                                       |
+| A stored incident, who was told                     | `/v2-preview/screens/incidents/stored/history`             | screen    |                                       |
 | Final-Reports                                       | `/v2-preview/screens/reports`                              | screen    |                                       |
 | Reports, Agency (Northwind, owner ruling 8)         | `/v2-preview/screens/reports/agency`                       | screen    |                                       |
 | Final-Settings                                      | `/v2-preview/screens/settings`                             | screen    |                                       |

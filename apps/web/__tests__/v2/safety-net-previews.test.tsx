@@ -30,6 +30,8 @@ const PAGES: Record<string, () => Promise<{ default: unknown }>> = {
     import('../../app/(v2-preview)/v2-preview/screens/account/restore/page'),
   '/v2-preview/screens/trial-ended': () =>
     import('../../app/(v2-preview)/v2-preview/screens/trial-ended/page'),
+  '/v2-preview/screens/incidents/stored/history': () =>
+    import('../../app/(v2-preview)/v2-preview/screens/incidents/stored/history/page'),
 };
 
 /** The live route each preview stands in for, and a line of what it shows. */
@@ -42,6 +44,7 @@ const LIVE: Record<string, [route: string, shows: RegExp]> = {
   '/v2-preview/screens/account/delete': ['/account/delete', /example-outfitter\.com/],
   '/v2-preview/screens/account/restore': ['/account/restore', /example-outfitter\.com/],
   '/v2-preview/screens/trial-ended': ['/trial-ended', /Back on Free/],
+  '/v2-preview/screens/incidents/stored/history': ['/alerts/[id]', /Who was told, and when/],
 };
 
 const render = async (path: string) => {

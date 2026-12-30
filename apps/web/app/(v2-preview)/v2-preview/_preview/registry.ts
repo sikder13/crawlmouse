@@ -382,6 +382,13 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'A stored incident, to confirm',
     kind: 'screen',
   },
+  // Issue #726: who was told, a message in each state. It has recovered, so there is nothing to act on.
+  {
+    path: '/v2-preview/screens/incidents/stored/history',
+    name: 'A stored incident, who was told',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/reports', name: 'Final-Reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/agency',
@@ -834,7 +841,8 @@ export const PREVIEWS: PreviewEntry[] = [
 /**
  * The previews issue #423 added for live routes with no baseline: the visual harness draws these at
  * the six test widths (390, 800, 1024, 1180, 1280, 1440), light and dark, and runs its font, canvas,
- * reduced-motion and axe checks on each.
+ * reduced-motion and axe checks on each. Issue #726 added the stored incident's history, whose live
+ * page needs a session and a database too.
  */
 export const SAFETY_NET_PATHS: readonly string[] = [
   '/v2-preview/screens/unsubscribe',
@@ -845,4 +853,5 @@ export const SAFETY_NET_PATHS: readonly string[] = [
   '/v2-preview/screens/account/delete',
   '/v2-preview/screens/account/restore',
   '/v2-preview/screens/trial-ended',
+  '/v2-preview/screens/incidents/stored/history',
 ];

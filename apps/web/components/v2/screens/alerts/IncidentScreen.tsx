@@ -110,6 +110,7 @@ export function IncidentScreen({
       {data.steps.length ? (
         <Card as="section" className={shared.panel}>
           <CardHead title={COPY.stepsTitle} />
+          {data.stepsNote ? <p className={styles.empty}>{data.stepsNote}</p> : null}
           <div data-v2-verdicts={verdicts}>
             <StackedTable
               label={T.label}

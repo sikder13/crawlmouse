@@ -1,22 +1,32 @@
 /**
  * A stored incident as the incident page's view (issue #717): the reader's own account shell around
  * what the row holds, which is its site, level, times, state and five parts. The row holds no
- * robots.txt, no deliveries and no way it was seen, so those sections are empty and the screen leaves
- * them out. Its answers are links to the page's own confirmations (issue #721), and following one saves
- * nothing. The parts can quote the site and are handed on as text.
+ * robots.txt and no way it was seen, so those sections are empty and the screen leaves them out. Its
+ * answers are links to the page's own confirmations (issue #721), and following one saves nothing. Who
+ * was told is the messages read beside it, among its own times (issue #726). The parts can quote the
+ * site and are handed on as text, as the messages' labels are.
  */
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
-import type { StoredIncident, StoredIncidentRead } from '../monitor/incident-stored';
+import type {
+  IncidentDelivery,
+  IncidentHistory,
+  StoredIncident,
+  StoredIncidentRead,
+} from '../monitor/incident-stored';
 import { readerRole, viewAt, type AccountDataset, type Viewer } from './account';
 import { accountShellView } from './account-shell';
 import {
   ALERTS_LINKS,
   LEVELS,
   NEXT_STEP_ID,
+  RESULTS,
+  STATES,
   stamp,
   type AlertsLinks,
   type IncidentView,
   type LinkView,
+  type PillView,
+  type StepView,
 } from './incidents';
 
 type Said = { title: string; lead: string };
@@ -55,10 +65,72 @@ function answers(i: StoredIncident, page: string): LinkView[] {
   ];
 }
 
+const H = COPY.history;
+
+/** How a message went. A bounce is stored as a failure with that reason; none is said to have arrived. */
+const DELIVERY_RESULTS: Record<IncidentDelivery['status'], PillView> = {
+  pending: { state: 'unverified', label: H.results.pending },
+  sent: { state: 'ok', label: H.results.sent },
+  failed: { state: 'bad', label: H.results.failed },
+  suppressed: { state: 'warn', label: H.results.suppressed },
+};
+
+/** The masked address or the channel it was stored under; a Slack label of "Slack" says it once. */
+const toWhom = ({ channel, destination_label: label }: IncidentDelivery) =>
+  label === null || label === H.channels[channel]
+    ? H.unnamed[channel]
+    : H.to(label, H.channels[channel]);
+
+/** The incident's own times: who answered is not named, since the row holds a seat's id and no name. */
+function ownTimes(i: StoredIncident): StepView[] {
+  const own = (key: string, at: string | null, what: string, result: PillView) =>
+    at === null ? [] : [{ key, at, what, to: H.notAMessage, result }];
+  return [
+    ...own('opened', i.opened_at, H.opened, RESULTS.opened),
+    ...own('acknowledged', i.acknowledged_at, H.acknowledged, {
+      state: 'ok',
+      label: H.results.acknowledged,
+    }),
+    ...own('accepted', i.accepted_at, H.accepted, { state: 'neutral', label: H.results.accepted }),
+    ...own(
+      'closed',
+      i.closed_at,
+      H.closed,
+      i.close_reason === 'recovered' ? STATES.recovered : STATES.closed,
+    ),
+  ];
+}
+
+/**
+ * The incident's times and its messages, oldest first. A message sent is placed when it was sent, and
+ * any other when it was recorded: no time of a failure is stored apart from that.
+ */
+function steps(i: StoredIncident, history: IncidentHistory, zone: string): StepView[] {
+  const messages = history.read ? [...history.deliveries].reverse() : [];
+  return [
+    ...ownTimes(i),
+    ...messages.map((d) => ({
+      key: d.id,
+      at: d.sent_at ?? d.created_at,
+      what: H.messages[d.message_kind],
+      to: toWhom(d),
+      result:
+        d.status === 'failed' && d.reason === 'bounced'
+          ? RESULTS.bounced
+          : DELIVERY_RESULTS[d.status],
+    })),
+  ]
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+    .map((s) => ({ ...s, at: stamp(s.at, zone) }));
+}
+
+const stepsNote = (history: IncidentHistory): string | null =>
+  !history.read ? H.unread : history.more ? H.newest(history.deliveries.length) : null;
+
 export function storedIncidentView(
   d: AccountDataset,
   viewer: Viewer,
-  { incident: i, site }: StoredIncidentRead,
+  { incident: i, site, history }: StoredIncidentRead,
   links: AlertsLinks = ALERTS_LINKS,
 ): IncidentView {
   const v = viewAt(d, viewer);
@@ -94,7 +166,8 @@ export function storedIncidentView(
             { key: 'tested', label: COPY.parts.tested, text: p.what_tested },
           ],
     robots: [],
-    steps: [],
+    steps: history ? steps(i, history, zone) : [],
+    stepsNote: history ? stepsNote(history) : null,
     empty: p === null ? COPY.noParts : null,
   };
 }
