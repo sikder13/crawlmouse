@@ -32,7 +32,7 @@ import { readEvents } from '../record/read-events';
 import { incidentSwitches } from '../sprint-flags';
 import { recordSighting, type ConfirmRead, type Sighting } from './confirm-read';
 import { OURS } from './daily-look';
-import type { Destination } from './delivery-rules';
+import type { Destination, Resolved } from './delivery-rules';
 import type { FiveParts } from './five-parts';
 import {
   blocksCrawler,
@@ -47,6 +47,7 @@ import {
   type Evidence,
   type WatchedState,
 } from './incident-engine';
+import type { Level } from './incidents';
 import {
   incidentsOn,
   incidentStore,
@@ -76,9 +77,10 @@ export interface WebhookPayload {
   seen: string | null;
 }
 
-/** Where messages go and how a webhook is sent: later work. The defaults find nobody and send nothing. */
+/** Where messages go and how a webhook is sent. The defaults find nobody and send nothing. */
 export interface DeliveryPorts {
-  resolveDestinations(accountId: string, siteId: string): Promise<Destination[]>;
+  /** `level` is the incident's, which a client's route may leave out; urgent when not given. */
+  resolveDestinations(accountId: string, siteId: string, level?: Level): Promise<Resolved[]>;
   sendWebhook(target: Destination, payload: WebhookPayload): Promise<void>;
 }
 export const NO_DELIVERY: DeliveryPorts = {

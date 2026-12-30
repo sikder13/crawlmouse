@@ -11,6 +11,10 @@
  * | urgent and recovered              | `recovered`, to each destination with a `sent` row for it    |
  * | accepted, superseded, other level | nothing, and no row                                          |
  *
+ * An Agency client's alert route adds the client's contacts and may name the channel
+ * (client-routing-delivery.ts, issue #749). A webhook is stored as `webhook_not_connected` while no
+ * sender is connected, and its message goes nowhere else.
+ *
  * - The same state delivered again finds its rows by their idempotency keys, and a row is claimed for
  *   one try at a time, so a second call sends only what failed and is due again (`again` says when).
  * - A try whose answer never came back is not repeated, since the message may have gone out.
@@ -25,19 +29,19 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { stableId } from '@crawlmouse/engine/v2/pipeline';
-import { maskEmail } from '../../auth/mask-email';
 import { effectiveTier } from '../../entitlement-v2';
-import { mailPepper } from '../mail/address-hash';
+import { resolveDestinations as chooseRoute } from '../agency/client-routes';
+import { hashMailAddress, mailPepper } from '../mail/address-hash';
 import { unsubscribeHeaders } from '../mail/headers';
 import { supabaseMailLedger } from '../mail/ledger';
-import { mailUrl, unsubscribeLinks, type UnsubscribeLinks } from '../mail/links';
+import { addressStopLinks, mailUrl, unsubscribeLinks, type UnsubscribeLinks } from '../mail/links';
 import { MailRetry, send, type MailDeps } from '../mail/send';
 import { incidentAlertTemplate } from '../mail/templates/incident-alert';
 import { incidentRecoveryTemplate } from '../mail/templates/incident-recovery';
 import { resendTransport } from '../mail/transport';
 import type { RenderedMail } from '../mail/types';
 import { linkSecret } from '../mail/unsubscribe-token';
-import { clockFromAccountRow } from '../pipeline/account-clock';
+import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from '../pipeline/account-clock';
 import { supabaseDeliveryRows } from '../record/delivery-rows';
 import {
   readDeliveries,
@@ -50,12 +54,28 @@ import type { AlertRuleInput } from './alert-rules';
 import { emailDestinationHash, slackDestinationHash } from './alerts';
 import { supabaseAlertStore, zoneOrUtc } from './alerts-store';
 import {
+  asStored,
+  clientReach,
+  clientTold,
+  ROUTE_UNREADABLE,
+  routedDestinations,
+  routeOf,
+  SLACK_UNREADABLE,
+  takes,
+  type ClientReach,
+} from './client-routing-delivery';
+import {
   deliveryRow,
+  emailLabel,
   LEVEL_DELIVERY,
   planOpened,
   planRecovered,
+  sameDestination,
+  slackLabel,
   type Destination,
+  type NotSent,
   type PlannedDelivery,
+  type Resolved,
 } from './delivery-rules';
 import { howSeen, type FiveParts } from './five-parts';
 import { readCauseKey } from './incident-engine';
@@ -92,17 +112,32 @@ const MINUTE = 60_000;
 /** A try still without an answer after this long is taken for one whose process died. */
 const UNDER_WAY_MS = 10 * MINUTE;
 
-/** A destination that can be sent to now, with the address its row does not hold. */
-export type Reachable = Destination &
-  ({ channel: 'email'; seatId: string; email: string } | { channel: 'slack'; url: string });
+/**
+ * A destination that can be sent to now, with the address its row does not hold. A webhook's address is
+ * its sender's to read.
+ */
+export type Reachable = Destination & {
+  /** An agency client's own, by one of its routes. */
+  client?: true;
+} & (
+    | { channel: 'email'; /** Null for a client's contact. */ seatId: string | null; email: string }
+    | { channel: 'slack'; /** Null for the account's own. */ routeId: string | null; url: string }
+    | { channel: 'webhook'; webhookId: string; usable: boolean }
+  );
 
 export interface SiteReach {
   /** The account's zone, for the times a message says. */
   zone: string;
-  /** Everyone who can be told about the site, whether or not their channel is set for it. */
+  /**
+   * Everyone who can be told about the site, whether or not their channel is set for it, the agency's
+   * own first. A client's contacts are here while their route is stored, on or off, so that one who was
+   * told of a problem can be told that it ended.
+   */
   everyone: Reachable[];
   /** The channels its enabled alert rules name. */
   channels: ReadonlySet<DeliveryChannel>;
+  /** The client's alert routes; null for an account that is not on Agency. */
+  client: ClientReach | null;
 }
 
 /** What a template is given: enough for the templates on main and for the revised ones (#680). */
@@ -193,8 +228,10 @@ function linksToIncident(mail: RenderedMail, incidentId: string, recovered: bool
   return wanted.every((url) => mail.html.includes(`"${url}"`) && mail.text.includes(url));
 }
 
-const same = (a: Destination, b: Destination) =>
-  a.channel === b.channel && a.destination_hash === b.destination_hash;
+const WEBHOOK_NOT_CONNECTED: NotSent = { status: 'suppressed', reason: 'webhook_not_connected' };
+const DAILY_CAP: NotSent = { status: 'suppressed', reason: 'daily_cap' };
+/** Told before, and since unsubscribed, taken off the account or its route, or moved elsewhere. */
+const RECIPIENT_GONE: NotSent = { status: 'suppressed', reason: 'recipient_gone' };
 
 /** A code as a delivery row may hold it. */
 const token = (code: string): string | null => (/^[a-z0-9_]{1,40}$/.test(code) ? code : null);
@@ -232,7 +269,12 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
     recoveredAt: string | null,
     attempts: number,
   ): Promise<TryOutcome> {
-    const links = deps.unsubscribeLinks(deps.linkSecret!, to.seatId, new Date(deps.now()));
+    const now = new Date(deps.now());
+    // A client's contact has no seat: the link stops mail to the address itself.
+    const links =
+      to.seatId === null
+        ? addressStopLinks(deps.linkSecret!, hashMailAddress(deps.mail.pepper!, to.email), now)
+        : deps.unsubscribeLinks(deps.linkSecret!, to.seatId, now);
     const input = { ...mail, unsubscribeUrl: links.page };
     let outcome;
     try {
@@ -297,30 +339,33 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
           done.again = at;
         }
       };
-      const canSend = (d: Destination) => d.channel !== 'webhook' || webhooks;
+      const stored = () => readDeliveries(deps.deliveries(accountId), { siteId, incidentId });
+      const planOf = (d: Destination[]) =>
+        planOpened({ step: 'open', incident }, accountId, d, iso());
 
       let plans: PlannedDelivery[];
+      let resolved: Resolved[] = [];
+      let full = false;
+      /** Why a planned message is stored and not sent; undefined for one to send. */
+      const notSent = (plan: PlannedDelivery): NotSent | undefined =>
+        resolved.find((d) => sameDestination(d, plan))?.notSent ??
+        (plan.channel === 'webhook' && !webhooks ? WEBHOOK_NOT_CONNECTED : undefined);
       if (recoveredAt === null) {
-        const to = await deps.delivery.resolveDestinations(accountId, siteId);
-        plans = planOpened({ step: 'open', incident }, accountId, to.filter(canSend), iso());
-        if (plans.length === 0) return done;
-        const place = await deps.cap(accountId).take(plans[0]!, incident.opened_at, iso());
-        if (place === 'off') return { skip: 'off' };
-        if (place === 'full') {
-          for (const plan of plans) {
-            const { step } = await store.addDelivery(
-              plan,
-              { status: 'suppressed', reason: 'daily_cap' },
-              iso(),
-            );
-            if (step === 'off' || step === 'not_found') return { skip: step };
-            if (step === 'changed') done.suppressed += 1;
-          }
-          return done;
+        const { resolveDestinations } = deps.delivery;
+        resolved = await resolveDestinations(accountId, siteId, incident.level);
+        if (resolved.length === 0) return done;
+        resolved = asStored(resolved, await stored());
+        plans = planOf(resolved.filter((d) => !d.ifUntold));
+        // Only a message that would be sent takes one of the day's three places.
+        const first = plans.find((plan) => notSent(plan) === undefined);
+        if (first !== undefined) {
+          const place = await deps.cap(accountId).take(first, incident.opened_at, iso());
+          if (place === 'off') return { skip: 'off' };
+          full = place === 'full';
         }
       } else {
-        const told = await readDeliveries(deps.deliveries(accountId), { siteId, incidentId });
-        plans = planRecovered(incident, accountId, told, iso()).filter(canSend);
+        const told = await stored();
+        plans = planRecovered(incident, accountId, told, iso());
         // An urgent message still on its way out has no `sent` row yet: ask again once it has settled.
         const leaving = (d: Delivery) =>
           d.message_kind === 'opened' &&
@@ -331,7 +376,13 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
         if (plans.length === 0) return done;
       }
 
-      const { zone, everyone } = await deps.reach(accountId, siteId);
+      const { zone, everyone, client } = await deps.reach(accountId, siteId);
+      /** Why a destination the reach does not hold is not told: gone, or not read this time. */
+      const unreachable = ({ channel }: PlannedDelivery): NotSent => {
+        if (!client?.unread.has(channel)) return RECIPIENT_GONE;
+        const routesRead = !client.unread.has('email');
+        return { ...(routesRead ? SLACK_UNREADABLE : ROUTE_UNREADABLE), retry: true };
+      };
       const mail: Omit<IncidentMail, 'unsubscribeUrl'> = {
         host: site.host,
         siteId,
@@ -356,7 +407,7 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
         });
 
       async function tryOnce(plan: PlannedDelivery, to: Reachable | null, attempts: number) {
-        if (to === null) {
+        if (to === null || to.channel === 'webhook') {
           try {
             await deps.delivery.sendWebhook(plan, {
               incident: incident!,
@@ -372,13 +423,19 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
           : sendSlack(to.url, slackText(), attempts);
       }
 
-      /** Makes one planned delivery; a skip ends the rest too. */
-      async function make(plan: PlannedDelivery): Promise<Skip | null> {
-        const to = everyone.find((r) => same(r, plan)) ?? null;
-        if (to === null && plan.channel !== 'webhook') {
-          // Told before, and since unsubscribed, taken off the account, or moved to another channel.
-          const gone = { status: 'suppressed', reason: 'recipient_gone' } as const;
-          const { step } = await store.addDelivery(plan, gone, iso());
+      /** Makes one planned delivery, or stores why it is not made; a skip ends the rest too. */
+      async function make(plan: PlannedDelivery, because = notSent(plan)): Promise<Skip | null> {
+        const to = everyone.find((r) => sameDestination(r, plan)) ?? null;
+        const why =
+          because ??
+          (full
+            ? DAILY_CAP
+            : to === null && plan.channel !== 'webhook'
+              ? unreachable(plan)
+              : undefined);
+        if (why?.status === 'suppressed') {
+          const { reason } = why;
+          const { step } = await store.addDelivery(plan, { status: 'suppressed', reason }, iso());
           if (step === 'changed') done.suppressed += 1;
           return step === 'off' || step === 'not_found' ? { skip: step } : null;
         }
@@ -400,7 +457,10 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
         }
         if (!(await deps.on(accountId))) return { skip: 'off' };
 
-        const outcome = await tryOnce(plan, to, claim.delivery.attempts);
+        const { attempts } = claim.delivery;
+        const outcome = why
+          ? failed(why.reason, attempts, why.retry === true)
+          : await tryOnce(plan, to, attempts);
         const settled = await store.settle(claim.delivery, outcome, iso());
         done[outcome.status] += 1;
         if (settled.step === 'changed') callAgain(settled.delivery.next_retry_at);
@@ -416,6 +476,11 @@ export function incidentDelivery(deps: IncidentDeliveryDeps) {
         } catch (e) {
           errors.push(e);
         }
+      }
+      const itself = resolved.find((d) => d.ifUntold);
+      if (itself && !clientTold(await stored(), resolved, everyone)) {
+        const stop = await make(planOf([itself])[0]!, itself.notSent);
+        if (stop !== null) return stop;
       }
       if (errors.length > 0) throw errors[0];
       return done;
@@ -462,14 +527,6 @@ export function dailyCap(gate: IncidentGate, sb: SupabaseClient, accountId: stri
   };
 }
 
-const SLACK_CHANNEL = /^#[a-z0-9_-]{1,80}$/;
-
-/** An address as a row may show it: `o…@example.com`, and `…@example.com` for one of one character. */
-function emailLabel(address: string): string | null {
-  const masked = maskEmail(address)?.replace(/^[^…]@/, '…@') ?? null;
-  return masked !== null && masked.length <= 120 ? masked : null;
-}
-
 /** The site's own rule of a kind, else the account's, as the alerts read them (alert-rules.ts). */
 function channelsSet(rules: readonly AlertRuleInput[], siteId: string): Set<DeliveryChannel> {
   const own = new Set(rules.filter((r) => r.site_id === siteId).map((r) => r.kind));
@@ -480,7 +537,8 @@ function channelsSet(rules: readonly AlertRuleInput[], siteId: string): Set<Deli
 
 /**
  * Who can be told about a site, from what the account already set: the seats that take alert email for
- * it (`alert_email_recipients`), the account's Slack webhook, and the channels its alert rules name.
+ * it (`alert_email_recipients`), the account's Slack webhook, and the channels its alert rules name; and
+ * for an Agency account, what its client's alert routes add (`clientReach`).
  */
 export function siteReach(
   sb: SupabaseClient,
@@ -488,19 +546,25 @@ export function siteReach(
 ) {
   const alerts = supabaseAlertStore(sb);
   return async (accountId: string, siteId: string): Promise<SiteReach> => {
-    const nobody = { zone: 'UTC', everyone: [], channels: new Set<DeliveryChannel>() };
+    const channels = new Set<DeliveryChannel>();
+    const nobody = { zone: 'UTC', everyone: [], channels, client: null };
     if (pepper === null) return nobody;
     const site = await sb
       .from('sites')
-      .select('slack_channel')
+      .select('slack_channel, client_name')
       .eq('id', siteId)
       .eq('account_id', accountId)
       .is('removed_at', null)
       .maybeSingle();
     check('reading a site', site.error);
-    const account = await sb.from('accounts').select('timezone').eq('id', accountId).maybeSingle();
+    const account = await sb
+      .from('accounts')
+      .select(`timezone, ${ACCOUNT_CLOCK_COLUMNS}`)
+      .eq('id', accountId)
+      .maybeSingle();
     check('reading an account', account.error);
     if (site.data === null || account.data === null) return nobody;
+    const owner = account.data as unknown as Record<string, unknown>;
 
     await alerts.seedDefaultRules(accountId);
     const rules = await pagedRows<AlertRuleInput>('alert_rules', (from, to) =>
@@ -521,28 +585,51 @@ export function siteReach(
       });
     }
     const url = await alerts.slackUrl(accountId, new Date(now()));
-    if (url !== null && checkWebhookUrl(url).ok && isSlackWebhook(url)) {
-      const channel = site.data.slack_channel as string | null;
+    const accountSlack = url !== null && checkWebhookUrl(url).ok && isSlackWebhook(url);
+    if (accountSlack) {
       everyone.push({
         channel: 'slack',
         destination_hash: slackDestinationHash(pepper, url),
-        destination_label: channel !== null && SLACK_CHANNEL.test(channel) ? channel : 'Slack',
+        destination_label: slackLabel(site.data.slack_channel as string | null),
+        routeId: null,
         url,
       });
     }
+    let client: ClientReach | null = null;
+    if (effectiveTier(clockFromAccountRow(owner), new Date(now())) === 'agency') {
+      const clientName = site.data.client_name as string | null;
+      const about = { id: siteId, accountId, clientName };
+      const theirs = await clientReach(sb, about, { pepper, accountSlack, mails });
+      client = theirs.client;
+      everyone.push(...theirs.reachable);
+    }
     return {
-      zone: zoneOrUtc(account.data.timezone as string | null),
+      zone: zoneOrUtc(owner.timezone as string | null),
       everyone,
       channels: channelsSet(rules, siteId),
+      client,
     };
   };
 }
 
-/** The default `resolveDestinations`: everyone who can be told, on a channel set for the site. */
+/**
+ * The default `resolveDestinations`: everyone of the account's who can be told, on a channel set for
+ * the site, and for an Agency account what the client's route adds and which channel it names.
+ */
 export const destinationsOf =
   (reach: IncidentDeliveryDeps['reach']): DeliveryPorts['resolveDestinations'] =>
-  async (accountId, siteId) => {
-    const { everyone, channels } = await reach(accountId, siteId);
+  async (accountId, siteId, level = 'urgent') => {
+    const { everyone, channels, client } = await reach(accountId, siteId);
+    if (client !== null) {
+      const { site, routes, accountDefault } = client;
+      const chosen = chooseRoute(site, routes, accountDefault);
+      const route = routeOf(client, chosen);
+      const used =
+        route !== null && !takes(route, channels, level)
+          ? chooseRoute(site, [], accountDefault)
+          : chosen;
+      return routedDestinations({ everyone, channels }, client, used);
+    }
     return everyone
       .filter((r) => channels.has(r.channel))
       .map(({ channel, destination_hash, destination_label }) => ({

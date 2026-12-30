@@ -30,6 +30,20 @@ export interface Account {
   siteId: string;
 }
 
+/** What a route is saved with; what is left out is kept, as the function keeps it. */
+export interface RouteSave {
+  accountId?: string;
+  siteId?: string;
+  client?: string;
+  enabled?: boolean;
+  contacts?: string[];
+  slack?: string;
+  slackChannel?: string;
+  clearSlack?: boolean;
+  webhookId?: string;
+  minLevel?: 'urgent' | 'worth_knowing' | 'for_the_record';
+}
+
 export interface IncidentsWorld extends LooksWorld, Account {
   /** Another account, with a site of its own. */
   other: Account;
@@ -45,6 +59,11 @@ export interface IncidentsWorld extends LooksWorld, Account {
     role: 'account_manager' | 'developer',
     sites?: string[],
   ): Promise<{ userId: string; seatId: string }>;
+  /**
+   * Saves a client's alert route through `save_client_alert_route`, on when `enabled` is not given: for
+   * a site (the world's own by default), or for the client named. The account is on Agency.
+   */
+  route(save: RouteSave): Promise<void>;
   /** A new Pro account, with a site of its own. */
   stranger(host: string): Promise<{ userId: string; accountId: string; siteId: string }>;
   /** Puts the world back as it was made, for the next test: no incident, and both seats and sites on. */
@@ -122,6 +141,26 @@ export async function incidentsWorld(): Promise<IncidentsWorld> {
         );
       return { userId, seatId };
     },
+    async route(save) {
+      const { accountId: account = w.accountId, client = null } = save;
+      await w.rows(
+        `select public.save_client_alert_route(p_account => $1, p_site => $2, p_client_label => $3,
+           p_slack_url => $4, p_slack_channel_label => $5, p_clear_slack => $6, p_enabled => $7,
+           p_min_level => $8, p_email_recipients => $9, p_webhook_destination_id => $10)`,
+        [
+          account,
+          client === null ? (save.siteId ?? w.siteId) : null,
+          client,
+          save.slack ?? null,
+          save.slackChannel ?? null,
+          save.clearSlack ?? false,
+          save.enabled ?? null,
+          save.minLevel ?? null,
+          save.contacts ?? null,
+          save.webhookId ?? null,
+        ],
+      );
+    },
     async stranger(host) {
       const userId = await signUp(w.db, `stranger-${++n}@example.test`);
       const accountId = (await accountOf(w.db, userId)).id;
@@ -133,9 +172,11 @@ export async function incidentsWorld(): Promise<IncidentsWorld> {
         delete from public.changes;
         delete from public.incident_deliveries;
         delete from public.incidents;
+        delete from public.client_alert_routes;
+        delete from public.webhook_destinations;
         update public.seats s set status = 'active', removed_at = null, invited_email = u.email
           from public.users u where u.id = s.user_id;
-        update public.sites set removed_at = null;
+        update public.sites set removed_at = null, client_name = null;
       `);
       await w.rows(`delete from public.sites where id <> $1 and id <> $2`, [
         w.siteId,
