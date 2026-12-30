@@ -27,6 +27,7 @@ import {
   type AlertRule,
   type FixtureDataset,
   type Report,
+  type SeatRole,
 } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { changeFromRow, checkFromRow, instantFromDb, siteFromRow } from '../pipeline/rows';
@@ -44,6 +45,8 @@ export interface SettingsDatasetDeps {
   admin: SupabaseClient;
   /** The service role's paged reader (`supabaseCheckReader(admin)` in production). */
   records: CheckReader;
+  /** The caller's `member_role` on the account, where the request has asked it; else it is asked here. */
+  role?: SeatRole;
 }
 
 /**
@@ -127,14 +130,14 @@ export async function loadSettingsDataset(
   accountId: string,
   now: Date,
 ): Promise<SettingsDataset> {
-  const { session, admin, records } = deps;
+  const { session, admin, records, role } = deps;
   const accountRow = await row(
     'accounts read',
     session.from('accounts').select(ACCOUNT_COLUMNS).eq('id', accountId).maybeSingle(),
   );
   if (accountRow === null) throw new Error(`loadSettingsDataset: no account ${accountId}`);
   // Not in ACCOUNT_COLUMNS: the session may not read it (Q25); `cardFor` gives the owner alone the digits.
-  const card = await cardFor(session, admin, accountId);
+  const card = await cardFor(session, admin, accountId, role);
   accountRow.card_last4 = card.last4;
 
   const [seatRows, scopeRows, siteIds, accountRules] = await Promise.all([

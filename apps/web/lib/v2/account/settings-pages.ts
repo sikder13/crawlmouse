@@ -64,7 +64,7 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
   // trial-ended says whether alerts by email stay on.
   await seedDefaultAlertRules(admin, accountId);
   const { d, billingEnd, subscriptionStatus } = await loadSettingsDataset(
-    { session, admin, records: supabaseCheckReader(admin) },
+    { session, admin, records: supabaseCheckReader(admin), role },
     accountId,
     now,
   );
