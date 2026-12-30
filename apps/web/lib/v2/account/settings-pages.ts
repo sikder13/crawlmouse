@@ -76,7 +76,12 @@ export async function readSettingsPage(now = new Date()): Promise<SettingsPageRe
     d: viewInput(d),
     // The viewer names the reader's seat: one that names none reads as the owner's, and the frame
     // took the owner's theme on these pages (and, until F-335, the owner's rail).
-    viewer: { accountId, seatId: found.viewer.seat.id, now: now.toISOString() },
+    viewer: {
+      accountId,
+      seatId: found.viewer.seat.id,
+      userId: user.id,
+      now: now.toISOString(),
+    },
     billingEnd,
     subscriptionStatus,
     accounts: found.viewer.accounts,

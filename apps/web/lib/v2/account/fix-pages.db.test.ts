@@ -109,7 +109,7 @@ const read = (asked?: { page: number }) =>
     owner.accountId,
     owner.seatId,
     NOW,
-    asked,
+    { ...asked, userId: owner.userId },
   );
 
 describe('a site of 3,112 fixes', () => {

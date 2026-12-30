@@ -56,10 +56,12 @@ export default async function AlertsPage({
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath('/alerts'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { account, seat, accounts } = r.viewer;
+  const { account, seat, accounts, userId } = r.viewer;
   if (monitoringUiEnabled()) {
     // Only the shell is the account's: the tabs are the boards' fixture, and the page says so.
-    const read = await readAccount(await supabaseServer(), account.id, seat.id, new Date());
+    const read = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
+      userId,
+    });
     const { records, shell } = boardFor(read.d, read.viewer);
     const tab = tabOf((await searchParams).tab);
     return (
@@ -76,6 +78,7 @@ export default async function AlertsPage({
   // The page says which sent problems are still open, so every fix a change names is read.
   const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
     everyChange: true,
+    userId,
   });
   const last4 = await supabaseAlertRulePorts(supabaseAdmin()).slackLast4(account.id);
   // The last alert to that webhook, if it failed: read on the server, its address never sent on.

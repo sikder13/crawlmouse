@@ -30,14 +30,15 @@ export interface AccountRead {
 /**
  * `accountId`'s records, read at `now` for the caller sitting on it as `seatId`. Of each site's fixes
  * it reads the first page and those the page names (`accountFixes`): `asked` adds a further page, or
- * every fix a change names.
+ * every fix a change names. `userId` is the caller, whom the menu's switches are read for; it has no
+ * default, so a page cannot leave a preview user without the screens they preview.
  */
 export async function readAccount(
   session: SupabaseClient,
   accountId: string,
   seatId: string,
   now: Date,
-  asked: Pick<FixesAsked, 'page' | 'everyChange'> = {},
+  { userId, ...asked }: Pick<FixesAsked, 'page' | 'everyChange'> & { userId: string },
 ): Promise<AccountRead> {
   const admin = supabaseAdmin();
   const d = await loadAccountDataset(
@@ -46,7 +47,7 @@ export async function readAccount(
     now,
     asked,
   );
-  return { d, viewer: { accountId, seatId, now: now.toISOString() } };
+  return { d, viewer: { accountId, seatId, userId, now: now.toISOString() } };
 }
 
 /**
