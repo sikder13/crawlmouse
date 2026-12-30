@@ -8,14 +8,17 @@ import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migrations';
+import { insertRow } from '@/__tests__/helpers/v2-check-tables';
 import {
   adminOver,
   keptSite,
+  person,
   scopeWorld,
   sessionOver,
   type Person,
   type ScopeWorld,
 } from '@/lib/v2/account/sites-test-support';
+import { agencyAccount } from '@/lib/v2/agency/test-support';
 import { ROUTING_TABLES } from '@/lib/v2/agency/test-support/routing-schema';
 import { pgliteCheckReader } from '@/lib/v2/pipeline/test-support/pglite';
 
@@ -23,6 +26,8 @@ const h = vi.hoisted(() => ({
   db: null as unknown as PGlite,
   user: null as { id: string; email: string } | null,
   chosen: null as string | null,
+  /** Every request the caller's session sends, each as the calls that built it. */
+  asked: [] as [method: string, ...args: unknown[]][][],
 }));
 
 class NotFound extends Error {}
@@ -42,7 +47,9 @@ vi.mock('next/navigation', () => ({
     throw new Error(`redirect ${to}`);
   },
 }));
-vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => sessionOver(h.db, h.user) }));
+vi.mock('@/lib/supabase/server', () => ({
+  supabaseServer: async () => sessionOver(h.db, h.user, h.asked),
+}));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => adminOver(h.db) }));
 vi.mock('@/lib/v2/pipeline/load', () => ({ supabaseCheckReader: () => pgliteCheckReader(h.db) }));
 
@@ -191,6 +198,177 @@ describe('V2_AGENCY_TODAY', () => {
     const before = await html(IntegrationsPage);
     vi.stubEnv('V2_AGENCY_TODAY', '1');
     expect(await html(IntegrationsPage)).toBe(before);
+  });
+});
+
+describe('the Today board of a signed-in agency (issue #647)', () => {
+  const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const day = (minutes: number) => ago(minutes).split('T')[0]!;
+  const uuid = (n: number) => `6f1c2a8e-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const look = (n: number, siteId: string, over: Record<string, unknown>) =>
+    insertRow(h.db, 'looks', {
+      id: uuid(n),
+      site_id: siteId,
+      kind: 'hourly_robots_day',
+      day: day(20),
+      started_at: ago(20),
+      finished_at: ago(20),
+      outcome: 'unchanged',
+      ...over,
+    });
+  /** One client's row of the board, as its cells' words. */
+  const rowOf = (page: string, host: string) => {
+    const rows = [...page.matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)].map((m) =>
+      m[1]!
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    );
+    return rows.find((x) => x.startsWith(host)) ?? null;
+  };
+
+  beforeEach(async () => {
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    // Each test stores its own; the seeded clients have none.
+    await h.db.query(`delete from public.looks`);
+    await h.db.query(`delete from public.incidents`);
+  });
+
+  it('lists the account’s own clients and none of the example ones', async () => {
+    const page = await html(AgencyPage);
+    for (const site of [w.site1, w.site2]) expect(rowOf(page, site.host)).not.toBeNull();
+    expect(page).not.toMatch(/example-(outfitter|dental|bakery|roofing|clinic)/);
+    expect(page).not.toContain('27 Dec, 21:40');
+    expect(page).toContain('All 2 clients');
+  });
+
+  it('a client no look has read is not checked, and is told when one comes only while looks run', async () => {
+    const off = await html(AgencyPage);
+    expect(rowOf(off, w.site1.host)).toMatch(/Not checked .*No look yet\. /);
+    expect(off).toContain('No look has run for your 2 clients yet.');
+    expect(off).not.toContain('within the hour');
+    vi.stubEnv('V2_MONITORING_ENGINE', '1');
+    expect(rowOf(await html(AgencyPage), w.site1.host)).toContain(
+      'The first runs within the hour.',
+    );
+    vi.stubEnv('CRAWL_PAUSED', '1');
+    expect(await html(AgencyPage)).not.toContain('within the hour');
+  });
+
+  it('says what each client’s stored looks, changes and incidents say, and draws no Check now', async () => {
+    await look(1, w.site1.id, { read_count: 3 });
+    await look(2, w.site2.id, { outcome: 'failed', reason: 'http_503', failed_count: 1 });
+    let page = await html(AgencyPage);
+    expect(rowOf(page, w.site1.host)).toContain('Unchanged');
+    expect(rowOf(page, w.site2.host)).toMatch(/Not checked .*The site answered 503 at \d\d:\d\d /);
+    expect(page).not.toContain('Check now');
+
+    await insertRow(h.db, 'changes', {
+      id: uuid(3),
+      site_id: w.site1.id,
+      check_id: null,
+      look_id: uuid(1),
+      detected_at: ago(20),
+      kind: 'changed',
+      subject: 'crawler_access',
+      summary: 'robots.txt rules for GPTBot changed: 1 rule added, 0 removed',
+      where: 'robots.txt',
+      pages_affected: 0,
+      ua: 'GPTBot',
+      source: 'hourly_robots_read',
+    });
+    await insertRow(h.db, 'incidents', {
+      id: uuid(4),
+      site_id: w.site2.id,
+      opened_at: ago(60),
+      last_seen_at: ago(20),
+      level: 'urgent',
+      cause_key: 'robots:OAI-SearchBot',
+      five_part: {
+        what_changed: 'robots.txt now blocks OAI-SearchBot',
+        where: 'robots.txt',
+        likely_cause: 'An edit',
+        next_step: 'Remove the rule',
+        what_tested: 'robots.txt',
+      },
+    });
+    await insertRow(h.db, 'incident_deliveries', {
+      incident_id: uuid(4),
+      site_id: w.site2.id,
+      account_id: w.accountId,
+      idempotency_key: 'today-board',
+      message_kind: 'opened',
+      level: 'urgent',
+      channel: 'slack',
+      destination_hash: 'a'.repeat(64),
+      destination_label: '#alerts',
+      status: 'sent',
+      attempts: 1,
+      sent_at: ago(59),
+    });
+    // While incidents are off none is read, and nobody is said to need the reader.
+    page = await html(AgencyPage);
+    expect(page).not.toContain('OAI-SearchBot');
+    expect(rowOf(page, w.site2.host)).toContain('Not checked');
+    vi.stubEnv('V2_MONITORING_ENGINE', '1');
+    vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+    page = await html(AgencyPage);
+    expect(page).toContain('1 of 2 clients needs you');
+    expect(rowOf(page, w.site2.host)).toMatch(
+      /Changed .*robots\.txt now blocks OAI-SearchBot\. .*By Slack \(#alerts\)\. Client alerts are off\./,
+    );
+    expect(rowOf(page, w.site1.host)).toMatch(/Changed .*rules for GPTBot changed: 1 rule added/);
+    expect(page).toContain(`href="/changes?site=${w.site1.id}"`);
+    // Its page is served only with V2_MONITORING_UI on.
+    expect(page).not.toContain('/alerts/');
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    expect(await html(AgencyPage)).toContain(`href="/alerts/${uuid(4)}"`);
+
+    // A seat that covers the first client reads nothing of the second, in a row or in a count.
+    as(w.developer);
+    const scoped = await html(AgencyPage);
+    expect(rowOf(scoped, w.site1.host)).toContain('Changed');
+    expect(scoped).not.toContain(w.site2.host);
+    expect(scoped).not.toContain('OAI-SearchBot');
+    expect(scoped).toContain('1 of 1 client changed in the last day.');
+  });
+
+  it('leaves out another account’s site, a removed one and a staging copy', async () => {
+    const gone = [
+      await keptSite(h.db, w.stranger.accountId),
+      await keptSite(h.db, w.accountId, { removed_at: ago(5) }),
+      await keptSite(h.db, w.accountId, { staging_of_site_id: w.site1.id }),
+    ];
+    const page = await html(AgencyPage);
+    for (const site of gone) {
+      expect(page).not.toContain(site.host);
+      await h.db.query(`delete from public.sites where id = $1`, [site.id]);
+    }
+  });
+
+  it('with no client says so', async () => {
+    const boss = await person(h.db, 'today-boss');
+    as(boss, (await agencyAccount(h.db, boss, 'Summit Digital')).accountId);
+    const page = await html(AgencyPage);
+    expect(page).toContain('No client site is watched yet');
+    expect(page).not.toContain(TODAY);
+  });
+
+  it('asks two requests more than the matrix, or four with incidents on, for two clients or five', async () => {
+    const asked = async (query: Query) => {
+      h.asked.length = 0;
+      await html(AgencyPage, query);
+      return h.asked.length;
+    };
+    const [matrix, board] = [await asked({ view: 'clients' }), await asked({})];
+    expect(board - matrix).toBe(2);
+    vi.stubEnv('V2_MONITORING_ENGINE', '1');
+    vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+    expect((await asked({})) - matrix).toBe(4);
+    const more = [];
+    for (let i = 0; i < 3; i++) more.push(await keptSite(h.db, w.accountId));
+    expect((await asked({})) - matrix).toBe(4);
+    for (const site of more) await h.db.query(`delete from public.sites where id = $1`, [site.id]);
   });
 });
 

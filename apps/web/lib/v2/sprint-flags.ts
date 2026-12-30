@@ -25,6 +25,24 @@ export function monitoringEngine(env: Env = process.env): SprintSwitch {
 }
 
 /**
+ * V2_INCIDENT_ALERTS (issue #662): incidents and their deliveries. It turns nothing on by itself;
+ * `incidentSwitches` is what the incident code asks.
+ */
+export function incidentAlerts(env: Env = process.env): SprintSwitch {
+  return read(env.V2_INCIDENT_ALERTS);
+}
+
+/**
+ * V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS together: off while either is off, on for everyone when
+ * both are, and otherwise on for the preview accounts, which are the ones both are on for.
+ */
+export function incidentSwitches(env: Env = process.env): SprintSwitch {
+  const both = [monitoringEngine(env), incidentAlerts(env)];
+  if (both.includes('off')) return 'off';
+  return both.includes('preview') ? 'preview' : 'on';
+}
+
+/**
  * V2_AGENCY_TODAY (issue #647): the Today board and per-client alert routing. Its `preview` is matched
  * against the caller's own user id (`agencyTodayOn`, screen-flags.ts), not their account's.
  */
