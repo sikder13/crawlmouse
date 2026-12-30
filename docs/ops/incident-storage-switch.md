@@ -34,8 +34,21 @@ constraint incidents_accept_pair check (accepted_by is null or accepted_at is no
 
 The store writes both together either way, and reads a row whose seat is gone.
 
-Nothing calls the store yet, so setting the variable today changes nothing a user sees. No mail, Slack
-message or webhook is sent by it, and it registers no Inngest function.
+Only the incident engine (`apps/web/lib/v2/monitor/incident-functions.ts`, #678) and the weekly digest
+(`apps/web/lib/v2/monitor/digest-functions.ts`, #698) call the store, and no Inngest function runs
+either yet, so setting the variable today changes nothing a user sees. No mail, Slack message or
+webhook is sent.
+
+## The weekly digest
+
+One email per recipient covers all of the account's sites. Each site it lists has its own row in
+`incident_deliveries`, with `incident_id` null, and the rows of one email share its status, time and
+provider id. So the `digest` rows count the sites people were told about, and not the emails.
+
+A digest row left `pending` with an attempt counted is the exception to "Turning it off" below: a
+repeated run for the same week asks the mail ledger (`email_sends`) whether that email went, and
+settles the row by its answer. A row that is `failed` with `not_in_digest` names a site whose incident
+was stored after that week's email had gone.
 
 ## Turning it off
 

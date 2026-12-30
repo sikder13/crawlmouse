@@ -78,10 +78,27 @@ describe('the unsubscribe page in D2’s door card', () => {
 
   it('D2’s notes name the other mail’s own link and the mail that has none', () => {
     expect(UNSUBSCRIBE_COPY.scope.alerts).toBe(
-      'This stops alert emails only. The weekly summary has its own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+      'This stops alert emails only. The Monday summary and the weekly incident digest have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
     );
     expect(UNSUBSCRIBE_COPY.scope.summary).toBe(
-      'This stops the weekly summary only. Alert emails have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+      'This stops both the Monday summary and the weekly incident digest. Alert emails have their own link. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
     );
+    expect(UNSUBSCRIBE_COPY.scope.address).toBe(
+      'This stops audit results, follow-ups, fixes, alerts, summaries and client reports to this address, including a result you ask for later. Sign-in links, emails about your account and billing notices still come: they have no unsubscribe link.',
+    );
+  });
+
+  it('the question and the done line name what each link stops; the summary link names both emails', () => {
+    expect(UNSUBSCRIBE_COPY.ask).toEqual({
+      alerts: 'Stop alert emails to this address?',
+      summary: 'Stop the Monday summary and the weekly incident digest to this address?',
+      address: 'Stop audit email to this address?',
+    });
+    expect(UNSUBSCRIBE_COPY.done).toEqual({
+      alerts: 'Done. Alerts are no longer emailed to this address.',
+      summary:
+        'Done. The Monday summary and the weekly incident digest are no longer emailed to this address.',
+      address: 'Done. Audit email is no longer sent to this address.',
+    });
   });
 });

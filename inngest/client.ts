@@ -110,6 +110,32 @@ type Events = {
   // Issue #659: an outgoing webhook's next attempt is due at `at` (webhook.ts). Names the account and
   // the delivery row; no URL, message or secret.
   'webhook.retry.requested': { data: { accountId: string; deliveryId: string; at: string } };
+  // Issue #678: an urgent condition was seen once, and is read again when the event is due (`ts`, two
+  // minutes on). The sighting is kept here and nowhere else until that read agrees. No function
+  // handles it yet; apps/web/lib/v2/monitor/incident-functions.ts sends it and has the work.
+  'incident.confirm.requested': {
+    data: {
+      accountId: string;
+      siteId: string;
+      lookId: string | null;
+      sighting: {
+        cause: { site_id: string; cause_key: string; level: 'urgent' };
+        target: string;
+        seen_at: string;
+        confirm_at: string;
+      };
+      condition:
+        | { kind: 'blocked'; via: 'robots' | 'page'; uas: string[]; paths: string[] }
+        | { kind: 'text'; ua: string | null; path: string; words: number };
+      parts: {
+        what_changed: string;
+        where: string;
+        likely_cause: string;
+        next_step: string;
+        what_tested: string;
+      };
+    };
+  };
   // CC-26b: a member asked for a fix's packet to be emailed to a developer
   // (POST /api/fixes/[id]/email-developer). The request, address included, is a
   // fix_email_requests row; the event names that row and no address, so none sits in Inngest's
@@ -132,6 +158,10 @@ type Events = {
   // CC-28 D6: one account's weekly summary is due (inngest/summary.ts). Names the account and the
   // week only; the recipients are read when it is sent.
   'summary.requested': { data: { accountId: string; weekKey: string; weekStart: string } };
+  // Issue #698: one account's weekly incident digest is due. Names the account, that Friday 09:00 and
+  // its date. No function handles it yet; apps/web/lib/v2/monitor/digest-functions.ts sends it and has
+  // the work.
+  'incident.digest.requested': { data: { accountId: string; dueAt: string; week: string } };
 };
 
 export const inngest = new Inngest({
