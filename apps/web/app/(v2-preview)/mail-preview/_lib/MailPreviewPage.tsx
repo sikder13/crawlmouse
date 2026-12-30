@@ -13,8 +13,8 @@ export const previewHtml = (html: string): string => html.split(mailUrl(MARK_PAT
 const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
 
 /** A template's preview: its subject, its HTML part in a frame, then its text part. */
-export function MailPreviewPage({ preview }: { preview: MailPreview }) {
-  const m = preview.render();
+export function MailPreviewPage({ preview, host }: { preview: MailPreview; host?: string }) {
+  const m = preview.render({ host });
   return (
     <main style={{ background: 'var(--v2-bg)', color: 'var(--v2-fg)', padding: '16px 0' }}>
       <p style={{ font: `13px/1.5 ${MONO}`, margin: '0 16px 12px' }}>

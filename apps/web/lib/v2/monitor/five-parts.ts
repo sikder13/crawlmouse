@@ -46,7 +46,7 @@ export function buildFiveParts(input: Readonly<Record<FivePart, string>>): FiveP
 }
 
 export const FIVE_PARTS_COPY = {
-  title: 'What happened, in five parts',
+  title: 'What we know',
   labels: {
     what_changed: 'What changed',
     where: 'Where',

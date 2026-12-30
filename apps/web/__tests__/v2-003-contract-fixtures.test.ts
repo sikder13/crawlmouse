@@ -340,10 +340,37 @@ async function project(db: PGlite): Promise<Record<string, Rec[]>> {
     fix_events: (await rowsOf(db, 'fix_events')).map((r) =>
       r.kind === 'marked_done' ? omit(r, ['check_id']) : omit(dropNulls(r), ['by_seat_id']),
     ),
-    changes: await rowsOf(db, 'changes'),
+    // Ticket 0b's optional Change fields: null until something writes them, which the contract reads as absent.
+    changes: (await rowsOf(db, 'changes')).map((r) =>
+      Object.fromEntries(
+        Object.entries(r).filter(
+          ([k, v]) =>
+            !(
+              v === null &&
+              [
+                'source',
+                'about_host',
+                'evidence',
+                'before',
+                'after',
+                'incident_id',
+                'look_id',
+              ].includes(k)
+            ),
+        ),
+      ),
+    ),
     alert_rules: await rowsOf(db, 'alert_rules'),
+    // 20261229000007's period_start and period_end are not contract fields yet.
     reports: (await rowsOf(db, 'reports')).map((r) =>
-      omit(r, ['storage_path', 'file_state', 'failed_reason', 'subject_fix_id']),
+      omit(r, [
+        'storage_path',
+        'file_state',
+        'failed_reason',
+        'subject_fix_id',
+        'period_start',
+        'period_end',
+      ]),
     ),
     lineages: await rowsOf(db, 'measurement_lineages'),
     usage_events: (await rowsOf(db, 'usage_events')).map((r) =>

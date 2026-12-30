@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildOutgoing } from '../headers';
 import { MAIL_KINDS } from '../types';
 import { foreignTargets } from './inspect';
+import { LAB_PREVIEW_HOST } from './preview-index';
 import { MAIL_PREVIEWS, mailPreview } from './previews';
 
 describe('the mail preview registry (D2)', () => {
@@ -80,7 +81,7 @@ describe('the alert and summary previews show the lines rulings-3 added', () => 
 });
 
 describe('the previews a sample is built from', () => {
-  it.each(['alert', 'weekly-summary'])(
+  it.each(['alert', 'weekly-summary', 'incident-alert', 'incident-recovery', 'weekly-digest'])(
     '%s takes a real unsubscribe link in place of its stand-in, in both bodies',
     (slug) => {
       const url = 'https://crawlmouse.com/unsubscribe?t=REALpayload.REALsig';
@@ -96,6 +97,41 @@ describe('the previews a sample is built from', () => {
     // Worked by hand from bad-site's changes, dated 25, 27 and 30 Oct UTC: the days run from 25 Oct
     // 00:00 UTC (24 Oct 20:00 in Indianapolis, where the preview is read) to the end of 30 Oct.
     expect(m.text).toContain('What your checks found from 24 Oct to 30 Oct.');
+  });
+});
+
+describe('the incident previews (S-660)', () => {
+  it.each([
+    ['incident-alert', 'Incident alert', 'alert'],
+    ['incident-recovery', 'Incident recovery', 'alert'],
+    ['weekly-digest', 'Weekly digest', 'weekly_summary'],
+  ])('%s is listed, and names the lab site when asked', (slug, name, kind) => {
+    const p = mailPreview(slug)!;
+    expect([p.name, p.kind]).toEqual([name, kind]);
+    expect(p.render().text).toContain('example-outfitter.com');
+    const lab = p.render({ host: LAB_PREVIEW_HOST });
+    expect(lab.text).toContain('sentinel.lab.crawlmouse.com');
+    expect(lab.text + lab.html).not.toContain('example-outfitter.com');
+  });
+
+  it('show one robots.txt cause, seen by the hourly robots.txt read, and no firewall', () => {
+    const alert = mailPreview('incident-alert')!.render();
+    expect(alert.subject).toBe('Urgent: ChatGPT search is blocked on example-outfitter.com');
+    expect(alert.text).toContain('What changed: robots.txt now blocks OAI-SearchBot\n');
+    expect(alert.text).toContain('How it was seen: Hourly robots.txt read');
+    const recovery = mailPreview('incident-recovery')!.render();
+    expect(recovery.subject).toBe(
+      'ChatGPT search is allowed again on example-outfitter.com, after 3 h 12 min',
+    );
+    expect(recovery.text).toContain(
+      'What changed: robots.txt allows OAI-SearchBot again\nWhat it was: robots.txt blocked OAI-SearchBot\nWhere: ',
+    );
+    const digest = mailPreview('weekly-digest')!.render();
+    expect(digest.text.match(/How it was seen: .*/g)).toEqual([
+      'How it was seen: Daily watch',
+      'How it was seen: Daily watch',
+    ]);
+    for (const m of [alert, recovery, digest]) expect(m.text).not.toMatch(/firewall|403/);
   });
 });
 
