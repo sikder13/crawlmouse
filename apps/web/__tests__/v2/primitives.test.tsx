@@ -711,6 +711,25 @@ describe('GradeHistory', () => {
     expect(drawn.filter((t) => !axis.has(t))).toHaveLength(2);
   });
 
+  it('starts the note inside the plot when two checks leave no room before it (#742)', () => {
+    const text = 'AI readability · 89 since the first audit';
+    const out = html(
+      <GradeHistory
+        {...props}
+        labels={props.labels.slice(0, 2)}
+        dates={props.dates.slice(0, 2)}
+        series={[
+          { name: 'Technical SEO', values: [91, 91] },
+          { name: 'AI readability', values: [89, 89], dashed: true },
+        ]}
+        note={{ series: 1, text }}
+      />,
+    );
+    const note = out.match(new RegExp(`<text([^>]*)>${text}</text>`))![1]!;
+    expect(note).toContain('text-anchor="start"');
+    expect(Number(note.match(/ x="([\d.]+)"/)![1])).toBeGreaterThan(40);
+  });
+
   it('breaks a line where a check gave no score, and dashes the second series', () => {
     const lines = [...out.matchAll(/<polyline [^>]*points="([^"]+)"/g)].map((m) => m[1]);
     expect(lines).toHaveLength(3); // 79 | 80 apart, and the AI line whole
