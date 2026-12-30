@@ -5,7 +5,7 @@
  *
  * The baseline is the site's latest full check: its access tests, one page per template. A look
  * fetches the same pages as each crawler again, through the worker's access batch, and stores
- * nothing. A move is an identity (a crawler, the control or the canary) whose verdict on a template changed class, or a template whose text
+ * nothing but the day's `daily_look` row and its events, with the monitoring engine on (issue #641). A move is an identity (a crawler, the control or the canary) whose verdict on a template changed class, or a template whose text
  * fell under a fifth of what the full check read. A move seen twice, minutes apart, starts a full
  * check, whose diff and the existing alert rules raise the alert.
  */

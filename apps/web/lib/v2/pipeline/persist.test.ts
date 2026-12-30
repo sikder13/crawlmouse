@@ -2595,6 +2595,9 @@ const WRITERS: Readonly<Record<string, readonly string[]>> = {
   'infra/supabase/migrations/20261203000003_v2_r4_alert_confirmation.sql': ['changes'],
   // Its rollback restores 028's function, which writes the same column.
   'infra/supabase/rollbacks/20261203000003_v2_r4_alert_confirmation.revert.sql': ['changes'],
+  // Issue #641: the new event door's writer. It inserts a look's change, a row with no check, so it
+  // writes none of a built check's rows; every look writes through it (docs/ops/new-event-door.md).
+  'apps/web/lib/v2/record/record-event.ts': ['changes'],
   // CC-GL D2: delete_removed_site_checks deletes a removed site's changes and fixes (their events go
   // by cascade) before its checks, RESTORE_DAYS after the removal. It writes no row it keeps.
   'infra/supabase/migrations/20261121000001_v2_gl_removed_site_purge.sql': [

@@ -269,7 +269,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       },
       like(column: string, pattern: string) {
         calls.push(['like', column, pattern]);
-        where.push(`${ident(column)} like ${param(pattern)}`);
+        // Quoted, so a column named as a keyword (`changes.where`) filters.
+        where.push(`"${ident(column)}" like ${param(pattern)}`);
         return filters;
       },
       /**
@@ -399,8 +400,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
       insert(row: unknown) {
         calls.push(['insert', row]);
         const r = rowObject(row);
-        const cols = Object.keys(r).map(ident);
-        statement = `insert into ${target} (${cols.join(', ')}) values (${cols.map((c) => param(r[c])).join(', ')})`;
+        const cols = Object.keys(r);
+        statement = `insert into ${target} (${columnsOf(cols.join(','))}) values (${cols.map((c) => param(r[c])).join(', ')})`;
         return filters;
       },
       upsert(row: unknown, opts: { onConflict?: string; ignoreDuplicates?: boolean } = {}) {

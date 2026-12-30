@@ -543,7 +543,7 @@ Learn opens as a disclosure (NavMenu). Log in is the header's action, at `/login
 | Free checks       | Can AI crawlers see JavaScript?    | `/blog/can-ai-crawlers-see-javascript` |                                                                                                                    |
 | Free checks       | Blocking AI crawlers in robots.txt | `/blog/block-ai-crawlers-robots-txt`   |                                                                                                                    |
 | Company and legal | About                              | planned                                |                                                                                                                    |
-| Company and legal | Contact                            | planned                                |                                                                                                                    |
+| Company and legal | Contact                            | `/contact`                             |                                                                                                                    |
 | Company and legal | Help                               | `/help`                                | The help centre (CC-33 D4) answers 404 while V2_CHECKS_PUBLIC is off: a link while it is on, text while it is off. |
 | Company and legal | Privacy                            | `/privacy`                             |                                                                                                                    |
 | Company and legal | Terms                              | `/terms`                               |                                                                                                                    |
@@ -665,6 +665,11 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Final-Alerts                                        | `/v2-preview/screens/alerts`                               | screen    |                                       |
 | Alerts, free                                        | `/v2-preview/screens/alerts/free`                          | screen    |                                       |
 | Alerts, Slack failed                                | `/v2-preview/screens/alerts/slack-failed`                  | screen    |                                       |
+| Incidents                                           | `/v2-preview/screens/incidents`                            | screen    |                                       |
+| Incidents, free, none yet                           | `/v2-preview/screens/incidents/free`                       | screen    |                                       |
+| Incidents, the rules                                | `/v2-preview/screens/incidents/rules`                      | screen    |                                       |
+| Incidents, the sent log                             | `/v2-preview/screens/incidents/sent`                       | screen    |                                       |
+| One incident                                        | `/v2-preview/screens/incidents/incident`                   | screen    |                                       |
 | Final-Reports                                       | `/v2-preview/screens/reports`                              | screen    |                                       |
 | Reports, Agency (Northwind, owner ruling 8)         | `/v2-preview/screens/reports/agency`                       | screen    |                                       |
 | Final-Settings                                      | `/v2-preview/screens/settings`                             | screen    |                                       |
@@ -759,6 +764,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Public report, withheld                             | `/v2-preview/screens/public-report/withheld`               | screen    |                                       |
 | Help                                                | `/v2-preview/screens/help`                                 | screen    |                                       |
 | Help article                                        | `/v2-preview/screens/help-article`                         | screen    |                                       |
+| Contact page                                        | `/v2-preview/screens/contact`                              | screen    |                                       |
 | Error screen                                        | `/v2-preview/screens/error`                                | screen    |                                       |
 | Error screen, a segment                             | `/v2-preview/screens/error/segment`                        | screen    |                                       |
 | Loading, a list page                                | `/v2-preview/screens/loading/list`                         | screen    |                                       |

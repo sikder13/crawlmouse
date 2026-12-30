@@ -1,0 +1,914 @@
+/**
+ * Issue #641: the hourly robots.txt read, the manual look, the watched pages' look and the deploy look
+ * over the shipped stores, against a PostgREST stand-in over PGlite with the looks schema
+ * (test-support/looks-world.ts). The site, the worker and Inngest are fakes.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { safeFetch } from '@crawlmouse/engine/v2/pipeline';
+import { ChangeSchema } from '@crawlmouse/types/v2';
+import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
+import type { BatchPost, PollResult, WorkerClient } from '../../worker-client/types';
+import { WorkerError } from '../../worker-client/types';
+import { changeFromRow } from '../pipeline/rows';
+import { readEvents } from '../record/read-events';
+import { recordEvent, type LookEvent } from '../record/record-event';
+import { writeDeployLook } from './deploy-look';
+import { supabaseLookStore } from './look-store';
+import { engineOn } from './look-wiring';
+import { MANUAL_LOOKS_PER_DAY, startManualLook, type ManualLookDeps } from './manual-look';
+import { robotsWork, type RobotsDeps, type RobotsRequested } from './robots-functions';
+import { supabaseSentinelStore } from './sentinel-store';
+import { HOST, looksWorld, type LooksWorld } from './test-support/looks-world';
+import {
+  pagesWork,
+  supabaseWatchedPages,
+  type PagesDeps,
+  type PageTest,
+} from './watched-pages-look';
+
+let w: LooksWorld;
+let clock: number;
+/** Events passed to `recordEvent`, which is the one way a look writes `changes`. */
+let recorded: LookEvent[];
+beforeEach(async () => {
+  w = await looksWorld();
+  clock = Date.parse('2026-12-01T10:37:00.000Z');
+  recorded = [];
+}, 120_000);
+afterEach(async () => {
+  await w?.db.close();
+});
+
+const gate = () => ({
+  on: async () => true,
+  paused: () => false,
+  now: () => clock,
+  sites: supabaseSentinelStore(w.sb),
+  looks: supabaseLookStore(w.sb),
+  global: async () => true,
+  record: async (e: LookEvent) => {
+    const wrote = await recordEvent(w.sb, e);
+    if (wrote) recorded.push(e);
+    return wrote;
+  },
+});
+
+/** Each stored change was written by `recordEvent`, names its look and no check, and reads back. */
+async function changesAreRecorded(): Promise<void> {
+  const rows = await w.rows(`select to_jsonb(c) as c from public.changes c where site_id = $1`, [
+    w.siteId,
+  ]);
+  expect(rows).toHaveLength(recorded.length);
+  for (const { c } of rows as { c: Record<string, unknown> }[]) {
+    expect(c.check_id).toBeNull();
+    expect(c.look_id).not.toBeNull();
+    expect(ChangeSchema.safeParse(changeFromRow(c)).success).toBe(true);
+  }
+}
+
+describe('the hourly robots.txt read', () => {
+  type Answer = { status: number; body?: string } | Error;
+  let answer: Answer;
+  let asked: number;
+  beforeEach(() => {
+    answer = { status: 200, body: 'User-agent: *\nDisallow: /cart\n' };
+    asked = 0;
+  });
+  const work = (over: Partial<RobotsDeps> = {}) =>
+    robotsWork({
+      ...gate(),
+      fetch: (async () => {
+        asked += 1;
+        if (answer instanceof Error) throw answer;
+        return { body: '', ...answer };
+      }) as unknown as typeof safeFetch,
+      send: async () => undefined,
+      ...over,
+    });
+  /** Reads the site at an hour of a day, 37 minutes past. */
+  const readAt = (iso: string, over: Partial<RobotsDeps> = {}) => {
+    clock = Date.parse(iso) + 37 * 60_000;
+    return work(over).robotsRead(w.siteId, new Date(iso).toISOString());
+  };
+
+  it('updates one row a UTC day and raises read_count, with the latest hash and body', async () => {
+    await readAt('2026-12-01T10:00:00Z');
+    const [first] = await w.looks('hourly_robots_day');
+    expect(first).toMatchObject({
+      day: '2026-12-01',
+      read_count: 1,
+      failed_count: 0,
+      outcome: 'unchanged',
+      reason: null,
+    });
+    answer = { status: 200, body: 'User-agent: *\nDisallow: /cart\n# a note\n' };
+    await readAt('2026-12-01T11:00:00Z');
+    await readAt('2026-12-01T23:00:00Z');
+    const days = await w.looks('hourly_robots_day');
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatchObject({ id: first!.id, read_count: 3, outcome: 'unchanged' });
+    expect(days[0]!.body).toContain('# a note');
+    expect(days[0]!.content_hash).not.toBe(first!.content_hash);
+
+    await readAt('2026-12-02T00:00:00Z');
+    expect((await w.looks('hourly_robots_day')).map((d) => [d.day, d.read_count])).toEqual([
+      ['2026-12-01', 3],
+      ['2026-12-02', 1],
+    ]);
+    // A note is no rule, and the first read of all has nothing to differ from.
+    expect(await w.changes()).toEqual([]);
+  });
+
+  it('writes a rule change once through recordEvent, and again when it changes back', async () => {
+    await readAt('2026-12-01T10:00:00Z');
+    const open = answer;
+    answer = {
+      status: 200,
+      body: 'User-agent: *\nDisallow: /cart\n\nUser-agent: GPTBot\nDisallow: /\n',
+    };
+    expect(await readAt('2026-12-01T11:00:00Z')).toEqual({ outcome: 'changed', changes: 1 });
+    expect(await readAt('2026-12-01T12:00:00Z')).toEqual({ outcome: 'unchanged', changes: 0 });
+    answer = open;
+    expect(await readAt('2026-12-01T13:00:00Z')).toEqual({ outcome: 'changed', changes: 1 });
+    const [day] = await w.looks('hourly_robots_day');
+    expect(day).toMatchObject({ outcome: 'changed', reason: null, read_count: 4 });
+    const changes = await w.changes();
+    expect(changes).toHaveLength(2);
+    for (const c of changes) {
+      expect(c).toMatchObject({
+        subject: 'crawler_access',
+        source: 'hourly_robots_read',
+        ua: 'GPTBot',
+        look_id: day!.id,
+        kind: 'changed',
+        severity: null,
+        evidence: { class: 'declared', pointer: '/robots.txt' },
+      });
+    }
+    expect(changes.map((c) => [c.before, c.after])).toEqual([
+      [['Disallow: /cart'], ['Disallow: /']],
+      [['Disallow: /'], ['Disallow: /cart']],
+    ]);
+    expect((changes[0]!.cause as { diff: unknown }).diff).toEqual({
+      removed: ['Disallow: /cart'],
+      added: ['Disallow: /'],
+    });
+    await changesAreRecorded();
+  });
+
+  it('finds a change made overnight against the day before', async () => {
+    await readAt('2026-12-01T23:00:00Z');
+    answer = { status: 404 };
+    expect(await readAt('2026-12-02T00:00:00Z')).toEqual({ outcome: 'changed', changes: 1 });
+  });
+
+  it.each<[string, Answer, string, string]>([
+    ['a timeout', new Error('request timed out'), 'failed', 'timeout'],
+    ['a 5xx', { status: 503 }, 'failed', 'http_503'],
+    ['a refusal', { status: 403 }, 'refused', 'http_403'],
+  ])(
+    'stores %s with its reason and writes no crawler change',
+    async (_what, bad, outcome, reason) => {
+      await readAt('2026-12-01T10:00:00Z');
+      const [before] = await w.looks('hourly_robots_day');
+      const good = answer;
+      answer = bad;
+      expect(await readAt('2026-12-01T11:00:00Z')).toEqual({ outcome, changes: 0 });
+      const [day] = await w.looks('hourly_robots_day');
+      expect(day).toMatchObject({
+        outcome,
+        reason,
+        read_count: 2,
+        failed_count: 1,
+        content_hash: before!.content_hash,
+        body: before!.body,
+      });
+      answer = good;
+      await readAt('2026-12-01T12:00:00Z');
+      expect((await w.looks('hourly_robots_day'))[0]).toMatchObject({
+        outcome: 'unchanged',
+        reason: null,
+        read_count: 3,
+        failed_count: 1,
+      });
+      expect(await w.changes()).toEqual([]);
+    },
+  );
+
+  it('stores a first read that failed, and takes the next good one as the start', async () => {
+    const good = answer;
+    answer = { status: 500 };
+    await readAt('2026-12-01T10:00:00Z');
+    expect((await w.looks('hourly_robots_day'))[0]).toMatchObject({
+      outcome: 'failed',
+      reason: 'http_500',
+      content_hash: null,
+      body: null,
+    });
+    answer = good;
+    expect(await readAt('2026-12-01T11:00:00Z')).toEqual({ outcome: 'unchanged', changes: 0 });
+  });
+
+  it('counts an hour once when its step runs again', async () => {
+    await readAt('2026-12-01T10:00:00Z');
+    expect(await readAt('2026-12-01T10:00:00Z')).toEqual({ skip: 'already_read' });
+    expect((await w.looks('hourly_robots_day'))[0]!.read_count).toBe(1);
+  });
+
+  it('records a change once when the run dies before the read is counted', async () => {
+    await readAt('2026-12-01T10:00:00Z');
+    answer = { status: 200, body: 'User-agent: *\nDisallow: /\n' };
+    const looks = supabaseLookStore(w.sb);
+    const dying = {
+      looks: {
+        ...looks,
+        countRobotsRead: async () => {
+          throw new Error('died');
+        },
+      },
+    };
+    await expect(readAt('2026-12-01T11:00:00Z', dying)).rejects.toThrow('died');
+    await readAt('2026-12-01T11:00:00Z');
+    expect(await w.changes()).toHaveLength(1);
+    expect((await w.looks('hourly_robots_day'))[0]).toMatchObject({
+      read_count: 2,
+      outcome: 'changed',
+    });
+  });
+
+  it('asks nothing of a site while crawling is paused, over the ceiling, off, or on Free', async () => {
+    const skip = async (over: Partial<RobotsDeps>) => readAt('2026-12-01T10:00:00Z', over);
+    expect(await skip({ paused: () => true })).toEqual({ skip: 'crawl_paused' });
+    expect(await skip({ global: async () => false })).toEqual({ skip: 'capacity' });
+    expect(await skip({ on: async () => false })).toEqual({ skip: 'not_watched' });
+    await w.tier('free');
+    expect(await skip({})).toEqual({ skip: 'not_watched' });
+    expect(asked).toBe(0);
+    expect(await w.looks('hourly_robots_day')).toEqual([]);
+  });
+
+  it('asks each hour for every Pro and Agency site, and for no Free one', async () => {
+    const sent: RobotsRequested[] = [];
+    const due = (over: Partial<RobotsDeps> = {}) =>
+      work({ send: async (e) => sent.push(...e), ...over }).robotsDue('2026-12-01T10:00:00.000Z');
+    expect(await due()).toEqual({ sent: 1 });
+    await w.tier('agency');
+    expect(await due()).toEqual({ sent: 1 });
+    expect(sent[0]).toEqual({
+      id: `look-robots:${w.siteId}:2026-12-01T10:00:00.000Z`,
+      name: 'look.robots.requested',
+      data: { siteId: w.siteId, hour: '2026-12-01T10:00:00.000Z' },
+    });
+    await w.tier('free');
+    expect(await due()).toEqual({ sent: 0 });
+    expect(await due({ paused: () => true })).toEqual({ skip: 'crawl_paused' });
+  });
+});
+
+describe('the manual look', () => {
+  const OPEN = 'User-agent: *\nDisallow: /cart\n';
+  const CLOSED = 'User-agent: *\nDisallow: /\n';
+  let sent: unknown[];
+  let answer: { status: number; body?: string } | Error;
+  /** What was asked of the site and of Inngest, in order. */
+  let order: string[];
+  beforeEach(() => {
+    sent = [];
+    order = [];
+    answer = { status: 200, body: OPEN };
+  });
+  const fetch = (async (url: string) => {
+    order.push(new URL(url).pathname);
+    if (answer instanceof Error) throw answer;
+    return { body: '', ...answer };
+  }) as unknown as typeof safeFetch;
+  const start = (over: Partial<ManualLookDeps> = {}) =>
+    startManualLook(
+      {
+        ...gate(),
+        fetch,
+        pages: supabaseWatchedPages(w.sb),
+        send: async (e) => {
+          order.push(e.name);
+          sent.push(e);
+        },
+        ...over,
+      },
+      w.siteId,
+    );
+  /** The hourly read before the look, which the look compares with. */
+  const hourly = async (body = OPEN, over: Partial<RobotsDeps> = {}) => {
+    const now = answer;
+    answer = { status: 200, body };
+    const hour = new Date(Math.floor(clock / 3_600_000) * 3_600_000).toISOString();
+    const deps = { ...gate(), fetch, send: async () => undefined, ...over };
+    await robotsWork(deps).robotsRead(w.siteId, hour);
+    answer = now;
+    order = [];
+  };
+  const only = async () => {
+    const looks = await w.looks('manual_look');
+    expect(looks).toHaveLength(1);
+    return looks[0]!;
+  };
+
+  describe('on a site with no watched page', () => {
+    it('reads robots.txt, records its change under the look and settles the row', async () => {
+      await hourly();
+      const [day] = await w.looks('hourly_robots_day');
+      answer = { status: 200, body: CLOSED };
+      const out = await start();
+      const look = await only();
+      expect(out).toEqual({ started: true, lookId: look.id });
+      expect(order).toEqual(['/robots.txt']);
+      expect(look).toMatchObject({
+        outcome: 'changed',
+        reason: null,
+        content_hash: null,
+        body: null,
+      });
+      const changes = await w.changes();
+      expect(changes).toHaveLength(1);
+      expect(changes[0]).toMatchObject({
+        source: null,
+        look_id: look.id,
+        subject: 'crawler_access',
+        ua: null,
+        where: 'robots.txt',
+        evidence: { class: 'declared', pointer: '/robots.txt' },
+        before: ['Disallow: /cart'],
+        after: ['Disallow: /'],
+      });
+      await changesAreRecorded();
+      // The hourly reads keep what they read.
+      expect(await w.looks('hourly_robots_day')).toEqual([day]);
+    });
+
+    it('compares with the latest day the hourly reads read', async () => {
+      await hourly(CLOSED);
+      clock += 86_400_000;
+      await hourly();
+      await start();
+      expect(await only()).toMatchObject({ outcome: 'unchanged', reason: null });
+      expect((await w.changes()).map((c) => c.source)).toEqual(['hourly_robots_read']);
+    });
+
+    it('ends unchanged with no hourly read to compare with', async () => {
+      await start();
+      expect(await only()).toMatchObject({ outcome: 'unchanged', reason: null });
+      expect(await w.changes()).toEqual([]);
+    });
+
+    it.each<[string, typeof answer, string, string]>([
+      ['a timeout', new Error('request timed out'), 'failed', 'timeout'],
+      ['a 5xx', { status: 503 }, 'failed', 'http_503'],
+      ['a refusal', { status: 403 }, 'refused', 'http_403'],
+    ])('ends %s with its reason, and writes no change', async (_what, bad, outcome, reason) => {
+      await hourly();
+      answer = bad;
+      expect(await start()).toMatchObject({ started: true });
+      expect(await only()).toMatchObject({ outcome, reason });
+      expect(await w.changes()).toEqual([]);
+    });
+  });
+
+  describe('and the hourly read of the same robots.txt change (issue #657)', () => {
+    const HOUR_MS = 3_600_000;
+    const events = async () =>
+      (await w.changes()).map((c) => [c.source, c.ua, c.before, c.after] as const);
+    const shut = [['Disallow: /cart'], ['Disallow: /']] as const;
+    const opened = [['Disallow: /'], ['Disallow: /cart']] as const;
+
+    it('store one event on one UTC day, under the look that saw it first', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      await start();
+      clock += HOUR_MS;
+      await hourly(CLOSED);
+      expect(await events()).toEqual([[null, null, ...shut]]);
+      expect((await w.changes())[0]!.look_id).toBe((await only()).id);
+      // Both looks saw robots.txt differ, and say so.
+      expect(await w.looks('hourly_robots_day')).toMatchObject([{ outcome: 'changed' }]);
+      await changesAreRecorded();
+    });
+
+    it('store the change and the change back on one UTC day', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      await start();
+      clock += HOUR_MS;
+      await hourly(CLOSED);
+      clock += HOUR_MS;
+      await hourly(OPEN);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...opened],
+      ]);
+    });
+
+    it('store the same transition again on the next UTC day', async () => {
+      clock = Date.parse('2026-12-01T23:37:00.000Z');
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      clock = Date.parse('2026-12-01T23:59:59.999Z');
+      await start();
+      clock = Date.parse('2026-12-02T00:00:00.000Z');
+      await hourly(CLOSED);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...shut],
+      ]);
+    });
+
+    const later = () => void (clock += HOUR_MS);
+    /** "Check now", with the site answering `body`. */
+    const press = async (body: string, over: Partial<ManualLookDeps> = {}) => {
+      answer = { status: 200, body };
+      return start(over);
+    };
+
+    it('store a block, its undo and the block again on one UTC day, by hourly reads', async () => {
+      await hourly();
+      for (const body of [CLOSED, OPEN, CLOSED]) {
+        later();
+        await hourly(body);
+      }
+      expect((await events()).map(([, , before, after]) => [before, after])).toEqual([
+        shut,
+        opened,
+        shut,
+      ]);
+      expect((await readEvents(w.sb, w.siteId, new Date(clock)))[0]!.after).toEqual(shut[1]);
+      await changesAreRecorded();
+    });
+
+    it('store the same three when manual looks see each block first', async () => {
+      await hourly();
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(CLOSED);
+      later();
+      await hourly(OPEN);
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(CLOSED);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        ['hourly_robots_read', null, ...opened],
+        [null, null, ...shut],
+      ]);
+      await changesAreRecorded();
+    });
+
+    it('store a block again when an hourly read found the first one gone', async () => {
+      await hourly();
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(OPEN);
+      later();
+      await press(CLOSED);
+      later();
+      await hourly(CLOSED);
+      expect(await events()).toEqual([
+        [null, null, ...shut],
+        [null, null, ...shut],
+      ]);
+    });
+
+    it.each([
+      ['a quiet day', []],
+      ['a day that already changed', [CLOSED, OPEN]],
+    ])('store one event when a read fails between them, on %s', async (_what, before) => {
+      await hourly();
+      for (const body of before) {
+        later();
+        await hourly(body);
+      }
+      const had = (await events()).length;
+      later();
+      await press(CLOSED);
+      later();
+      await hourly('<html>down for maintenance</html>');
+      expect(await w.looks('hourly_robots_day')).toMatchObject([{ failed_count: 1 }]);
+      later();
+      await hourly(CLOSED);
+      expect(await events()).toHaveLength(had + 1);
+      expect((await events()).at(-1)).toEqual([null, null, ...shut]);
+    });
+
+    it('store the block after an undo once when its run dies before the read is counted', async () => {
+      await hourly();
+      for (const body of [CLOSED, OPEN]) {
+        later();
+        await hourly(body);
+      }
+      later();
+      const dead = new Error('died');
+      const dying = {
+        ...supabaseLookStore(w.sb),
+        countRobotsRead: async () => Promise.reject(dead),
+      };
+      await expect(hourly(CLOSED, { looks: dying })).rejects.toThrow(dead);
+      clock += 60_000;
+      await hourly(CLOSED);
+      expect(await events()).toHaveLength(3);
+    });
+
+    describe('when both look at once', () => {
+      /** `record` over a client that holds each insert until two looks have read the last event. */
+      const together = () => {
+        const wrote: boolean[] = [];
+        let waiting = 0;
+        let release: () => void;
+        const both = new Promise<void>((resolve) => (release = resolve));
+        const sb = postgrestOver(w.db, {
+          before: async (request) => {
+            if (!request.some(([method]) => method === 'insert')) return;
+            if ((waiting += 1) === 2) release();
+            await both;
+          },
+        });
+        const record = async (e: LookEvent) => {
+          const did = await recordEvent(sb, e);
+          wrote.push(did);
+          return did;
+        };
+        return { record, wrote };
+      };
+
+      it.each([
+        ['the first event of all', []],
+        ['the block after an undo', [CLOSED, OPEN]],
+      ])('store %s once', async (_what, before) => {
+        await hourly();
+        for (const body of before) {
+          later();
+          await hourly(body);
+        }
+        const had = (await events()).length;
+        expect(had).toBe(before.length);
+        later();
+        answer = { status: 200, body: CLOSED };
+        const { record, wrote } = together();
+        await Promise.all([start({ record }), hourly(CLOSED, { record })]);
+        expect(wrote.sort()).toEqual([false, true]);
+        expect(await events()).toHaveLength(had + 1);
+        expect((await events()).at(-1)!.slice(2)).toEqual(shut);
+      });
+    });
+
+    it('store one event for each of two crawlers', async () => {
+      const two = `${OPEN}\nUser-agent: GPTBot\nUser-agent: ClaudeBot\nDisallow: /\n`;
+      await hourly();
+      answer = { status: 200, body: two };
+      await start();
+      clock += HOUR_MS;
+      await hourly(two);
+      expect(await events()).toEqual([
+        [null, 'ClaudeBot', ...shut],
+        [null, 'GPTBot', ...shut],
+      ]);
+    });
+  });
+
+  describe('on a site with watched pages', () => {
+    beforeEach(async () => void (await w.watch('/')));
+
+    it('reads robots.txt, then asks for the pages, which settle the row', async () => {
+      await hourly();
+      await start();
+      expect(order).toEqual(['/robots.txt', 'look.pages.requested']);
+      const look = await only();
+      expect(sent).toEqual([
+        {
+          id: `look-pages:${look.id}`,
+          name: 'look.pages.requested',
+          data: { siteId: w.siteId, lookId: look.id },
+        },
+      ]);
+      expect(look).toMatchObject({ outcome: 'failed', reason: 'not_finished' });
+    });
+
+    it('keeps a robots.txt change whatever its pages say', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      await start();
+      expect(sent).toHaveLength(1);
+      const look = await only();
+      expect(look).toMatchObject({ outcome: 'changed', reason: null });
+      expect((await w.changes())[0]).toMatchObject({ source: null, look_id: look.id });
+      await supabaseLookStore(w.sb).settle(
+        look.id as string,
+        { outcome: 'unchanged' },
+        new Date(clock).toISOString(),
+      );
+      expect(await only()).toMatchObject({ outcome: 'changed' });
+    });
+
+    it('asks for no pages when none is enabled', async () => {
+      await w.rows(`update public.watched_pages set enabled = false`);
+      await start();
+      expect(order).toEqual(['/robots.txt']);
+      expect(await only()).toMatchObject({ outcome: 'unchanged' });
+    });
+
+    it('gives the place back when the pages could not be asked for', async () => {
+      const down = async () => {
+        throw new Error('inngest down');
+      };
+      await expect(start({ send: down })).rejects.toThrow('inngest down');
+      expect(await w.looks('manual_look')).toEqual([]);
+    });
+
+    it('keeps a look its events name when the pages could not be asked for', async () => {
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      const down = async () => {
+        throw new Error('inngest down');
+      };
+      await expect(start({ send: down })).rejects.toThrow('inngest down');
+      const look = await only();
+      expect(look).toMatchObject({ outcome: 'changed' });
+      expect(await w.changes()).toMatchObject([{ look_id: look.id }]);
+    });
+  });
+
+  it('stores six in 24 hours, refuses the seventh, and starts no full audit', async () => {
+    const begun = clock;
+    for (let n = 1; n <= MANUAL_LOOKS_PER_DAY; n++) {
+      expect(await start(), `look ${n}`).toMatchObject({ started: true });
+      clock += 60_000;
+    }
+    expect(await w.looks('manual_look')).toHaveLength(6);
+    expect(await start()).toEqual({ started: false, why: 'daily_limit' });
+    expect(await w.looks('manual_look')).toHaveLength(6);
+    expect(await w.rows(`select id from public.checks`)).toEqual([]);
+    // The refused one asked nothing of the site.
+    expect(order).toEqual(Array.from({ length: 6 }, () => '/robots.txt'));
+    // One more once the first is 24 hours old.
+    clock = begun + 86_400_000 - 1;
+    expect(await start()).toEqual({ started: false, why: 'daily_limit' });
+    clock = begun + 86_400_000;
+    expect(await start()).toMatchObject({ started: true });
+  });
+
+  it('lets no more than six through when presses race', async () => {
+    const out = await Promise.all(Array.from({ length: 10 }, () => start()));
+    expect(out.filter((o) => o.started).length).toBeLessThanOrEqual(6);
+    expect((await w.looks('manual_look')).length).toBe(out.filter((o) => o.started).length);
+  });
+
+  it('refuses while off, paused or over the ceiling, and asks nothing of the site', async () => {
+    const why = async (over: Partial<ManualLookDeps>) => (await start(over)) as { why?: string };
+    expect(await why({ paused: () => true })).toEqual({ started: false, why: 'crawl_paused' });
+    expect(await why({ on: async () => false })).toEqual({ started: false, why: 'not_watched' });
+    expect(await why({ global: async () => false })).toEqual({ started: false, why: 'capacity' });
+    expect(order).toEqual([]);
+    expect(await w.looks('manual_look')).toEqual([]);
+  });
+});
+
+describe("the watched pages' look", () => {
+  let posted: BatchPost[];
+  let poll: PollResult;
+  let postError: Error | null;
+  beforeEach(async () => {
+    posted = [];
+    postError = null;
+    poll = { status: 'running', progress: null };
+    await w.watch('/pricing');
+  });
+  const work = (over: Partial<PagesDeps> = {}) => {
+    const worker = {
+      postBatch: async (b: BatchPost) => {
+        if (postError) throw postError;
+        posted.push(b);
+        return { batch_id: `${b.check_id}:0`, signals: false };
+      },
+      pollBatch: async () => poll,
+    } as unknown as WorkerClient;
+    return pagesWork({
+      ...gate(),
+      pages: supabaseWatchedPages(w.sb),
+      worker: () => worker,
+      nonce: () => 'n'.repeat(32),
+      ...over,
+    });
+  };
+  const test = (over: Partial<PageTest>): PageTest => ({
+    identity_role: 'crawler',
+    ua: 'GPTBot',
+    page_url: `https://${HOST}/pricing`,
+    verdict: 'allowed',
+    raw_status: 200,
+    word_count: 300,
+    ...over,
+  });
+  const page = (over: { status?: number; words?: number; gptbot?: PageTest['verdict'] } = {}) => [
+    test({
+      identity_role: 'control',
+      ua: null,
+      raw_status: over.status ?? 200,
+      word_count: over.words ?? 300,
+    }),
+    test({ verdict: over.gptbot ?? 'allowed' }),
+  ];
+  const manual = () => supabaseLookStore(w.sb).openManual(w.siteId, new Date(clock).toISOString());
+  /** One manual look whose batch answers `tests`. */
+  async function look(tests: PageTest[], lookId?: string) {
+    clock += 60_000;
+    const id = lookId ?? (await manual());
+    const post = await work().pagesPost(w.siteId, id);
+    if (!('batchId' in post)) throw new Error(`skipped: ${post.skip}`);
+    // Fields the worker answers and the look does not read, new on each fetch.
+    poll = {
+      status: 'done',
+      result: { kind: 'access', access_tests: tests, body_sha256: String(Math.random()) },
+    };
+    await work().pagesResult(w.siteId, id, post.batchId, false);
+    return (await w.rows(`select * from public.looks where id = $1`, [id]))[0]!;
+  }
+  const state = async () => (await w.rows(`select * from public.watched_pages`))[0]!;
+
+  it('posts the watched pages alone, as one access batch', async () => {
+    await work().pagesPost(w.siteId, await manual());
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({
+      kind: 'access',
+      site_id: w.siteId,
+      site_host: HOST,
+      pages: [{ url: `https://${HOST}/pricing`, template_key: '/watched' }],
+    });
+  });
+
+  it('writes no change for a page whose HTML differs only by a nonce or a timestamp', async () => {
+    expect(await look(page())).toMatchObject({ outcome: 'unchanged', reason: null });
+    expect(await look(page())).toMatchObject({ outcome: 'unchanged', reason: null });
+    expect(await w.changes()).toEqual([]);
+    expect(await state()).toMatchObject({
+      last_status: 200,
+      last_state: { status: 200, words: 300, crawlers: { GPTBot: 'allowed' } },
+      last_changed_at: null,
+    });
+  });
+
+  it.each([
+    ['status', { status: 404 }, 'status 200 → 404', ['status 200'], ['status 404']],
+    ['word count', { words: 120 }, 'words 300 → 120', ['words 300'], ['words 120']],
+    [
+      "crawler's outcome",
+      { gptbot: 'blocked_by_ua_rule' as const },
+      'GPTBot allowed → blocked',
+      ['GPTBot allowed'],
+      ['GPTBot blocked'],
+    ],
+    [
+      'status and crawler',
+      { status: 404, gptbot: 'blocked_by_ua_rule' as const },
+      'status 200 → 404; GPTBot allowed → blocked',
+      ['status 200', 'GPTBot allowed'],
+      ['status 404', 'GPTBot blocked'],
+    ],
+  ])('writes one change through recordEvent when the %s differs', async (...given) => {
+    const [, over, said, before, after] = given;
+    await look(page());
+    const row = await look(page(over));
+    expect(row).toMatchObject({ outcome: 'changed', reason: null });
+    const changes = await w.changes();
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toMatchObject({
+      subject: 'page_state',
+      where: '/pricing',
+      look_id: row.id,
+      source: null,
+      evidence: { class: 'simulated', pointer: '/pricing' },
+      before,
+      after,
+    });
+    expect(changes[0]!.summary).toContain(said);
+    await changesAreRecorded();
+    // Compared with the new state from here on.
+    expect(await look(page(over))).toMatchObject({ outcome: 'unchanged' });
+    expect(await w.changes()).toHaveLength(1);
+  });
+
+  it.each([
+    ['a 5xx', page({ status: 502 }), 'failed', 'http_502'],
+    [
+      'no answer',
+      [test({ identity_role: 'control', ua: null, verdict: 'not_measured', raw_status: null })],
+      'failed',
+      'no_answer',
+    ],
+    [
+      'a refusal of our requests',
+      [
+        test({
+          identity_role: 'control',
+          ua: null,
+          verdict: 'edge_blocks_automation',
+          raw_status: 403,
+        }),
+        test({ verdict: 'edge_blocks_automation', raw_status: 403 }),
+      ],
+      'refused',
+      'http_403',
+    ],
+  ])(
+    'stores %s with its reason, writes no change and keeps the state',
+    async (_w, tests, outcome, reason) => {
+      await look(page());
+      const before = (await state()).last_state;
+      expect(await look(tests)).toMatchObject({ outcome, reason });
+      expect(await w.changes()).toEqual([]);
+      expect((await state()).last_state).toEqual(before);
+    },
+  );
+
+  it('settles a manual look that could not be posted or read, with the reason', async () => {
+    const reasonOf = async (id: string) =>
+      (await w.rows(`select outcome, reason from public.looks where id = $1`, [id]))[0];
+    const busy = await manual();
+    postError = new WorkerError('busy', 429, 'busy');
+    expect(await work().pagesPost(w.siteId, busy)).toEqual({ skip: 'worker_busy' });
+    expect(await reasonOf(busy)).toEqual({ outcome: 'failed', reason: 'worker_busy' });
+    const slow = await manual();
+    expect(await work().pagesResult(w.siteId, slow, 'b:0', false)).toEqual({ status: 'running' });
+    expect(await reasonOf(slow)).toEqual({ outcome: 'failed', reason: 'not_finished' });
+    expect(await work().pagesResult(w.siteId, slow, 'b:0', true)).toEqual({ status: 'failed' });
+    expect(await reasonOf(slow)).toEqual({ outcome: 'failed', reason: 'timeout' });
+  });
+
+  it("adds a change to a daily look, and leaves the row's outcome to the crawler tests otherwise", async () => {
+    const store = supabaseLookStore(w.sb);
+    const at = new Date(clock).toISOString();
+    const id = await store.openDaily(w.siteId, '2026-12-01', at);
+    expect(await store.openDaily(w.siteId, '2026-12-01', at)).toBe(id);
+    expect(await look(page(), id)).toMatchObject({ outcome: 'failed', reason: 'not_finished' });
+    const row = await look(page({ status: 404 }), id);
+    expect(row).toMatchObject({ outcome: 'changed', reason: null });
+    expect((await w.changes())[0]).toMatchObject({ source: 'daily_look' });
+    // The crawler tests end after it, and do not take the change back.
+    await store.settle(id, { outcome: 'unchanged' }, at);
+    expect(await w.looks('daily_look')).toMatchObject([{ outcome: 'changed' }]);
+  });
+});
+
+describe('the deploy look', () => {
+  it('stores one finished look, with its reason only when it failed', async () => {
+    const store = supabaseLookStore(w.sb);
+    const look = {
+      siteId: w.siteId,
+      deployRef: 'dpl_1',
+      startedAt: '2026-12-01T10:00:00.000Z',
+      finishedAt: '2026-12-01T10:01:00.000Z',
+    };
+    await writeDeployLook(store, { ...look, result: { outcome: 'unchanged' } });
+    await writeDeployLook(store, { ...look, result: { outcome: 'failed', reason: 'timeout' } });
+    expect(await w.looks('deploy_look')).toMatchObject([
+      { deploy_ref: 'dpl_1', day: '2026-12-01', outcome: 'unchanged', reason: null },
+      { outcome: 'failed', reason: 'timeout' },
+    ]);
+    await expect(
+      writeDeployLook(store, { ...look, result: { outcome: 'failed', reason: 'Timed out!' } }),
+    ).rejects.toThrow('not a reason');
+  });
+
+  it('reads looks in the order they were stored when their start and storage times are equal', async () => {
+    const insert = (id: string, outcome: string) =>
+      w.rows(
+        `insert into public.looks (id, site_id, kind, day, started_at, finished_at, outcome, deploy_ref, created_at)
+         values ($1, $2, 'deploy_look', '2026-12-01', '2026-12-01T10:00:00Z',
+                 '2026-12-01T10:01:00Z', $3, 'dpl_1', '2026-12-01T10:01:00Z')`,
+        [id, w.siteId, outcome],
+      );
+    const first = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const second = '00000000-0000-4000-8000-000000000001';
+    await insert(first, 'unchanged');
+    await insert(second, 'changed');
+    expect((await w.looks('deploy_look')).map((l) => l.id)).toEqual([first, second]);
+    await w.rows(`update public.looks set outcome = 'changed' where id = $1`, [first]);
+    expect(await w.looks('deploy_look')).toMatchObject([
+      { id: first, outcome: 'changed' },
+      { id: second, outcome: 'changed' },
+    ]);
+  });
+});
+
+describe('engineOn', () => {
+  it('is on for everyone at 1, and in preview for accounts of the named users only', async () => {
+    const on = (env: Record<string, string>) => engineOn(env, w.sb, w.accountId);
+    expect(await on({})).toBe(false);
+    expect(await on({ V2_MONITORING_ENGINE: '1' })).toBe(true);
+    expect(await on({ V2_MONITORING_ENGINE: 'preview' })).toBe(false);
+    const preview = (users: string) =>
+      on({ V2_MONITORING_ENGINE: 'preview', V2_SPRINT_PREVIEW_USERS: users });
+    expect(await preview('00000000-0000-4000-8000-000000000001')).toBe(false);
+    expect(await preview(`00000000-0000-4000-8000-000000000001, ${w.userId}`)).toBe(true);
+    await w.rows(`update public.seats set status = 'removed', removed_at = now()`);
+    expect(await preview(w.userId)).toBe(false);
+  });
+});
