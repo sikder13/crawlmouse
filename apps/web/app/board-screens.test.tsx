@@ -374,6 +374,28 @@ describe('the Today board of a signed-in agency (issue #647)', () => {
     expect(await offered()).toEqual([true, null]);
   });
 
+  it('a look asked for clears not checked when it read the site, and not when it failed', async () => {
+    await look(1, w.site2.id, { outcome: 'failed', reason: 'http_503', failed_count: 1 });
+    // More failed presses than a day allows: none hides the scheduled look.
+    for (let n = 2; n < 10; n++)
+      await look(n, w.site2.id, {
+        kind: 'manual_look',
+        started_at: ago(12 - n),
+        finished_at: ago(12 - n),
+        outcome: 'failed',
+        reason: 'timeout',
+      });
+    expect(rowOf(await html(AgencyPage), w.site2.host)).toMatch(
+      /Not checked .*The site answered 503 at /,
+    );
+    await look(10, w.site2.id, {
+      kind: 'manual_look',
+      started_at: ago(1),
+      finished_at: ago(1),
+    });
+    expect(rowOf(await html(AgencyPage), w.site2.host)).toContain('Unchanged');
+  });
+
   it('leaves out another account’s site, a removed one and a staging copy', async () => {
     const gone = [
       await keptSite(h.db, w.stranger.accountId),

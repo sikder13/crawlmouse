@@ -7,7 +7,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Site } from '@crawlmouse/types/v2';
 import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
-import { readTodayClients } from './today-store';
+import { MANUAL_LOOKS_PER_DAY } from './manual-look';
+import { readTodayClients, SCHEDULED_LOOKS } from './today-store';
 
 type Call = [method: string, ...args: unknown[]];
 
@@ -88,7 +89,17 @@ describe('the Today board’s reads', () => {
     expect(requests[0]!.calls).toContainEqual([
       'in',
       'looks.kind',
-      ['hourly_robots_day', 'daily_look'],
+      ['hourly_robots_day', 'daily_look', 'manual_look'],
+    ]);
+  });
+
+  it('reads as many looks of a site as three days store, so manual ones hide no scheduled one', async () => {
+    const { client, requests } = counting();
+    await read(client, sites(1));
+    expect(requests[0]!.calls).toContainEqual([
+      'limit',
+      3 * (SCHEDULED_LOOKS.length + MANUAL_LOOKS_PER_DAY),
+      { referencedTable: 'looks' },
     ]);
   });
 

@@ -44,6 +44,12 @@ const daily = (over: Partial<TodayLook> = {}): TodayLook => ({
   kind: 'daily_look',
   ...over,
 });
+/** "Check now", pressed `hours` ago: it reads robots.txt and the watched pages. */
+const manual = (hours: number, over: Partial<TodayLook> = {}): TodayLook => ({
+  ...hourly({ started_at: ago(hours), finished_at: ago(hours), read_count: 1 }),
+  kind: 'manual_look',
+  ...over,
+});
 const failed = (reason: string) => ({ outcome: 'failed' as const, reason });
 
 /** A change a look found: no check, no severity, as `recordEvent` writes one. */
@@ -201,6 +207,63 @@ describe('not checked', () => {
       group: 'not_checked',
       look: { why: 'paused', last: ago(0.4) },
     });
+  });
+});
+
+describe('a manual look', () => {
+  const MISSED: [string, TodayLook[]][] = [
+    ['the hourly read failed', [hourly(failed('http_503')), daily()]],
+    ['the daily look failed', [hourly(), daily(failed('timeout'))]],
+    ['both failed', [hourly(failed('timeout')), daily(failed('http_500'))]],
+    ['no look has read the site', []],
+    ['the looks have stopped', [hourly({ finished_at: ago(5) })]],
+  ];
+
+  it.each(MISSED)('that read the site since clears not checked: %s', (_, looks) => {
+    expect(row({ looks }).group).toBe('not_checked');
+    expect(row({ looks: [manual(0.1), ...looks] })).toMatchObject({
+      group: 'unchanged',
+      look: { outcome: 'read', at: ago(0.1) },
+    });
+  });
+
+  it.each(MISSED)('that did not read it changes nothing: %s', (_, looks) => {
+    const before = row({ looks });
+    for (const over of [
+      failed('http_503'),
+      failed('not_finished'),
+      { outcome: 'refused' as const, reason: 'site_refused' },
+    ])
+      expect(row({ looks: [manual(0.1, over), ...looks] })).toEqual(before);
+  });
+
+  it('that did not read it takes nothing from a site the scheduled looks read', () => {
+    expect(row({ looks: [manual(0.1, failed('timeout')), hourly(), daily()] })).toEqual(row());
+  });
+
+  it('that failed after one that read the site does not take that one back', () => {
+    const looks = [manual(0.1, failed('timeout')), manual(0.2), hourly(failed('timeout'))];
+    expect(row({ looks })).toMatchObject({ look: { outcome: 'read', at: ago(0.2) } });
+  });
+
+  it('answers for no scheduled look that failed after it, and for three hours alone', () => {
+    expect(row({ looks: [hourly(failed('http_503')), manual(1)] })).toMatchObject({
+      group: 'not_checked',
+      look: { outcome: 'missed', at: ago(0.4), status: 503 },
+    });
+    expect(row({ looks: [manual(2.9)] }).group).toBe('unchanged');
+    expect(row({ looks: [manual(3.1)] }).look).toMatchObject({ why: 'stopped', last: ago(3.1) });
+  });
+
+  it('leaves a change and a recovery to be said as after a scheduled look', () => {
+    const looks = [manual(0.1, { outcome: 'changed' }), hourly(failed('timeout'))];
+    expect(row({ looks, changes: [change(0.1)] })).toMatchObject({
+      group: 'changed',
+      look: { outcome: 'read' },
+    });
+    const over = incident({ closed_at: ago(2) });
+    expect(row({ looks: looks.slice(1), incidents: [over] }).group).toBe('not_checked');
+    expect(row({ looks, incidents: [over] }).group).toBe('recovered');
   });
 });
 

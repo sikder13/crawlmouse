@@ -52,7 +52,7 @@ export const TODAY_COPY = {
   /** "Check now" on a row no look has read: what it says after the press. A refusal says the route's own. */
   look: {
     label: 'Check now',
-    // A look that finds nothing leaves the row as it is: the row reads the scheduled looks.
+    // A look that reads the site and finds nothing clears the row; one that fails leaves it as it is.
     started: 'Looking now. If this look finds a change, this row shows it.',
     refused: 'The look did not start. Try again in a minute.',
     noAnswer: 'We got no answer. Check your connection, then try again.',

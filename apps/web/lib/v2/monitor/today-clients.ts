@@ -7,7 +7,8 @@
  *   shown as open.
  * - Else a change found in the last day. No stored record decides the level of a change that opened no
  *   incident (`record-event.ts` writes none), so the row says it changed and gives no level.
- * - Else, when the last scheduled look read nothing or there is none, not checked.
+ * - Else, when the last scheduled look read nothing or there is none, not checked, unless a manual look
+ *   has read the site since.
  * - Else an incident that recovered in the last day.
  * - Else unchanged, since the last change recorded.
  *
@@ -33,7 +34,7 @@ export const STALE_MS = 3 * HOUR_MS;
 export const RUNNING_MS = HOUR_MS;
 
 export interface TodayLook {
-  kind: Extract<LookKind, 'hourly_robots_day' | 'daily_look'>;
+  kind: Extract<LookKind, 'hourly_robots_day' | 'daily_look' | 'manual_look'>;
   outcome: LookResult['outcome'];
   reason: string | null;
   started_at: string;
@@ -65,7 +66,7 @@ export interface TodayRoute {
 }
 
 export interface TodayRecords {
-  /** Each site's last scheduled looks. */
+  /** Each site's last looks, scheduled and manual. */
   looks: ReadonlyMap<string, readonly TodayLook[]>;
   /** The open incidents, and those that recovered in the last day. */
   incidents: readonly TodayIncident[];
@@ -106,9 +107,12 @@ function missed(look: TodayLook, ended: string): TodayClient['look'] {
   return { outcome: 'missed', at: ended, why: why ?? 'unfinished' };
 }
 
+const unread = ({ outcome }: TodayLook) => outcome === 'failed' || outcome === 'refused';
+
 /**
- * The last scheduled look. A site is read only when the last look of each kind it has read it: robots.txt
- * read an hour ago does not say what the pages answered.
+ * The last look. A site is read only when the last scheduled look of each kind it has read it: robots.txt
+ * read an hour ago does not say what the pages answered. A manual look reads both, so one that read the
+ * site answers for every scheduled look before it. One that did not says nothing here.
  */
 export function lastLook(
   looks: readonly TodayLook[],
@@ -117,6 +121,7 @@ export function lastLook(
 ): TodayClient['look'] {
   const ended = looks
     .flatMap((look) => (look.finished_at === null ? [] : [{ look, end: iso(look.finished_at) }]))
+    .filter(({ look }) => look.kind !== 'manual_look' || !unread(look))
     // An hourly day opened before its first read holds no read yet.
     .filter(({ look }) => look.read_count > 0)
     .filter(
@@ -129,11 +134,12 @@ export function lastLook(
   if (last === null)
     return { outcome: 'none', why: looksRun ? 'first_soon' : 'none_yet', last: null };
   if (now.getTime() - at(last) > STALE_MS) return { outcome: 'none', why: 'stopped', last };
-  const unread = (['hourly_robots_day', 'daily_look'] as const)
+  const manual = ended.find(({ look }) => look.kind === 'manual_look');
+  const miss = (['hourly_robots_day', 'daily_look'] as const)
     .flatMap((kind) => ended.find(({ look }) => look.kind === kind) ?? [])
-    .filter(({ look }) => look.outcome === 'failed' || look.outcome === 'refused')
+    .filter(({ look, end }) => unread(look) && !(manual && at(manual.end) >= at(end)))
     .sort((a, b) => at(b.end) - at(a.end))[0];
-  return unread ? missed(unread.look, unread.end) : { outcome: 'read', at: last };
+  return miss ? missed(miss.look, miss.end) : { outcome: 'read', at: last };
 }
 
 // ── who was told ─────────────────────────────────────────────────────────────────────────────────

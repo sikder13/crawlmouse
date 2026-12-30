@@ -1,5 +1,5 @@
 /**
- * The Today board's reads (issue #647): the last scheduled looks, the incidents with who was told of
+ * The Today board's reads (issue #647): the last looks, the incidents with who was told of
  * them, and the client alert routes of the sites given. Every read goes through the caller's own
  * session, so row security (`is_member_for_site`) holds a seat to the sites it covers, and names the
  * site ids the account's own read returned (`loadAccountDataset`) besides.
@@ -18,8 +18,13 @@ import { RECENT_MS, todayClients, type TodayOptions, type TodayRecords } from '.
 
 /** The looks the engine runs by itself. A manual look is asked for, so it is not one it missed. */
 export const SCHEDULED_LOOKS = ['hourly_robots_day', 'daily_look'] as const;
-/** Looks read of each site: two a day are stored, so these hold the last of each kind. */
-const LOOKS_PER_SITE = 6;
+/** The looks a row reads: a manual look that read the site counts as one that is due does. */
+const BOARD_LOOKS = [...SCHEDULED_LOOKS, 'manual_look'] as const;
+/**
+ * Looks read of each site: the most three days store, two scheduled and six manual a day
+ * (`MANUAL_LOOKS_PER_DAY`), so manual looks do not leave out the last scheduled look of each kind.
+ */
+const LOOKS_PER_SITE = 24;
 
 // Read through the caller's session, whose grant on `looks` leaves `body` out.
 const LOOK_COLUMNS = 'kind, outcome, reason, started_at, finished_at, read_count';
@@ -33,7 +38,7 @@ const SitesLooks = z.array(
     id: z.string(),
     looks: z.array(
       z.object({
-        kind: z.enum(SCHEDULED_LOOKS),
+        kind: z.enum(BOARD_LOOKS),
         outcome: z.enum(['unchanged', 'changed', 'failed', 'refused']),
         reason: z.string().nullable(),
         started_at: z.string(),
@@ -99,7 +104,7 @@ export async function readTodayRecords(
         .from('sites')
         .select(`id, looks!looks_site_id_fkey(${LOOK_COLUMNS})`)
         .in('id', ids)
-        .in('looks.kind', [...SCHEDULED_LOOKS])
+        .in('looks.kind', [...BOARD_LOOKS])
         .order('started_at', { referencedTable: 'looks', ascending: false })
         .limit(LOOKS_PER_SITE, { referencedTable: 'looks' }),
     ),

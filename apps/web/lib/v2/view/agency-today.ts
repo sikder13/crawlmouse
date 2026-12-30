@@ -52,8 +52,8 @@ export interface TodayClient {
   id: string;
   host: string;
   /**
-   * The last scheduled look: read, or missed; or none, because none has run or none runs now. `tries`
-   * and `next` are said only where they are known.
+   * The last look: read, or missed; or none, because none has run or none runs now. A manual look is
+   * never the missed one. `tries` and `next` are said only where they are known.
    */
   look:
     | { outcome: 'read'; at: string }
