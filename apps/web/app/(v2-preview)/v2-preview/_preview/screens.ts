@@ -180,6 +180,8 @@ export const incidentPreview = () => {
   return incidentView(records, shell, BOARD_INCIDENT_ID, INCIDENTS_LINKS)!;
 };
 
+export const STORED_INCIDENT_ID = '1c000000-0000-4000-8000-000000000001';
+
 /** A stored incident, open and unanswered, as its row holds it (issue #717). */
 export const storedIncidentPreview = () =>
   storedIncidentView(
@@ -192,7 +194,7 @@ export const storedIncidentPreview = () =>
         host: 'example-outfitter.com',
       },
       incident: {
-        id: '1c000000-0000-4000-8000-000000000001',
+        id: STORED_INCIDENT_ID,
         site_id: '50000000-0000-4000-8000-000000000001',
         cause_key: 'GPTBot:robots',
         level: 'urgent',
@@ -215,7 +217,7 @@ export const storedIncidentPreview = () =>
         },
       },
     },
-    INCIDENTS_LINKS,
+    { ...INCIDENTS_LINKS, incident: () => '/v2-preview/screens/incidents/stored/confirm' },
   );
 
 /** Competitors on bad-site: one site compared, the others with no competitor named (issue #500). */

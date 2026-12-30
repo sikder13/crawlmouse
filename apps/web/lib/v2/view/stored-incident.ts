@@ -2,11 +2,11 @@
  * A stored incident as the incident page's view (issue #717): the reader's own account shell around
  * what the row holds, which is its site, level, times, state and five parts. The row holds no
  * robots.txt, no deliveries and no way it was seen, so those sections are empty and the screen leaves
- * them out. It has no controls: answering an incident is not connected yet. The parts can quote the
- * site and are handed on as text.
+ * them out. Its answers are links to the page's own confirmations (issue #721), and following one saves
+ * nothing. The parts can quote the site and are handed on as text.
  */
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
-import type { IncidentPageRead, StoredIncident } from '../monitor/incident-state';
+import type { StoredIncident, StoredIncidentRead } from '../monitor/incident-stored';
 import { readerRole, viewAt, type AccountDataset, type Viewer } from './account';
 import { accountShellView } from './account-shell';
 import {
@@ -16,6 +16,7 @@ import {
   stamp,
   type AlertsLinks,
   type IncidentView,
+  type LinkView,
 } from './incidents';
 
 type Said = { title: string; lead: string };
@@ -43,10 +44,21 @@ function said(i: StoredIncident, host: string, zone: string): Said {
   };
 }
 
+/** The answers still open to it, by the incident mails' own links: none once closed. */
+function answers(i: StoredIncident, page: string): LinkView[] {
+  if (i.closed_at !== null) return [];
+  return [
+    ...(i.acknowledged_at === null
+      ? [{ label: COPY.onIt, href: `${page}?confirm=acknowledge` }]
+      : []),
+    { label: COPY.intended, href: `${page}?confirm=intended` },
+  ];
+}
+
 export function storedIncidentView(
   d: AccountDataset,
   viewer: Viewer,
-  { incident: i, site }: Pick<IncidentPageRead, 'incident' | 'site'>,
+  { incident: i, site }: StoredIncidentRead,
   links: AlertsLinks = ALERTS_LINKS,
 ): IncidentView {
   const v = viewAt(d, viewer);
@@ -70,6 +82,7 @@ export function storedIncidentView(
       verdicts: [],
     },
     controls: [],
+    answers: answers(i, links.incident(i.id)),
     parts:
       p === null
         ? []

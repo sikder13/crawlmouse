@@ -25,8 +25,8 @@ There is a third condition, in code: `INCIDENT_PAGE_READY` in
 
 The incident mails link to `/alerts/<id>`, `/alerts/<id>?confirm=acknowledge` and
 `/alerts/<id>?confirm=intended`. With both switches on for the reader the page opens the stored incident
-(issue #717), and does not yet offer the action a `confirm` link asks for. So with both switches on and
-`INCIDENT_PAGE_READY` at `false`:
+(issue #717), and the confirmation a `confirm` link asks for is connected (issue #721). While both
+switches are on and `INCIDENT_PAGE_READY` is `false`:
 
 - incidents are stored, confirmed and recovered;
 - no urgent or recovery message of an incident is sent, on any channel, and no delivery row is written;
@@ -35,9 +35,9 @@ The incident mails link to `/alerts/<id>`, `/alerts/<id>?confirm=acknowledge` an
 - the weekly digest is sent. It links to sites and changes and to no incident. A digest that did link
   to an incident would be held too.
 
-`INCIDENT_PAGE_READY` changes in a later pull request, once the connected page is on staging and a real
-incident opened from a real email has been viewed there. An incident that opened before that is not sent
-afterwards by itself: its delivery event has already been handled.
+`INCIDENT_PAGE_READY` remains `false` until the page is on staging and a real incident from a real email
+has been opened there. An incident that opened before that is not sent afterwards by itself: its
+delivery event has already been handled.
 
 ## The functions and their events
 
