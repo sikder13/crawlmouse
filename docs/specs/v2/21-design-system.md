@@ -730,6 +730,9 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Proof reports                                       | `/v2-preview/screens/reports/proof-list`                   | screen    |                                       |
 | Proof reports, none yet                             | `/v2-preview/screens/reports/proof-list/none`              | screen    |                                       |
 | Proof report                                        | `/v2-preview/screens/reports/proof-report`                 | screen    |                                       |
+| Proof report, no PDF made yet                       | `/v2-preview/screens/reports/proof-report/make`            | screen    |                                       |
+| Proof report, its PDF made                          | `/v2-preview/screens/reports/proof-report/made`            | screen    |                                       |
+| Proof report, a share link just made                | `/v2-preview/screens/reports/proof-report/shared`          | screen    |                                       |
 | Final-LinkMap                                       | `/v2-preview/screens/map`                                  | screen    |                                       |
 | Link map, every page                                | `/v2-preview/screens/map/all`                              | screen    |                                       |
 | Link map, clean bill                                | `/v2-preview/screens/map/clean`                            | screen    |                                       |
