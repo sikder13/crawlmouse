@@ -58,10 +58,10 @@ const BEST = ['sent', 'pending', 'failed', 'suppressed'] as const;
 
 /**
  * Each destination once, under the best result any message to it had: "Sent: o…@example.com, by email.
- * Failed: #alerts, by Slack." None is said to have arrived.
+ * Failed: #alerts, by Slack." None is said to have arrived. With none, "yet" is for an open incident.
  */
-function told(deliveries: readonly IncidentDelivery[], cut: boolean): string {
-  if (deliveries.length === 0) return cut ? S.unknown : COPY.nobodyYet;
+function told(deliveries: readonly IncidentDelivery[], cut: boolean, open: boolean): string {
+  if (deliveries.length === 0) return cut ? S.unknown : open ? COPY.nobodyYet : COPY.nobody;
   const seen = new Set<string>();
   return BEST.flatMap((status) => {
     const to = [...new Set(deliveries.filter((d) => d.status === status).map(toWhom))].filter(
@@ -129,7 +129,7 @@ export function storedAlertsView(
       host,
       what: what(i),
       ...stateOf(i, zone),
-      told: told(deliveries, cut.messages),
+      told: told(deliveries, cut.messages, i.closed_at === null),
       lasted: elapsed(between(i.opened_at, i.closed_at ?? v.now)),
       open: { label: COPY.openIncident, href: links.incident(i.id) },
       verdicts: [],

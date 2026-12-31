@@ -233,7 +233,7 @@ describe('the stored incidents', () => {
         'Problem: Urgent',
         open(HOST, changed),
         'OK: RecoveredProven Sun 27 Dec, 10:20',
-        COPY.nobodyYet,
+        COPY.nobody,
         '2 h 20 min',
       ],
       [
@@ -241,7 +241,7 @@ describe('the stored incidents', () => {
         'For the record',
         open(HOST, COPY.noParts),
         'ClosedIntended',
-        COPY.nobodyYet,
+        COPY.nobody,
         '3 days',
       ],
     ]);
