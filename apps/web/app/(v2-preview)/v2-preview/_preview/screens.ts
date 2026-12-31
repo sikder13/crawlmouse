@@ -30,7 +30,14 @@ import { competitorsView } from '../../../../lib/v2/view/competitors';
 import { reportsView } from '../../../../lib/v2/view/reports';
 import { deleteStepView, settingsView } from '../../../../lib/v2/view/settings';
 import { trialEndView, trialEndViewer, trialEndedView } from '../../../../lib/v2/view/trial-end';
-import { integrationsView } from '../../../../lib/v2/view/integrations';
+import {
+  deployHooksView,
+  integrationsView,
+  toolsScope,
+  webhookView,
+  type StoredHook,
+  type StoredWebhook,
+} from '../../../../lib/v2/view/integrations';
 import type { DeletionFlow, DeletionLinkView } from '../../../../lib/v2/account/deletion-link';
 import type { EmailLinkView } from '../../../../lib/v2/account/email-change-page';
 import { maskEmail } from '../../../../lib/auth/mask-email';
@@ -39,6 +46,7 @@ import {
   ACCOUNT_VIEWERS,
   BAD_ACCOUNT_ID,
   DATASET,
+  SITE_OF,
   freeBackDataset,
   freeBackViewer,
 } from './accounts';
@@ -379,6 +387,56 @@ export const planPreview = () =>
 /** Settings › Integrations on bad-site, with a Slack webhook connected (its last four, WXYZ). */
 export const integrationsPreview = () =>
   integrationsView(fixture(DATASET.home), ACCOUNT_VIEWERS.home(), 'WXYZ', 'owner');
+
+// ── Issue #767: the same page with V2_WEBHOOKS_AND_DEPLOY_HOOKS on ──
+
+const PREVIEW_WEBHOOK: StoredWebhook = {
+  url_host: 'hooks.example-outfitter.com',
+  url_last4: 'ouse',
+  enabled: true,
+  include_recovery: false,
+  consecutive_failures: 0,
+  last_delivered_at: '2026-10-29T21:48:00Z',
+  last_http_status: 200,
+};
+const OUTFITTER_HOOK: StoredHook = {
+  site_id: SITE_OF.home,
+  label: null,
+  last_fired_at: '2026-10-28T18:12:00Z',
+};
+/** example-outfitter.com's account has this site too. */
+const SECOND_SITE = '50000000-0000-4000-8000-000000000002';
+
+/** What the page shows once, as made-up values no route accepts. */
+const PREVIEW_ONCE = 'cmwh_preview-only-made-up-value-that-signs-nothing';
+const PREVIEW_ADDRESS = `https://crawlmouse.com/api/hooks/deploy/${SECOND_SITE}.preview-only-made-up-value-no-route-takes`;
+
+/**
+ * The webhook and the deploy hooks under that Slack card: `none` with nothing stored, `saved` with a
+ * webhook that leaves recoveries out and one site's address, and `created` just after both were made.
+ */
+export function integrationToolsPreview(state: 'none' | 'saved' | 'created') {
+  const { sites, zone } = toolsScope(fixture(DATASET.home), ACCOUNT_VIEWERS.home());
+  const created = state === 'created';
+  const webhook: StoredWebhook | null =
+    state === 'none'
+      ? null
+      : created
+        ? { ...PREVIEW_WEBHOOK, include_recovery: true, last_delivered_at: null }
+        : PREVIEW_WEBHOOK;
+  const made: StoredHook = { site_id: SECOND_SITE, label: null, last_fired_at: null };
+  const hooks = state === 'none' ? [] : created ? [OUTFITTER_HOOK, made] : [OUTFITTER_HOOK];
+  return {
+    data: integrationsPreview(),
+    tools: {
+      webhook: webhookView(webhook, zone),
+      hooks: deployHooksView(sites, hooks, zone, true),
+      ...(created
+        ? { justCreated: { secret: PREVIEW_ONCE, addresses: { [SECOND_SITE]: PREVIEW_ADDRESS } } }
+        : {}),
+    },
+  };
+}
 
 /**
  * Settings of an agency, read by its owner acting in it: Northwind Digital on challenged-site. The
