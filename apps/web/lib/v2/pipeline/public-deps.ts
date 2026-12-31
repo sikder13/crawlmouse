@@ -11,7 +11,7 @@ import 'server-only';
 import { after } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAdmin } from '../../supabase/admin';
-import { supabaseServer } from '../../supabase/server';
+import { sessionUser } from '../../supabase/session-user';
 import { supabaseEvidenceStore } from './evidence';
 import { keepLinksHeld } from './keep-held';
 import { supabaseCheckReader } from './load';
@@ -43,17 +43,20 @@ export function sessionMembership(
   };
 }
 
-/** The deps and the viewer of the request being served: one session client answers both. */
+/**
+ * The deps and the viewer of the request being served: one session client answers both, and a server
+ * render asks the Auth server once for this and its other readers (`sessionUser`). A list that fits
+ * its first page is read in one call (`counted`, load.ts).
+ */
 export async function requestAccess(): Promise<RequestAccess> {
-  const session = await supabaseServer();
+  const { session, user } = await sessionUser();
   const admin = supabaseAdmin();
-  const { data } = await session.auth.getUser();
-  const viewer: Viewer = { userId: data.user?.id ?? null };
+  const viewer: Viewer = { userId: user?.id ?? null };
   const now = () => Date.now();
   return {
     viewer,
     deps: {
-      read: supabaseCheckReader(admin),
+      read: supabaseCheckReader(admin, { counted: true }),
       evidence: supabaseEvidenceStore(admin),
       now,
       isMember: sessionMembership(session, viewer.userId),

@@ -57,16 +57,25 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
  */
 export type EdgeRead = 'all' | 'into-errors' | 'overview' | 'none';
 
-/** The edges `need` asks for of a check with `pages`, whose coverage counted `held` (or did not). */
+/**
+ * `reading`, started now and awaited later: should it fail before then, or never be awaited because an
+ * earlier read failed first, its error is not left unhandled. Awaiting it throws that error as before.
+ */
+export function held<T>(reading: Promise<T>): Promise<T> {
+  reading.catch(() => undefined);
+  return reading;
+}
+
+/** The edges `need` asks for of a check with `pages`, whose coverage counted `counted` (or did not). */
 async function edgeRows(
   read: CheckReader,
   checkId: string,
   need: EdgeRead,
-  held: unknown,
+  counted: unknown,
   pages: Promise<Record<string, unknown>[]>,
 ): Promise<Record<string, unknown>[]> {
   if (need === 'none') return [];
-  if (need === 'all' || (need === 'into-errors' && typeof held !== 'number'))
+  if (need === 'all' || (need === 'into-errors' && typeof counted !== 'number'))
     return read.rows('link_edges', 'check_id', [checkId]);
   // The worker stores a link's target in the engine's spelling, and errorLinkTargets lists both the
   // recorded and the spelled URL, so a filter on to_url finds every edge linksFacts lists.
@@ -103,6 +112,11 @@ async function everyFix(
   return { fixes, events: events.map(fixEventFromRow) };
 }
 
+/** The lineages `rows` name, each once. */
+const lineagesOf = (rows: readonly Record<string, unknown>[]): string[] => [
+  ...new Set(rows.map((r) => r.lineage_id).filter(Boolean) as string[]),
+];
+
 /** `edges` and `fixes`: what the page shows of each (EdgeRead; load-fixes.ts FixRead). */
 export async function loadCheck(
   read: CheckReader,
@@ -113,14 +127,25 @@ export async function loadCheck(
   return (await loadCheckParts(read, checkId, edges, fixes)).dataset;
 }
 
+/** What a caller of `loadCheckParts` has read already, so that it is not read again. */
+export interface HeldRows {
+  /** The check's own row. */
+  check: Record<string, unknown>;
+  /** Its site's row. */
+  site: Record<string, unknown>;
+  /** The site's `checks` rows, being read. */
+  siteChecks: Promise<Record<string, unknown>[]>;
+}
+
 /** `loadCheck`, with which fixes have a packet when `fixes` leaves the packets unread. */
 export async function loadCheckParts(
   read: CheckReader,
   checkId: string,
   edges: EdgeRead,
   fixRead: FixRead,
+  known?: HeldRows,
 ): Promise<{ dataset: CheckDataset; packeted?: ReadonlySet<string> }> {
-  const [checkRow] = await read.rows('checks', 'id', [checkId]);
+  const checkRow = known?.check ?? (await read.rows('checks', 'id', [checkId]))[0];
   if (!checkRow) throw new Error(`loadCheck: check ${checkId} not found`);
   // Refused on the stored status before the row is parsed: a check in flight is not read back.
   if (checkRow.status !== 'finished' && checkRow.status !== 'partial')
@@ -130,15 +155,24 @@ export async function loadCheckParts(
   const check = checkFromRow(checkRow);
   const siteId = check.site_id;
   const pagesRead = read.rows('page_results', 'check_id', [checkId]);
-  const siteChecks = read
-    .rows('checks', 'site_id', [siteId])
-    .then((rows) => rows.map(checkFromRow));
+  const siteChecks = (known?.siteChecks ?? read.rows('checks', 'site_id', [siteId])).then((rows) =>
+    rows.map(checkFromRow),
+  );
   const changesRead = read
     .rows('changes', 'check_id', [checkId])
     .then((rows) => rows.map(changeFromRow));
+  const testsRead = read.rows('access_tests', 'check_id', [checkId]);
+  // The lineages the check, its pages and its access tests name, read as soon as those are here. The
+  // edges, which are read after the pages, name the pages' own as a rule.
+  const lineagesRead = held(
+    Promise.all([pagesRead, testsRead]).then(async ([ownPages, ownTests]) => {
+      const ids = lineagesOf([checkRow, ...ownPages, ...ownTests]);
+      return { ids, rows: await read.rows('measurement_lineages', 'id', ids) };
+    }),
+  );
   const [siteRows, schedules, pages, edgeList, tests, shown, changes, usageRows] =
     await Promise.all([
-      read.rows('sites', 'id', [siteId]),
+      known ? [known.site] : read.rows('sites', 'id', [siteId]),
       read.rows('report_schedules', 'site_id', [siteId]),
       pagesRead,
       edgeRows(
@@ -148,7 +182,7 @@ export async function loadCheckParts(
         (checkRow.coverage as { links_not_all_held?: unknown } | null)?.links_not_all_held,
         pagesRead,
       ),
-      read.rows('access_tests', 'check_id', [checkId]),
+      testsRead,
       fixRead === 'all'
         ? everyFix(read, check, siteChecks)
         : shownFixes(read, fixRead, check, siteChecks, changesRead),
@@ -163,14 +197,12 @@ export async function loadCheckParts(
   const number = (fixId: string | null) =>
     fixId === null ? -Infinity : (numberOf.get(fixId) ?? Infinity);
 
-  const lineageIds = [
-    ...new Set(
-      [checkRow, ...pages, ...edgeList, ...tests]
-        .map((r) => r.lineage_id)
-        .filter(Boolean) as string[],
-    ),
+  const { ids: lineageIds, rows: lineagesHere } = await lineagesRead;
+  const edgeLineages = lineagesOf(edgeList).filter((id) => !lineageIds.includes(id));
+  const lineageRows = [
+    ...lineagesHere,
+    ...(edgeLineages.length ? await read.rows('measurement_lineages', 'id', edgeLineages) : []),
   ];
-  const lineageRows = await read.rows('measurement_lineages', 'id', lineageIds);
   const grading = checkRow.lineage_id;
 
   const dataset = CheckDatasetSchema.parse({

@@ -65,6 +65,8 @@ export interface CheckAccess {
   deferredUntil: string | null;
   /** The stored map drawing's path in the evidence bucket; null when none was drawn. */
   mapPath: string | null;
+  /** The two rows the answer was made from, for a reader of the check that would read them again. */
+  rows: { check: Record<string, unknown>; site: Record<string, unknown> };
 }
 
 /** What `/audit/[id]` shows for a check the viewer may read. */
@@ -175,13 +177,14 @@ export async function readableCheck(
   const [check] = await deps.read.rows('checks', 'id', [id]);
   if (!check) return null;
   const siteId = String(check.site_id);
+  // Asked beside the site's row, since both take the site's id alone. Only a kept site's answer is
+  // used, and a failed read of the row is the one thrown when both fail.
+  const member = viewer.userId === null ? null : deps.isMember(siteId, viewer.userId);
+  member?.catch(() => undefined);
   const [site] = await deps.read.rows('sites', 'id', [siteId]);
   if (!site || site.removed_at !== null) return null;
   const accountId = text(site.account_id);
-  if (accountId !== null) {
-    if (viewer.userId === null) return null;
-    if (!(await deps.isMember(siteId, viewer.userId))) return null;
-  }
+  if (accountId !== null && (member === null || !(await member))) return null;
   const reason = check.failure_reason;
   return {
     checkId: String(check.id),
@@ -198,6 +201,7 @@ export async function readableCheck(
     progress: (check.progress ?? null) as Check['progress'],
     deferredUntil: text(check.deferred_until),
     mapPath: text(check.map_path),
+    rows: { check, site },
   };
 }
 

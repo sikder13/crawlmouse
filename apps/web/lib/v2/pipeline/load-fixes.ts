@@ -179,10 +179,20 @@ export async function shownFixes(
     );
     for (const e of read_) events.set(e.id, e);
   };
-  /** Holds fixes a page names beside the live ones. A resolved one without its events reads as live. */
-  const holdNamed = async (fs: readonly Fix[]) => {
+  /**
+   * Holds fixes a page names beside the live ones. A resolved one without its events reads as live.
+   * `known` are the events of the fixes `asked` names, already read.
+   */
+  const holdNamed = async (
+    fs: readonly Fix[],
+    asked: readonly string[] = [],
+    known: readonly FixEvent[] = [],
+  ) => {
     hold(fs);
-    await holdEvents(fs.filter((f) => f.status === 'verified_resolved').map((f) => f.id));
+    const resolved = new Set(fs.filter((f) => f.status === 'verified_resolved').map((f) => f.id));
+    for (const e of known) if (resolved.has(e.fix_id)) events.set(e.id, e);
+    for (const id of asked) resolved.delete(id);
+    await holdEvents(resolved);
   };
 
   hold(ownRows.map(fixFromRow));
@@ -221,16 +231,21 @@ export async function shownFixes(
     const resolvedHere = (await changes).flatMap((c) =>
       c.kind === 'resolved' && c.fix_id !== null && !fixes.has(c.fix_id) ? [c.fix_id] : [],
     );
-    const [packets, resolved, waitedOn] = await Promise.all([
+    // The events of the fixes the check resolved are read beside those fixes, not after them.
+    const [packets, resolved, resolvedEvents, waitedOn] = await Promise.all([
       byId([...leads.keys()], ['id', 'packet']),
       byId(resolvedHere, FIX_COLUMNS),
+      eventsOfFixes(
+        read,
+        [...new Set(resolvedHere)].map((id) => ({ id })),
+      ),
       byFingerprint(awaited(asOf, fixes)),
     ]);
     for (const { id, packet } of packets) {
       const lead = leads.get(String(id));
       if (lead) fixes.set(lead.id, fixFromRow({ ...lead, packet }));
     }
-    await holdNamed([...resolved, ...waitedOn].map(unpacked));
+    await holdNamed([...resolved, ...waitedOn].map(unpacked), resolvedHere, resolvedEvents);
     return done();
   }
 

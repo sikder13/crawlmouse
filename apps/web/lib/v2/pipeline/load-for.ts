@@ -22,7 +22,7 @@ import { robotsMissOf } from './robots-miss';
 import { answeredOf } from './statuses';
 import { crawlerUpdated } from './redeploy';
 import { ACCOUNT_CLOCK_COLUMNS, clockFromAccountRow } from './account-clock';
-import { loadCheckParts, withSiteHistory, type EdgeRead } from './load';
+import { held, loadCheckParts, withSiteHistory, type EdgeRead } from './load';
 import type { FixRead } from './load-fixes';
 import { linksNotAllHeld } from '../view/segment/links-facts';
 
@@ -96,19 +96,20 @@ async function readyDataset(
   access: CheckAccess,
   edges: EdgeRead,
   fixes: FixRead,
+  siteChecks: Promise<Record<string, unknown>[]>,
 ): Promise<{
   dataset: CheckDataset;
   packeted?: ReadonlySet<string>;
   linksUncounted: boolean;
 }> {
-  const [{ dataset, packeted }, siteChecks] = await Promise.all([
-    loadCheckParts(deps.read, access.checkId, edges, fixes),
-    deps.read.rows('checks', 'site_id', [access.siteId]),
-  ]);
+  const { dataset, packeted } = await loadCheckParts(deps.read, access.checkId, edges, fixes, {
+    ...access.rows,
+    siteChecks,
+  });
   keepHeldOnce(deps, dataset, access.checkId, edges);
   const own = dataset.checks.find((c) => c.id === access.checkId);
   return {
-    dataset: withSiteHistory(dataset, access.checkId, siteChecks),
+    dataset: withSiteHistory(dataset, access.checkId, await siteChecks),
     ...(packeted && { packeted }),
     linksUncounted: edges === 'overview' && (own?.coverage?.links_not_all_held ?? null) === null,
   };
@@ -249,17 +250,27 @@ export async function loadCheckFor(
         timeLimitRuledOut(access.startedAt, access.finishedAt) && { cancelled: true as const }),
     };
   }
-  const [{ dataset, packeted, linksUncounted }, map, tier] = await Promise.all([
-    readyDataset(deps, access, edges, fixes),
-    storedDrawing(deps.evidence, access.mapPath),
-    access.accountId === null ? ('free' as const) : deps.planOf(access.accountId),
-  ]);
-  const plan = tier === 'free' ? 'free' : 'pro';
-  const competitors = GATES[tier].competitorsPerSite;
+  // The viewer may read this check and it is graded, so what its page shows is read together. Each
+  // read is held: when several fail, the site's checks and the plan are the first to be thrown, then
+  // the check's own rows, then its batches.
+  const siteChecks = held(deps.read.rows('checks', 'site_id', [access.siteId]));
+  const tierRead = held(
+    access.accountId === null ? Promise.resolve('free' as const) : deps.planOf(access.accountId),
+  );
+  const ready = held(readyDataset(deps, access, edges, fixes, siteChecks));
+  const drawing = storedDrawing(deps.evidence, access.mapPath);
   // A check that met a crawler update during its pause ends partial (its crawl or crawler tests
   // unfinished), as does one its site refused, so only a partial check's batch rows are read for them.
-  const rows =
-    status === 'partial' ? await deps.read.rows('crawl_batches', 'check_id', [checkId]) : [];
+  const batches = held(
+    status === 'partial'
+      ? deps.read.rows('crawl_batches', 'check_id', [checkId])
+      : Promise.resolve([]),
+  );
+  const [tier] = await Promise.all([tierRead, siteChecks]);
+  const [{ dataset, packeted, linksUncounted }, map] = await Promise.all([ready, drawing]);
+  const rows = await batches;
+  const plan = tier === 'free' ? 'free' : 'pro';
+  const competitors = GATES[tier].competitorsPerSite;
   const updated = crawlerUpdated(rows);
   return {
     state: 'ready',
