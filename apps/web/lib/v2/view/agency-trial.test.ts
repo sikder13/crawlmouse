@@ -43,7 +43,11 @@ const USED = {
 const view = (
   standing: AgencyStanding,
   interval: 'month' | 'year' = 'month',
-  more: { customers?: Map<string, string | null>; cancelAsked?: string | null } = {},
+  more: {
+    customers?: Map<string, string | null>;
+    cancelAsked?: string | null;
+    renewalEmail?: boolean;
+  } = {},
 ) =>
   agencyTrialView(
     {
@@ -53,6 +57,7 @@ const view = (
       standing,
       customers: more.customers ?? new Map(),
       cancelAsked: more.cancelAsked ?? null,
+      renewalEmail: more.renewalEmail,
     },
     NOW,
   );
@@ -223,15 +228,38 @@ describe('agencyTrialView', () => {
     expect(v.otherIntervalHref).toBe('/agency-trial');
   });
 
-  it('the fine print names one renewal reminder, on the day the job sends it', () => {
+  // Issue #802: the exact sentence, off (left out or false) and on for everyone.
+  const FINE_OFF =
+    'Three kinds of email and no others: sign-in links, a note when a check finds a change, and the reminder three days before the trial ends. Stripe sends the receipts.';
+  const FINE_ON =
+    'Only these, and no others: sign-in links, a note when a check finds a change, and the reminder three days before the trial ends; paid yearly, also one renewal reminder 30 days before it renews. Stripe sends the receipts.';
+
+  it.each([
+    ['month', undefined, FINE_OFF],
+    ['month', false, FINE_OFF],
+    ['month', true, FINE_ON],
+    ['year', undefined, FINE_OFF],
+    ['year', false, FINE_OFF],
+    ['year', true, FINE_ON],
+  ] as const)('the fine print, %s, renewal email %s', (interval, renewalEmail, text) => {
+    const v = view(NONE, interval, { renewalEmail });
+    if (v.kind !== 'form') throw new Error('form expected');
+    expect(v.fine).toMatchObject({
+      text,
+      capabilities: ['change_emails', 'trial_reminder'],
+      coming: false,
+    });
+    expect(JSON.stringify(v)).not.toMatch(/renewal reminders|\b45\b|\b20 days\b/);
+  });
+
+  it('the renewal reminder is named on the day the job sends it', () => {
     expect(RENEWAL_REMINDER_DAYS).toBe(30);
     for (const interval of ['month', 'year'] as const) {
-      const v = view(NONE, interval);
+      const v = view(NONE, interval, { renewalEmail: true });
       if (v.kind !== 'form') throw new Error('form expected');
       expect(v.fine.text).toContain(
         `; paid yearly, also one renewal reminder ${RENEWAL_REMINDER_DAYS} days before it renews.`,
       );
-      expect(JSON.stringify(v)).not.toMatch(/renewal reminders|\b45\b|\b20 days\b/);
     }
     // The job's own window opens on that day, and not the day before it.
     const DAY = 86_400_000;
