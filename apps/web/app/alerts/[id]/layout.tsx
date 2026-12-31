@@ -11,7 +11,8 @@ import { incidentSwitches } from '@/lib/v2/sprint-flags';
  *
  * A signed-out caller is left to the page, which sends them to sign in: a layout is not given the
  * address's `?confirm=`, so a redirect here would lose it. With V2_MONITORING_UI at `preview` they are
- * nobody it is on for, and get the 404.
+ * nobody it is on for, and get the 404. An incident of another of the caller's accounts is left to the
+ * page for the same reason: it sends them to switch to that account (issue #803).
  *
  * No `loading.tsx` wraps this layout or the page (issue #733): the list's own is in `(list)/`, and this
  * folder has none. So nothing is sent before the page has decided either, and what it refuses alone,
