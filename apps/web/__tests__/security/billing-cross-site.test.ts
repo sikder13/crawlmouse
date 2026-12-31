@@ -128,7 +128,7 @@ describe.each(ROUTES)('POST /api/billing/%s (D11)', (path, load, body) => {
     const res = await send(path, { origin: 'https://crawlmouse.com' }, load, body);
     expect(h.calls).toContain('getUser()');
     // The route answered, not the middleware (whose 403 is `cross_site`).
-    expect(await res.json()).not.toMatchObject({ code: 'cross_site' });
+    expect(await res.text()).not.toContain('cross_site');
   });
 
   it('lets a no-JS form post that says it is same-origin through (the control)', async () => {

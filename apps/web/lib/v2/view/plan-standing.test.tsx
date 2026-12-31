@@ -35,7 +35,7 @@ const data = (over: Partial<Account>) => ({
 });
 const viewer = { accountId: id, now: NOW } as never;
 const shell = (over: Partial<Account>, role: 'owner' | 'developer' = 'owner') =>
-  accountShellView(viewAt(data(over), viewer), 'Sites', { role });
+  accountShellView(viewAt(data(over), viewer), 'Sites', { role, firstPage: true });
 const on = (state: 'pro' | 'agency') => ({ state, state_history: [{ state, since }] });
 
 describe('the account’s first page', () => {

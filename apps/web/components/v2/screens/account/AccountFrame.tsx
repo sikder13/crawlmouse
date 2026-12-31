@@ -76,7 +76,7 @@ export function AccountFrame({
       theme={known ? <ThemeControl initial={shell.theme} action={shell.themeAction.href} /> : null}
     >
       {shell.standing ? (
-        <p className={shared.note} data-v2-standing="">
+        <p className={shared.note} data-v2-addition="" data-v2-standing="">
           {shell.standing.text}
           {shell.standing.link ? (
             <>

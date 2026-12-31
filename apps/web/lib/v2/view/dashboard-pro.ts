@@ -1486,7 +1486,10 @@ export function proDashboardView(
   );
   const headline = headlineView(v, d, next);
   return {
-    shell: accountShellView(v, 'Sites', { role: role ?? readerRole(v) ?? 'developer' }),
+    shell: accountShellView(v, 'Sites', {
+      role: role ?? readerRole(v) ?? 'developer',
+      firstPage: true,
+    }),
     headline,
     gettingStarted: gettingStarted(v, headline),
     addSite:

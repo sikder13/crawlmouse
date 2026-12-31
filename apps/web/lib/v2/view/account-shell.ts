@@ -127,7 +127,7 @@ export interface ShellView {
    */
   planLine: string | null;
   /**
-   * On the account's first page (Sites, or an agency's Clients): its plan is set to end, or an
+   * On the account's first page (the dashboard, or an agency's clients): its plan is set to end, or an
    * agency's payment failed, which the Pro dashboard says in its own headline. Left out otherwise.
    */
   standing?: { text: string; link: ActionView | null };
@@ -567,7 +567,10 @@ export function accountShellView(
     actingIn,
     billingOpen = checkoutOpen(),
     openIncidents = null,
+    firstPage = false,
   }: {
+    /** The account's first page, the dashboard or the client matrix: it carries `standing`. */
+    firstPage?: boolean;
     /**
      * The reader's seat role: the rail's Billing and Keep are offered to the owner only. It has no
      * default, so a page cannot show a member the owner's rail by leaving it out.
@@ -604,7 +607,7 @@ export function accountShellView(
     themeAction: action('theme', 'Theme'),
   };
   shell.planLine = planLineOf(v, shell);
-  if (plan === 'rail' && (current === 'Sites' || current === 'Clients')) {
+  if (firstPage) {
     const text = standingOf(v);
     if (text !== null) {
       const link = role === 'owner' ? action('plan', PLAN_STATE_COPY.toPlan) : null;
