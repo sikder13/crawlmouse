@@ -167,10 +167,49 @@ describe('while the watched pages are being read', () => {
     await press();
     for (const s of REFRESH_AFTER_S) await pass(s);
     await pass(MANY_S);
-    expect(refresh).toHaveBeenCalledTimes(6);
+    expect(refresh).toHaveBeenCalledTimes(20);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(said()).toContain('Reload this page in a few minutes');
     expect(button().disabled).toBe(false);
+  });
+
+  it('ends within five seconds of a look that finishes at 24 seconds', async () => {
+    server(started);
+    pageReads('reading');
+    draw();
+    await press();
+    await pass(24);
+    expect(button().disabled).toBe(true);
+    pageReads('changed');
+    await pass(5);
+    expect(said()).toBe('The check found a change.');
+    expect(button().disabled).toBe(false);
+    const made = refresh.mock.calls.length;
+    await pass(MANY_S);
+    expect(refresh).toHaveBeenCalledTimes(made);
+  });
+
+  it('waits 285 seconds for a long look before it says to reload', async () => {
+    server(started);
+    pageReads('reading');
+    draw();
+    await press();
+    for (let s = 0; s < 284; s += 1) await pass(1);
+    expect(button().disabled).toBe(true);
+    expect(said()).not.toContain('Reload');
+    await pass(1);
+    expect(button().disabled).toBe(false);
+    expect(said()).toContain('Reload this page in a few minutes');
+  });
+
+  it('sends nothing on a second press', async () => {
+    const fetch = server(started);
+    pageReads('reading');
+    draw();
+    await press();
+    await pass(10);
+    await press();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('refreshes no more once the reader has left', async () => {
