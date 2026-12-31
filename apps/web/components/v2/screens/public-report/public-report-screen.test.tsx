@@ -106,12 +106,13 @@ describe('the client card', () => {
 
   it('says Agency is not on sale and every report carries our name, while Agency is closed', () => {
     expect(card(false)).toContain(
-      'White-label, under your own name and logo, comes with Agency. Agency opens shortly and is not on sale yet; every report today carries the Crawlmouse name.',
+      'White-label, under your own name and logo, is coming to Agency. Agency opens shortly and is not on sale yet; every report today carries the Crawlmouse name.',
     );
   });
 
   it('keeps only the first sentence once Agency is on sale', () => {
-    expect(card(true)).toContain('comes with Agency.');
+    expect(card(true)).toContain('is coming to Agency.');
+    expect(card(true)).not.toContain('comes with');
     expect(card(true)).not.toContain('not on sale');
   });
 

@@ -44,6 +44,7 @@ import {
 import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-change-page';
 import type { SeatRole } from '../account/profile';
 import { SUPPORT_COPY } from '../copy/support';
+import { agencyTodayOn, incidentAlertsOn } from '../sprint-switch';
 import { supportMailto } from '../support/mailto';
 import { ZONE_OPTIONS, listedZone, type ZoneOption } from './zone-field';
 
@@ -708,12 +709,15 @@ export function settingsView(
       // "Or …" follows a Keep; where the card has none, the plan's own prices lead.
       other: [
         keepShown
-          ? v.tier === 'agency'
-            ? COPY.otherYearly(yearly)
-            : COPY.other(yearly, AGENCY_MONTHLY, GATES.agency.sites, GATES.agency.seats)
+          ? COPY.otherYearly(yearly)
           : COPY.prices(v.tier === 'free' ? PLAN_NAMES.pro : plan, monthly, yearly),
-        ...(!keepShown && v.tier !== 'agency'
-          ? [COPY.agencyLine(AGENCY_MONTHLY, GATES.agency.sites, GATES.agency.seats)]
+        ...(v.tier !== 'agency'
+          ? [
+              COPY.agencyLine(AGENCY_MONTHLY, GATES.agency.sites, GATES.agency.seats, {
+                today: agencyTodayOn(v.userId),
+                routing: agencyTodayOn(v.userId) && incidentAlertsOn(v.userId),
+              }),
+            ]
           : []),
       ].join(' '),
       compare: action('pricing', COPY.compare),

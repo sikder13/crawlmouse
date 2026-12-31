@@ -200,11 +200,23 @@ export const SETTINGS_COPY = {
     until === null
       ? 'Paid plans open shortly.'
       : `Paid plans open shortly. Your trial runs to ${until}.`,
-  other: (yearly: number, agency: number, sites: number, seats: number) =>
-    `Or $${yearly} a year. Agency, $${agency} a month: ${count(sites)} sites, ${count(seats)} seats, reports under your brand.`,
+  /** Before the Agency line, where the card has a Keep. */
   otherYearly: (yearly: number) => `Or $${yearly} a year.`,
-  agencyLine: (agency: number, sites: number, seats: number) =>
-    `Agency, $${agency} a month: ${count(sites)} sites, ${count(seats)} seats, reports under your brand.`,
+  /** The Today board and per-client alert routing are named only where the reader's switches have them. */
+  agencyLine: (
+    agency: number,
+    sites: number,
+    seats: number,
+    on: { today: boolean; routing: boolean },
+  ) => {
+    const [s, p] = [`${count(sites)} client sites`, `${count(seats)} seats`];
+    const has = on.routing
+      ? `${s}, ${p}, the Today board and alert routing per client`
+      : on.today
+        ? `${s}, ${p} and the Today board`
+        : `${s} and ${p}`;
+    return `Agency, $${agency} a month: ${has}.`;
+  },
   /** The plan's prices where the card has no Keep before them. */
   prices: (plan: string, monthly: number, yearly: number) =>
     `${plan} is $${monthly} a month, or $${yearly} a year.`,
@@ -377,6 +389,14 @@ export const SETTINGS_CHANGES: CopyChange[] = [
     locked: 'Agency, $69 a month',
     rendered: `Agency, ${formatPlanPrice('agency')} a month`,
     source: `Owner ruling of 2026-11-03: the Agency list price is ${formatPlanPrice('agency')} (lib/billing/prices.ts, CC-27 D8)`,
+  },
+  {
+    screen: 'settings',
+    kind: 'facts',
+    locked: '25 sites, 5 seats, reports under your brand.',
+    rendered: '25 client sites and 5 seats.',
+    source:
+      'No report carries an agency’s brand yet (`client_report_page`, lib/v2/view/capabilities.ts); the Today board and per-client alert routing are named with their switches on',
   },
   {
     screen: 'settings',
