@@ -4,6 +4,7 @@ import type { Change, Verdict } from '@crawlmouse/types/v2';
 import { FIVE_PARTS } from './five-parts';
 import {
   decide,
+  hasCause,
   levelsOf,
   lostMostText,
   MANUAL_LOOK_SEEN,
@@ -163,6 +164,12 @@ describe('levels', () => {
     ],
     ['a grade letter moves', grade('B', 'C'), {}, ['worth_knowing']],
     [
+      'robots.txt lets a search crawler in',
+      robots('OAI-SearchBot', ['Disallow: /'], []),
+      {},
+      ['for_the_record'],
+    ],
+    [
       'one page challenges one search crawler',
       page(['OAI-SearchBot allowed'], ['OAI-SearchBot challenged']),
       {},
@@ -309,9 +316,38 @@ describe('causes', () => {
   it('a newer change about the same thing replaces an older one', () => {
     const shut = robots('Googlebot', [], ['Disallow: /'], { detected_at: at(0) });
     const open = robots('Googlebot', ['Disallow: /'], [], { detected_at: at(60) });
-    expect(keys(evidence([shut, open]))).toEqual([
-      ['worth_knowing', ['moved', 'Googlebot', 'allowed', 'robots']],
+    expect(keys(evidence([shut, open]))).toEqual([]);
+    const again = robots('Googlebot', [], ['Disallow: /'], { detected_at: at(120) });
+    expect(keys(evidence([shut, open, again]))).toEqual([
+      ['urgent', ['blocked', 'robots', ['Googlebot']]],
     ]);
+  });
+
+  const checks = new Map([
+    [CHECK, facts({ 'OAI-SearchBot': 'allowed' }, 0)],
+    [BEFORE, facts({ 'OAI-SearchBot': 'blocked_by_ua_rule' }, -1440)],
+  ]);
+  it.each<[string, Change, Partial<Evidence>]>([
+    ['robots.txt', robots('OAI-SearchBot', ['Disallow: /'], []), {}],
+    ['robots.txt, for every crawler', robots(null, ['Disallow: /'], []), {}],
+    ['robots.txt, for a training crawler', robots('GPTBot', ['Disallow: /'], []), {}],
+    ['a watched page', page(['OAI-SearchBot blocked'], ['OAI-SearchBot allowed']), {}],
+    ['a page nobody watches', daily('OAI-SearchBot', ['/a: refused'], ['/a: allowed']), {}],
+    [
+      'a check',
+      checked({ kind: 'resolved', severity: 'info', ua: 'OAI-SearchBot' }),
+      { checkId: CHECK, checks },
+    ],
+  ])('a crawler let in by %s opens nothing, and the old alerts leave it out', (_by, c, over) => {
+    const e = evidence([c], over);
+    expect(decide(e, [])).toEqual({ recover: [], supersede: [], sight: [] });
+    expect(hasCause(c, e)).toBe(true);
+  });
+
+  it('a crawler let in opens nothing beside an incident stored for an earlier time it was', () => {
+    const stored = incident(['moved', 'OAI-SearchBot', 'allowed', 'robots'], 'worth_knowing');
+    const open = robots('OAI-SearchBot', ['Disallow: /'], [], { detected_at: at(60) });
+    expect(decide(evidence([open]), [stored])).toEqual({ recover: [], supersede: [], sight: [] });
   });
 
   it('an urgent change is seen again by the next successful read, and only by one', () => {

@@ -7,6 +7,7 @@
  * site and are handed on as text, as the messages' labels are.
  */
 import { INCIDENTS_COPY as COPY, NOT_SENT_REASONS } from '../copy/incidents';
+import { dayDateTime } from '../format';
 import type {
   IncidentDelivery,
   IncidentHistory,
@@ -21,7 +22,6 @@ import {
   NEXT_STEP_ID,
   RESULTS,
   STATES,
-  stamp,
   type AlertsLinks,
   type IncidentView,
   type LinkView,
@@ -39,7 +39,7 @@ function said(i: StoredIncident, host: string, zone: string): Said {
       lead:
         i.acknowledged_at === null
           ? COPY.unansweredYet
-          : COPY.storedTaken(stamp(i.acknowledged_at, zone)),
+          : COPY.storedTaken(dayDateTime(i.acknowledged_at, zone)),
     };
   if (i.close_reason === 'recovered')
     return { title: COPY.storedRecovered(host), lead: COPY.storedProven };
@@ -47,7 +47,7 @@ function said(i: StoredIncident, host: string, zone: string): Said {
     title: COPY.storedClosed(host),
     lead:
       i.close_reason === 'accepted'
-        ? COPY.storedIntended(stamp(i.accepted_at ?? i.closed_at, zone))
+        ? COPY.storedIntended(dayDateTime(i.accepted_at ?? i.closed_at, zone))
         : i.close_reason === 'superseded'
           ? COPY.storedReplaced
           : `${COPY.states.closed}.`,
@@ -131,7 +131,7 @@ function steps(i: StoredIncident, history: IncidentHistory, zone: string): StepV
     })),
   ]
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    .map((s) => ({ ...s, at: stamp(s.at, zone) }));
+    .map((s) => ({ ...s, at: dayDateTime(s.at, zone) }));
 }
 
 const stepsNote = (history: IncidentHistory): string | null =>
@@ -153,8 +153,8 @@ export function storedIncidentView(
     head: {
       meta: [
         LEVELS[i.level].label,
-        `opened ${stamp(i.opened_at, zone)}`,
-        ...(i.closed_at === null ? [] : [`closed ${stamp(i.closed_at, zone)}`]),
+        `opened ${dayDateTime(i.opened_at, zone)}`,
+        ...(i.closed_at === null ? [] : [`closed ${dayDateTime(i.closed_at, zone)}`]),
       ].join(' · '),
       ...said(i, site.host, zone),
       primary:
