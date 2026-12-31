@@ -423,11 +423,29 @@ describe('its calls to the database', () => {
     expect(h.log).toHaveLength(13);
   });
 
-  it('are 12 with watched pages, whose look settles the row later', async () => {
+  it('are 13 with watched pages, storing robots.txt access while the look settles the row later', async () => {
     const o = await owner();
     await watchPage(o);
     expect((await press(o.site.id)).status).toBe(200);
-    expect(h.log).toHaveLength(12);
-    expect(requests()).not.toContain('looks update');
+    expect(sorted(requests().slice(0, 4))).toEqual(sorted(ACCESS));
+    expect(requests().slice(4)).toEqual([
+      'sites select',
+      'accounts select',
+      'looks select',
+      'increment_rate_limit',
+      'looks insert',
+      'looks select',
+      'looks select',
+      'watched_pages select',
+      'looks update',
+    ]);
+    expect(h.log).toHaveLength(13);
+    const { rows } = await h.db.query<{ finished_at: string | null; crawler_access: unknown }>(
+      'SELECT finished_at, crawler_access FROM looks WHERE site_id = $1',
+      [o.site.id],
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.finished_at).toBeNull();
+    expect(rows[0]!.crawler_access).not.toBeNull();
   });
 });
