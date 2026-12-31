@@ -234,6 +234,26 @@ describe('removing', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the row away and counts one page fewer once the page is read again', async () => {
+    server(() => json(200, { removed: true }));
+    const data = watchedPagesPreview('pages');
+    refresh.mockImplementation(() =>
+      root.render(
+        <LiveActions>
+          <WatchedPages data={{ ...data, pages: data.pages.filter((_, i) => i !== 1) }} />
+        </LiveActions>,
+      ),
+    );
+    draw(data);
+    await act(async () => named('Remove')[1]!.click());
+    expect(
+      rows()
+        .map((r) => text(r))
+        .join(),
+    ).not.toContain('/collections/tents');
+    expect(text(main())).toContain('3 of 25 pages');
+  });
+
   it('names the page each button removes', () => {
     draw();
     expect(named('Remove').map((b) => b.getAttribute('aria-label'))).toEqual([

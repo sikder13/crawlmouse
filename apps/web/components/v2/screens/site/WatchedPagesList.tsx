@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { WATCHED_PAGES_COPY as COPY } from '../../../../lib/v2/copy/watched-pages';
 import type { WatchedPagesView, WatchedPageView } from '../../../../lib/v2/view/watched-pages';
@@ -9,6 +8,7 @@ import { Card } from '../../Card';
 import { Field } from '../../Field';
 import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
+import { useRefresh } from '../../use-refresh';
 import stack from '../../shared/TimelineTable.module.css';
 import shared from '../account/AccountScreen.module.css';
 import { useLive } from '../account/LiveActions';
@@ -41,8 +41,8 @@ export function WatchedPagesList(props: ListProps) {
 
 /** Has the page read again after each change, so the rows shown are the database's. */
 function LiveList(props: ListProps) {
-  const router = useRouter();
-  return <List {...props} onSaved={() => router.refresh()} />;
+  const [, refresh] = useRefresh();
+  return <List {...props} onSaved={refresh} />;
 }
 
 /** Each press sends one request; none where `onSaved` is null. */
