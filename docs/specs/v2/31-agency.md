@@ -583,6 +583,7 @@ before-and-after pairs, as strings.
 | `raw_export` as `csv`            | `raw_export`, `csv`                 | one record per page response                                                             |
 | `raw_export` as `edge_list`      | `raw_export`, `edge_list`           | `from,to,anchor`, one record per link                                                    |
 | `raw_export` as `json`           | `raw_export`, `json`                | the check and its pages, links and crawler tests                                         |
+| `proof_report` of a month        | `proof_report`, `pdf`               | the site's proof report of that month as a PDF (V2_PROOF_REPORTS_V1)                     |
 
 A `compare` names its earlier check as `previousCheckId`, the field the Reports screen posts. A
 `compare` with a `fixId` the named check did not verify is answered 409 `fix_not_verified` and writes
@@ -590,6 +591,8 @@ no row (a fix of another site is a 404). The route's answers, in order, are in t
 in `apps/web/app/api/reports/route.ts`, and `route.test.ts` beside it has a test for each but one:
 the 403 `role_refused`, which no request reaches today, since `seat_may` lets each role
 `export_report` (§3).
+
+A `proof_report` names a site and a month (`YYYY-MM`) and is 400 `invalid` while V2_PROOF_REPORTS_V1 is off. `create_report` makes no such kind, so its row is written by `createProofReport` (`lib/v2/reports/generate-run.ts`), and its form, on the report's own page, goes back to that page.
 
 The Reports screen's forms post to this route. A form refused with 400, 402, 403, 409 or 429 is
 answered with a 303 to `/reports?notice=<code>` and the page says the code's line (`NOTICE_LINES`,

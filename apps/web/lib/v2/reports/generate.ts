@@ -5,6 +5,7 @@
  * `docStrings` lists them, for the tests that compare what a renderer drew with what its document
  * holds. A raw export (CSV, JSON, edge list) is the check's rows and has no document.
  */
+import type { Report } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 
 const Id = z
@@ -17,9 +18,10 @@ export const REPORTS_BUCKET = 'reports';
 export const RAW_EXPORT_FORMATS = ['csv', 'json', 'edge_list'] as const;
 
 /**
- * `POST /api/reports`: one of three requests. `compare` sets `checkId` (the later check) beside the
+ * `POST /api/reports`: one of four requests. `compare` sets `checkId` (the later check) beside the
  * earlier one (`previousCheckId`, the name the Reports screen posts it under), or beside a fix the
- * later check verified; with neither it is the baseline page of that one check.
+ * later check verified; with neither it is the baseline page of that one check. `proof_report` is a site's proof
+ * report of one calendar month of the account's zone (issue #647).
  */
 export const ReportRequestSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('audit_pdf'), siteId: Id, checkId: Id }),
@@ -36,9 +38,17 @@ export const ReportRequestSchema = z.discriminatedUnion('kind', [
     checkId: Id,
     format: z.enum(RAW_EXPORT_FORMATS),
   }),
+  z.strictObject({
+    kind: z.literal('proof_report'),
+    siteId: Id,
+    month: z.string().regex(/^\d{4}-(?:0[1-9]|1[0-2])$/, 'a month, YYYY-MM'),
+  }),
 ]);
 
 export type ReportRequest = z.infer<typeof ReportRequestSchema>;
+
+/** A stored report's kind: the contract's, and a proof report's PDF (`view/proof-file.ts`). */
+export type ReportFileKind = Report['kind'] | 'proof_report';
 
 /** One side of a before-and-after pair: what a check held, when, and the evidence for it. */
 export interface DocSide {

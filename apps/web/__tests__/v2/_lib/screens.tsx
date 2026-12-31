@@ -137,6 +137,7 @@ import {
 import {
   proofListEmptyPreview,
   proofListPreview,
+  proofReportFilePreview,
   proofReportPreview,
   routingPreview,
   todayPreview,
@@ -359,6 +360,15 @@ export const BOARD_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/reports/proof-report': () => (
     <ProofReportScreen data={proofReportPreview()} />
+  ),
+  '/v2-preview/screens/reports/proof-report/make': () => (
+    <ProofReportScreen data={proofReportFilePreview('make')} />
+  ),
+  '/v2-preview/screens/reports/proof-report/made': () => (
+    <ProofReportScreen data={proofReportFilePreview('made')} />
+  ),
+  '/v2-preview/screens/reports/proof-report/shared': () => (
+    <ProofReportScreen data={proofReportFilePreview('shared')} />
   ),
 };
 

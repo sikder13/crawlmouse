@@ -70,6 +70,22 @@
   padding: 12px 16px;
 }
 
+.sharedLink {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 16px 16px;
+  font-size: var(--v2-text-small);
+}
+
+.sharedLink code {
+  min-width: 0;
+  font-family: var(--v2-font-mono);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
 .list {
   display: flex;
   flex-direction: column;

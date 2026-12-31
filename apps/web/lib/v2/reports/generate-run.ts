@@ -11,12 +11,14 @@
  * fix the later of two checks verified); a `raw_export` is the check's pages as CSV, its links as an
  * edge list, or its records as JSON; a `client_report` is a comparison's document as JSON, of the
  * check it covers or of the two it covers (`write_client_report`), opened by R-1's summary, fixes
- * shipped and grade trend (client-report-doc.ts). A comparison lists the changes of
+ * shipped and grade trend (client-report-doc.ts); a `proof_report` is a site's month as a PDF, from the
+ * document its request hands over (proof-doc.ts). A comparison lists the changes of
  * each check after the earlier one up to the later one, read here for those checks.
  *
  * A failure is recorded as one of `FAIL_REASONS`, a word of this file's own: what was thrown is not
  * stored, logged or returned, since a view's or a parser's message can quote what was crawled.
  */
+import { randomUUID } from 'node:crypto';
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js';
 import { instant } from '@crawlmouse/types/v2';
 import { z } from 'zod';
@@ -50,22 +52,27 @@ import { renderPdf } from './pdf';
 export const FAIL_REASONS = ['build_failed', 'store_failed', 'object_left'] as const;
 export type FailReason = (typeof FAIL_REASONS)[number];
 
-const ReportRow = z.object({
-  id: z.uuid(),
-  account_id: z.uuid(),
-  site_id: z.uuid(),
-  kind: z.enum(['audit_pdf', 'compare', 'raw_export', 'client_report']),
-  format: z.enum(['pdf', 'csv', 'json', 'edge_list', 'html']),
-  covers_check_ids: z.array(z.uuid()).min(1).max(2),
-  subject_fix_id: z.uuid().nullable(),
-  file_state: z.enum(['pending', 'stored', 'failed']),
-});
+const ReportRow = z
+  .object({
+    id: z.uuid(),
+    account_id: z.uuid(),
+    site_id: z.uuid(),
+    kind: z.enum(['audit_pdf', 'compare', 'raw_export', 'client_report', 'proof_report']),
+    format: z.enum(['pdf', 'csv', 'json', 'edge_list', 'html']),
+    covers_check_ids: z.array(z.uuid()).min(1),
+    subject_fix_id: z.uuid().nullable(),
+    file_state: z.enum(['pending', 'stored', 'failed']),
+  })
+  .refine((r) => r.kind === 'proof_report' || r.covers_check_ids.length <= 2);
 export type ReportRow = z.infer<typeof ReportRow>;
 
 /** What a new report row holds beyond its file state. */
 export type NewReport = Omit<ReportRow, 'id' | 'file_state' | 'subject_fix_id' | 'kind'> & {
-  /** A client report's row is the schedule's to write (`write_client_report`), not a request's. */
-  kind: Exclude<ReportRow['kind'], 'client_report'>;
+  /**
+   * A client report's row is the schedule's to write (`write_client_report`), not a request's, and a
+   * proof report's is `createProofReport`'s.
+   */
+  kind: Exclude<ReportRow['kind'], 'client_report' | 'proof_report'>;
   subject_fix_id?: string;
   owner_seat_id?: string;
 };
@@ -100,6 +107,11 @@ export interface GenerateDeps {
   read: CheckReader;
   /** The home page's address, for a document's footer. */
   home: string;
+  /**
+   * A proof report's document, which its request worked out from what the caller's own session reads:
+   * the row alone does not hold it.
+   */
+  proof?: ReportDoc;
 }
 
 export type Generated =
@@ -159,7 +171,11 @@ async function compareDocOf(
 }
 
 /** The bytes of `row`'s file. */
-async function build(read: CheckReader, row: ReportRow, options: DocOptions): Promise<Uint8Array> {
+async function build(
+  { read, home, proof }: Pick<GenerateDeps, 'read' | 'home' | 'proof'>,
+  row: ReportRow,
+): Promise<Uint8Array> {
+  const options: DocOptions = { home };
   const [checkId] = row.covers_check_ids as [string, ...string[]];
   const made = `${row.kind} ${row.format}`;
   switch (made) {
@@ -174,6 +190,9 @@ async function build(read: CheckReader, row: ReportRow, options: DocOptions): Pr
       const { doc, later, earlierId } = await compareDocOf(read, row, options);
       return text(JSON.stringify(withClientSections(doc, later.dataset, later.checkId, earlierId)));
     }
+    case 'proof_report pdf':
+      if (proof === undefined) throw new Error('generate: a proof report without its document');
+      return renderPdf(proof);
     case 'raw_export csv':
       return text(pagesCsv(await loadCheck(read, checkId), checkId));
     case 'raw_export edge_list':
@@ -216,7 +235,7 @@ export async function generateReport(deps: GenerateDeps, reportId: string): Prom
 
   let bytes: Uint8Array;
   try {
-    bytes = await build(deps.read, row, { home: deps.home });
+    bytes = await build(deps, row);
   } catch {
     return fail('build_failed');
   }
@@ -307,6 +326,42 @@ export function supabaseReportStore(admin: SupabaseClient): ReportStore {
       return z.number().int().parse(data);
     },
   };
+}
+
+/**
+ * Writes the pending row of a proof report's PDF and returns its id; null when the site is not the
+ * account's. `create_report` makes no such kind, so the row is written here, as that function writes
+ * its own: ready, asked for by a person, and naming its object from the first write. The caller's own
+ * session has read the site and `checkIds`, the month's checks.
+ */
+export async function createProofReport(
+  admin: SupabaseClient,
+  r: {
+    accountId: string;
+    siteId: string;
+    checkIds: readonly string[];
+    period: { from: string; to: string };
+  },
+): Promise<string | null> {
+  const id = randomUUID();
+  const { error } = await admin.from('reports').insert({
+    id,
+    account_id: r.accountId,
+    site_id: r.siteId,
+    kind: 'proof_report',
+    format: 'pdf',
+    status: 'ready',
+    made_by: 'user',
+    covers_check_ids: r.checkIds,
+    period_start: r.period.from,
+    period_end: r.period.to,
+    file_state: 'pending',
+    storage_path: reportPath(r.accountId, id, 'pdf'),
+  });
+  // 23503: `reports_site_account_fkey`, the site under this account.
+  if (error?.code === '23503') return null;
+  if (error) failed('proof report insert', error);
+  return id;
 }
 
 /** The private `reports` bucket through the service-role client. A put replaces an object at the same path. */

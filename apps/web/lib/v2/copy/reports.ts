@@ -80,6 +80,10 @@ export const REPORTS_COPY = {
   vs: (a: string, b: string) => `${a} vs ${b}`,
   /** A report over more than two checks: how many, first to last. */
   span: (n: number, first: string, last: string) => `${count(n)} checks, ${first} to ${last}`,
+  /** A stored proof report's type, and the month it covers; `made` while that month was not over. */
+  proofReport: 'Proof report',
+  proofMonth: (month: string, made: string | null) =>
+    made === null ? month : `${month}, up to ${made}`,
   madeByCheck: (cadence: string) => `made by the ${cadence} check`,
   sentTo: (email: string) => `sent to ${email}`,
   download: (size: string) => `Download · ${size}`,

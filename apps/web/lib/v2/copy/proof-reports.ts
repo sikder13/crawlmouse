@@ -29,7 +29,11 @@ export const PROOF_REPORT_COPY = {
   /** An incident stored without its five parts. */
   incidentUnsaid: 'An incident was opened, and no description of it is stored.',
   back: 'All reports',
+  /** The PDF's tables, which name themselves under their section's heading. */
+  fixesCaption: 'In the order they were proven',
+  incidentsCaption: 'In the order they started',
   columns: {
+    audit: 'Full audit',
     fix: 'Fix',
     before: 'Before',
     after: 'After',
@@ -39,6 +43,22 @@ export const PROOF_REPORT_COPY = {
     lasted: 'Lasted',
     state: 'State',
   },
+} as const;
+
+/** The proof report's own PDF: the page's card, and the lines its forms come back to. */
+export const PROOF_FILE_COPY = {
+  title: 'Keep or share this report',
+  none: 'Make a PDF of this report to download it, or to send it as a link that needs no account.',
+  made: (when: string) => `The PDF was made ${when}. It holds the report as it stood then.`,
+  make: 'Make the PDF',
+  makeNew: 'Make a new PDF',
+  making: 'Making the PDF…',
+  /** `NOTICE_LINES` speaks of a report's row, which this page does not have. */
+  notices: {
+    report_made: 'The PDF is made. Download it below.',
+    share_made:
+      'The link is made. It is shown below for two minutes: copy it now. Making another replaces it.',
+  } as Readonly<Record<string, string>>,
 } as const;
 
 export const PROOF_LIST_COPY = {
