@@ -524,19 +524,19 @@ const ROWS: readonly RowInput[] = [
     trigger: 'look.robots.requested',
     steps: 1,
     stepsHow: 'read; one event per monitored site and hour',
-    stepAt: [79],
+    stepAt: [116],
   },
   {
     file: 'inngest/looks.ts',
     id: 'crawlmouse.look.pages',
     onFailure: false,
-    callSites: 3,
+    callSites: 7,
     registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE',
     trigger: 'look.pages.requested',
     steps: 5,
     stepsHow:
-      'post, then wait-p and result-p until the batch ends (two polls counted here, ten at most)',
-    stepAt: [91, 96, 98],
+      'post, then wait-p and result-p until the batch ends (two polls counted here, ten at most); a 404 at an address never seen to work adds spellings and finish-1, and one served at its other spelling post-again, wait-again-p and finish-p (eleven polls at most)',
+    stepAt: [128, 133, 135, 142, 148, 153, 154],
   },
   {
     file: 'inngest/looks.ts',
@@ -547,7 +547,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'look.deploy.requested',
     steps: 2,
     stepsHow: 'wait, look; one event per deploy of a kept site with a deploy hook',
-    stepAt: [131, 132],
+    stepAt: [199, 200],
   },
   // ── V2_WEBHOOKS_AND_DEPLOY_HOOKS, with V2_PIPELINE and V2_CHECKS_PUBLIC ──
   {
