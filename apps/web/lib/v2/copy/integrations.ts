@@ -137,7 +137,6 @@ export const DEPLOY_HOOKS_COPY = {
   count: (n: number, of: number) => `${n} of ${of} ${of === 1 ? 'site' : 'sites'}`,
   columns: { site: 'Site', address: 'Private address', last: 'Last call' },
   never: 'never called',
-  noAddress: 'no address',
   create: 'Create an address',
   creating: 'Creating…',
   rotate: 'Replace',
