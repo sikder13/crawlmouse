@@ -412,6 +412,8 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     reason: "the emailed link's token, moved into a cookie; it changes nothing (CC-27b D3)",
     origin: 'any',
   },
+  // Issue #803: acts in the account of an incident the caller may open. Its OPTIONS is GET's 405.
+  { route: 'alerts/[id]/workspace', methods: ['GET', 'OPTIONS'], class: 'user', origin: 'any' },
   { route: 'billing', methods: ['GET'], class: 'user', origin: 'any' },
   {
     route: 'embed/[domain]',

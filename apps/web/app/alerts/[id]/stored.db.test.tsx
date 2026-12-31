@@ -612,7 +612,16 @@ describe('who may open it', () => {
     );
     h.userId = both.userId;
     h.chosen = both.accountId;
-    await refused(id);
+    // Acting in the other one, they are sent to switch (issue #803; `workspace/route.db.test.tsx`).
+    await expect(layout(id)).resolves.toBe('the page');
+    for (const [confirm, query] of [
+      [undefined, ''],
+      ['acknowledge', '?confirm=acknowledge'],
+      ['intended', '?confirm=intended'],
+    ] as const)
+      await expect(page(id, confirm)).rejects.toMatchObject({
+        digest: expect.stringContaining(`;/alerts/${id}/workspace${query};`),
+      });
     h.chosen = w.accountId;
     await expect(layout(id)).resolves.toBe('the page');
     expect((await drawn(id)).text).toContain(HOST);
