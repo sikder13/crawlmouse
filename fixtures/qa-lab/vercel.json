@@ -28,6 +28,9 @@
     },
     "api/robots-flip.mjs": {
       "maxDuration": 10
+    },
+    "api/hook.mjs": {
+      "maxDuration": 10
     }
   },
   "routes": [
@@ -410,6 +413,16 @@
         }
       ],
       "dest": "/api/robots-flip?path=/$1"
+    },
+    {
+      "src": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "hook.lab.crawlmouse.com"
+        }
+      ],
+      "dest": "/api/hook?path=/$1"
     },
     {
       "src": "/(.*)",
