@@ -22,7 +22,7 @@ import type { LookEvent } from '../record/record-event';
 import type { LookStore } from './look-store';
 import { lookable, recordRobots, type LookGate } from './robots-functions';
 import { fetchRobots } from './robots-hourly';
-import type { SentinelStore } from './sentinel-work';
+import type { SentinelStore, WatchableSite } from './sentinel-work';
 import { postable, type WatchedPagesStore } from './watched-pages-look';
 
 export const MANUAL_LOOKS_PER_DAY = 6;
@@ -39,14 +39,47 @@ export const pagesRequested = (siteId: string, lookId: string): PagesRequested =
   data: { siteId, lookId },
 });
 
-export interface ManualLookDeps extends LookGate {
-  sites: Pick<SentinelStore, 'watchableSite'>;
-  looks: Pick<LookStore, 'openManual' | 'dropManual' | 'countManual' | 'robotsLast' | 'settle'>;
+export interface ReadNowDeps extends LookGate {
+  looks: Pick<LookStore, 'robotsLast' | 'settle'>;
   pages: Pick<WatchedPagesStore, 'enabled'>;
   record(event: LookEvent): Promise<boolean>;
   fetch: typeof safeFetch;
-  global(): Promise<boolean>;
   send(event: PagesRequested): Promise<unknown>;
+}
+
+/**
+ * What a manual look and a deploy look read, into the row `look` names: robots.txt, and then the site's
+ * watched pages, which settle the row. A site with none is settled here, from robots.txt alone.
+ */
+export async function readNow(
+  deps: ReadNowDeps,
+  site: WatchableSite,
+  look: Pick<LookEvent, 'lookId' | 'source'>,
+): Promise<void> {
+  const { siteId } = site;
+  const { lookId } = look;
+  const answer = await fetchRobots(site.host, deps.fetch);
+  const at = new Date(deps.now()).toISOString();
+  const changes = await recordRobots(deps.record, answer, await deps.looks.robotsLast(siteId), {
+    ...look,
+    siteId,
+    detectedAt: at,
+    where: 'robots.txt',
+  });
+  // Before the pages are asked for: what they say does not take `changed` back.
+  if (changes > 0) await deps.looks.settle(lookId, { outcome: 'changed' }, at);
+
+  if (postable(await deps.pages.enabled(siteId), site.host).length > 0) {
+    await deps.send(pagesRequested(siteId, lookId));
+  } else if (changes === 0) {
+    await deps.looks.settle(lookId, answer.read ? { outcome: 'unchanged' } : answer.result, at);
+  }
+}
+
+export interface ManualLookDeps extends ReadNowDeps {
+  sites: Pick<SentinelStore, 'watchableSite'>;
+  looks: Pick<LookStore, 'openManual' | 'dropManual' | 'countManual' | 'robotsLast' | 'settle'>;
+  global(): Promise<boolean>;
 }
 
 export type ManualLook =
@@ -76,26 +109,12 @@ export async function startManualLook(deps: ManualLookDeps, siteId: string): Pro
       return refuse('daily_limit');
     }
 
-    const answer = await fetchRobots(site.host, deps.fetch);
-    const at = new Date(deps.now()).toISOString();
-    const changes = await recordRobots(
-      (event) => {
-        recording = true;
-        return deps.record(event);
-      },
-      answer,
-      await deps.looks.robotsLast(siteId),
-      // `changes.source` names no manual look; the row's look_id does.
-      { siteId, lookId, source: null, detectedAt: at, where: 'robots.txt' },
-    );
-    // Before the pages are asked for: what they say does not take `changed` back.
-    if (changes > 0) await deps.looks.settle(lookId, { outcome: 'changed' }, at);
-
-    if (postable(await deps.pages.enabled(siteId), site.host).length > 0) {
-      await deps.send(pagesRequested(siteId, lookId));
-    } else if (changes === 0) {
-      await deps.looks.settle(lookId, answer.read ? { outcome: 'unchanged' } : answer.result, at);
-    }
+    const record = (event: LookEvent) => {
+      recording = true;
+      return deps.record(event);
+    };
+    // `changes.source` names no manual look; the row's look_id does.
+    await readNow({ ...deps, record }, site, { lookId, source: null });
   } catch (e) {
     // It did not finish, so it does not count against the cap, unless an event may already name it.
     if (!recording) await deps.looks.dropManual(lookId);

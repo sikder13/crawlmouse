@@ -8,7 +8,11 @@ import { homePage } from '../../../components/v2/screens/home/home-page';
 import { CrawlScreen } from '../../../components/v2/screens/crawl/CrawlScreen';
 import { ResultScreen } from '../../../components/v2/screens/result/ResultScreen';
 import { ResultState } from '../../../components/v2/screens/result/ResultStates';
-import { DashboardScreen } from '../../../components/v2/screens/dashboard/DashboardScreen';
+import {
+  DashboardFirstScreen,
+  DashboardScreen,
+} from '../../../components/v2/screens/dashboard/DashboardScreen';
+import { SectionsSkeleton } from '../../../components/v2/screens/support/RouteSkeleton';
 import { SiteScreen } from '../../../components/v2/screens/site/SiteScreen';
 import { FirstCheckScreen } from '../../../components/v2/screens/site/FirstCheckScreen';
 import { AccountStateScreen } from '../../../components/v2/screens/account/AccountStateScreen';
@@ -30,6 +34,7 @@ import {
   siteRunningPreview,
   siteRunningShell,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { ShareControlPreview } from '../../../app/(v2-preview)/v2-preview/_preview/ShareControlPreview';
 import { dashboardView } from '../../../lib/v2/view/dashboard';
 import { fixture } from '../../../lib/v2/fixtures';
 import { crawlProps } from '../../../app/(v2-preview)/v2-preview/_preview/CrawlPreview';
@@ -173,6 +178,12 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/dashboard/withheld': () => (
     <DashboardScreen data={dashboardPreview('withheld')} />
   ),
+  // Issue #773: its first screen, while the sections under it are read.
+  '/v2-preview/screens/dashboard/rest-loading': () => (
+    <DashboardFirstScreen data={dashboardPreview('withheld')}>
+      <SectionsSkeleton label="the rest of the dashboard" />
+    </DashboardFirstScreen>
+  ),
   '/v2-preview/screens/dashboard/free': () => (
     <DashboardScreen data={dashboardView(freeBackDataset(), freeBackViewer())} />
   ),
@@ -208,6 +219,12 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/site/running': () => (
     <SiteScreen data={siteRunningPreview()} shell={siteRunningShell()} />
+  ),
+  // Issue #770: the site page with its public link's expiry.
+  '/v2-preview/screens/site/share-link': () => (
+    <ShareControlPreview>
+      <SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />
+    </ShareControlPreview>
   ),
   // Issue #696: the site page with its monitoring status.
   '/v2-preview/screens/site/status': () => (

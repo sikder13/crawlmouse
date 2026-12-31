@@ -24,7 +24,9 @@ import { MAGIC_LINK_PER_EMAIL_PER_HOUR } from '../../limits';
 import { DELETE_COPY, deletionMoney, REFUND_POLICY } from '../copy/deletion';
 import { CANCEL_CLICKS, SETTINGS_COPY } from '../copy/settings';
 import { listOf } from '../format';
+import { CONFIRM_READ_DELAY_MS } from '../monitor/confirm-read';
 import { ANONYMOUS_EXPIRY_HOURS } from '../pipeline/limits';
+import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { CAPABILITIES, type CapabilityKey } from '../view/agencies';
 import { AI_WAITING } from '../view/effect-headline';
 import { SEGMENT_KEYS, SEGMENTS } from '../view/segment/frame';
@@ -223,7 +225,39 @@ function howGradesAreCalculated(aiLetter: boolean): HelpArticle {
   };
 }
 
-function crawlerShownAsBlocked(): HelpArticle {
+/**
+ * When an alert's second read comes. Incidents, on for everyone, take the crawler alerts of paid
+ * plans; Free keeps the read after its check.
+ */
+function secondRead(incidents: boolean): HelpBlock {
+  const after = `${numberWord(ALERT_CONFIRM_DELAY_MS / 60_000)} minutes after the check`;
+  const same =
+    'Both reads come from the same servers, so the second read rules out a passing answer, such as a timeout or a challenge page, but not a rule that refuses our servers alone.';
+  if (!incidents)
+    return p(
+      s(
+        `Before an alert about a crawler is sent, we read the same pages again ${after}, and send it only if that second look sees the same. An alert we could not read again says so.`,
+        'change_emails',
+      ),
+      s(same),
+    );
+  const later = `${numberWord(CONFIRM_READ_DELAY_MS / 60_000)} minutes later`;
+  return p(
+    s(
+      `Before an alert about a crawler is sent, we read the site again: ${later} on Pro and Agency, and ${after} on Free. We send it only if that second look sees the same.`,
+      'change_emails',
+      'incidents',
+    ),
+    s(
+      'If we could not read it again, Pro and Agency get no alert from that look, and an alert on Free says so.',
+      'change_emails',
+      'incidents',
+    ),
+    s(same),
+  );
+}
+
+function crawlerShownAsBlocked(incidents: boolean): HelpArticle {
   return {
     slug: 'crawler-shown-as-blocked',
     question: HELP_QUESTIONS['crawler-shown-as-blocked'],
@@ -263,15 +297,7 @@ function crawlerShownAsBlocked(): HelpArticle {
           `Our request differs from it: it carries our tag after the user agent and a ${FROM_HEADER} header, and it comes from our servers. A rule that matches the exact user-agent string, reads the ${FROM_HEADER} header, or looks at where a request comes from can answer the two differently.`,
         ),
       ),
-      p(
-        s(
-          `Before an alert about a crawler is sent, we read the same pages again ${numberWord(ALERT_CONFIRM_DELAY_MS / 60_000)} minutes after the check, and send it only if that second look sees the same. An alert we could not read again says so.`,
-          'change_emails',
-        ),
-        s(
-          'Both reads come from the same servers, so the second read rules out a passing answer, such as a timeout or a challenge page, but not a rule that refuses our servers alone.',
-        ),
-      ),
+      secondRead(incidents),
       see('how-we-crawl'),
     ],
   };
@@ -646,11 +672,12 @@ function deleteAccount(): HelpArticle {
  */
 export function helpArticles({
   aiLetter = aiLetterEnabled(),
-}: { aiLetter?: boolean } = {}): HelpArticle[] {
+  on = NO_SPRINT,
+}: { aiLetter?: boolean; on?: SprintPublic } = {}): HelpArticle[] {
   return [
     whatAnAuditMeasures(),
     howGradesAreCalculated(aiLetter),
-    crawlerShownAsBlocked(),
+    crawlerShownAsBlocked(on.incidents),
     fixStillOpen(),
     auditExpired(),
     signInEmail(),

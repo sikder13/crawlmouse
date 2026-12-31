@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { AGENCY_MONTHLY, AGENCY_YEARLY } from '../../billing/prices';
 import { parseCancel } from '../../billing/cancel';
 import { portalRefusal } from '../../billing/portal-v2';
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
+import { renewalDue } from '../../billing/renewal-reminder';
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import {
   agencyStanding,
@@ -219,6 +221,38 @@ describe('agencyTrialView', () => {
     if (v.kind !== 'form') throw new Error('form expected');
     expect(v.lead.map((t) => t.text).join(' ')).toContain(`charged $${AGENCY_YEARLY} for the year`);
     expect(v.otherIntervalHref).toBe('/agency-trial');
+  });
+
+  it('the fine print names one renewal reminder, on the day the job sends it', () => {
+    expect(RENEWAL_REMINDER_DAYS).toBe(30);
+    for (const interval of ['month', 'year'] as const) {
+      const v = view(NONE, interval);
+      if (v.kind !== 'form') throw new Error('form expected');
+      expect(v.fine.text).toContain(
+        `; paid yearly, also one renewal reminder ${RENEWAL_REMINDER_DAYS} days before it renews.`,
+      );
+      expect(JSON.stringify(v)).not.toMatch(/renewal reminders|\b45\b|\b20 days\b/);
+    }
+    // The job's own window opens on that day, and not the day before it.
+    const DAY = 86_400_000;
+    const renewing = (days: number) =>
+      renewalDue(
+        {
+          id: 'sub_1',
+          accountId: 'a0000000-0000-4000-8000-00000000000b',
+          status: 'active',
+          plan: 'agency',
+          interval: 'year',
+          periodEnd: new Date(NOW.getTime() + days * DAY),
+          cancelAtPeriodEnd: false,
+          endedAt: null,
+          extraSeats: 0,
+          extraSites: 0,
+        },
+        NOW,
+      );
+    expect(renewing(30)).toBe(true);
+    expect(renewing(31)).toBe(false);
   });
 
   it('a returning person is told the Checkout did not finish, with what they typed', () => {

@@ -48,6 +48,12 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/incident-confirm', name: 'IncidentConfirm', kind: 'primitive' },
   { path: '/v2-preview/page-shell', name: 'PageShell', kind: 'primitive' },
   { path: '/v2-preview/account-shell', name: 'AccountShell', kind: 'primitive' },
+  // Issue #764. tests/visual/app-shell.spec.ts opens its phone menu and draws the address there.
+  {
+    path: '/v2-preview/account-shell/long-email',
+    name: 'AccountShell, a long email',
+    kind: 'primitive',
+  },
   // CC-31: the rail of a person with seats on several accounts.
   {
     path: '/v2-preview/account-shell/switcher',
@@ -109,6 +115,12 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Result, no fix moves a grade',
     kind: 'screen',
     orange: 0,
+  },
+  // Issue #791: the recommended fix shares its title with another fix.
+  {
+    path: '/v2-preview/screens/result/shared-title',
+    name: 'Result, two fixes share a title',
+    kind: 'screen',
   },
   { path: '/v2-preview/screens/result/clean', name: 'Result, clean bill', kind: 'screen' },
   { path: '/v2-preview/screens/result/challenged', name: 'Result, withheld', kind: 'screen' },
@@ -282,6 +294,12 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  // Issue #773: the first screen of the same account, while the sections under it are read.
+  {
+    path: '/v2-preview/screens/dashboard/rest-loading',
+    name: 'Dashboard, the rest loading',
+    kind: 'screen',
+  },
   // b2: the dashboard on Free (d1 v2-dashboard-free.html), on stand-in accounts built from bad-site.
   { path: '/v2-preview/screens/dashboard/free', name: 'Dashboard, back on Free', kind: 'screen' },
   {
@@ -347,6 +365,12 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
   { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
+  // Issue #770: signed in, the public link's expiry in the account's zone.
+  {
+    path: '/v2-preview/screens/site/share-link',
+    name: 'Site, public link expiry',
+    kind: 'screen',
+  },
   // Issue #696, behind V2_MONITORING_UI: an open incident, and a day not checked.
   { path: '/v2-preview/screens/site/status', name: 'Site, monitoring status', kind: 'screen' },
   {
@@ -448,6 +472,12 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/timeline/first',
     name: 'Timeline, the first day',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/started',
+    name: 'Timeline, results just started',
     kind: 'screen',
     orange: 0,
   },
@@ -839,6 +869,28 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/home/buy',
     name: 'Home, with the buy buttons',
+    kind: 'screen',
+    orange: 4,
+    capture: 'screen',
+  },
+  // The four public pages with every sprint feature on for everyone (`sprintPublic`, all true). What
+  // it adds has no button of its own, so the orange elements are the ones each page has without it.
+  {
+    path: '/v2-preview/screens/pricing/sprint',
+    name: 'Pricing, the sprint on',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  { path: '/v2-preview/screens/agencies/sprint', name: 'Agencies, the sprint on', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/product/sprint',
+    name: 'Product, the sprint on',
+    kind: 'screen',
+    accents: ['Start the audit', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/home/sprint',
+    name: 'Home, the sprint on',
     kind: 'screen',
     orange: 4,
     capture: 'screen',

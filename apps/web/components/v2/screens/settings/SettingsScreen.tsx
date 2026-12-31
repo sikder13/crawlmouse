@@ -96,7 +96,7 @@ export function SettingsScreen({
   const header = noticeHead(data.header, notice, account.email.value);
   const role = notice === null ? undefined : notice.tone === 'error' ? 'alert' : 'status';
   return (
-    <AccountFrame shell={data.shell}>
+    <AccountFrame shell={data.shell} planOnPage>
       <div className={styles.head}>
         <header className={shared.header}>
           <div>

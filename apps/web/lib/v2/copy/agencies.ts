@@ -12,6 +12,9 @@
  * - The hero note drops "5 seats": it was dropped while inviting a seat was not built. CC-31 built
  *   it; the note was left as it is, and the comparison table gives the seats.
  * - The one-pager preview drops the competitor's grade: a public report carries none.
+ *
+ * What a sprint feature changes stands beside the sentence it replaces; the view shows it only while
+ * every feature it names is on for everyone (`SprintPublic`).
  */
 import type { CapabilityKey } from '../view/agencies';
 import { capitalise, numberWord, plural } from '../words';
@@ -51,6 +54,10 @@ export const AGENCIES_COPY = {
       capabilities: ['client_report_page', 'one_pagers', 'weekly_checks', 'client_reports'],
     }),
   ],
+  heroWatched: {
+    text: 'Win the work, add the site, and Agency watches it every day. You hear first when a client’s site breaks, each client’s alerts go to that client’s own channel, and every month there is a proof report to show them.',
+    capabilities: ['daily_watch', 'incidents', 'client_routing', 'proof_reports'],
+  } as Tagged,
   trial: (days: number): Tagged => ({
     text: `Start a ${days}-day trial`,
     capabilities: ['agency_trial'],
@@ -68,6 +75,17 @@ export const AGENCIES_COPY = {
     formLabel: 'Audit a prospect’s site',
     /** While public checks are off the audit form has no route to post to: v1's home audits. */
     homeLink: 'Audit it from the home page',
+  },
+  /** The Today board's example, in the one-pager's frame. */
+  today: {
+    title: {
+      text: 'Which clients need you this morning',
+      capabilities: ['today_board'],
+    } as Tagged,
+    sub: {
+      text: 'One board for every client site. The ones that changed are on top, with what changed, since when, and who was told.',
+      capabilities: ['today_board'],
+    } as Tagged,
   },
   onePager: {
     title: {
@@ -124,6 +142,51 @@ export const AGENCIES_COPY = {
         agency: 'every client on one screen',
       },
     },
+    /** The rows as the Today board has them: these replace the ones of the same key above. */
+    withToday: {
+      sites: (p: { sites: number; max: number; extra: string }) =>
+        `${p.sites}, to ${p.max} at ${p.extra} a site`,
+      seats: (p: { seats: number; extra: string }) => `${p.seats}, more at ${p.extra} a seat`,
+      domain: {
+        text: 'Reports on your domain, your logo',
+        capabilities: ['client_report_page'],
+        agency: 'CNAME, verified in Settings',
+      },
+      sender: {
+        text: 'Emails from your address',
+        capabilities: ['sender_address'],
+        agency: 'SPF, DKIM and DMARC, verified in Settings',
+      },
+    },
+    added: {
+      today: {
+        text: 'Today board across clients',
+        capabilities: ['today_board'],
+        agency: 'every client on one screen',
+      },
+      routing: {
+        text: 'Alerts routed per client',
+        capabilities: ['client_routing', 'slack_alerts', 'webhooks'],
+        agency: 'own Slack channel, webhook or contact for each client',
+      },
+      timeline: {
+        text: 'Timeline history',
+        capabilities: ['timeline'],
+        pro: (days: number) => `${days} days`,
+        agency: (months: number) => `${months} months`,
+      },
+      proof: {
+        text: 'Proof report',
+        capabilities: ['proof_reports'],
+        pro: 'per site',
+        agency: 'per client',
+      },
+      clientSeats: {
+        text: 'Seats limited to chosen clients',
+        capabilities: ['seats'],
+        agency: 'yes',
+      },
+    },
   },
   uses: {
     title: 'How agencies use it',
@@ -141,6 +204,21 @@ export const AGENCIES_COPY = {
         capabilities: ['change_emails'],
       },
     ],
+    /** Each step as the features it names have it, in the same order. */
+    watched: [
+      {
+        text: 'Audit a prospect’s site, free, before the first call. Share the report link with them.',
+        capabilities: ['free_audit'],
+      },
+      {
+        text: 'Won the work? Add the site. It is watched every day, its robots.txt is read every hour, and its alerts go to that client’s channel.',
+        capabilities: ['sites', 'daily_watch', 'client_routing'],
+      },
+      {
+        text: 'When something breaks, you hear first, with the likely cause and the next step. When it is fixed, the proof report shows the client what was caught and how long it lasted.',
+        capabilities: ['incidents', 'proof_reports'],
+      },
+    ],
   },
   cost: {
     title: 'What it costs against doing it by hand',
@@ -151,6 +229,10 @@ export const AGENCIES_COPY = {
     rest: (seats: string): Tagged => ({
       text: `Each is checked weekly, with the client report written for you; there is no per-report fee and no per-seat fee up to ${seats}.`,
       capabilities: ['weekly_checks', 'client_reports', 'seats'],
+    }),
+    restWatched: (seats: string): Tagged => ({
+      text: `Each is watched daily and re-checked in full every week. There is no per-report fee and no per-seat fee up to ${seats}.`,
+      capabilities: ['daily_watch', 'weekly_checks', 'seats'],
     }),
     compare: 'Compare all plans',
   },

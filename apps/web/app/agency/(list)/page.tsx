@@ -5,7 +5,7 @@ import { AccountStateScreen } from '@/components/v2/screens/account/AccountState
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { MatrixScreen } from '@/components/v2/screens/agency/MatrixScreen';
 import { TodayBoard } from '@/components/v2/screens/agency/TodayBoard';
-import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
+import { checksPublicEnabled } from '@/lib/auth/flags';
 import { billingV2Enabled } from '@/lib/billing/flags';
 import { supabaseServer } from '@/lib/supabase/server';
 import { readMonitoringStatus } from '@/lib/v2/account/monitoring-status';
@@ -15,6 +15,7 @@ import { TODAY_COPY } from '@/lib/v2/copy/agency-today';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readTodayClients } from '@/lib/v2/monitor/today-store';
 import { agencyTodayOn, incidentsOnFor, looksRunFor, manualLooksFor } from '@/lib/v2/screen-flags';
+import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 import { todayShell } from '@/lib/v2/view/account-shell';
 import { agencyHomeView } from '@/lib/v2/view/agency-matrix';
 import { agencyTodayView } from '@/lib/v2/view/agency-today';
@@ -97,7 +98,7 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
       now,
       looksRun: looksRunFor(r.viewer.userId),
       incidents: incidentsOnFor(r.viewer.userId),
-      incidentPages: monitoringUiEnabled(),
+      incidentPages: monitoringUiOn(r.viewer.userId),
       manualLooks: manualLooksFor(r.viewer),
     });
     return (

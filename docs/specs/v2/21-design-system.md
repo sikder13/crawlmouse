@@ -580,6 +580,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | IncidentConfirm                                     | `/v2-preview/incident-confirm`                             | primitive |                                       |
 | PageShell                                           | `/v2-preview/page-shell`                                   | primitive |                                       |
 | AccountShell                                        | `/v2-preview/account-shell`                                | primitive |                                       |
+| AccountShell, a long email                          | `/v2-preview/account-shell/long-email`                     | primitive |                                       |
 | AccountSwitcher, two accounts                       | `/v2-preview/account-shell/switcher`                       | primitive |                                       |
 | AccountSwitcher, three accounts, open               | `/v2-preview/account-shell/switcher/open`                  | primitive |                                       |
 | AccountSwitcher, a long name on the agency rail     | `/v2-preview/account-shell/switcher/long`                  | primitive |                                       |
@@ -596,6 +597,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Crawl, expired                                      | `/v2-preview/screens/crawl/expired`                        | screen    |                                       |
 | Final-Result                                        | `/v2-preview/screens/result`                               | screen    |                                       |
 | Result, no fix moves a grade                        | `/v2-preview/screens/result/no-gain`                       | screen    |                                       |
+| Result, two fixes share a title                     | `/v2-preview/screens/result/shared-title`                  | screen    |                                       |
 | Result, clean bill                                  | `/v2-preview/screens/result/clean`                         | screen    |                                       |
 | Result, withheld                                    | `/v2-preview/screens/result/challenged`                    | screen    |                                       |
 | Result, loading                                     | `/v2-preview/screens/result/loading`                       | screen    |                                       |
@@ -646,6 +648,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                    | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                      | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                   | screen    |                                       |
+| Dashboard, the rest loading                         | `/v2-preview/screens/dashboard/rest-loading`               | screen    |                                       |
 | Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                       | screen    |                                       |
 | Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`                 | screen    |                                       |
 | Dashboard, Free, a fix proven                       | `/v2-preview/screens/dashboard/free-proven`                | screen    |                                       |
@@ -662,6 +665,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                           | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                        | screen    |                                       |
 | Site, a re-check running                            | `/v2-preview/screens/site/running`                         | screen    |                                       |
+| Site, public link expiry                            | `/v2-preview/screens/site/share-link`                      | screen    |                                       |
 | Site, monitoring status                             | `/v2-preview/screens/site/status`                          | screen    |                                       |
 | Site, monitoring status, not checked today          | `/v2-preview/screens/site/status-unchecked`                | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                    | screen    |                                       |
@@ -690,6 +694,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Timeline, an incident open                          | `/v2-preview/screens/timeline`                             | screen    |                                       |
 | Timeline, nothing changed                           | `/v2-preview/screens/timeline/unchanged`                   | screen    |                                       |
 | Timeline, the first day                             | `/v2-preview/screens/timeline/first`                       | screen    |                                       |
+| Timeline, results just started                      | `/v2-preview/screens/timeline/started`                     | screen    |                                       |
 | Timeline, not checked today                         | `/v2-preview/screens/timeline/unchecked`                   | screen    |                                       |
 | Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
 | Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |
@@ -779,6 +784,10 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Pricing, signed in                                  | `/v2-preview/screens/pricing/signed-in`                    | screen    |                                       |
 | Pricing, with the buy buttons                       | `/v2-preview/screens/pricing/buy`                          | screen    |                                       |
 | Home, with the buy buttons                          | `/v2-preview/screens/home/buy`                             | screen    |                                       |
+| Pricing, the sprint on                              | `/v2-preview/screens/pricing/sprint`                       | screen    |                                       |
+| Agencies, the sprint on                             | `/v2-preview/screens/agencies/sprint`                      | screen    |                                       |
+| Product, the sprint on                              | `/v2-preview/screens/product/sprint`                       | screen    |                                       |
+| Home, the sprint on                                 | `/v2-preview/screens/home/sprint`                          | screen    |                                       |
 | Refunds and cancelling                              | `/v2-preview/screens/refunds`                              | screen    |                                       |
 | Final-AgencyTrial                                   | `/v2-preview/screens/agency-trial`                         | screen    |                                       |
 | Agency trial, Checkout did not finish               | `/v2-preview/screens/agency-trial/returning`               | screen    |                                       |

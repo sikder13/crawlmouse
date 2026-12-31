@@ -181,6 +181,38 @@ describe('/alerts and V2_MONITORING_UI (issue #646)', () => {
     expect(h.read).toEqual([{ accountId: BAD, seatId: OWNER }]);
     expect(h.seeded).toEqual([]);
   });
+
+  // Issue #786: the switch is read for the signed-in user.
+  describe.each(['incidents', 'rules', 'sent'])('?tab=%s', (tab) => {
+    const LISTED = 'b0000000-0000-4000-8000-000000000001';
+    const OTHER = 'b0000000-0000-4000-8000-000000000002';
+    it.each([
+      ['preview', LISTED, AlertsTabs],
+      ['preview', OTHER, AlertsScreen],
+      ['1', LISTED, AlertsTabs],
+      ['1', OTHER, AlertsTabs],
+      [undefined, LISTED, AlertsScreen],
+      [undefined, OTHER, AlertsScreen],
+    ])('at %j, for user %s', async (ui, userId, screen) => {
+      vi.stubEnv('V2_MONITORING_UI', ui);
+      vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LISTED);
+      const { kind, viewer } = signedIn();
+      h.viewer = { kind, viewer: { ...viewer, userId } };
+      const el = await child(PAGES.alerts({ tab }));
+      expect(el.type).toBe(screen);
+      if (screen === AlertsTabs) expect((el.props.data as { tab: string }).tab).toBe(tab);
+    });
+
+    it('at preview, sends a signed-out caller to sign in, reading no records', async () => {
+      vi.stubEnv('V2_MONITORING_UI', 'preview');
+      vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LISTED);
+      h.viewer = { kind: 'signed_out' };
+      await expect(PAGES.alerts({ tab })).rejects.toMatchObject({
+        digest: expect.stringContaining(';/login?next=%2Falerts;'),
+      });
+      expect(h.read).toEqual([]);
+    });
+  });
 });
 
 describe('/alerts, where alerts go', () => {

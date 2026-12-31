@@ -11,8 +11,10 @@ import {
   renewalEmailRegistered,
   runningFirstResultsFor,
   sprintPreviewUsers,
+  sprintPublic,
   webhooksAndDeployHooks,
 } from './sprint-flags';
+import { NO_SPRINT } from './sprint-public';
 
 const BILLING_LAB = '0e6b8f2a-3c1d-4f5e-9a7b-2c8d1e0f3a4b';
 const OTHER = '1e6b8f2a-3c1d-4f5e-9a7b-2c8d1e0f3a4b';
@@ -185,4 +187,67 @@ it('V2_ACCOUNT_FRAME_FN is on at `1` alone, with no preview', () => {
   const on = (value?: string) => accountFrameFn({ ...USERS, V2_ACCOUNT_FRAME_FN: value });
   expect([undefined, '', '0', 'true', 'on', 'preview'].map(on)).toEqual(Array(6).fill(false));
   expect(['1', ' 1\n'].map(on)).toEqual([true, true]);
+});
+
+describe('sprintPublic, what the public pages may name', () => {
+  const NAMES = [
+    'V2_MONITORING_ENGINE',
+    'V2_MONITORING_UI',
+    'V2_INCIDENT_ALERTS',
+    'V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+    'V2_AGENCY_TODAY',
+    'V2_PROOF_REPORTS_V1',
+    'V2_DIRECT_BUY',
+    'V2_YEARLY_RENEWAL_EMAIL',
+  ];
+  const at = (value: string | undefined, names = NAMES) => ({
+    V2_SPRINT_PREVIEW_USERS: LAB,
+    ...Object.fromEntries(names.map((n) => [n, value])),
+  });
+  const on = (...names: string[]) =>
+    Object.entries(sprintPublic(at('1', names)))
+      .filter(([, v]) => v)
+      .map(([k]) => k);
+
+  it.each([undefined, '', '0', 'true', 'on', 'preview'])('names nothing at %j', (value) => {
+    expect(sprintPublic(at(value))).toEqual(NO_SPRINT);
+  });
+
+  it('names everything with every switch at 1', () => {
+    expect(on(...NAMES)).toEqual(Object.keys(NO_SPRINT));
+  });
+
+  it.each([
+    [['V2_MONITORING_ENGINE'], []],
+    [['V2_MONITORING_UI'], ['timeline']],
+    [
+      ['V2_MONITORING_ENGINE', 'V2_MONITORING_UI'],
+      ['dailyWatch', 'watchedPages', 'timeline'],
+    ],
+    [['V2_INCIDENT_ALERTS'], []],
+    [['V2_INCIDENT_ALERTS', 'V2_MONITORING_ENGINE'], ['incidents']],
+    [['V2_WEBHOOKS_AND_DEPLOY_HOOKS'], ['webhooks']],
+    [['V2_AGENCY_TODAY'], ['today']],
+    [['V2_AGENCY_TODAY', 'V2_INCIDENT_ALERTS'], ['today']],
+    [
+      ['V2_AGENCY_TODAY', 'V2_INCIDENT_ALERTS', 'V2_MONITORING_ENGINE'],
+      ['incidents', 'today', 'clientRouting'],
+    ],
+    [['V2_PROOF_REPORTS_V1'], ['proofReports']],
+    [['V2_DIRECT_BUY'], ['directBuy']],
+    [['V2_YEARLY_RENEWAL_EMAIL'], ['renewalEmail']],
+  ])('%j alone name %j', (names, features) => {
+    expect(on(...names)).toEqual(features);
+  });
+
+  it('one switch at preview keeps what needs it unnamed', () => {
+    const env = { ...at('1'), V2_MONITORING_ENGINE: 'preview' };
+    expect(sprintPublic(env)).toMatchObject({
+      dailyWatch: false,
+      watchedPages: false,
+      timeline: true,
+      incidents: false,
+      clientRouting: false,
+    });
+  });
 });

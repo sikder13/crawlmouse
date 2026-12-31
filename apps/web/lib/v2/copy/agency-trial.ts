@@ -9,11 +9,12 @@
 import { EMAIL_KINDS, TRIAL_REMINDER_DAYS_BEFORE_END } from '../../auth/constants';
 import type { Interval } from '../../billing/catalog';
 import { AGENCY_YEARLY, EXTRA_SEAT, EXTRA_SEAT_YEARLY, usd } from '../../billing/prices';
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import { GATES } from '../../entitlement-v2';
 import { count, numberWord, capitalise } from '../words';
 import type { Tagged } from './agencies';
-import { ANNUAL_RENEWAL_REMINDER_DAYS, monthsFree, priceOf } from './pricing';
+import { monthsFree, priceOf } from './pricing';
 import { CANCEL_CLICKS } from './settings';
 
 const agency = GATES.agency;
@@ -69,14 +70,11 @@ export const AGENCY_TRIAL_COPY = {
   privacy: 'Privacy',
   card: 'The card is taken on Stripe’s own page next; the number never reaches our servers. Nothing is charged for the trial.',
   submit: `Start a ${TRIAL_DAYS}-day trial`,
-  /** A9: Stripe sends the receipts. FACTS: renewal reminders are the annual subscriber's exception. */
-  fine: (): Tagged => {
-    const [first, second] = ANNUAL_RENEWAL_REMINDER_DAYS;
-    return {
-      text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds of email and no others: sign-in links, a note when a check finds a change, and the reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the trial ends; paid yearly, also renewal reminders ${first} and ${second} days before it renews. Stripe sends the receipts.`,
-      capabilities: ['change_emails', 'trial_reminder', 'renewal_reminders'],
-    };
-  },
+  /** A9: Stripe sends the receipts. FACTS: the renewal reminder is the annual subscriber's exception. */
+  fine: (): Tagged => ({
+    text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds of email and no others: sign-in links, a note when a check finds a change, and the reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the trial ends; paid yearly, also one renewal reminder ${RENEWAL_REMINDER_DAYS} days before it renews. Stripe sends the receipts.`,
+    capabilities: ['change_emails', 'trial_reminder', 'renewal_reminders'],
+  }),
   /** Q15: where the trialist lands until the agency workspace (CC-31) has its switcher. */
   secondAccount:
     'The trial is a second account for the agency, separate from your own. After the card page you land on the agency’s workspace, where one press opens the new account; the agency account’s billing and its Cancel are on this page.',

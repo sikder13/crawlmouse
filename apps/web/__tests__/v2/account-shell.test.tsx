@@ -3,6 +3,8 @@
  * The account frame's primitives: AccountShell (the rail and the page), TrialCard and
  * ThemeControl, rendered and, for the theme row, pressed.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import type { NextRouter } from 'next/router';
@@ -15,6 +17,7 @@ import { AccountFrame } from '../../components/v2/screens/account/AccountFrame';
 import { ActionControl } from '../../components/v2/screens/account/ActionControl';
 import {
   BAD_ACCOUNT_ID,
+  LONG_EMAIL,
   freeBackDataset,
   freeBackViewer,
   shellPreview,
@@ -568,6 +571,36 @@ describe('the rail for a one-account seat, and its foot (v2-alerts.html, Q1 078)
     expect(me.querySelector('[data-v2-rail-email]')!.textContent).toBe(home().me.email);
     expect(me.querySelector('button[type="submit"]')!.textContent).toBe('Log out');
     expect(doc.querySelector('[data-v2-rail-foot]')!.lastElementChild).toBe(me);
+  });
+
+  it('keeps a long email whole in the element’s text and title (issue #764)', () => {
+    const host = mount(
+      <AccountShell nav={NAV} email={LONG_EMAIL}>
+        <p>page</p>
+      </AccountShell>,
+    );
+    const email = host.querySelector('[data-v2-rail-email]')!;
+    expect(email.textContent).toBe(LONG_EMAIL);
+    expect(email.getAttribute('title')).toBe(LONG_EMAIL);
+    // Its text is what a screen reader reads: nothing hides or renames it.
+    expect(email.closest('[aria-hidden]')).toBeNull();
+    expect(email.hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('draws the email on one line, cut with an ellipsis, in a flex item that may shrink', () => {
+    const css = readFileSync(
+      join(__dirname, '..', '..', 'components', 'v2', 'AccountShell.module.css'),
+      'utf8',
+    );
+    const rule = /^\.email\s*\{([^}]*)\}/m.exec(css)![1]!;
+    for (const declaration of [
+      'min-width: 0;',
+      'overflow: hidden;',
+      'text-overflow: ellipsis;',
+      'white-space: nowrap;',
+    ])
+      expect(rule).toContain(declaration);
+    expect(rule).not.toContain('overflow-wrap');
   });
 });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
@@ -25,48 +26,61 @@ function refusal(status: number): string {
  * Outside a live page (`LiveActions`) the button is inert, as every account control is.
  *
  * The status line is in the page from the first render, so a screen reader announces what is put
- * into it. Once the action is saved the button goes, and focus moves to that line.
+ * into it. Once the action is saved the button goes, focus moves to that line, and the page is read
+ * again so its header says what is stored (issue #783). `action` is null from then on; the saved
+ * action is kept here, so the line and its focus stay.
  */
-export function IncidentConfirm({
-  incidentId,
-  action,
-}: {
-  incidentId: string;
-  action: ConfirmAction | null;
-}) {
-  const live = useLive();
+export function IncidentConfirm(props: Props) {
+  return useLive() ? <LiveConfirm {...props} /> : <Confirm {...props} onSaved={null} />;
+}
+
+type Props = { incidentId: string; action: ConfirmAction | null };
+
+function LiveConfirm(props: Props) {
+  const router = useRouter();
+  return <Confirm {...props} onSaved={() => router.refresh()} />;
+}
+
+/** A press sends one request; none where `onSaved` is null. */
+function Confirm({ incidentId, action, onSaved }: Props & { onSaved: (() => void) | null }) {
+  /** Set on the press itself: a second one can come before the button is drawn disabled. */
+  const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [saved, setSaved] = useState<ConfirmAction | null>(null);
   const status = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (done) status.current?.focus();
-  }, [done]);
+    if (saved !== null) status.current?.focus();
+  }, [saved]);
 
-  if (action === null) return null;
-  const copy = C[action];
+  const shown = saved ?? action;
+  if (shown === null) return null;
+  const copy = C[shown];
 
   const press = async () => {
-    if (!live || busy) return;
+    if (!onSaved || sending.current) return;
+    sending.current = true;
     setBusy(true);
     setSaid(null);
     try {
       const res = await fetch(`/api/incidents/${encodeURIComponent(incidentId)}/state`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({ action: shown }),
       });
       if (res.ok) {
         const data = (await res.json().catch(() => ({}))) as { changed?: boolean };
         setSaid(data.changed === false ? C.already : copy.done);
-        setDone(true);
+        setSaved(shown);
+        onSaved();
       } else {
         setSaid(refusal(res.status));
       }
     } catch {
       setSaid(C.failed);
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   };
@@ -74,8 +88,8 @@ export function IncidentConfirm({
   return (
     <Card as="section" className={shared.panel} aria-label={copy.title}>
       <CardHead title={copy.title} sub={copy.lead}>
-        {done ? null : (
-          <Button size="sm" onClick={press} disabled={busy || !live} busy={busy}>
+        {saved !== null ? null : (
+          <Button size="sm" onClick={press} disabled={busy || !onSaved} busy={busy}>
             {copy.button}
           </Button>
         )}

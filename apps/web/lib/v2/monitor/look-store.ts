@@ -2,7 +2,7 @@
  * The look store (issue #641): `public.looks`, over the service-role client. A look is one reading of a
  * site that is not a check: it makes no `checks` row.
  *
- * A daily or manual look is opened before its work starts, as `failed` with the reason
+ * A daily, manual or deploy look is opened before its work starts, as `failed` with the reason
  * `not_finished`, and settled when the work ends, so a look whose run died says so instead of reading
  * as unchanged. `settle` never takes `changed` back: the watched pages and the crawler tests of one
  * daily look settle the same row, in either order.
@@ -10,6 +10,7 @@
  * `body` is read here with the service role only; `authenticated` has no grant on it.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { VerdictClass } from './sentinel';
 
 export type LookKind =
   | 'daily_look'
@@ -23,7 +24,10 @@ export type LookResult =
   | { outcome: 'unchanged' | 'changed' }
   | { outcome: 'failed' | 'refused'; reason: string };
 
-/** What a daily or manual look is stored as until it is settled. */
+/** `looks.crawler_access`: what a look found of each crawler, by its registry token. */
+export type CrawlerAccess = Record<string, Exclude<VerdictClass, 'unknown'>>;
+
+/** What a daily, manual or deploy look is stored as until it is settled. */
 export const NOT_FINISHED = { outcome: 'failed', reason: 'not_finished' } as const;
 
 const REASON = /^[a-z0-9_]{1,40}$/;
@@ -74,8 +78,16 @@ export interface LookStore {
   /** The site's manual looks started after `since`. */
   countManual(siteId: string, since: string): Promise<number>;
   look(lookId: string): Promise<{ siteId: string; kind: LookKind } | null>;
-  /** Ends a look. A look already `changed` stays so. */
-  settle(lookId: string, result: LookResult, at: string): Promise<void>;
+  /**
+   * Ends a look. A look already `changed` stays so. `access` is stored with the outcome; without it the
+   * row keeps the crawler access it has.
+   */
+  settle(
+    lookId: string,
+    result: LookResult,
+    at: string,
+    access?: CrawlerAccess | null,
+  ): Promise<void>;
   robotsDay(siteId: string, day: string): Promise<RobotsDay | null>;
   /** The last robots.txt the hourly reads read, on a day before `day` when given; null for none. */
   robotsLast(siteId: string, day?: string): Promise<RobotsBaseline | null>;
@@ -87,10 +99,15 @@ export interface LookStore {
     readCount: number,
     next: Omit<RobotsDay, 'id' | 'readCount'>,
   ): Promise<void>;
-  /** A finished deploy look. */
+  /** The site's deploy looks started at `since` or later. */
+  deployLooks(
+    siteId: string,
+    since: string,
+  ): Promise<{ id: string; deployRef: string | null; startedAt: string }[]>;
+  /** A deploy look. */
   insertDeploy(row: {
     siteId: string;
-    deployRef: string;
+    deployRef: string | null;
     checkId: string | null;
     startedAt: string;
     finishedAt: string;
@@ -189,13 +206,22 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
       return data ? { siteId: data.site_id as string, kind: data.kind as LookKind } : null;
     },
 
-    async settle(lookId, result, at) {
-      const row = { ...resultColumns(result), finished_at: at };
+    async settle(lookId, result, at, access) {
+      const said = access ? { crawler_access: access } : {};
+      const row = { ...resultColumns(result), finished_at: at, ...said };
       const update = sb.from('looks').update(row).eq('id', lookId);
-      const { error } = await (result.outcome === 'changed'
-        ? update
-        : update.neq('outcome', 'changed'));
+      const { data, error } = await (
+        result.outcome === 'changed' ? update : update.neq('outcome', 'changed')
+      ).select('id');
       check('settling a look', error);
+      if (!access || (data as unknown[]).length > 0) return;
+      // The row is `changed` already and stays so; what the crawlers met is still to be stored.
+      const { error: unsaid } = await sb
+        .from('looks')
+        .update(said)
+        .eq('id', lookId)
+        .is('crawler_access', null);
+      check("storing a look's crawler access", unsaid);
     },
 
     async robotsDay(siteId, day) {
@@ -278,6 +304,21 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
       if ((data as unknown[]).length === 0) {
         throw new Error('look store: counting a robots.txt read: another read counted first');
       }
+    },
+
+    async deployLooks(siteId, since) {
+      const { data, error } = await sb
+        .from('looks')
+        .select('id, deploy_ref, started_at')
+        .eq('site_id', siteId)
+        .eq('kind', 'deploy_look')
+        .gte('started_at', since);
+      check('reading deploy looks', error);
+      return (data as Record<string, unknown>[]).map((r) => ({
+        id: r.id as string,
+        deployRef: r.deploy_ref as string | null,
+        startedAt: new Date(r.started_at as string).toISOString(),
+      }));
     },
 
     insertDeploy: async (d) =>

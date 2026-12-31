@@ -56,14 +56,15 @@ function Latest({ days }: { days: Strip['days'] }) {
   );
 }
 
-/** Each crawler's access on each of the last STRIP_DAYS days. */
-export function CrawlerStrip({ strip }: { strip: readonly Strip[] }) {
+/** Each crawler's access day by day, and when those results start (`stripStart` of the view). */
+export function CrawlerStrip({ strip, start }: { strip: readonly Strip[]; start: string | null }) {
   const read = strip.some((c) => c.days.some((d) => d.access !== 'not_checked'));
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={COPY.title} sub={read ? COPY.sub(STRIP_DAYS) : null} />
+      <CardHead title={COPY.title} sub={read ? COPY.sub(strip[0]!.days.length) : null} />
       {read ? (
         <>
+          {start ? <p className={styles.none}>{start}</p> : null}
           <div className={stack.stacked}>
             <Table
               shade
@@ -99,7 +100,10 @@ export function CrawlerStrip({ strip }: { strip: readonly Strip[] }) {
           </ul>
         </>
       ) : (
-        <p className={styles.none}>{COPY.none(STRIP_DAYS)}</p>
+        <p className={styles.none}>
+          {COPY.none(STRIP_DAYS)}
+          {start ? ` ${start}` : null}
+        </p>
       )}
     </Card>
   );

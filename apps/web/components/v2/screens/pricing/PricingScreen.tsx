@@ -414,7 +414,14 @@ function PricingBody({ view, contact }: { view: PricingView; contact?: ContactSt
             {view.faq.items.map((item, i) => (
               <details key={item.q} open={i === 0}>
                 <summary>{item.q}</summary>
-                <Capability as="p" item={item.a} comingLabel={coming} />
+                {item.link ? (
+                  <p>
+                    <Capability item={item.a} comingLabel={coming} />{' '}
+                    <a href={item.link.href}>{item.link.text}</a>
+                  </p>
+                ) : (
+                  <Capability as="p" item={item.a} comingLabel={coming} />
+                )}
               </details>
             ))}
           </div>

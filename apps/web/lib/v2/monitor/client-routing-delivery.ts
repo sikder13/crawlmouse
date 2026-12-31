@@ -47,6 +47,8 @@ export const SLACK_UNREADABLE: NotSent = { status: 'failed', reason: 'client_sla
 /** A contact who holds a seat whose own settings or sites leave this message out. */
 const SEAT_NOT_TOLD: NotSent = { status: 'suppressed', reason: 'seat_not_told' };
 export const WEBHOOK_OFF: NotSent = { status: 'suppressed', reason: 'webhook_off' };
+/** The account's own webhook, when it could not be read and the account has no client routing. */
+export const WEBHOOK_UNREADABLE: NotSent = { status: 'failed', reason: 'destination_unreadable' };
 
 export interface ClientSite {
   id: string;
@@ -253,23 +255,53 @@ async function routesFor(sb: SupabaseClient, site: ClientSite): Promise<ClientRo
   });
 }
 
+type Webhook = z.infer<typeof WebhookRow>;
+
+const webhooksOf = (sb: SupabaseClient, accountId: string) =>
+  sb.from('webhook_destinations').select(WEBHOOK_COLUMNS).eq('account_id', accountId);
+
+/** The account's own webhook, when it is on: the table holds one row for all of an account's sites. */
+async function ownWebhook(sb: SupabaseClient, accountId: string): Promise<Webhook[]> {
+  const { data, error } = await webhooksOf(sb, accountId).is('site_id', null).eq('enabled', true);
+  check('reading the account webhook', error);
+  return z.array(WebhookRow).parse(data ?? []);
+}
+
 /** The account's own webhook when it is on, and those the routes link. The address is not read. */
 async function webhooksFor(
   sb: SupabaseClient,
   site: ClientSite,
   routes: readonly ClientRoute[],
-): Promise<{ own: string | null; rows: z.infer<typeof WebhookRow>[] }> {
-  const read = () =>
-    sb.from('webhook_destinations').select(WEBHOOK_COLUMNS).eq('account_id', site.accountId);
-  const own = await read().is('site_id', null).eq('enabled', true);
-  check('reading the account webhook', own.error);
+): Promise<{ own: string | null; rows: Webhook[] }> {
+  const mine = await ownWebhook(sb, site.accountId);
   const linked = [...new Set(routes.flatMap((r) => r.webhook ?? []))];
-  const theirs = linked.length === 0 ? null : await read().in('id', linked);
+  const theirs = linked.length === 0 ? null : await webhooksOf(sb, site.accountId).in('id', linked);
   check('reading the routes’ webhooks', theirs?.error ?? null);
-  const mine = z.array(WebhookRow).parse(own.data ?? []);
   const others = z.array(WebhookRow).parse(theirs?.data ?? []);
   const rows = [...mine, ...others.filter((o) => !mine.some((m) => m.id === o.id))];
   return { own: mine[0]?.id ?? null, rows };
+}
+
+const reachableWebhook = (pepper: string, siteId: string, w: Webhook): Reachable => ({
+  channel: 'webhook',
+  destination_hash: webhookDestinationHash(pepper, w.id),
+  destination_label: w.url_host.length <= 120 ? w.url_host : null,
+  webhookId: w.id,
+  // Another site's own webhook is not this one's, whichever route links it.
+  usable: w.enabled && (w.site_id === null || w.site_id === siteId),
+  includeRecovery: w.include_recovery,
+});
+
+/**
+ * The account's own webhook as it can be reached about a site, for an account without client routing
+ * (issue #776). Empty when it has none or it is off.
+ */
+export async function accountWebhook(
+  sb: SupabaseClient,
+  { id, accountId }: Pick<ClientSite, 'id' | 'accountId'>,
+  pepper: string,
+): Promise<Reachable[]> {
+  return (await ownWebhook(sb, accountId)).map((w) => reachableWebhook(pepper, id, w));
 }
 
 /** The addresses of the account's active seats, whatever their scope and settings. */
@@ -376,13 +408,7 @@ export async function clientReach(
   const linked = new Set(routes.map((r) => r.webhook));
   for (const w of webhooks.rows) {
     reachable.push({
-      channel: 'webhook',
-      destination_hash: webhookDestinationHash(pepper, w.id),
-      destination_label: w.url_host.length <= 120 ? w.url_host : null,
-      webhookId: w.id,
-      // Another site's own webhook is not this one's, whichever route links it.
-      usable: w.enabled && (w.site_id === null || w.site_id === site.id),
-      includeRecovery: w.include_recovery,
+      ...reachableWebhook(pepper, site.id, w),
       ...(linked.has(w.id) && w.id !== webhooks.own ? { client: true } : {}),
     });
   }

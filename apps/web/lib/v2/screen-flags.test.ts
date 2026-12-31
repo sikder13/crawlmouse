@@ -73,6 +73,11 @@ describe('whether the Today board offers a look', () => {
     ['agency', { ...env, CRAWL_PAUSED: '1' }, false],
     ['agency', { ...env, V2_MONITORING_ENGINE: 'preview' }, false],
     ['agency', { ...env, V2_MONITORING_ENGINE: 'preview', V2_SPRINT_PREVIEW_USERS: ME }, true],
+    // Issue #786: the monitoring screens' own switch at `preview` is on for a listed user alone.
+    ['agency', { ...env, V2_MONITORING_UI: 'preview' }, false],
+    ['agency', { ...env, V2_MONITORING_UI: 'preview', V2_SPRINT_PREVIEW_USERS: OTHER }, false],
+    ['agency', { ...env, V2_MONITORING_UI: 'preview', V2_SPRINT_PREVIEW_USERS: ME }, true],
+    ['free', { ...env, V2_MONITORING_UI: 'preview', V2_SPRINT_PREVIEW_USERS: ME }, false],
   ] as const)('%s with %j answers %s', (tier, vars, on) => {
     expect(manualLooksFor({ userId: ME, tier }, vars)).toBe(on);
   });

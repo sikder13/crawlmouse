@@ -3,10 +3,11 @@
  * page), with whether it is on main and the proof of it. The proof rules are described at the top of
  * `agencies.ts`, which re-exports everything here.
  *
- * This module imports nothing at run time, so a module that needs only the table (the dashboard) does
- * not pull in what `agencies.ts` builds its page from: the fixtures, the recordings and the snapshot
- * builder (`dashboard-imports.test.ts`).
+ * This module imports one constant at run time, from a file that imports nothing, so a module that
+ * needs only the table (the dashboard) does not pull in what `agencies.ts` builds its page from: the
+ * fixtures, the recordings and the snapshot builder (`dashboard-imports.test.ts`).
  */
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
 import type { RiskFeature } from '../../feature-switch';
 
 export type CapabilityKey =
@@ -33,6 +34,14 @@ export type CapabilityKey =
   | 'renewal_reminders'
   | 'agency_plus_reply'
   | 'agency_workspace'
+  | 'daily_watch'
+  | 'watched_pages'
+  | 'timeline'
+  | 'incidents'
+  | 'webhooks'
+  | 'proof_reports'
+  | 'today_board'
+  | 'client_routing'
   | 'observed_crawlers'
   | 'evidence_condensed';
 
@@ -168,7 +177,7 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     risk: 'agency_white_label',
     what: 'The client matrix, every client site on one screen (/agency, CC-31).',
     proof: { kind: 'exists', path: 'apps/web/app/agency/(list)/page.tsx' },
-    named: /client matrix|every client on one screen/i,
+    named: /client matrix/i,
   },
   fix_packets: {
     status: 'built',
@@ -218,7 +227,7 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
   },
   renewal_reminders: {
     status: 'coming',
-    what: 'The emails 45 and 20 days before an annual renewal: no step builds their template yet.',
+    what: `The one reminder email ${RENEWAL_REMINDER_DAYS} days before an annual renewal: no step builds its template yet.`,
     proof: { kind: 'absent', path: `${MAIL_TEMPLATES}/renewal-reminder.ts` },
     named: /renewal reminders?|before an annual renewal/i,
   },
@@ -254,5 +263,49 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
     status: 'built',
     what: 'The agency workspace, where an agency account’s sites are added and audited (/agency, CC-31).',
     proof: { kind: 'exists', path: 'apps/web/app/agency/(list)/page.tsx' },
+  },
+  // The sprint's features are built, and named only while on for everyone (`sprintPublic`).
+  daily_watch: {
+    status: 'built',
+    what: 'The daily look at every paid site, and its robots.txt read every hour.',
+    proof: { kind: 'exists', path: 'apps/web/lib/v2/monitor/daily-look.ts' },
+  },
+  watched_pages: {
+    status: 'built',
+    what: 'The pages of a site picked to be read at each look.',
+    proof: { kind: 'exists', path: 'apps/web/app/api/sites/[id]/watched-pages/route.ts' },
+  },
+  timeline: {
+    status: 'built',
+    what: 'Every change to a site in one list, as far back as the plan reads.',
+    proof: { kind: 'exists', path: 'apps/web/app/timeline/page.tsx' },
+  },
+  incidents: {
+    status: 'built',
+    what: 'One message per problem and one when it ends, by email and Slack, and by webhook where that is on.',
+    proof: { kind: 'exists', path: 'apps/web/lib/v2/monitor/incident-delivery.ts' },
+  },
+  webhooks: {
+    status: 'built',
+    what: 'Alerts posted to an address of the account’s own, signed.',
+    proof: { kind: 'exists', path: 'apps/web/app/api/integrations/webhook/route.ts' },
+  },
+  proof_reports: {
+    status: 'built',
+    what: 'The monthly proof report of a site (/reports).',
+    proof: {
+      kind: 'exists',
+      path: 'apps/web/components/v2/screens/reports-proof/ProofReportScreen.tsx',
+    },
+  },
+  today_board: {
+    status: 'built',
+    what: 'The Today board, every client site with what changed on it (/agency).',
+    proof: { kind: 'exists', path: 'apps/web/components/v2/screens/agency/TodayBoard.tsx' },
+  },
+  client_routing: {
+    status: 'built',
+    what: 'Each client’s alerts sent to that client’s own Slack channel, webhook or contact.',
+    proof: { kind: 'exists', path: 'apps/web/app/api/sites/[id]/alert-route/route.ts' },
   },
 };

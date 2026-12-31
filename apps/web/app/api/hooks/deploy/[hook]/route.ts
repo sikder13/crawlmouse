@@ -1,4 +1,5 @@
 import * as Sentry from '@sentry/nextjs';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { checksPublicEnabled, pipelineEnabled } from '@/lib/auth/flags';
 import { getClientIp } from '@/lib/client-ip';
 import { isCrawlPaused } from '@/lib/crawl-pause';
@@ -7,8 +8,18 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { deployHookSecret, parseDeployHook, verifyDeployHook } from '@/lib/v2/account/deploy-hook';
 import { notFound, refuse } from '@/lib/v2/account/route';
+import {
+  deployAnnounced,
+  hookOfToken,
+  LOOK_DELAY_MS,
+  parseSiteHook,
+  readDeployRef,
+} from '@/lib/v2/account/site-deploy-hook';
 import { supabaseRequestRecheck } from '@/lib/v2/account/sites-store';
 import { readEntitlement } from '@/lib/v2/account/viewer';
+import { monitoringEngine, webhooksAndDeployHooks } from '@/lib/v2/sprint-flags';
+import { onForAccount } from '@/lib/v2/sprint-preview';
+import { inngest } from '../../../../../../../inngest/client';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +33,87 @@ export const dynamic = 'force-dynamic';
 const PER_SITE_HOUR = 60;
 const FAILED_PER_IP_HOUR = 60;
 const HOUR_MS = 60 * 60 * 1000;
+
+/** A call no hook answers to: the one 404, counted against the calling address, then 429. */
+async function failedCall(req: Request): Promise<Response> {
+  const failed = await checkRateLimit(
+    `deploy-hook:fail:ip:${getClientIp(req)}`,
+    FAILED_PER_IP_HOUR,
+    HOUR_MS,
+  );
+  return failed.allowed ? notFound() : refuse(429, 'rate_limited');
+}
+
+/**
+ * A kept site's deploy hook (issue #763), while V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the site's
+ * account: a deploy posts here, and one look at the site is asked for, two minutes later
+ * (`crawlmouse.look.deploy`). No check is made.
+ *
+ * The site and its account are read from the stored hook the token opens. The address's site id must be
+ * that hook's; the body gives a `deploy_ref` and nothing else is read from it. A deleted or rotated
+ * hook, an unknown token and another site's id are one failed call. After that the order is the staging
+ * hook's: the site's hour, then 404 for a removed site or an account being deleted, then 402.
+ *
+ * It answers 503 `unavailable` while the monitoring engine is off for the account, since the look would
+ * not be made, and 409 `site_paused` for a paused site, which no look reads.
+ *
+ * A repeat for the same deploy (`deployAnnounced`) is answered as the first call was, and its event has
+ * the first one's id, so it also asks again for a look whose first asking failed.
+ */
+async function keptSiteCall(
+  req: Request,
+  named: { siteId: string; token: string },
+  admin: SupabaseClient,
+): Promise<Response> {
+  if (isCrawlPaused()) return refuse(503, 'paused');
+  if (!pipelineEnabled()) return refuse(503, 'unavailable');
+  const hook = await hookOfToken(admin, named.token);
+  if (hook === null || hook.site_id !== named.siteId) return failedCall(req);
+  const siteId = hook.site_id;
+
+  const limit = await checkRateLimit(`deploy-hook:site:${siteId}`, PER_SITE_HOUR, HOUR_MS);
+  if (!limit.allowed) {
+    const seconds = Math.max(1, Math.ceil((limit.resetAt.getTime() - Date.now()) / 1000));
+    return refuse(429, 'rate_limited', {}, { 'retry-after': String(seconds) });
+  }
+  const { data: site, error } = await admin
+    .from('sites')
+    .select('account_id, staging_of_site_id, removed_at, paused')
+    .eq('id', siteId)
+    .maybeSingle();
+  if (error) throw new Error(`deploy hook: sites read failed: ${error.code}`);
+  if (site === null || site.account_id === null) return notFound();
+  if (site.removed_at !== null || site.staging_of_site_id !== null) return notFound();
+
+  const accountId = site.account_id as string;
+  if (!(await onForAccount(webhooksAndDeployHooks(), process.env, admin, accountId))) {
+    return notFound();
+  }
+  if ((await supabaseDeletionState(admin)(accountId)) !== 'live') return notFound();
+  const entitlement = await readEntitlement(admin, accountId, new Date());
+  if (entitlement === null) return notFound();
+  if (!entitlement.gates.stagingAndDeployHooks) return refuse(402, 'upgrade_required');
+  if (site.paused === true) return refuse(409, 'site_paused');
+  if (!(await onForAccount(monitoringEngine(), process.env, admin, accountId))) {
+    return refuse(503, 'unavailable');
+  }
+
+  const ref = await readDeployRef(req);
+  const announced = await deployAnnounced(admin, named.token, hook, ref, new Date());
+  if (announced === null) return failedCall(req);
+  const at = new Date(announced.getTime() + LOOK_DELAY_MS).toISOString();
+  try {
+    await inngest.send({
+      id: `look-deploy:${hook.id}:${at}`,
+      name: 'look.deploy.requested',
+      data: { siteId, deployRef: ref, at },
+    });
+  } catch (cause) {
+    Sentry.captureException(cause);
+    return refuse(503, 'unavailable');
+  }
+  return Response.json({ lookAt: at }, { status: 202 });
+}
 
 /**
  * A staging site's deploy hook (Goal 1 row 20, F-097): a deploy posts here, and a check of the
@@ -49,12 +141,20 @@ const HOUR_MS = 60 * 60 * 1000;
  * with it, `created: false`, whether it is queued, running, deferred or ended (row 20: deploys in one
  * window share one check, and a deploy's caller reads a 4xx as a failed step). There is no
  * Turnstile, because a deploy cannot solve one: the signature is the credential.
+ *
+ * While V2_WEBHOOKS_AND_DEPLOY_HOOKS is not off, an address that is not a staging hook's shape is a kept
+ * site's (`keptSiteCall`), and one that is neither's is a failed call.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ hook: string }> }) {
   if (!checksPublicEnabled()) return notFound();
+  const { hook } = await params;
+  const parsed = parseDeployHook(hook);
+  if (parsed === null && webhooksAndDeployHooks() !== 'off') {
+    const kept = parseSiteHook(hook);
+    return kept === null ? failedCall(req) : keptSiteCall(req, kept, supabaseAdmin());
+  }
   const secret = deployHookSecret();
   if (secret === null) return refuse(503, 'not_configured');
-  const parsed = parseDeployHook((await params).hook);
   if (parsed === null) return notFound();
   if (isCrawlPaused()) return refuse(503, 'paused');
   if (!pipelineEnabled()) return refuse(503, 'unavailable');
@@ -70,12 +170,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ hook: s
     site === null ||
     !verifyDeployHook(parsed.signature, site.id as string, site.created_at as string, secret)
   ) {
-    const failed = await checkRateLimit(
-      `deploy-hook:fail:ip:${getClientIp(req)}`,
-      FAILED_PER_IP_HOUR,
-      HOUR_MS,
-    );
-    return failed.allowed ? notFound() : refuse(429, 'rate_limited');
+    return failedCall(req);
   }
   const limit = await checkRateLimit(`deploy-hook:site:${site.id}`, PER_SITE_HOUR, HOUR_MS);
   if (!limit.allowed) return refuse(429, 'rate_limited');

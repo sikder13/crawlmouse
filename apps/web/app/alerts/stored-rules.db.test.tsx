@@ -55,7 +55,8 @@ vi.mock('@/lib/supabase/admin', async () => {
 import { BOARD_RECORDS } from '@/lib/fixtures/v2/monitoring-board';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
 import { INCIDENTS_COPY as COPY } from '@/lib/v2/copy/incidents';
-import { siteReach } from '@/lib/v2/monitor/incident-delivery';
+import { destinationsOf, siteReach } from '@/lib/v2/monitor/incident-delivery';
+import { PAGE_ROWS } from '@/lib/v2/monitor/paged';
 import { SENT_SITES_MAX } from '@/lib/v2/monitor/sent-list';
 import { incidentsWorld, type IncidentsWorld } from '@/lib/v2/monitor/test-support/incidents-world';
 import AlertsPage from './(list)/page';
@@ -455,6 +456,343 @@ describe('whose rules', () => {
         w.userId,
       ]);
     }
+  });
+});
+
+describe('webhooks', () => {
+  const SWITCH = 'V2_WEBHOOKS_AND_DEPLOY_HOOKS';
+  const CLIENT_SLACK = 'https://hooks.slack.com/services/T1111/B1111/clientQRSTsecret';
+  const SIGNING = 'signingsecret'.repeat(4);
+  const { rules } = COPY;
+  const plan = async (tier: 'free' | 'pro' | 'agency') => {
+    await w.tier(tier);
+    await datePlans();
+  };
+  /** A webhook saved as the settings save it; the account-wide one where no site is named. */
+  const webhook = async (
+    host: string,
+    {
+      site = null,
+      on = true,
+      recovery = true,
+      account = w.accountId,
+    }: { site?: string | null; on?: boolean; recovery?: boolean; account?: string } = {},
+  ) => {
+    const [row] = await w.rows(
+      `select public.save_webhook_destination($1, $2, $3, $4, $5) ->> 'id' as id`,
+      [account, site, 'Our label', `https://${host}/in/pathsecret`, SIGNING],
+    );
+    await w.rows(
+      `update public.webhook_destinations set enabled = $2, include_recovery = $3 where id = $1`,
+      [row!.id, on, recovery],
+    );
+    return row!.id as string;
+  };
+  const URGENT = ['Problem: Urgent', rules.urgent.trigger, S.webhookHow];
+  const RECOVERED = ['OK: Recovered', rules.recovered.trigger, S.webhookHow];
+  const hooks = (main: Element) => rows(main).filter((r) => r[2] === S.webhookHow);
+  const shown = async () => hooks((await drawn()).main);
+  const coming = (main: Element) =>
+    [...main.querySelectorAll('li')].map((l) => l.textContent!).filter((t) => /Coming/.test(t));
+  const DEFAULT = 'default.lab.crawlmouse.com';
+  const CLIENT = 'client.lab.crawlmouse.com';
+  const SITE = 'site.lab.crawlmouse.com';
+  const DOCS = 'docs.lab.crawlmouse.com';
+
+  beforeEach(async () => {
+    vi.stubEnv(SWITCH, '1');
+    await plan('agency');
+  });
+
+  describe('the switch', () => {
+    it('off or unset, and in preview for someone not listed, the tab is as it was', async () => {
+      const id = await webhook(DEFAULT);
+      await w.route({ webhookId: id });
+      const ids = [randomUUID(), w.userId];
+      const pages: string[] = [];
+      for (const [value, listed] of [
+        [undefined, ids[1]],
+        ['', ids[1]],
+        ['0', ids[1]],
+        ['preview', ids[0]],
+      ]) {
+        vi.stubEnv(SWITCH, value);
+        vi.stubEnv('V2_SPRINT_PREVIEW_USERS', listed);
+        const { main, html } = await drawn();
+        expect(rows(main)).toHaveLength(4);
+        expect(coming(main)).toHaveLength(COPY.coming.length);
+        expect(html).not.toContain(DEFAULT);
+        pages.push(html);
+      }
+      expect(new Set(pages).size).toBe(1);
+    });
+
+    it.each(['1', 'preview'])('%s, for a listed person: the webhook is shown', async (value) => {
+      await webhook(DEFAULT);
+      vi.stubEnv(SWITCH, value);
+      vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.userId);
+      expect(await shown()).toEqual([
+        [...URGENT, DEFAULT],
+        [...RECOVERED, DEFAULT],
+      ]);
+    });
+
+    it.each(['free', 'pro', 'agency'] as const)(
+      'on, with no webhook on %s: only that entry leaves the coming list',
+      async (tier) => {
+        await plan(tier);
+        const { main } = await drawn();
+        expect(rows(main)).toHaveLength(4);
+        const left = coming(main);
+        expect(left).toHaveLength(2);
+        expect(left[0]).toContain('A second contact');
+        expect(left[1]).toContain('A weekly note');
+      },
+    );
+
+    it('leaves the sample as it was', async () => {
+      vi.stubEnv('V2_INCIDENT_ALERTS', '');
+      const { main, html } = await drawn();
+      expect(html).toContain(COPY.sample);
+      expect(coming(main)).toHaveLength(COPY.coming.length);
+    });
+  });
+
+  describe('on Agency, what the sender would send to', () => {
+    it('the site’s route, else its client’s, else the account’s, each site named', async () => {
+      const docs = await w.addSite(DOCS);
+      const blog = await w.addSite('blog.lab.crawlmouse.com');
+      const slackOnly = await w.addSite('slack.lab.crawlmouse.com');
+      const quiet = await w.addSite('quiet.lab.crawlmouse.com');
+      const contacts = await w.addSite('contacts.lab.crawlmouse.com');
+      const dead = await w.addSite('dead.lab.crawlmouse.com');
+      const borrowed = await w.addSite('borrowed.lab.crawlmouse.com');
+      await w.rows(`update public.sites set client_name = ' ACME ' where id = any($1)`, [
+        [w.siteId, docs],
+      ]);
+      await webhook(DEFAULT);
+      const own = await webhook(SITE, { site: w.siteId, recovery: false });
+      const theirs = await webhook(CLIENT, { site: docs });
+      const off = await webhook('off.lab.crawlmouse.com', { site: dead, on: false });
+      await w.route({ client: 'Acme', webhookId: theirs });
+      await w.route({ webhookId: own, minLevel: 'urgent' });
+      await w.route({ siteId: slackOnly, slack: CLIENT_SLACK });
+      await w.route({
+        siteId: contacts,
+        contacts: ['ann@client.test'],
+        minLevel: 'for_the_record',
+      });
+      await w.route({ siteId: dead, webhookId: off });
+      await w.route({ siteId: borrowed, webhookId: own });
+      for (const kind of KINDS) await rule(kind, quiet, false, ['email']);
+
+      const urgent = (await shown()).filter((r) => r[0] === URGENT[0]).map((r) => r[3]!);
+      const told = new Map<string, string>();
+      for (const line of urgent) {
+        const [name, sites] = line.split(', for ');
+        for (const s of sites!.split(/, | and /)) told.set(s, name!);
+      }
+      expect(Object.fromEntries(told)).toEqual({
+        [HOST]: SITE,
+        [DOCS]: CLIENT,
+        'blog.lab.crawlmouse.com': DEFAULT,
+        'contacts.lab.crawlmouse.com': DEFAULT,
+      });
+
+      const resolve = destinationsOf(
+        siteReach(w.sb, { pepper: 'p'.repeat(40), mails: true, now: () => +NOW }),
+      );
+      for (const { id, host } of await w.rows(
+        `select id, host from public.sites where account_id = $1`,
+        [w.accountId],
+      )) {
+        const sent = (await resolve(w.accountId, id as string, 'urgent'))
+          .filter((d) => d.channel === 'webhook' && !d.notSent)
+          .map((d) => d.destination_label);
+        expect([told.get(host as string)].filter(Boolean), host as string).toEqual(sent);
+      }
+      expect(blog && quiet).toBeTruthy();
+    });
+
+    it('a route that is off is not used, and one site’s webhook alone is not another’s', async () => {
+      const docs = await w.addSite(DOCS);
+      const own = await webhook(SITE, { site: w.siteId });
+      expect(await shown()).toEqual([]);
+      await w.route({ webhookId: own, enabled: false });
+      expect(await shown()).toEqual([]);
+      await w.route({ webhookId: own, enabled: true });
+      expect((await shown())[0]![3]).toBe(S.webhookFor(SITE, HOST));
+      await w.rows(`delete from public.sites where id = $1`, [docs]);
+      expect((await shown())[0]![3]).toBe(SITE);
+    });
+
+    it('the recovery row is of the webhooks that take recoveries alone', async () => {
+      await webhook(DEFAULT, { recovery: false });
+      expect(await shown()).toEqual([[...URGENT, DEFAULT]]);
+    });
+
+    it('names a few sites and counts the rest', async () => {
+      for (const n of [1, 2, 3, 4, 5]) await w.addSite(`s${n}.lab.crawlmouse.com`);
+      await webhook(DEFAULT);
+      await w.route({ slack: CLIENT_SLACK });
+      expect((await shown())[0]![3]).toMatch(/, for (\S+, ){2}\S+ and 2 other sites$/);
+    });
+
+    it('with more routes than are read, names none and says so', async () => {
+      await webhook(DEFAULT);
+      expect((await drawn()).text).not.toContain(S.webhooksCut);
+      await w.rows(
+        `insert into public.client_alert_routes (account_id, client_key, client_label)
+         select $1::uuid, 'c' || g, 'c' || g from generate_series(1, $2::int) g`,
+        [w.accountId, PAGE_ROWS],
+      );
+      const { main, text } = await drawn();
+      expect(hooks(main)).toEqual([]);
+      expect(text).toContain(S.webhooksCut);
+    });
+
+    it.each(['webhook_destinations', 'client_alert_routes'])(
+      'a read of %s that fails is an error',
+      async (table) => {
+        h.failOn = table;
+        await expect(page()).rejects.toThrow('the database is away');
+      },
+    );
+  });
+
+  describe('on Pro and Free', () => {
+    it('Pro shows the account-wide webhook, and its recovery only when it takes those', async () => {
+      await plan('pro');
+      const id = await webhook(DEFAULT);
+      expect(await shown()).toEqual([
+        [...URGENT, DEFAULT],
+        [...RECOVERED, DEFAULT],
+      ]);
+      await w.rows(
+        `update public.webhook_destinations set include_recovery = false where id = $1`,
+        [id],
+      );
+      expect(await shown()).toEqual([[...URGENT, DEFAULT]]);
+    });
+
+    it('Pro shows none that is off, a site’s own, another account’s, or with no channel', async () => {
+      await w.route({ slack: CLIENT_SLACK });
+      await plan('pro');
+      await webhook(SITE, { site: w.siteId });
+      const stranger = await w.stranger('theirs.lab.crawlmouse.com');
+      await webhook('stranger.lab.crawlmouse.com', { account: stranger.accountId });
+      const id = await webhook(DEFAULT, { on: false });
+      expect(await shown()).toEqual([]);
+
+      // Turned on it is shown, whatever client route is left from Agency.
+      await w.rows(`update public.webhook_destinations set enabled = true where id = $1`, [id]);
+      const { main, html } = await drawn();
+      expect(hooks(main)[0]).toEqual([...URGENT, DEFAULT]);
+      for (const absent of [SITE, 'stranger']) expect(html).not.toContain(absent);
+
+      await w.rows(`update public.alert_rules set enabled = false`, []);
+      expect(await shown()).toEqual([]);
+    });
+
+    it('Pro names the sites where one has no channel', async () => {
+      await plan('pro');
+      const docs = await w.addSite(DOCS);
+      for (const kind of KINDS) await rule(kind, docs, false, ['email']);
+      await webhook(DEFAULT);
+      expect((await shown())[0]![3]).toBe(S.webhookFor(DEFAULT, HOST));
+    });
+
+    it('Free shows none, with one saved too', async () => {
+      await webhook(DEFAULT);
+      await plan('free');
+      const { main, html } = await drawn();
+      expect(hooks(main)).toEqual([]);
+      expect(html).not.toContain(DEFAULT);
+    });
+  });
+
+  it('a seat on some sites is not told the account-wide host, nor of another site', async () => {
+    const docs = await w.addSite(DOCS);
+    const blog = await w.addSite('blog.lab.crawlmouse.com');
+    await webhook(DEFAULT);
+    await w.route({ webhookId: await webhook(SITE, { site: w.siteId }) });
+    await w.route({ siteId: blog, webhookId: await webhook(CLIENT, { site: blog }) });
+    const dev = await seat('d', [docs, blog]);
+    h.chosen = w.accountId;
+    h.userId = dev.userId;
+    const { main, html } = await drawn();
+    expect(new Set(hooks(main).map((r) => r[3]))).toEqual(
+      new Set([
+        S.webhookFor(S.webhookUnnamed, DOCS),
+        // Its own site's webhook is one it may see.
+        S.webhookFor(CLIENT, 'blog.lab.crawlmouse.com'),
+      ]),
+    );
+    for (const hidden of [DEFAULT, SITE, HOST]) expect(html, hidden).not.toContain(hidden);
+  });
+
+  it('no address, Slack address or secret is asked for, in the page or in its view', async () => {
+    const docs = await w.addSite(DOCS);
+    await w.rows(`update public.sites set client_name = 'Acme' where id = $1`, [docs]);
+    await webhook(DEFAULT);
+    await w.route({ client: 'Acme', slack: CLIENT_SLACK });
+    const el = await page();
+    const html = renderToStaticMarkup(el);
+    const view = JSON.stringify((el.props as { children: unknown }).children, (key, value) =>
+      key.startsWith('_') ? undefined : value,
+    );
+    expect(view).toContain(DEFAULT);
+    for (const secret of ['pathsecret', '/in/', 'signingsecret', 'hooks.slack', 'QRST', 'cret'])
+      for (const where of [html, view]) expect(where, secret).not.toContain(secret);
+    const asked = (h.session as Call[][]).filter((r) =>
+      ['webhook_destinations', 'client_alert_routes'].includes(String(r[0]![1])),
+    );
+    expect(asked).toHaveLength(2);
+    for (const request of asked) {
+      expect(JSON.stringify(request)).not.toMatch(/vault|email_recipients|url_last4|\*/);
+      expect(request).toContainEqual(['eq', 'account_id', w.accountId]);
+    }
+  });
+
+  it('asks once more on Pro, twice on Agency, never on Free, however many sites', async () => {
+    const extra = async () => {
+      const count = async (value: string) => {
+        vi.stubEnv(SWITCH, value);
+        await page();
+        const names = (log: unknown[][]) => (log as Call[][]).map((r) => String(r[0]![1]));
+        // The service role reads neither table.
+        expect(names(h.admin).join(' ')).not.toMatch(/webhook|route/);
+        return [...names(h.session), ...names(h.admin)].sort();
+      };
+      const on = await count('1');
+      const off = await count('');
+      for (const never of ['webhook_destinations', 'client_alert_routes'])
+        expect(off).not.toContain(never);
+      const added = [...on];
+      for (const t of off) {
+        expect(added).toContain(t);
+        added.splice(added.indexOf(t), 1);
+      }
+      return { off: off.length, on: on.length, added };
+    };
+    await webhook(DEFAULT);
+    const asked = async () => {
+      const of: Record<string, Awaited<ReturnType<typeof extra>>> = {};
+      for (const tier of ['agency', 'pro', 'free'] as const) {
+        await plan(tier);
+        of[tier] = await extra();
+      }
+      return of;
+    };
+    const one = await asked();
+    expect(one).toEqual({
+      agency: { off: 28, on: 30, added: ['client_alert_routes', 'webhook_destinations'] },
+      pro: { off: 28, on: 29, added: ['webhook_destinations'] },
+      free: { off: 27, on: 27, added: [] },
+    });
+    for (const host of ['a.lab.crawlmouse.com', 'b.lab.crawlmouse.com']) await w.addSite(host);
+    for (const [tier, { added }] of Object.entries(await asked()))
+      expect(added, tier).toEqual(one[tier]!.added);
   });
 });
 

@@ -22,6 +22,7 @@ import {
 } from '../../lib/v2/account/sites-test-support';
 import { applyAllMigrations, freshDb } from '../helpers/pglite-migrations';
 import type { Call } from '../helpers/postgrest-pglite';
+import { settled } from '../helpers/settled';
 
 const h = vi.hoisted(() => ({
   db: null as unknown as PGlite,
@@ -164,7 +165,8 @@ async function open(p: Person, page: () => Promise<unknown>, ui: '1' | 'preview'
   vi.stubEnv('V2_MONITORING_UI', ui);
   h.user = { id: p.id, email: p.email };
   h.log = [];
-  const html = renderToStaticMarkup((await page()) as ReactElement);
+  // With what the page streams after its first screen, so every read of it is in the log.
+  const html = renderToStaticMarkup((await settled(await page())) as ReactElement);
   const main = new JSDOM(html).window.document.querySelector('main')!;
   return {
     main,

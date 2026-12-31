@@ -82,13 +82,13 @@ export const OPTIONAL_ENV: Why = {
   V2_RUNNING_FIRST_RESULTS:
     'unset shows the running audit as before; `1` adds the first results card and the long-audit email request, `preview` adds them for V2_SPRINT_PREVIEW_USERS alone (issue #643, lib/v2/sprint-flags.ts)',
   V2_MONITORING_UI:
-    'unset, the menu’s entry for /changes reads Changes, /alerts is as before and /alerts/[id] is a 404; `1` has the menu read Timeline for everyone and draws incidents, rules and the sent log from sample data; `preview` has the menu read Timeline for the users in `V2_SPRINT_PREVIEW_USERS`, while /alerts is as before (issues #642 and #646, lib/v2/sprint-switch.ts, lib/auth/flags.ts); leave it off in production until the stores are wired',
+    'unset, the menu’s entry for /changes reads Changes, /alerts is as before and /alerts/[id] is a 404; `1` has the menu read Timeline for everyone, draws incidents, rules and the sent log (sample data unless the incident switches are on for the reader), and has the Today board link incidents and offer Check now; `preview` does the same for the users in `V2_SPRINT_PREVIEW_USERS` only (issues #642, #646 and #786, lib/v2/sprint-switch.ts); leave it off in production until the stores are wired',
   V2_MONITORING_ENGINE:
     'unset registers no monitoring look and stores none; `preview` runs them for the lab accounts only, `1` for every Pro and Agency site (issue #641, lib/v2/sprint-flags.ts)',
   V2_INCIDENT_ALERTS:
     'unset stores no incident and no delivery, and the Today board reads no incident; `preview` or `1` does both only where V2_MONITORING_ENGINE is on too (issues #662 and #647, docs/ops/incident-storage-switch.md, lib/v2/sprint-flags.ts)',
   V2_WEBHOOKS_AND_DEPLOY_HOOKS:
-    'unset, /api/integrations/webhook answers 404 and no outgoing webhook is sent or retried; `preview` opens them to the lab users only, `1` to every Pro and Agency account (issue #659, lib/v2/sprint-flags.ts)',
+    'unset, /api/integrations/webhook and /api/sites/[id]/deploy-hook answer 404, no outgoing webhook is sent or retried and no deploy of a kept site is looked at; `preview` opens them to the lab users only, `1` to every Pro and Agency account (issues #659 and #763, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
     'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
   V2_ACCOUNT_FRAME_FN:

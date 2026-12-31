@@ -2,7 +2,11 @@
  * The Product page's words (note 030, the approved design `product-v2.html`, headline 1). Figures
  * are not written here: each one is an argument, read by `view/product.ts` from the example audit
  * or from the plan values.
+ *
+ * What a sprint feature changes stands beside the sentence it replaces; the view shows it only while
+ * every feature it names is on for everyone (`SprintPublic`).
  */
+import type { FivePart } from '../monitor/five-parts';
 import type { Tagged } from './agencies';
 import { count, numberWord, plural } from '../words';
 
@@ -84,6 +88,8 @@ export const PRODUCT_COPY = {
     watched: {
       h2: 'Hear about the next break. Only that.',
       lead: 'Pick the day and hour. Each check compares itself with the last one and writes to you once, per site, when a rule you keep on fires.',
+      leadWatched:
+        'Every paid site is looked at once a day, and its robots.txt is read every hour. Changes with the same cause become one incident and one message: what changed, where, the likely cause and one next step. When it ends, you get one message saying so.',
     },
     audit: {
       h2: (total: string) => `Start to finish in ${total}.`,
@@ -204,6 +210,21 @@ export const PRODUCT_COPY = {
     from: (when: string) => `From alerts@crawlmouse.com · ${when}`,
     cause: (changed: string, pages: number, trigger: string) =>
       `robots.txt changed ${changed} · ${n(pages)} pages${trigger === 'scheduled' ? ' · found by the weekly check' : ''}`,
+    /** The example alert as an incident's message words it: the five parts, by their own labels. */
+    parts: (p: {
+      host: string;
+      ua: string;
+      changed: string;
+      lines: number;
+      rule: string;
+      pages: number;
+    }): Record<FivePart, string> => ({
+      what_changed: `${p.ua} is blocked by robots.txt, which gained ${numberWord(p.lines)} ${plural(p.lines, 'line', 'lines')} on ${p.changed}`,
+      where: `${n(p.pages)} ${plural(p.pages, 'page', 'pages')} of ${p.host}`,
+      likely_cause: `robots.txt now says "${p.rule}" for ${p.ua}`,
+      next_step: `Remove the robots.txt rule that disallows ${p.ua}`,
+      what_tested: `robots.txt, for ${p.ua}`,
+    }),
     openDiff: 'Open the diff',
     copyFix: 'Copy the fix',
   },
@@ -225,6 +246,17 @@ export const PRODUCT_COPY = {
       capabilities: [],
     },
   ] as Tagged[],
+  /** The third and fourth promises as the features each names have them. */
+  promisesWatched: {
+    unchecked: {
+      text: 'A day we could not check is shown as not checked, never as unchanged.|A check that stops early will not send an alert; it will say what it could not finish.',
+      capabilities: ['daily_watch'],
+    } as Tagged,
+    confirmed: (minutes: number): Tagged => ({
+      text: `Every urgent alert is confirmed first.|The site is read again ${numberWord(minutes)} minutes later before we write, so one bad minute on your server is not an alert.`,
+      capabilities: ['incidents'],
+    }),
+  },
   log: {
     head: 'audit log · times from the start',
     started: (queued: string) => `audit started · ${queued} in the queue`,
@@ -242,6 +274,8 @@ export const PRODUCT_COPY = {
   agency: {
     lead: (sites: number, seats: string, price: string) =>
       `${sites} client sites and ${seats} seats for ${price} a month. See which client needs a call, and send each one a report, weekly or monthly.`,
+    leadToday: (sites: number, seats: string, price: string) =>
+      `${sites} client sites and ${seats} seats for ${price} a month. See which client needs you this morning, with a weekly report and a proof report for each client.`,
     example: 'Example agency',
     clients: (k: number, of: number) => `Clients · ${k} of ${of}`,
     brand: 'Reports on your domain, with your logo',
@@ -308,6 +342,10 @@ export const PRODUCT_COPY = {
       ['What it does not do', '—', '—', 'Track what AI answers say about you'],
     ],
   },
+  /** The Watching row's label, and our cell of it as incidents have it. */
+  compareWatchingRow: 'Watching',
+  compareWatching:
+    'On a schedule; one message per problem, however many pages it touches, and one more when it is fixed',
   plans: {
     corner: 'Plan',
     choose: 'Start',
@@ -337,10 +375,12 @@ export const PRODUCT_COPY = {
     everyOne: 'every one',
     proofsShown: (k: number) => `${numberWord(k)} proven fix shown`,
     emailSlack: 'email · Slack',
+    emailSlackWebhook: 'email · Slack · webhook',
     emailFirstSite: 'email, first site',
     perSite: (k: number) => `${k} per site`,
     exports: 'PDF, CSV and JSON',
     yes: 'yes',
+    none: '—',
     aMonth: (k: number) => `${k} a month`,
     seatsBeyond: (k: number, price: string) => `${k}; ${price} a seat a month beyond`,
     clientReports: 'weekly or monthly, sent for you',

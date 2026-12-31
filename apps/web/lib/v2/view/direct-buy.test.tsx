@@ -91,14 +91,25 @@ describe('Pricing with V2_DIRECT_BUY on', () => {
     }
   });
 
-  it('writes the boards’ heading, tags, notes and cancelling line', () => {
+  it.each(INTERVALS)('%s: every viewer reads the headline the page has with it off', (interval) => {
+    for (const [name, viewer] of VIEWERS) {
+      const html = renderToStaticMarkup(
+        <PricingScreen view={pricingView(viewer, interval, NOW, OPEN)} />,
+      );
+      const headings = [...new JSDOM(html).window.document.querySelectorAll('h1')];
+      expect(
+        headings.map((h) => h.textContent),
+        name,
+      ).toEqual(['Every audit is free. Pay when you want it watched.']);
+      expect(html, name).not.toContain('Free to check. Paid when you want it watched.');
+    }
+  });
+
+  it('writes the boards’ tags, notes and cancelling line', () => {
     const html = renderToStaticMarkup(
       <PricingScreen view={pricingView(OUT, 'month', NOW, OPEN)} />,
     );
     const doc = new JSDOM(html).window.document;
-    expect(doc.querySelector('h1')!.textContent).toBe(
-      'Free to check. Paid when you want it watched.',
-    );
     const pro = card(html, 'pro').textContent!;
     expect(pro).toContain('14 days free, no card');
     expect(pro).toContain('No card for the 14 days. Buying skips the trial and starts today.');

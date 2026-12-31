@@ -2,14 +2,17 @@
  * Home's three plan cards (note 057), every figure read from the value that enforces it: sites,
  * seats, pages, cadence, fixes and competitors from `GATES`; prices from `formatPlanPrice`; the trial
  * from `TRIAL_DAYS`. A line naming a capability carries the switch's mark (`taggedWith`), so what
- * V2_HIDE_FEATURES hides is dropped and what it marks coming says so.
+ * V2_HIDE_FEATURES hides is dropped and what it marks coming says so. A sentence or a line naming a
+ * sprint feature is written only while that feature is on for everyone (`SprintPublic`).
  */
 import { GATES, type PaidTier } from '../../entitlement-v2';
 import { TRIAL_DAYS } from '../copy/account';
 import type { Tagged } from '../copy/agencies';
+import { HOME_COPY } from '../copy/home';
 import { formatPlanPrice } from '../copy/plan-price';
 import { BUY_COPY, planPages, pricingHref } from '../copy/pricing';
-import type { Features } from '../features';
+import { isSoon, type Features } from '../features';
+import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { count, numberWord, plural } from '../words';
 import { shown, taggedWith } from './agencies';
 
@@ -83,7 +86,14 @@ const sitesLine = (tier: 'free' | 'pro' | 'agency', f: Features) => {
 const lines = (f: Features, items: Tagged[]) =>
   shown(items.map(taggedWith(f))).map((t) => ({ text: t.text, soon: t.coming }));
 
-export function homePlans(f: Features, doors: PlanDoors): HomePlan[] {
+/** `on`: the sprint features on for everyone; none by default. */
+export function homePlans(f: Features, doors: PlanDoors, on: SprintPublic = NO_SPRINT): HomePlan[] {
+  // The alert line names email, Slack and webhook, so it needs all three, as Pricing's row does.
+  const alertLine = on.incidents && on.webhooks && f.slack && !isSoon(f, 'slack');
+  const competitors: Tagged = {
+    text: `${count(GATES.agency.competitorsPerSite)} ${plural(GATES.agency.competitorsPerSite, 'competitor', 'competitors')} per site`,
+    capabilities: ['competitors'],
+  };
   const free = GATES.free;
   const pro = GATES.pro;
   const agency = GATES.agency;
@@ -115,13 +125,34 @@ export function homePlans(f: Features, doors: PlanDoors): HomePlan[] {
       tag: doors.billingOpen ? `${trial} free, no card` : `${trial} of Pro, no card`,
       price: formatPlanPrice('pro'),
       sites: pro.sites,
-      body: `${capital(numberWord(pro.sites))} sites watched ${cadence('pro')}, every fix, every proof.`,
+      body: `${capital(numberWord(pro.sites))} sites watched ${on.dailyWatch ? 'every day' : cadence('pro')}, every fix, every proof.`,
       action: signup(`Start with ${trial} of Pro`),
       closedLabel: null,
       ...buyOf('pro', doors),
       lines: lines(f, [
         { text: sitesLine('pro', f), capabilities: [] },
-        { text: `${cadence('pro')} re-check and alerts`, capabilities: ['weekly_checks'] },
+        ...(on.dailyWatch
+          ? [
+              {
+                text: `watched ${HOME_COPY.watched.card.looks}`,
+                capabilities: ['daily_watch'],
+              } as Tagged,
+            ]
+          : []),
+        ...(alertLine
+          ? [
+              {
+                text: 'one alert per problem, by email, Slack or webhook',
+                capabilities: ['incidents', 'slack_alerts', 'webhooks'],
+              } as Tagged,
+            ]
+          : []),
+        {
+          text: alertLine
+            ? `${cadence('pro')} full re-check`
+            : `${cadence('pro')} re-check and alerts`,
+          capabilities: ['weekly_checks'],
+        },
         { text: 'every fix, with packets', capabilities: ['fix_packets'] },
         {
           text: `${count(pro.competitorsPerSite)} ${plural(pro.competitorsPerSite, 'competitor', 'competitors')} per site`,
@@ -141,7 +172,9 @@ export function homePlans(f: Features, doors: PlanDoors): HomePlan[] {
       tag: doors.agencyHref === null ? 'opens shortly' : `${TRIAL_DAYS}-day trial`,
       price: formatPlanPrice('agency'),
       sites: agency.sites,
-      body: `${count(agency.sites)} client sites, ${numberWord(agency.seats)} seats, reports sent for you.`,
+      body: on.today
+        ? `${count(agency.sites)} client sites and ${numberWord(agency.seats)} seats, on one board.`
+        : `${count(agency.sites)} client sites, ${numberWord(agency.seats)} seats, reports sent for you.`,
       action:
         doors.agencyHref === null
           ? null
@@ -153,10 +186,24 @@ export function homePlans(f: Features, doors: PlanDoors): HomePlan[] {
           text: `${count(agency.sites)} client sites · ${count(agency.seats)} seats`,
           capabilities: [],
         },
-        {
-          text: `${count(agency.competitorsPerSite)} ${plural(agency.competitorsPerSite, 'competitor', 'competitors')} per site`,
-          capabilities: ['competitors'],
-        },
+        // The two new lines take the competitors' place, so the card stays short; one alone does not.
+        ...(on.today && on.clientRouting ? [] : [competitors]),
+        ...(on.today
+          ? [
+              {
+                text: 'a Today board for every client',
+                capabilities: ['today_board'],
+              } as Tagged,
+            ]
+          : []),
+        ...(on.clientRouting
+          ? [
+              {
+                text: 'each client’s alerts to their own channel',
+                capabilities: ['client_routing'],
+              } as Tagged,
+            ]
+          : []),
         { text: 'your logo and domain', capabilities: ['client_report_page'] },
       ]),
     },

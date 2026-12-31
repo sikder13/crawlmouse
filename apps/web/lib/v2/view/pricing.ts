@@ -27,6 +27,7 @@ import { usd } from '../../billing/prices';
 import { trialRefusal, type EntitlementSnapshot } from '../../billing/state-machine';
 import { GATES, type PaidTier, type Tier } from '../../entitlement-v2';
 import { ALL_SHOWN, type Features } from '../features';
+import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { comingLabel, footerComing, shown, taggedWith, type TaggedView } from './agencies';
 import { agencyTrialPath } from './agency-trial';
 import {
@@ -37,6 +38,7 @@ import {
   planCopy,
   priceOf,
   pricingHref,
+  type FaqCopy,
   type PlanRow,
 } from '../copy/pricing';
 
@@ -193,7 +195,11 @@ export interface PricingView {
   close: { title: string; lead: string };
   /** The closing audit form starts a check (V2_CHECKS_PUBLIC), as Home's does. */
   startsAudit: boolean;
-  faq: { title: string; items: { q: string; a: TaggedView }[] };
+  faq: {
+    title: string;
+    /** `link` follows the answer: the refund question's, to /refunds. */
+    items: { q: string; a: TaggedView; link?: { text: string; href: string } }[];
+  };
   comingLabel: string;
   /** The footer line's "coming" label (`footerComing`). */
   footerComing: string | null;
@@ -469,11 +475,13 @@ export function pricingView(
   flags: PricingFlags,
   /** What the Goal 1 switch hides, read by the page (`shownFeatures()`); nothing by default. */
   features: Features = ALL_SHOWN,
+  /** The sprint features on for everyone, read by the page (`sprintPublic()`); none by default. */
+  on: SprintPublic = NO_SPRINT,
 ): PricingView {
   const tagged = taggedWith(features);
   const pro = proAction(viewer, interval, now, flags);
   const agency = agencyOnSale(flags);
-  const copy = planCopy(interval, pro.trial, flags.billing, agency, features);
+  const copy = planCopy(interval, pro.trial, flags.billing, agency, features, on);
   const agencyOwn = agencyAction(viewer, interval, flags);
   // V2_DIRECT_BUY's page: the boards' tags, buttons and lines, where the plans are on sale.
   const direct = flags.directBuy === true && flags.billing && flags.checksPublic;
@@ -498,10 +506,10 @@ export function pricingView(
   const tiers: Tier[] = ['free', 'pro', 'agency'];
   return {
     signedIn: viewer.kind === 'signed_in',
-    h1: direct ? BUY_COPY.h1 : COPY.h1,
+    h1: COPY.h1,
     title: tagged(COPY.title),
     saveTag: COPY.saveTag(),
-    lead: shown(COPY.lead().map(tagged)),
+    lead: shown(COPY.lead(on).map(tagged)),
     interval,
     intervals: (['month', 'year'] as const).map((i) => ({
       interval: i,
@@ -564,6 +572,7 @@ export function pricingView(
         interval,
         { pro: copy.pro.tag, agency: copy.agency.tag },
         features.pages_2000,
+        on,
       ).map((g) => ({
         name: g.name,
         rows: g.rows
@@ -575,9 +584,16 @@ export function pricingView(
     startsAudit: flags.checksPublic,
     faq: {
       title: COPY.faq.title,
-      items: COPY.faq
-        .items(pro.trial, flags.billing, agency)
-        .map(({ q, a }) => ({ q, a: tagged(a) }))
+      items: [
+        ...COPY.faq.items(pro.trial, flags.billing, agency, on),
+        // The refund answer only where the page sells, as the cancelling line under the cards.
+        ...COPY.faq.added({ ...on, directBuy: on.directBuy && direct }),
+      ]
+        .map(({ q, a, refunds }: FaqCopy) => ({
+          q,
+          a: tagged(a),
+          ...(refunds ? { link: { text: BUY_COPY.cancel.link, href: REFUNDS_HREF } } : {}),
+        }))
         .filter(({ a }) => !a.hidden),
     },
     comingLabel: comingLabel(features),
