@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agencyTodayOn, monitoringUiOn } from './sprint-switch';
+import { agencyTodayOn, monitoringUiOn, monitoringUiPerUser } from './sprint-switch';
 
 const LAB = 'b0000000-0000-4000-8000-000000000001';
 const LAB_2 = 'b0000000-0000-4000-8000-000000000002';
@@ -35,5 +35,14 @@ describe.each([
 
   it('does not follow the other switch', () => {
     expect(isOn(LAB, { [other]: '1' })).toBe(false);
+  });
+});
+
+describe('whether V2_MONITORING_UI depends on who asks', () => {
+  it.each([undefined, '', '0', 'true', '1', ' 1 ', 'preview', ' preview '])('%j', (value) => {
+    const env = { V2_MONITORING_UI: value, V2_SPRINT_PREVIEW_USERS: LAB };
+    const answers = new Set([LAB, CUSTOMER, null].map((user) => monitoringUiOn(user, env)));
+    expect(monitoringUiPerUser(env)).toBe(answers.size > 1);
+    expect(monitoringUiPerUser(env)).toBe(value?.trim() === 'preview');
   });
 });

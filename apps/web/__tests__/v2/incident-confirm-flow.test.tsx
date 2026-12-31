@@ -1,14 +1,21 @@
 /**
  * Issue #663, end to end with lab-site data (shop.lab.crawlmouse.com): an incident email's link,
  * opened signed out, through the sign-in's return path, to the confirmation, its press, the route,
- * the database, and the page read again. The route, the readers and the component are the ones that
- * ship. The browser is jsdom's, and the page around the component is #650's, which is not on main:
- * `open` below does what that page is to do with them.
+ * the database, and the page read again, by the refresh the save asks for (issue #783) and by the link
+ * opened once more. The route, the readers and the component are the ones that ship. The browser is
+ * jsdom's, and `draw` below does what the page does with them; the page itself, with its header, is
+ * tested in app/alerts/[id]/stored.db.test.tsx.
  */
 import { JSDOM } from 'jsdom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const h = vi.hoisted(() => ({ db: null as unknown, userId: null as string | null }));
+const h = vi.hoisted(() => ({
+  db: null as unknown,
+  userId: null as string | null,
+  refresh: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: h.refresh }) }));
 
 vi.mock('@/lib/supabase/server', async () => {
   const { postgrestOver } = await import('../helpers/postgrest-pglite');
@@ -89,19 +96,26 @@ async function open(address: string): Promise<string | null> {
   const id = /^\/alerts\/([^/]+)$/.exec(url.pathname)![1]!;
   const confirm = url.searchParams.get('confirm') ?? undefined;
   if (h.userId === null) return incidentLoginPath(id, confirm);
+  await act(async () => root?.unmount());
+  const { createRoot } = await import('react-dom/client');
+  root = createRoot(host);
+  await draw(id, confirm);
+  return null;
+}
+
+/** Reads the incident and draws it over what is on screen, as opening and refreshing the page do. */
+async function draw(id: string, confirm: string | undefined): Promise<void> {
+  const userId = h.userId!;
   const read = await readIncidentForPage(
     {
-      session: postgrestOver(w.db, { as: { userId: h.userId } }),
+      session: postgrestOver(w.db, { as: { userId } }),
       admin: postgrestOver(w.db),
       env: process.env,
       now: new Date(),
     },
-    h.userId,
+    userId,
     id,
   );
-  await act(async () => root?.unmount());
-  const { createRoot } = await import('react-dom/client');
-  root = createRoot(host);
   await act(async () =>
     root!.render(
       <LiveActions>
@@ -109,7 +123,6 @@ async function open(address: string): Promise<string | null> {
       </LiveActions>,
     ),
   );
-  return null;
 }
 
 describe('an incident email’s link, end to end', () => {
@@ -135,10 +148,19 @@ describe('an incident email’s link, end to end', () => {
     expect(posts).toEqual([]);
     expect(await w.incident(id)).toEqual(stored);
 
+    let refreshed: Promise<void> | null = null;
+    h.refresh.mockReset().mockImplementation(() => {
+      refreshed = draw(id, word);
+    });
     await act(async () => button.click());
     await vi.waitFor(() =>
       act(async () => expect(host.querySelector('[role="status"]')!.textContent).toMatch(/^Saved/)),
     );
+    // Refreshed once, with the answer stored: what was said stays, and nothing is sent again.
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    await refreshed;
+    expect(host.querySelector('[role="status"]')!.textContent).toMatch(/^Saved/);
+    expect(host.querySelector('button')).toBeNull();
     expect(posts).toHaveLength(1);
     const saved = await w.incident(id);
     expect(saved).toMatchObject(after);

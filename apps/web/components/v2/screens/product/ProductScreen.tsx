@@ -30,6 +30,12 @@ const ROOT_ID = 'product-story';
 /** The log's axis is marked every half minute. */
 const TICK_MS = 30_000;
 
+/** A comparison row's cells, ours in the Watching row as the view words it, when it does. */
+const ours = (label: string, cells: readonly string[], watching?: string): readonly string[] =>
+  watching && label === COPY.compareWatchingRow
+    ? cells.map((cell, i) => (i === cells.length - 1 ? watching : cell))
+    : cells;
+
 const fraction = (f: number): CSSProperties => ({ ['--v2-m2-f' as string]: f.toFixed(3) });
 
 const Mark = ({ label }: { label: string | null }) =>
@@ -444,7 +450,7 @@ export function ProductScreen({
 
             <section className={c('chap')} id="watched" data-node="">
               <div className={c('wrap')}>
-                <Head h2={ch.watched.h2} lead={ch.watched.lead} />
+                <Head h2={ch.watched.h2} lead={data.watch.lead ?? ch.watched.lead} />
                 <div className={c('split2')}>
                   <Frame badge={COPY.watch.account} head={COPY.watch.head}>
                     <div className={c('fbd mon')}>
@@ -483,7 +489,18 @@ export function ProductScreen({
                     </div>
                     <div className={c('bd')}>
                       <h3 className={c('h4')}>{data.watch.email.subject}</h3>
-                      <p className={c('micro mut')}>{data.watch.email.cause}</p>
+                      {data.watch.email.parts ? (
+                        <dl className={c('parts')}>
+                          {data.watch.email.parts.map((p) => (
+                            <div key={p.label}>
+                              <dt>{p.label}</dt>
+                              <dd>{p.text}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : (
+                        <p className={c('micro mut')}>{data.watch.email.cause}</p>
+                      )}
                       <div className={c('diff')}>
                         {data.watch.email.added.map((l) => (
                           <div key={l} className={c('add')}>
@@ -700,7 +717,7 @@ export function ProductScreen({
                     {COPY.compare.rows.map(([label, ...cells]) => (
                       <tr key={label}>
                         <td>{label}</td>
-                        {cells.map((cell, i) => (
+                        {ours(label, cells, data.watching).map((cell, i) => (
                           <td
                             key={COPY.compare.cols[i]}
                             data-l={COPY.compare.cols[i]}

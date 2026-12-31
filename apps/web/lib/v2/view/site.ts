@@ -255,6 +255,8 @@ export interface SiteView {
     } | null;
   };
   settings: {
+    /** The account's zone, which the public link's expiry is shown in: the browser reads the expiry. */
+    timeZone: string;
     rows: {
       label: string;
       value: string;
@@ -906,7 +908,12 @@ export function siteView(
   const doable = (f: Fix) => todo(f) && !lockedFix(v, result, f);
   const target = fresh.filter(doable).sort(byRank)[0] ?? fixes.filter(doable).sort(byRank)[0];
   const openLatest = (primary: boolean) =>
-    action('openAudit', 'Open the latest audit', { checkId: result.id }, { primary });
+    action(
+      'openOverview',
+      'Open the latest audit',
+      { checkId: result.id },
+      { primary, client: true },
+    );
   // ── fixes table ──
   const copied = copiedFixes(
     fixes,
@@ -1143,6 +1150,7 @@ export function siteView(
         : null,
     },
     settings: {
+      timeZone: zone,
       rows: [
         {
           label: 'Schedule',

@@ -52,6 +52,27 @@ describe('ReportsProScreen', () => {
     });
   }
 
+  it('names each link button for the link it acts on (issue #770)', () => {
+    const d = doc(bad, '2026-10-30T13:00:00Z');
+    const labels = (section: string) =>
+      [...d.querySelectorAll(`section[aria-label="${section}"] :is(a, button)`)].map((b) =>
+        b.firstChild?.textContent?.trim(),
+      );
+    expect(labels('Public links')).toEqual(['Go to Sites', 'Copy public link', 'Open public link']);
+    expect(labels('Reports made')).toEqual(
+      expect.arrayContaining(['Make share link', 'Replace share link', 'Withdraw share link']),
+    );
+  });
+
+  for (const now of ['2026-10-30T13:00:00Z', '2026-10-31T12:00:00Z']) {
+    it(`names the account’s zone after every time it shows, at ${now} (issue #770)`, () => {
+      const text = doc(bad, now).body.textContent!.replace(/\s+/g, ' ');
+      const times = [...text.matchAll(/(?<!\d)\d{2}:\d{2}(?!\d)(.{0,4})/g)];
+      expect(times.length).toBeGreaterThan(1);
+      expect(times.filter((m) => m[1] !== ' EDT').map((m) => m[0])).toEqual([]);
+    });
+  }
+
   it('with nothing made, links Reports made to the Make a report card, one click away (U-1)', () => {
     const d = doc({ ...structuredClone(bad), reports: [] }, '2026-10-30T13:00:00Z');
     const made = d.querySelector('section[aria-label="Reports made"]')!;

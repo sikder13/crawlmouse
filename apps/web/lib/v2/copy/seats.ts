@@ -4,6 +4,7 @@
  */
 import type { SeatRole } from '@crawlmouse/types/v2';
 import { EXTRA_SEAT, usd } from '../../billing/prices';
+import type { Tier } from '../../entitlement-v2';
 import type { SeatAction } from '../agency/guard';
 import type { Addition, CopyChange } from '../copy-registry';
 import { count, plural } from '../words';
@@ -32,26 +33,15 @@ export const SEATS_COPY = {
   /** The People card's title for a reader shown every seat: "People · 4 of 5 seats". */
   peopleOf: (used: number, limit: number) =>
     `People · ${count(used)} of ${count(limit)} ${plural(limit, 'seat', 'seats')}`,
-  peopleSub: 'Who sees which clients and who gets which alerts',
   tables: { seats: 'Seats', roles: 'Roles' },
   columns: {
     person: 'Person',
     role: 'Role',
-    clients: 'Clients',
     alerts: 'Alerts',
     actions: 'Actions',
     can: 'Can',
   },
-  /** For a reader whose seat covers some clients: row security shows them two seats, not the count. */
-  partialLine:
-    'Your seat and the owner’s. A seat that covers some clients is not shown the others.',
   you: 'You',
-  /** A seat's role as the People table writes it. */
-  roleLine: {
-    owner: 'Owner · billing, branding, seats',
-    account_manager: 'Account manager',
-    developer: 'Developer · packets only, no client email',
-  } satisfies Record<SeatRole, string>,
   roleName: {
     owner: 'Owner',
     account_manager: 'Account manager',
@@ -72,17 +62,12 @@ export const SEATS_COPY = {
   no: 'no',
   /**
    * What an invitation is, under the People table: the `seat_invite` mail, whose one link is the
-   * invitation's. `days` is how long that link works, in words.
+   * invitation's. `days` is how long that link works, in words. Not said on Free, which cannot invite.
    */
   mailNote: (days: string) =>
     `An invitation is one email with a link to accept it. The link works for ${days} days.`,
-  /**
-   * The Clients cell of a seat that covers every client: with their count for a reader whose
-   * records hold every client, without one for a reader whose seat covers some.
-   */
-  everyClientCell: (n: number | null) => (n === null ? 'all clients' : `all ${count(n)}`),
-  /** The Clients cell of a seat that covers no live client. */
-  noClients: 'none',
+  /** The Sites or Clients cell of a seat that covers no live site. */
+  coversNone: 'none',
   /** Ends the foot's price in an Agency trial, where extras cannot be bought yet. */
   onceTrialEnds: ', once the trial has become the plan',
   /** Ends the foot's price on a past-due account, where the purchase route refuses a change. */
@@ -92,9 +77,6 @@ export const SEATS_COPY = {
     email: 'Their email address',
     emailPlaceholder: 'name@company.com',
     role: 'Role',
-    scope: 'Clients',
-    everyClient: 'Every client',
-    someClients: 'Only the clients ticked',
     send: 'Send the invitation',
     save: 'Save',
     remove: 'Remove from the account',
@@ -108,18 +90,86 @@ export const SEATS_COPY = {
   },
 } as const;
 
+/** A row of "What each role can do", with the Guard action that answers it. */
+export interface RoleRow {
+  can: string;
+  action: SeatAction | null;
+}
+
 /**
  * The rows of "What each role can do", as the locked screen words them, each with the Guard action
  * that answers it (`SEAT_GUARD`, lib/v2/agency/guard.ts). A row with no action is what a seat does
  * on the sites it covers, whatever its role: `is_member_for_site` alone decides it (spec 31 §3).
  */
-export const ROLE_ROWS: readonly { can: string; action: SeatAction | null }[] = [
+export const ROLE_ROWS: readonly RoleRow[] = [
   { can: 'See audits and packets', action: null },
   { can: 'Mark fixes done, run checks', action: null },
   { can: 'Edit and send client reports', action: 'schedule_report' },
   { can: 'Add or remove client sites', action: 'remove_site' },
   { can: 'Branding, seats, billing', action: 'invite_seat' },
 ];
+
+/** The words of Seats that say whose sites a seat covers, and what comes with an agency's clients. */
+export interface SeatsWords {
+  peopleSub: string;
+  /** The People table's column of the sites each seat covers. */
+  sitesColumn: string;
+  /** For a reader whose seat covers some sites: row security shows them two seats, not the count. */
+  partialLine: string;
+  /** A seat's role as the People table writes it. */
+  roleLine: Record<SeatRole, string>;
+  /**
+   * The cell of a seat that covers every site: with their count for a reader whose records hold
+   * every site, without one (null) for a reader whose seat covers some.
+   */
+  everySiteCell: (n: number | null) => string;
+  /** The invite and change forms' choice of sites. */
+  scope: { label: string; every: string; some: string };
+  roleRows: readonly RoleRow[];
+}
+
+/** Free and Pro: the account's sites are its own. They have no branding and no client reports. */
+const OWN_SITES: SeatsWords = {
+  peopleSub: 'Who sees which sites and who gets which alerts',
+  sitesColumn: 'Sites',
+  partialLine: 'Your seat and the owner’s. A seat that covers some sites is not shown the others.',
+  roleLine: {
+    owner: 'Owner · billing, seats',
+    account_manager: 'Account manager',
+    developer: 'Developer · packets only',
+  },
+  everySiteCell: (n) => (n === null ? 'all sites' : `all ${count(n)}`),
+  scope: { label: 'Sites', every: 'Every site', some: 'Only the sites ticked' },
+  roleRows: [
+    { can: 'See audits and packets', action: null },
+    { can: 'Mark fixes done, run checks', action: null },
+    { can: 'Add or remove sites', action: 'remove_site' },
+    { can: 'Seats, billing', action: 'invite_seat' },
+  ],
+};
+
+/** Agency: the account's sites are its clients' (Final-Ag-Seats). */
+const CLIENT_SITES: SeatsWords = {
+  peopleSub: 'Who sees which clients and who gets which alerts',
+  sitesColumn: 'Clients',
+  partialLine:
+    'Your seat and the owner’s. A seat that covers some clients is not shown the others.',
+  roleLine: {
+    owner: 'Owner · billing, branding, seats',
+    account_manager: 'Account manager',
+    developer: 'Developer · packets only, no client email',
+  },
+  everySiteCell: (n) => (n === null ? 'all clients' : `all ${count(n)}`),
+  scope: { label: 'Clients', every: 'Every client', some: 'Only the clients ticked' },
+  roleRows: ROLE_ROWS,
+};
+
+/** Each plan's words (issue #771). */
+export const SEATS_WORDS: Record<Tier, SeatsWords> = {
+  free: OWN_SITES,
+  pro: OWN_SITES,
+  agency: CLIENT_SITES,
+};
 
 export const INVITE_COPY = {
   title: 'You are invited',

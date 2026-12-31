@@ -64,6 +64,11 @@ done, run checks; edit and send client reports; add or remove client sites; bran
 The artboard has no row for alerts: `edit_account_alerts` follows Settings, which the owner and
 account managers edit.
 
+Those are the Agency plan's words. On Free and Pro the Seats page speaks of sites, has no row for
+client reports and does not name branding; Free, which cannot invite, does not say what an invitation
+is (`SEATS_WORDS`, `lib/v2/copy/seats.ts`, issue #771). What a role may do is the same on each plan.
+`pnpm --filter @crawlmouse/web exec vitest run __tests__/v2/seats.test.tsx -t 'the words of each plan'`.
+
 `seat_may('add_site')` answers for the role. That the seat must also cover every client is asked by
 the route (`app/api/sites/route.ts`), since a manager scoped to some clients could not then see the
 site they added.
@@ -279,12 +284,12 @@ such as `email_mismatch`, is a line above what the page read.
 
 **What a seat that covers some clients is told.** Its records hold its own clients (§4), so a
 sentence about the account is not built from them. On Seats the owner's Clients cell reads "all
-clients" with no count, the header and the People title give no count of seats, and the foot is
-left out. On `/agency/reports` the header's counts end ", of the client sites in your seat" and an
-empty Sent table says no report has been sent "to a client in your seat". On `/reports` the header
-counts the sites "in your seat", and the count of reports to send, "None", "No reports yet" and the
-line for no site are each said "for the sites in your seat"; the page hands the view the caller's
-seat, which `readSettingsPage`'s viewer does not name.
+clients" with no count ("all sites", under Sites, on Free and Pro), the header and the People title
+give no count of seats, and the foot is left out. On `/agency/reports` the header's counts end ", of
+the client sites in your seat" and an empty Sent table says no report has been sent "to a client in
+your seat". On `/reports` the header counts the sites "in your seat", and the count of reports to
+send, "None", "No reports yet" and the line for no site are each said "for the sites in your seat";
+the page hands the view the caller's seat, which `readSettingsPage`'s viewer does not name.
 `pnpm --filter @crawlmouse/web exec vitest run __tests__/v2/seats.test.tsx lib/v2/view/agency-reports.test.ts -t 'covers some clients'`
 and
 `pnpm --filter @crawlmouse/web exec vitest run lib/v2/view/reports.test.ts 'app/reports/(list)/page.test.tsx' -t 'seat'`.
@@ -821,8 +826,8 @@ posthog-js's recorder blocks, and `data-ph-mask`, the selector this project's re
 It is the first element in the tree to carry either; not seen in a recording.
 
 A row whose report has a link that works says "Link · until <date>" as text. Its share actions are
-"New link", which replaces the link (the one before stops opening), and "Withdraw link"; a row with
-no link has "Link".
+"Replace share link", which replaces the link (the one before stops opening), and "Withdraw share
+link"; a row with no link has "Make share link".
 
 The Reports screen says how long a link works from `SHARE_LINK_DAYS` (`lib/v2/copy/reports.ts`),
 which a test holds to the interval `create_share_link` adds, read from the migration's text:
@@ -830,7 +835,7 @@ which a test holds to the interval `create_share_link` adds, read from the migra
 
 A client report's link is the one its mail carries, and a new link revokes the one before, so none
 is made for one here: the `POST` answers 409 `mailed_link`, and the Reports screen offers such a row
-Open and "Withdraw link" and no link form (`shareReport`, `lib/v2/reports/share.ts`; `mayMake`,
+Open and "Withdraw share link" and no link form (`shareReport`, `lib/v2/reports/share.ts`; `mayMake`,
 `lib/v2/view/reports.ts`).
 
 `GET /s/[token]` opens a link. In order: a 404 with `V2_CHECKS_PUBLIC` unset; a 404 for a value that

@@ -1,15 +1,16 @@
 /**
  * Pricing's written sentences (Final-Pricing, with FACTS-proposed Part 2's revisions A2, A3, A6, A8,
  * A9, B2, D5, K9, K10 and L6). Prices come from `prices.ts`, limits from `GATES`, the trial's length
- * from `TRIAL_DAYS`. Three figures are declared here: the Agency Plus row's (owner ruling Q7: nothing
- * is built behind that row), Free's price, and the annual renewal reminder days (L6).
+ * from `TRIAL_DAYS`. Two figures are declared here: the Agency Plus row's (owner ruling Q7: nothing
+ * is built behind that row) and Free's price.
  * components/v2/screens/pricing/pricing-numbers.test.tsx holds the rendered page to these sources.
  *
  * Every sentence that names a capability carries it (`capabilities`, keys of For agencies'
  * `CAPABILITIES`), and the page marks "coming" each one that is not built (SEO review 1–3, Q27);
  * components/v2/screens/pricing/pricing-capabilities.test.tsx sweeps the rendered page for it.
  */
-import { TRIAL_REMINDER_DAYS_BEFORE_END, EMAIL_KINDS } from '../../auth/constants';
+import { TRIAL_REMINDER_DAYS_BEFORE_END, EMAIL_KINDS, type EmailKind } from '../../auth/constants';
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
 import type { Interval } from '../../billing/catalog';
 import {
   AGENCY_MONTHLY,
@@ -27,6 +28,8 @@ import { TRIAL_DAYS } from '../../billing/state-machine';
 import { GATES, type PaidTier, type Tier } from '../../entitlement-v2';
 import { AUDIT_TTL_DAYS } from '../../limits';
 import { ALL_SHOWN, isSoon, type Features } from '../features';
+import { NO_SPRINT, type SprintPublic } from '../sprint-public';
+import { AGENCY_HISTORY_MONTHS, PRO_HISTORY_DAYS, WATCHED_PAGES_MAX } from '../watch-limits';
 import type { Tagged } from './agencies';
 import { AGENCY_PLUS_INBOX_ADDRESS } from './contact-inbox';
 import { formatYearlySaving } from './plan-price';
@@ -39,9 +42,6 @@ export const AGENCY_PLUS = Object.freeze({
   seats: 15,
   fromMonthly: AGENCY_PLUS_FROM_MONTHLY,
 });
-
-/** FACTS L6: an annual subscriber is emailed this many days before the renewal. */
-export const ANNUAL_RENEWAL_REMINDER_DAYS = [45, 20] as const;
 
 /** Free costs nothing on either interval. */
 export const FREE_PRICE = 0;
@@ -67,8 +67,6 @@ export const pricingHref = (interval: Interval) =>
  * price is `priceOf`'s and every limit `GATES`'s.
  */
 export const BUY_COPY = {
-  /** Pricing's h1 while the buy buttons are on. */
-  h1: 'Free to check. Paid when you want it watched.',
   /** "Buy Pro, $19 a month". */
   label: (tier: PaidTier, interval: Interval) =>
     `Buy ${PLAN_NAME[tier]}, ${usd(priceOf(tier, interval))} ${per(interval)}`,
@@ -176,6 +174,7 @@ const renders = (tier: Tier): PlanRow => ({
  * Agency's tag reads as with billing off.
  * `features`: what the Goal 1 switch hides, which changes the page limits and Agency's description
  * here; the view drops the rows it hides.
+ * `on`: the sprint features on for everyone. Each row naming one is written only while it is on.
  */
 export function planCopy(
   interval: Interval,
@@ -183,11 +182,72 @@ export function planCopy(
   billing: boolean,
   agencyOnSale: boolean,
   features: Features = ALL_SHOWN,
+  on: SprintPublic = NO_SPRINT,
 ): Record<Tier, PlanCopy> {
   const { free, pro, agency } = GATES;
   const p2k = features.pages_2000;
   const slackLive = features.slack && !isSoon(features, 'slack');
   const branded = features.agency_white_label && features.agency_domain;
+  // The alerts row names email, Slack and webhook, so it needs all three; the weekly row then leaves
+  // the channels to it.
+  const alertsRow = on.incidents && on.webhooks && slackLive;
+  const agencyRows: PlanRow[] = [
+    ...(on.today
+      ? ([
+          {
+            label: 'today',
+            text: 'A Today board: which clients need you this morning',
+            capabilities: ['today_board'],
+          },
+        ] as PlanRow[])
+      : []),
+    ...(on.clientRouting
+      ? ([
+          {
+            label: 'routing',
+            text: 'Each client’s alerts go to that client’s own channel or contact',
+            capabilities: ['client_routing'],
+          },
+        ] as PlanRow[])
+      : []),
+    // It states the history's length, which the Timeline reads.
+    ...(on.proofReports && on.timeline
+      ? ([
+          {
+            label: 'proof',
+            text: `A proof report for each client; ${AGENCY_HISTORY_MONTHS} months of history`,
+            capabilities: ['proof_reports', 'timeline'],
+          },
+        ] as PlanRow[])
+      : []),
+  ];
+  const brandRows: PlanRow[] = [
+    {
+      label: 'your brand',
+      text: 'Reports on your domain with your logo; emails from your address',
+      capabilities: ['client_report_page', 'sender_address'],
+    },
+    {
+      label: 'one-pagers',
+      text: 'Client prospect one-pagers from any public audit',
+      capabilities: ['one_pagers'],
+    },
+  ];
+  const agencyCompetitors: PlanRow = {
+    label: `${agency.competitorsPerSite} competitors`,
+    text: 'Per site',
+    capabilities: ['competitors'],
+  };
+  const scheduled: PlanRow = {
+    label: 'scheduled',
+    text: 'Weekly or monthly client reports, sent for you',
+    capabilities: ['client_reports', 'weekly_checks'],
+  };
+  const everything: PlanRow = {
+    label: 'everything',
+    text: 'All of Pro, on every site',
+    capabilities: ['sites'],
+  };
   return {
     free: {
       name: 'Free',
@@ -233,15 +293,48 @@ export function planCopy(
           text: pagesSentence('pro', p2k, 'Each with its own audits'),
           capabilities: ['sites'],
         },
-        {
-          label: 'weekly',
-          text: slackLive
-            ? 'Re-checked weekly; alerts by email and Slack'
-            : 'Re-checked weekly; alerts by email',
-          capabilities: slackLive
-            ? ['weekly_checks', 'change_emails', 'slack_alerts']
-            : ['weekly_checks', 'change_emails'],
-        },
+        alertsRow
+          ? {
+              label: 'weekly',
+              text: 'Full re-check every week',
+              capabilities: ['weekly_checks'],
+            }
+          : {
+              label: 'weekly',
+              text: slackLive
+                ? 'Re-checked weekly; alerts by email and Slack'
+                : 'Re-checked weekly; alerts by email',
+              capabilities: slackLive
+                ? ['weekly_checks', 'change_emails', 'slack_alerts']
+                : ['weekly_checks', 'change_emails'],
+            },
+        ...(on.dailyWatch && on.watchedPages
+          ? ([
+              {
+                label: 'watched',
+                text: `Watched daily; robots.txt read every hour; up to ${WATCHED_PAGES_MAX} watched pages a site`,
+                capabilities: ['daily_watch', 'watched_pages'],
+              },
+            ] as PlanRow[])
+          : []),
+        ...(alertsRow
+          ? ([
+              {
+                label: 'alerts',
+                text: 'One message per problem, with the likely cause and the next step; by email, Slack or webhook',
+                capabilities: ['incidents', 'slack_alerts', 'webhooks'],
+              },
+            ] as PlanRow[])
+          : []),
+        ...(on.timeline
+          ? ([
+              {
+                label: 'timeline',
+                text: `Every change on a Timeline, ${PRO_HISTORY_DAYS} days back`,
+                capabilities: ['timeline'],
+              },
+            ] as PlanRow[])
+          : []),
         // Slack apart while it is coming, so its mark is not on the weekly checks; the view drops it
         // while it is hidden.
         ...(slackLive
@@ -259,10 +352,18 @@ export function planCopy(
           text: 'Per site, audited the same way',
           capabilities: ['competitors'],
         },
-        { label: 'export', text: 'PDF, CSV and JSON', capabilities: ['exports'] },
+        on.proofReports
+          ? {
+              label: 'export',
+              text: 'PDF, CSV and JSON; a proof report for each site',
+              capabilities: ['exports', 'proof_reports'],
+            }
+          : { label: 'export', text: 'PDF, CSV and JSON', capabilities: ['exports'] },
         {
           label: 'staging',
-          text: 'Audit preview and staging URLs before you deploy',
+          text: on.webhooks
+            ? 'Audit staging before you deploy; a deploy hook checks each release'
+            : 'Audit preview and staging URLs before you deploy',
           capabilities: ['staging'],
         },
         renders('pro'),
@@ -271,49 +372,85 @@ export function planCopy(
     agency: {
       name: 'Agency',
       tag: agencyOnSale ? `${TRIAL_DAYS}-day trial, card required` : OPENS_SHORTLY,
-      description: branded
+      description: on.today
         ? {
-            text: 'Agencies reporting to clients under their own name.',
-            // A client report names the agency in its mail; the page it opens, the sender and the
-            // domain are ours (`client_report_page`), so the sentence is marked until that is built.
-            capabilities: ['client_reports', 'client_report_page'],
+            text: 'Agencies watching every client site from one board.',
+            capabilities: ['today_board'],
           }
-        : {
-            // The switch hides the client reports and the branding: a sentence naming neither.
-            text: 'Agencies watching their clients’ sites, with seats for the team.',
-            capabilities: ['sites', 'seats'],
-          },
+        : branded
+          ? {
+              text: 'Agencies reporting to clients under their own name.',
+              // A client report names the agency in its mail; the page it opens, the sender and the
+              // domain are ours (`client_report_page`), so the sentence is marked until that is built.
+              capabilities: ['client_reports', 'client_report_page'],
+            }
+          : {
+              // The switch hides the client reports and the branding: a sentence naming neither.
+              text: 'Agencies watching their clients’ sites, with seats for the team.',
+              capabilities: ['sites', 'seats'],
+            },
       rows: [
         {
           label: `${agency.sites} sites`,
           text: seatAndSitePrices(interval, p2k),
           capabilities: ['sites', 'seats'],
         },
-        {
-          label: 'your brand',
-          text: 'Reports on your domain with your logo; emails from your address',
-          capabilities: ['client_report_page', 'sender_address'],
-        },
-        {
-          label: 'one-pagers',
-          text: 'Client prospect one-pagers from any public audit',
-          capabilities: ['one_pagers'],
-        },
-        {
-          label: `${agency.competitorsPerSite} competitors`,
-          text: 'Per site',
-          capabilities: ['competitors'],
-        },
-        {
-          label: 'scheduled',
-          text: 'Weekly or monthly client reports, sent for you',
-          capabilities: ['client_reports', 'weekly_checks'],
-        },
-        renders('agency'),
-        { label: 'everything', text: 'All of Pro, on every site', capabilities: ['sites'] },
+        // With a new row on, what is not ready moves below what works.
+        ...(agencyRows.length > 0
+          ? [
+              ...agencyRows,
+              agencyCompetitors,
+              renders('agency'),
+              everything,
+              ...brandRows,
+              scheduled,
+            ]
+          : [...brandRows, agencyCompetitors, scheduled, renders('agency'), everything]),
       ],
     },
   };
+}
+
+const EMAIL_KIND_TEXT: Record<EmailKind, string> = {
+  sign_in_link: 'a sign-in link',
+  change_note: 'a note when a check finds a change',
+  trial_reminder: `one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end`,
+};
+
+/**
+ * "Which emails will I get?" where the plans are on sale. FACTS has three kinds, and the 45- and
+ * 20-day renewal reminders (L6) are not among them (owner, 9 Dec). Incidents and the yearly reminder
+ * each add theirs while on for everyone. With either, the answer also names the weekly summaries paid
+ * plans get and leaves out mail a person asks for (a finished audit, a new address to confirm), so
+ * "no others" holds.
+ */
+function emailsAnswer(on: SprintPublic): Tagged {
+  const more = on.incidents || on.renewalEmail;
+  const kinds = [
+    ...EMAIL_KINDS.map((k) => EMAIL_KIND_TEXT[k]),
+    ...(on.incidents ? ['a message when a problem starts', 'a message when it is fixed'] : []),
+    ...(more ? ['weekly summaries'] : []),
+    ...(on.renewalEmail
+      ? [`one reminder ${count(RENEWAL_REMINDER_DAYS)} days before a yearly plan renews`]
+      : []),
+  ];
+  const list = kinds.map((kind, i) => (i === kinds.length - 1 ? `and ${kind}` : kind)).join(', ');
+  return {
+    // The count is said only for the original three: with more on, the list is the whole answer.
+    text: `${more ? 'Only these, and no others unless you ask for one' : `${capitalise(numberWord(kinds.length))} kinds and no others`}: ${list}. If you pay, Stripe sends the receipts.`,
+    capabilities: [
+      'change_emails',
+      'trial_reminder',
+      ...(on.incidents ? (['incidents'] as const) : []),
+    ],
+  };
+}
+
+/** A question and its answer; with `refunds`, the answer ends with the link to /refunds. */
+export interface FaqCopy {
+  q: string;
+  a: Tagged;
+  refunds?: boolean;
 }
 
 /** A row of the feature table before tagging: a phrase per plan, `true` for included, null for none. */
@@ -330,17 +467,28 @@ const byTier = (f: (tier: Tier) => string | true | null): Record<Tier, string | 
 /**
  * The feature table (the approved design's "Compare every feature"), every cell read from `GATES`,
  * the prices and the trial. `tags`: each plan's tag as the plan card shows it (Pro's trial, or what
- * replaces it; Agency's "opens shortly"), so the table and the cards cannot disagree.
+ * replaces it; Agency's "opens shortly"), so the table and the cards cannot disagree. `on`: the
+ * sprint features on for everyone, each of which adds its rows.
  */
 export function compareGroups(
   interval: Interval,
   tags: Record<Exclude<Tier, 'free'>, string>,
   pages2000: boolean,
+  on: SprintPublic = NO_SPRINT,
 ): { name: string; rows: CompareRowCopy[] }[] {
   const g = GATES;
   const seat = interval === 'month' ? EXTRA_SEAT : EXTRA_SEAT_YEARLY;
   const site = interval === 'month' ? EXTRA_SITE : EXTRA_SITE_YEARLY;
   const pages = byTier((t) => planPages(t, pages2000));
+  const paid = (cell: string | true) => byTier((t) => (t === 'free' ? null : cell));
+  const agencyOnly = byTier((t) => (t === 'agency' ? true : null));
+  /** A row, or nothing while its feature is not on for everyone. */
+  const when = (
+    shown: boolean,
+    text: string,
+    capabilities: CompareRowCopy['capabilities'],
+    cells: CompareRowCopy['cells'],
+  ): CompareRowCopy[] => (shown ? [{ text, capabilities, cells }] : []);
   return [
     {
       name: 'Sites and checks',
@@ -369,11 +517,30 @@ export function compareGroups(
           capabilities: ['weekly_checks'],
           cells: byTier((t) => (g[t].schedule === 'weekly' ? 'weekly' : 'monthly')),
         },
+        ...when(on.dailyWatch, 'Watched daily', ['daily_watch'], paid(true)),
+        ...when(on.dailyWatch, 'robots.txt read every hour', ['daily_watch'], paid(true)),
+        ...when(
+          on.watchedPages,
+          'Watched pages',
+          ['watched_pages'],
+          paid(`up to ${WATCHED_PAGES_MAX} a site`),
+        ),
+        ...when(on.timeline, 'Timeline history', ['timeline'], {
+          free: null,
+          pro: `${PRO_HISTORY_DAYS} days`,
+          agency: `${AGENCY_HISTORY_MONTHS} months`,
+        }),
         {
           text: 'Staging audited before each deploy',
           capabilities: ['staging'],
           cells: byTier((t) => (g[t].stagingAndDeployHooks ? true : null)),
         },
+        ...when(
+          on.webhooks,
+          'Deploy hook',
+          ['staging'],
+          byTier((t) => (g[t].stagingAndDeployHooks ? true : null)),
+        ),
         {
           text: 'Full JavaScript renders',
           capabilities: ['renders'],
@@ -426,6 +593,16 @@ export function compareGroups(
           capabilities: ['exports'],
           cells: byTier((t) => (g[t].exports ? true : null)),
         },
+        ...when(
+          on.incidents,
+          'Incidents: one message per problem, with a recovery message',
+          ['incidents'],
+          paid(true),
+        ),
+        ...when(on.webhooks, 'Outgoing webhook', ['webhooks'], paid(true)),
+        ...when(on.proofReports, 'Proof report', ['proof_reports'], paid(true)),
+        ...when(on.today, 'Today board across clients', ['today_board'], agencyOnly),
+        ...when(on.clientRouting, 'Alerts routed per client', ['client_routing'], agencyOnly),
         {
           text: 'Client reports, weekly or monthly, sent for you',
           capabilities: ['client_reports'],
@@ -487,15 +664,20 @@ export const PRICING_COPY = {
     text: 'Every audit is free. Pay when you want it watched.',
     capabilities: ['weekly_checks', 'change_emails'],
   } as Tagged,
-  lead: (): Tagged[] => [
+  lead: (on: SprintPublic = NO_SPRINT): Tagged[] => [
     {
       text: `The first audit of any site is free: every crawler, every page up to ${count(GATES.free.pagesPerCheck)}, the ${numberWord(freeFixes())} fixes with the largest effect.`,
       capabilities: ['free_audit'],
     },
-    {
-      text: 'Pro and Agency add what one audit cannot do: checking again, telling you what changed, and every fix the audit finds.',
-      capabilities: ['weekly_checks', 'change_emails', 'fix_packets'],
-    },
+    on.dailyWatch && on.incidents
+      ? {
+          text: 'Pro and Agency add what one audit cannot do: watching the site every day, telling the right person the same day something breaks, and every fix the audit finds.',
+          capabilities: ['daily_watch', 'incidents', 'fix_packets'],
+        }
+      : {
+          text: 'Pro and Agency add what one audit cannot do: checking again, telling you what changed, and every fix the audit finds.',
+          capabilities: ['weekly_checks', 'change_emails', 'fix_packets'],
+        },
   ],
   intervals: { month: 'Monthly', year: 'Yearly' } as Record<Interval, string>,
   /** The yearly toggle's tag, from the prices (`monthsFree`). */
@@ -777,12 +959,14 @@ export const PRICING_COPY = {
     title: 'Questions people ask before paying',
     /**
      * `proTrial`: whether the page offers Pro's no-card trial (SEO R2-N1). `agencyOnSale`: whether
-     * Agency's trial and its trial page are on offer (F-251); without it, neither is named.
+     * Agency's trial and its trial page are on offer (F-251); without it, neither is named. The
+     * questions a sprint feature adds are `added`.
      */
     items: (
       proTrial: boolean,
       billing: boolean,
       agencyOnSale: boolean,
+      on: SprintPublic = NO_SPRINT,
     ): { q: string; a: Tagged }[] => {
       if (!billing) {
         return [
@@ -826,11 +1010,7 @@ export const PRICING_COPY = {
         },
         {
           q: 'Which emails will I get?',
-          // FACTS: three kinds. The annual renewal reminders (L6) are not built, so the page does not promise them (owner, 9 Dec).
-          a: {
-            text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds and no others: a sign-in link, a note when a check finds a change, and one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end. If you pay, Stripe sends the receipts.`,
-            capabilities: ['change_emails', 'trial_reminder'],
-          },
+          a: emailsAnswer(on),
         },
         {
           q: 'Can I cancel?',
@@ -843,5 +1023,34 @@ export const PRICING_COPY = {
         },
       ];
     },
+    /**
+     * After those, while the features each names are on for everyone. The refund answer links to
+     * /refunds, which nothing links to until the buy buttons are on.
+     */
+    added: (on: SprintPublic): FaqCopy[] => [
+      ...(on.dailyWatch && on.incidents
+        ? [
+            {
+              q: 'What does watched mean?',
+              a: {
+                text: 'Every paid site is looked at once a day and its robots.txt is read every hour. A full re-check runs weekly. When something changes you get one message that says what changed, where, the likely cause and what to do.',
+                capabilities: ['daily_watch', 'incidents', 'weekly_checks'],
+              } as Tagged,
+            },
+          ]
+        : []),
+      ...(on.directBuy
+        ? [
+            {
+              q: 'Can I get a refund?',
+              a: {
+                text: 'You can cancel any day and keep your plan until the end of the period you paid for. We don’t refund unused time, except where the law requires it.',
+                capabilities: ['cancel'],
+              } as Tagged,
+              refunds: true,
+            },
+          ]
+        : []),
+    ],
   },
 } as const;

@@ -94,13 +94,19 @@
   flex-direction: column;
 }
 
-/* One table row: AccountShell's 10px 14px cell padding at 14px text. */
+/* One table row: as tall as AccountShell's 10px 14px cell padding at 14px text. */
 .row {
   display: flex;
   align-items: center;
   gap: 16px;
   min-height: 41px;
   border-top: 1px solid var(--v2-line2);
+}
+
+/* In a table card, which has no padding of its own, the row is inset by those cells' 14px. A
+   report's cards are padded, so its rows are not in `.card`. */
+.card .row {
+  padding: 0 14px;
 }
 
 .cell {
@@ -166,6 +172,11 @@
 
   .documentBody {
     gap: 16px;
+  }
+
+  /* DashboardScreen's stacked rows (what changed, sites) are padded 12px 16px on a phone. */
+  .card .row {
+    padding: 0 16px;
   }
 
   .docTitle {

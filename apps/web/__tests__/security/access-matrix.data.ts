@@ -192,6 +192,21 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/sites/[id]/deploy-hook',
+    v2: true,
+    identity: 'signed-in owner or account manager, whose seat covers the site',
+    gate: 'seat_may',
+    action: 'edit_site',
+    detail:
+      'Shows, creates, rotates and deletes one kept site’s deploy hook, behind V2_WEBHOOKS_AND_DEPLOY_HOOKS (a 404 while it is off, or at `preview` for a user id it does not list). `is_member_for_site` and `readSite` through the session hide a site outside the seat (404); `seat_may(edit_site)` refuses a developer (403). The token is stored as its hash, and its address is in the answer that created or rotated it alone.',
+    check: at('app/api/sites/[id]/deploy-hook/route.ts', 'seat_may'),
+    proof: by(
+      'app/api/sites/[id]/deploy-hook/route.test.ts',
+      'a developer seat is 403 role_refused on every method, and nothing is written',
+    ),
+    calls: 2,
+  },
+  {
     path: 'api/alert-rules',
     v2: true,
     identity: 'signed-in seat, in its viewer account',
@@ -762,16 +777,16 @@ const ROUTES: readonly Spec[] = [
   {
     path: 'api/hooks/deploy/[hook]',
     v2: true,
-    identity: 'a deploy pipeline holding the staging site’s hook address',
+    identity: 'a deploy pipeline holding the site’s hook address',
     gate: 'signature',
     detail:
-      'Queues a deploy check of a live staging site after `verifyDeployHook` checks the address’s HMAC in constant time; no such site, a wrong signature and a site that is not a live staging site get the same 404.',
+      'Queues a deploy check of a live staging site after `verifyDeployHook` checks the address’s HMAC in constant time; no such site, a wrong signature and a site that is not a live staging site get the same 404. Behind V2_WEBHOOKS_AND_DEPLOY_HOOKS, a kept site’s address holds a random token: `hookOfToken` finds the hook in force by its hash, and the one look asked for is of that hook’s own site.',
     check: at('app/api/hooks/deploy/[hook]/route.ts', 'verifyDeployHook'),
     proof: by(
       'app/api/hooks/deploy/[hook]/route.test.ts',
       'a wrong signature is the same 404 as no site, and queues nothing',
     ),
-    calls: 1,
+    calls: 2,
   },
   {
     path: 'api/feedback',
@@ -1630,7 +1645,7 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned). With V2_MONITORING_UI and the incident switches on for the caller (issue #740), the stored incidents of those sites and their messages, and the sent log of the messages stored for those sites (issue #747), its addresses masked on the server, and the stored alert rules with the seats they reach on those sites (issue #757), every address masked, read through the session; the service role is asked for the switches’ preview seat alone.',
+      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned). With V2_MONITORING_UI and the incident switches on for the caller (issue #740), the stored incidents of those sites and their messages, and the sent log of the messages stored for those sites (issue #747), its addresses masked on the server, and the stored alert rules with the seats they reach on those sites (issue #757), every address masked, and with V2_WEBHOOKS_AND_DEPLOY_HOOKS on for the caller the host of the webhook each site’s alert goes to, an account-wide one unnamed for a seat scoped to some sites, read through the session; the service role is asked for the switches’ preview seat alone.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
       PAGES_TEST,
@@ -2136,11 +2151,12 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
+    // The dataset, by `readAccount` and by `startAccount`, which hands the same reads over while they
+    // run (#773); `withSitePackets`: the packets of fixes that dataset already holds (#567);
     // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
     // verified fixes of a site that dataset holds, and its counts (#541), with one page of that site's
     // open fixes for the page's filter (S-653).
-    calls: 4,
+    calls: 5,
   },
   {
     path: 'apps/web/lib/v2/monitor/incident-page.ts',
@@ -2582,6 +2598,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/sites/[id]/alert-route/route.ts',
       'apps/web/app/api/sites/[id]/alert-rules/route.ts',
       'apps/web/app/api/sites/[id]/checks/route.ts',
+      'apps/web/app/api/sites/[id]/deploy-hook/route.ts',
       'apps/web/app/api/sites/[id]/route.ts',
       'apps/web/app/api/sites/[id]/watched-pages/route.ts',
       'apps/web/app/api/sites/route.ts',

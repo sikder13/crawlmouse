@@ -5,7 +5,7 @@ import { AccountStateScreen } from '@/components/v2/screens/account/AccountState
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { AlertsScreen } from '@/components/v2/screens/alerts/AlertsScreen';
 import { AlertsTabs } from '@/components/v2/screens/alerts/AlertsTabs';
-import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
+import { checksPublicEnabled } from '@/lib/auth/flags';
 import { shownFeatures } from '@/lib/feature-switch';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { seedDefaultAlertRules } from '@/lib/v2/monitor/alert-defaults';
@@ -20,6 +20,7 @@ import { loadViewer } from '@/lib/v2/account/viewer';
 import { INCIDENTS_COPY } from '@/lib/v2/copy/incidents';
 import { settingsNotice } from '@/lib/v2/copy/settings-notices';
 import { boardFor } from '@/lib/fixtures/v2/monitoring-board';
+import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { slackFailureForPage } from '@/lib/v2/account/slack-failure';
 import { mailPepper } from '@/lib/v2/mail/address-hash';
@@ -51,11 +52,12 @@ export const metadata: Metadata = {
  * the dataset's `integrations` does not carry: the row says connected, with no channel name, since
  * only the URL's last four characters are kept.
  *
- * With V2_MONITORING_UI on (issue #646) it is the incidents, the rules or the sent log instead, by
+ * With V2_MONITORING_UI on for the caller (issue #646) it is the incidents, the rules or the sent log instead, by
  * `?tab=`. With V2_MONITORING_ENGINE and V2_INCIDENT_ALERTS on for the caller too, the incidents are the
  * stored ones of the sites their seat covers (issue #740), the sent log is the stored messages of those
  * sites (issue #747), and the rules are the stored rules and who they reach (issue #757), read without
- * seeding any; a read that fails is the error page.
+ * seeding any; a read that fails is the error page. The rules name the webhooks alerts go to where
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the caller.
  */
 export default async function AlertsPage({
   searchParams,
@@ -66,8 +68,8 @@ export default async function AlertsPage({
   const r = await loadViewer();
   if (r.kind === 'signed_out') redirect(loginPath('/alerts'));
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
-  const { userId, account, seat, accounts } = r.viewer;
-  if (monitoringUiEnabled()) {
+  const { userId, account, seat, tier, accounts } = r.viewer;
+  if (monitoringUiOn(userId)) {
     const tab = tabOf((await searchParams).tab);
     const session = await supabaseServer();
     const now = new Date();
@@ -79,7 +81,7 @@ export default async function AlertsPage({
         tab === 'sent'
           ? readSentLog(deps, who).then((list) => list && { tab, list })
           : tab === 'rules'
-            ? readStoredRules(deps, { ...who, seatId: seat.id }).then(
+            ? readStoredRules(deps, { ...who, seatId: seat.id, tier }).then(
                 (list) => list && { tab, list },
               )
             : readStoredIncidents(deps, who).then((list) => list && { tab, list }),

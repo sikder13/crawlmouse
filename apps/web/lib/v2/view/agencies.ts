@@ -21,15 +21,19 @@
  */
 import { ALL_SHOWN, COMING_SOON, NOJS_FIX_TYPES, isSoon, type Features } from '../features';
 import { TRIAL_DAYS } from '../../billing/state-machine';
-import { AGENCY_MONTHLY, PRO_MONTHLY, usd } from '../../billing/prices';
+import { AGENCY_MONTHLY, EXTRA_SEAT, EXTRA_SITE, PRO_MONTHLY, usd } from '../../billing/prices';
 import { GATES } from '../../entitlement-v2';
 import { AGENCIES_COPY as COPY, SAMPLE_AGENCY, type Tagged } from '../copy/agencies';
 import { AGENCY_PLUS_INBOX_ADDRESS } from '../copy/contact-inbox';
+import { TODAY_CLIENTS, TODAY_NOW, TODAY_ZONE } from '../../fixtures/v2/today';
 import { findCheck, fixesAsOf, fixture } from '../fixtures';
 import { dayMonth } from '../format';
 import { toneOf } from '../letters';
 import { CHECKS } from '../recordings';
 import { buildPublicSnapshot, headline, openFixRows } from '../reports/build-snapshot';
+import { NO_SPRINT, type SprintPublic } from '../sprint-public';
+import { AGENCY_HISTORY_MONTHS, PRO_HISTORY_DAYS } from '../watch-limits';
+import { todayRows, type TodayRowView } from './agency-today';
 import { AI_READABILITY_LABEL } from './result';
 import { numberWord } from '../words';
 import { FOOTER_LINE_CAPABILITIES } from '../copy/footer-line';
@@ -121,6 +125,17 @@ export interface AgenciesView {
   /** Set while V2_BILLING is off: the sentence, with the inbox, in place of the trial's note. */
   opensSoon: { before: string; address: string; after: string } | null;
   prospect: { title: TaggedView; lines: TaggedView[]; formLabel: string; homeLink: string };
+  /**
+   * The Today board of the example clients, in the one-pager's place, which then moves to the end of
+   * the page; absent while the board is not on for everyone. A row has no action: its pages are an
+   * account's own.
+   */
+  today?: {
+    title: TaggedView;
+    sub: TaggedView;
+    label: string;
+    rows: Pick<TodayRowView, 'key' | 'host' | 'result' | 'what' | 'verdicts' | 'since' | 'told'>[];
+  };
   onePager: {
     title: TaggedView;
     sub: TaggedView;
@@ -219,7 +234,33 @@ export interface AgenciesFlags {
   accountDoor: boolean;
 }
 
-export function agenciesView(flags: AgenciesFlags, features: Features = ALL_SHOWN): AgenciesView {
+/** The Today board's example, of the same sample agency as the one-pager. */
+function todayExample(features: Features): NonNullable<AgenciesView['today']> {
+  const tag = taggedWith(features);
+  return {
+    title: tag(COPY.today.title),
+    sub: tag(COPY.today.sub),
+    label: COPY.onePager.label,
+    rows: todayRows(TODAY_CLIENTS, { now: TODAY_NOW, zone: TODAY_ZONE }).map(
+      ({ key, host, result, what, verdicts, since, told }) => ({
+        key,
+        host,
+        result,
+        what,
+        verdicts,
+        since,
+        told,
+      }),
+    ),
+  };
+}
+
+/** `on`: the sprint features on for everyone, read by the page (`sprintPublic()`); none by default. */
+export function agenciesView(
+  flags: AgenciesFlags,
+  features: Features = ALL_SHOWN,
+  on: SprintPublic = NO_SPRINT,
+): AgenciesView {
   const tagged = taggedWith(features);
   const onSale = flags.billing && flags.agencySales;
   const pro = GATES.pro;
@@ -235,6 +276,20 @@ export function agenciesView(flags: AgenciesFlags, features: Features = ALL_SHOW
   ): AgenciesView['compare']['rows'][number] => ({ key, label: tagged(r[key]), ...values });
   const branded = (key: 'domain' | 'sender' | 'onePagers' | 'reports' | 'matrix') =>
     row(key, { pro: pro.agencyBranding ? r[key].agency : none, agency: r[key].agency });
+  type Row = AgenciesView['compare']['rows'][number];
+  const t = COPY.compare.withToday;
+  const added = COPY.compare.added;
+  /** A sprint feature's row, or nothing while one of the features it names is off. */
+  const when = (
+    shows: boolean,
+    key: keyof typeof added,
+    values: { pro: string; agency: string },
+  ): Row[] => (shows ? [{ key, label: tagged(added[key]), ...values }] : []);
+  const uses = COPY.uses.steps.map((step, i) =>
+    [on.today, on.dailyWatch && on.clientRouting, on.incidents && on.proofReports][i]
+      ? COPY.uses.watched[i]!
+      : step,
+  );
 
   return {
     title: COPY.title,
@@ -245,7 +300,14 @@ export function agenciesView(flags: AgenciesFlags, features: Features = ALL_SHOW
         : COPY.descriptionUnbranded({ price, sites: agency.sites, days: TRIAL_DAYS })
       : COPY.descriptionBillingOff({ price, sites: agency.sites }),
     h1: COPY.h1,
-    hero: shown([tagged(COPY.hero[0](numberWord(aiCrawlers))), tagged(COPY.hero[1]())]),
+    hero: shown([
+      tagged(COPY.hero[0](numberWord(aiCrawlers))),
+      tagged(
+        on.dailyWatch && on.incidents && on.clientRouting && on.proofReports
+          ? COPY.heroWatched
+          : COPY.hero[1](),
+      ),
+    ]),
     trial: onSale
       ? { ...tagged(COPY.trial(TRIAL_DAYS)), href: AGENCY_TRIAL_HREF }
       : {
@@ -266,6 +328,7 @@ export function agenciesView(flags: AgenciesFlags, features: Features = ALL_SHOW
       formLabel: COPY.prospect.formLabel,
       homeLink: COPY.prospect.homeLink,
     },
+    ...(on.today ? { today: todayExample(features) } : {}),
     onePager: onePager(features),
     compare: {
       title: COPY.compare.title,
@@ -275,20 +338,54 @@ export function agenciesView(flags: AgenciesFlags, features: Features = ALL_SHOW
         COPY.compare.plan('Agency', price),
       ],
       rows: [
-        row('sites', { pro: String(pro.sites), agency: String(agency.sites) }),
-        row('seats', { pro: String(pro.seats), agency: String(agency.seats) }),
+        row('sites', {
+          pro: String(pro.sites),
+          agency: on.today
+            ? t.sites({ sites: agency.sites, max: agency.maxSites, extra: usd(EXTRA_SITE) })
+            : String(agency.sites),
+        }),
+        row('seats', {
+          pro: String(pro.seats),
+          agency: on.today
+            ? t.seats({ seats: agency.seats, extra: usd(EXTRA_SEAT) })
+            : String(agency.seats),
+        }),
         row('competitors', {
           pro: String(pro.competitorsPerSite),
           agency: String(agency.competitorsPerSite),
         }),
-        branded('domain'),
-        branded('sender'),
+        ...when(on.today, 'today', { pro: none, agency: added.today.agency }),
+        // The cell names a webhook, so it waits for webhooks too.
+        ...when(on.clientRouting && on.webhooks, 'routing', {
+          pro: none,
+          agency: added.routing.agency,
+        }),
+        ...when(on.timeline, 'timeline', {
+          pro: added.timeline.pro(PRO_HISTORY_DAYS),
+          agency: added.timeline.agency(AGENCY_HISTORY_MONTHS),
+        }),
+        ...when(on.proofReports, 'proof', {
+          pro: added.proof.pro,
+          agency: added.proof.agency,
+        }),
+        ...when(on.today, 'clientSeats', { pro: none, agency: added.clientSeats.agency }),
+        ...(on.today
+          ? (['domain', 'sender'] as const).map(
+              (key): Row => ({
+                key,
+                label: tagged(t[key]),
+                pro: none,
+                agency: t[key].agency,
+              }),
+            )
+          : [branded('domain'), branded('sender')]),
         branded('onePagers'),
         branded('reports'),
-        branded('matrix'),
+        // The Today board's row stands in its place.
+        ...(on.today ? [] : [branded('matrix')]),
       ].filter((r) => !r.label.hidden),
     },
-    uses: { title: COPY.uses.title, steps: shown(COPY.uses.steps.map(tagged)) },
+    uses: { title: COPY.uses.title, steps: shown(uses.map(tagged)) },
     cost: {
       title: COPY.cost.title,
       lines: shown([
@@ -299,7 +396,7 @@ export function agenciesView(flags: AgenciesFlags, features: Features = ALL_SHOW
             perSite: perSitePhrase(AGENCY_MONTHLY, agency.sites),
           }),
         ),
-        tagged(COPY.cost.rest(numberWord(agency.seats))),
+        tagged((on.dailyWatch ? COPY.cost.restWatched : COPY.cost.rest)(numberWord(agency.seats))),
       ]),
       compare: { label: COPY.cost.compare, href: PRICING_HREF },
     },

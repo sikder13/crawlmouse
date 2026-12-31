@@ -86,6 +86,10 @@ export function shellPreview(name: keyof typeof ACCOUNT_VIEWERS) {
   });
 }
 
+/** An address wider than the rail, and than a phone's open menu. */
+export const LONG_EMAIL =
+  'accounts-payable.northern-region@whitcombe-okonkwo-featherstonehaugh.example';
+
 /** The dashboard each preview renders. */
 export const dashboardPreview = (name: keyof typeof ACCOUNT_VIEWERS) =>
   dashboardView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name]());

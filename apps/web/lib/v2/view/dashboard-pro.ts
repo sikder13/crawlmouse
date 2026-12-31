@@ -442,8 +442,15 @@ const verdictWord = (v: string | undefined) =>
         ? COPY.verdict.challenged
         : COPY.verdict.allowed;
 
-/** "Fri 30 Oct 2026 · 06:02 · weekly check": when the check ran, and what ran it. */
-function checkMeta(v: AccountView, c: Check): string {
+/**
+ * "Fri 30 Oct 2026 · 06:02 · weekly check": when the check ran, and what ran it. `time` prints the
+ * clock time: Pro Reports passes `hourMinuteZoned`, which names the zone.
+ */
+export function checkMeta(
+  v: AccountView,
+  c: Check,
+  time: (ts: string, zone: string) => string = hourMinute,
+): string {
   const zone = zoneOf(v);
   const kind =
     c.trigger === 'scheduled'
@@ -451,7 +458,7 @@ function checkMeta(v: AccountView, c: Check): string {
       : c.trigger === 'manual' || c.trigger === 'fix_recheck'
         ? COPY.headline.recheck
         : null;
-  return [longDate(c.finished_at!, zone), hourMinute(c.finished_at!, zone), kind]
+  return [longDate(c.finished_at!, zone), time(c.finished_at!, zone), kind]
     .filter(Boolean)
     .join(' · ');
 }

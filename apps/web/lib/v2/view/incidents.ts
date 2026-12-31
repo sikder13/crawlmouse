@@ -186,6 +186,7 @@ export type AlertsTabView = TabFrame &
       }
     | {
         tab: 'rules';
+        /** The levels and Recovered; stored rules add a row for each webhook and what it is sent. */
         rows: RuleView[];
         coming: { label: string; mark: string }[];
         /** Stored rules (issue #757): who is told by site, where the sites differ; a sample has none. */

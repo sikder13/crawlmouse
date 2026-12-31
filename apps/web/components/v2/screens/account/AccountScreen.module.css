@@ -6,6 +6,12 @@
   margin: 0;
 }
 
+/* The field's focus ring (Field.module.css) on the native checkbox, which is not a Field. */
+.actionCheckbox:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
 .header {
   display: flex;
   justify-content: space-between;

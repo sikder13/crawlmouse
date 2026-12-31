@@ -78,6 +78,11 @@ export const HOME_COPY = {
   watched: {
     h2: 'Hear about the next break. Only that.',
     sub: 'Weekly on Pro, at the hour you pick. A check that finds a change writes to you once, per site.',
+    /** In its place while the daily watch and incidents are on for everyone (`SprintPublic`). */
+    subWatched:
+      'Watched every day on Pro, with robots.txt read every hour. One message per problem, with the likely cause and the next step.',
+    /** The card's label and value, in place of the next weekly check; Pro's plan card says the same. */
+    card: { label: 'Watched', looks: 'daily, robots.txt hourly' },
   },
   real: {
     tag: 'A real audit',

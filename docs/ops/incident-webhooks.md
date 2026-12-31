@@ -12,7 +12,7 @@ A webhook is sent for an account when all of these hold:
   ([`incident-storage-switch.md`](incident-storage-switch.md));
 - `V2_WEBHOOKS_AND_DEPLOY_HOOKS` is on for it: `1` for every account, or `preview` for an account with an
   active seat held by a user id in `V2_SPRINT_PREVIEW_USERS`;
-- `INCIDENT_PAGE_READY` in `incident-delivery.ts` is true. It is `false`, so nothing is sent today.
+- `INCIDENT_PAGE_READY` in `incident-delivery.ts` is true. It is, so the switches above control sending.
 
 The switches are unset by default. With only the webhook switch off, email and Slack go out as before and
 the webhook's row is stored `suppressed`, `webhook_switch_off`. That message is not sent later. A preview
@@ -20,10 +20,28 @@ list that cannot be read counts as off.
 
 ## Which webhook
 
-The routing is that of `client-routing-delivery.ts`, for accounts on Agency. A route's own Slack or
-webhook takes the place of the account's channels. Without one, the account's own are used. A webhook that
-is not sent is not replaced by another channel. A recovery goes to a webhook with a `sent` row for the
-incident. It is not sent if that webhook is saved with `include_recovery` off. Everyone else who was told of the opening still gets the recovery.
+| Plan   | The webhook                                                                                   |
+| ------ | --------------------------------------------------------------------------------------------- |
+| Free   | none, even if a row is left from a paid plan                                                  |
+| Pro    | the account's own: its `webhook_destinations` row with `site_id` null and `enabled` true      |
+| Agency | the one its client's route links, or the account's own when the route has no Slack or webhook |
+
+The account's own webhook, on Pro and on Agency, is told when at least one alert rule that is on for the
+site names a channel. A rule can name `email` and `slack` and not a webhook, so saving a webhook that is on
+is enough. With every rule off for the site it is told nothing. On Pro it is told as well as email and Slack, which follow the
+channels the rules name. A webhook bound to one site is not used on Pro, and no client route is read.
+
+The Agency routing is that of `client-routing-delivery.ts`. A route's own Slack or webhook takes the place
+of the account's channels. Without one, the account's own are used.
+
+A webhook that is not sent is not replaced by another channel. A recovery goes to a webhook with a `sent`
+row for the incident. It is not sent if that webhook is saved with `include_recovery` off. Everyone else
+who was told of the opening still gets the recovery.
+
+If a Pro account's webhook row cannot be read when an incident opens, email and Slack are sent and the
+delivery then fails, so that it is called again for the webhook. It fails in the same way when the webhook
+is the only destination. At a recovery the webhook's row is stored `failed`, `destination_unreadable`, and
+is not repeated.
 
 ## A request
 

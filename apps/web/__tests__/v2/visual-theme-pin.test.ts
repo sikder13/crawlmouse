@@ -68,6 +68,7 @@ describe('the theme pin of the screenshots an Agency seat reads', () => {
         ...Object.keys(CLIENT_REPORTS_PREVIEWS),
         '/v2-preview/account-shell/switcher/long',
         '/v2-preview/screens/dashboard/withheld',
+        '/v2-preview/screens/dashboard/rest-loading',
         '/v2-preview/screens/site/withheld',
         '/v2-preview/screens/reports/agency',
         '/v2-preview/screens/seats',

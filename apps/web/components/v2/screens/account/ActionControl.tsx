@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type FocusEvent, type FormEvent } from 'react';
 import { Button, type ButtonSize, type ButtonVariant } from '../../Button';
+import { ButtonLink } from '../../ButtonLink';
 import { Field } from '../../Field';
 import { Select } from '../../Select';
 import { VisuallyHidden } from '../../VisuallyHidden';
@@ -62,12 +63,13 @@ export function ActionControl({
     );
   }
   if (action.method === 'get') {
+    const LinkButton = action.client ? ButtonLink : Button;
     return (
       <span className={styles.inlineForm} onFocus={reveal}>
-        <Button href={action.href} variant={v} size={size}>
+        <LinkButton href={action.href} variant={v} size={size}>
           {action.label}
           {action.context ? <VisuallyHidden>{` ${action.context}`}</VisuallyHidden> : null}
-        </Button>
+        </LinkButton>
       </span>
     );
   }
@@ -135,7 +137,14 @@ function Inputs({ inputs, prefix }: { inputs: readonly ActionInput[]; prefix: st
           );
         return (
           <label key={i.name} htmlFor={id}>
-            <input id={id} type="checkbox" name={i.name} value={i.value} required={i.required} />{' '}
+            <input
+              id={id}
+              type="checkbox"
+              className={styles.actionCheckbox}
+              name={i.name}
+              value={i.value}
+              required={i.required}
+            />{' '}
             {i.label}
           </label>
         );

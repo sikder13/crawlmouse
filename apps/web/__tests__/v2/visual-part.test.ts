@@ -169,15 +169,18 @@ describe('the routes a spec names', () => {
     for (const r of routes) expect([first(r), second(r)]).toEqual([true, false]);
   });
 
-  // loading-error-controls.spec.ts (U-1) opens the segment error preview and the four loading
-  // previews by name. It runs once, in the pages group, whose warm-up compiles the routes it names.
-  it('runs loading-error-controls.spec.ts once, in the pages group, with its five routes warmed', () => {
+  // loading-error-controls.spec.ts (U-1, #773) opens the segment error preview, the four loading
+  // previews and two dashboard previews by name. It runs once, in the pages group, whose warm-up
+  // compiles the routes it names.
+  it('runs loading-error-controls.spec.ts once, in the pages group, with its seven routes warmed', () => {
     expect(ONCE_SPECS).toContain('loading-error-controls.spec.ts');
     expect(ONCE_GROUPS.pages).toContain('loading-error-controls.spec.ts');
     const routes = routesNamedIn(
       readFileSync(join(VISUAL, 'loading-error-controls.spec.ts'), 'utf8'),
     );
     expect([...routes].sort()).toEqual([
+      '/v2-preview/screens/dashboard/rest-loading',
+      '/v2-preview/screens/dashboard/withheld',
       '/v2-preview/screens/error/segment',
       '/v2-preview/screens/loading/detail',
       '/v2-preview/screens/loading/document',

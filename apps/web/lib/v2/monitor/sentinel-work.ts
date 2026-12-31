@@ -11,7 +11,9 @@
  * - `result(baseline, batch)`: the batch's answer compared with that full check's (`movements`).
  *   While the monitoring engine is on for the account (`looks`, issue #641), the day's looks are one
  *   `daily_look` row, opened by look 1, which also asks for the site's watched pages. A move is written
- *   as an event only when look 2 sees one too; until then the row says `not_finished`.
+ *   as an event only when look 2 sees one too; until then the row says `not_finished`. The look that
+ *   ends the row stores each crawler's access with it (`crawlerAccess`), or robots.txt's own answer
+ *   when it read no page (`declaredAccess`).
  * - `request(site, day)`: one full check, keyed on the watch's UTC day (`requestCheck`'s
  *   `sentinelDay`), within the day's ceiling on starts. Its diff and the existing alert rules raise
  *   the alert.
@@ -21,16 +23,28 @@
  * `look` and `request` also apply `dispatch`'s site rule again to their one site, which may have
  * been removed, paused or downgraded since the tick picked it.
  */
-import { stableId } from '@crawlmouse/engine/v2/pipeline';
+import {
+  CRAWLER_REGISTRY_V2,
+  isAllowedByRobots,
+  parseRobotsTxt,
+  stableId,
+} from '@crawlmouse/engine/v2/pipeline';
 import { IdentityRoleSchema, VerdictSchema } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import { effectiveTier } from '../../entitlement-v2';
 import { batchIdOf, WorkerError, type WorkerClient } from '../../worker-client/types';
 import { clockFromAccountRow } from '../pipeline/load-for';
 import type { LookEvent } from '../record/record-event';
-import { dailyEvents, unreadLook, type DailyTest } from './daily-look';
-import type { LookResult, LookStore } from './look-store';
-import { movements, pickPages, sentinelHour, type Look, type TestedPage } from './sentinel';
+import { dailyEvents, OURS, unreadLook, type DailyTest } from './daily-look';
+import type { CrawlerAccess, LookResult, LookStore } from './look-store';
+import {
+  movements,
+  pickPages,
+  sentinelHour,
+  verdictClass,
+  type Look,
+  type TestedPage,
+} from './sentinel';
 
 /** A look's budget: a few pages as seven identities, well inside an access batch's. */
 export const SENTINEL_LOOK_BUDGET = {
@@ -73,7 +87,7 @@ export interface SentinelStore {
 export interface DailyLookDeps {
   /** Whether the engine is on for this account. */
   on(accountId: string): Promise<boolean>;
-  store: Pick<LookStore, 'openDaily' | 'settle'>;
+  store: Pick<LookStore, 'openDaily' | 'settle' | 'robotsLast'>;
   record(event: LookEvent): Promise<boolean>;
   /** Asks for the site's watched pages to be read, when it has any. */
   watchedPages(siteId: string, lookId: string): Promise<unknown>;
@@ -124,6 +138,46 @@ const LookResultSchema = z.object({
   ),
 });
 
+/** Worst first: where a crawler's pages disagree, the first of these that one of them met. */
+const WORST: readonly CrawlerAccess[string][] = ['blocked', 'challenged', 'refused', 'allowed'];
+
+/**
+ * Each crawler's worst measured class over the pages tested, or null when no test tells of a crawler.
+ * The control and the canary are ours, and a verdict about our own requests (`OURS`) or one not
+ * measured says nothing of a crawler.
+ */
+export function crawlerAccess(
+  tests: readonly Pick<Look, 'identity_role' | 'ua' | 'verdict'>[],
+): CrawlerAccess | null {
+  const worst = new Map<string, CrawlerAccess[string]>();
+  for (const t of tests) {
+    if (t.identity_role !== 'crawler' || t.ua === null || OURS.has(t.verdict)) continue;
+    const met = verdictClass(t.verdict);
+    if (met === 'unknown') continue;
+    const had = worst.get(t.ua);
+    if (had === undefined || WORST.indexOf(met) < WORST.indexOf(had)) worst.set(t.ua, met);
+  }
+  return worst.size > 0 ? Object.fromEntries(worst) : null;
+}
+
+/**
+ * What a robots.txt says to each crawler of the registry: `blocked` when the group that binds it (its
+ * own, else `*`, as `rulesOf` in robots-hourly.ts picks it) disallows the home page.
+ */
+export function declaredAccess(robotsTxt: string): CrawlerAccess {
+  const robots = parseRobotsTxt(robotsTxt);
+  return Object.fromEntries(
+    CRAWLER_REGISTRY_V2.map((c) => [
+      c.token,
+      isAllowedByRobots(robots, c.robots_token, '/') ? 'allowed' : 'blocked',
+    ]),
+  );
+}
+
+/** Whether any of our requests, the control's included, was served a page. */
+const readAPage = (tests: readonly DailyTest[]): boolean =>
+  tests.some((t) => verdictClass(t.verdict) === 'allowed');
+
 /** Events a dispatch sends per request to Inngest. */
 export const SENTINEL_SEND_CHUNK = 100;
 
@@ -160,8 +214,21 @@ export function sentinelWork(deps: SentinelDeps) {
     if (n === 1) await deps.looks.watchedPages(siteId, lookId);
     return { siteId, lookId, n };
   };
-  const settle = async (look: StoredLook | null | undefined, result: LookResult): Promise<void> => {
-    if (look) await deps.looks?.store.settle(look.lookId, result, iso());
+  const settle = async (
+    look: StoredLook,
+    result: LookResult,
+    access: CrawlerAccess | null,
+  ): Promise<void> => {
+    await deps.looks?.store.settle(look.lookId, result, iso(), access);
+  };
+  /** Ends a look that read no page, with what the last robots.txt stored says to each crawler. */
+  const settleUnread = async (
+    look: StoredLook | null | undefined,
+    result: LookResult,
+  ): Promise<void> => {
+    if (!look || !deps.looks) return;
+    const robots = await deps.looks.store.robotsLast(look.siteId);
+    await settle(look, result, robots && declaredAccess(robots.body));
   };
 
   /** Stores what the look's answer says, and writes its events before the row says `changed`. */
@@ -175,7 +242,8 @@ export function sentinelWork(deps: SentinelDeps) {
     // Seen once: the second look says whether it holds.
     if (moved && look.n === 1) return;
     const unread = unreadLook(now);
-    if (unread) return settle(look, unread);
+    // A page our control read, and no crawler's answer: neither measured nor left to robots.txt.
+    if (unread) return readAPage(now) ? settle(look, unread, null) : settleUnread(look, unread);
     const events = moved ? dailyEvents(baseline, now) : [];
     for (const e of events) {
       await deps.looks.record({
@@ -186,7 +254,11 @@ export function sentinelWork(deps: SentinelDeps) {
         detectedAt: iso(),
       });
     }
-    await settle(look, { outcome: events.length > 0 ? 'changed' : 'unchanged' });
+    await settle(
+      look,
+      { outcome: events.length > 0 ? 'changed' : 'unchanged' },
+      crawlerAccess(now),
+    );
   };
 
   return {
@@ -236,7 +308,7 @@ export function sentinelWork(deps: SentinelDeps) {
       if (site === null) return { skip: 'not_watched' };
       const stored = await storedLook(site, day, n);
       const skipped = async (reason: string) => {
-        await settle(stored, { outcome: 'failed', reason });
+        await settleUnread(stored, { outcome: 'failed', reason });
         return { skip: reason };
       };
       const base = await deps.store.baseline(siteId);
@@ -279,7 +351,7 @@ export function sentinelWork(deps: SentinelDeps) {
       look?: StoredLook,
     ): Promise<{ status: 'running' | 'failed' } | { status: 'done'; moved: number }> {
       const failed = async (reason: string) => {
-        await settle(look, { outcome: 'failed', reason });
+        await settleUnread(look, { outcome: 'failed', reason });
         return { status: 'failed' as const };
       };
       const worker = deps.worker();
