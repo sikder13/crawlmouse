@@ -92,17 +92,12 @@ describe('Free screens 3 and 4 (re-checks used, a second site paused)', () => {
   const pausedData = () => dashboardView(freePausedDataset(), freeBackViewer());
   const rechecksData = () => dashboardView(fixture('bad-site'), freeRechecksViewer());
 
-  it('links Remove this site to the kept site’s settings, with Keep Pro the one primary', () => {
+  it('offers Keep Pro as the one primary, and no way to remove the site that is checked', () => {
     const doc = render(pausedData());
     expect(doc.querySelector('h1')!.textContent).toBe(
       'Free checks one site, so nahltech.com is paused.',
     );
-    const remove = [...main(doc).querySelectorAll('a')].find(
-      (a) => a.textContent === 'Remove this site',
-    )!;
-    expect(remove.getAttribute('href')).toBe(
-      '/sites/50000000-0000-4000-8000-000000000001#settings',
-    );
+    expect(main(doc).textContent).not.toContain('Remove this site');
     const primaries = [...main(doc).querySelectorAll('[data-v2-primary]')];
     expect(primaries.map((p) => p.textContent?.replace(' in the summary', ''))).toEqual([
       'Keep Pro, $19 a month',

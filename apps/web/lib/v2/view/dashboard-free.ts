@@ -12,10 +12,9 @@ import { formatPlanPrice } from '../copy/plan-price';
 import { FREE_COPY as COPY } from '../copy/dashboard-free';
 import { TRIAL_DAYS } from '../copy/account';
 import { calendarDays, dayDate, dayDateYear, hourMinuteZoned, listOf } from '../format';
-import { SITE_COPY } from '../copy/site';
 import { readerRole, primarySite, primarySites, type AccountView } from './account';
 import { aiOf, scheduleCell, seoOf, zoneOf, type GradeCell } from './checks';
-import { action, SITE_SETTINGS_ANCHOR, type ActionView } from './account-actions';
+import { action, type ActionView } from './account-actions';
 import { checkoutOpen } from './account-shell';
 import { titleAmong } from './fix-title';
 import { effortText } from './segment/fixes';
@@ -463,16 +462,8 @@ export function freeView(
     ];
   } else if (screen === 'paused' && paused) {
     head.title = COPY.pausedTitle(paused.host);
-    head.body = COPY.pausedBody(primary.host, paused.host, SITE_COPY.removeNote);
-    head.actions = [
-      owner ? proAction(v, COPY.inSummary, true) : null,
-      action(
-        'sitePage',
-        COPY.removeThisSite,
-        { id: primary.id },
-        { query: `#${SITE_SETTINGS_ANCHOR}` },
-      ),
-    ].filter((x): x is ActionView => x !== null);
+    head.body = COPY.pausedBody;
+    head.actions = owner ? [proAction(v, COPY.inSummary, true)] : [];
     head.factsTitle = COPY.sitesFactsTitle;
     head.facts = [
       {
