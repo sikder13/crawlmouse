@@ -43,7 +43,7 @@ import {
 } from '../copy/settings-notices';
 import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-change-page';
 import type { SeatRole } from '../account/profile';
-import { SUPPORT_COPY } from '../copy/support';
+import { SUPPORT_COPY, SUPPORT_EMAIL } from '../copy/support';
 import { agencyTodayOn, incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
 import { BILLING_NOTICES, KEPT, PLAN_STATE_COPY as STATE } from '../copy/billing-notices';
 import { UPGRADE_COPY } from '../copy/upgrade';
@@ -355,6 +355,8 @@ export interface SettingsView {
      * it is not offered yet. Null where neither is said, and wherever the switch is off.
      */
     upgrade: { choices: ActionView[]; note: string } | null;
+    /** Agency's way to Pro, by email to support; null on any other plan and for anyone but the owner. */
+    toPro: { before: string; address: string; href: string; after: string } | null;
     /** Withdraws a pending cancellation; null where none is pending, or not for the owner. */
     undoCancel: { action: ActionView; note: string } | null;
     /**
@@ -830,6 +832,18 @@ export function settingsView(
           ? COPY.plansOpenSoon(trial ? date(a.trial_ends_at!) : null)
           : null,
       upgrade: upgradeView,
+      toPro:
+        owner && a.state === 'agency' && ending === null
+          ? {
+              ...STATE.toPro,
+              address: SUPPORT_EMAIL,
+              href: supportMailto({
+                topic: 'general',
+                accountId: a.id,
+                path: ACCOUNT_ACTIONS.plan.route,
+              }),
+            }
+          : null,
       undoCancel,
       settle,
       notice:

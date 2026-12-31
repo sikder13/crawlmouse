@@ -33,6 +33,11 @@ export const PLAN_STATE_COPY = {
     'Your last payment did not go through. Update your card and pay the open invoice, and your plan comes back.',
   settleOther:
     'This account still has a subscription. Manage it in the billing portal before you choose a plan.',
+  /** Agency to Pro, arranged by a person until it has a control of its own. */
+  toPro: {
+    before: 'To move to Pro, email',
+    after: 'The change is made for you and starts when the period you paid for ends.',
+  },
   /** One line on the account's first page. */
   ending: (plan: string) =>
     `${plan} is cancelled and stops when the paid period ends. The owner can keep it on Plan & billing.`,

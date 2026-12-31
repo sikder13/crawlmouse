@@ -68,6 +68,15 @@ export function PlanCard({
             {plan.compare.label}
           </a>
         </div>
+        {plan.toPro ? (
+          <div className={styles.hint}>
+            {plan.toPro.before}{' '}
+            <a href={plan.toPro.href} className={styles.inlineLink}>
+              {plan.toPro.address}
+            </a>
+            . {plan.toPro.after}
+          </div>
+        ) : null}
         <Table
           label={plan.termsLabel}
           headersHidden

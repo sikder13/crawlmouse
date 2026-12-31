@@ -246,6 +246,17 @@ describe('Plan & billing', () => {
     expect(over.keep!.href).toBe('/api/billing/checkout');
   });
 
+  it('Agency says how to move to Pro, by email, and no other plan does', () => {
+    const agency = plan(
+      {},
+      { state: 'agency', state_history: [{ state: 'agency', since: '2026-10-01T00:00:00Z' }] },
+    );
+    expect(agency.plan.toPro!.href).toMatch(/^mailto:support@crawlmouse\.com/);
+    const html = renderToStaticMarkup(<PlanScreen data={agency} />);
+    expect(html).toContain('starts when the period you paid for ends.');
+    expect(plan().plan.toPro).toBeNull();
+  });
+
   it('back from Stripe, says what the account shows now', () => {
     const notice = (returned: string, options: Options = {}, account = {}) =>
       plan({ ...on(returned), ...options }, account).plan.notice?.text ?? null;
