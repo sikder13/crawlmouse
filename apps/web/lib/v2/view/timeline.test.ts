@@ -489,7 +489,10 @@ describe('the crawler strip', () => {
       const before = view(records);
       const after = view({ ...records, checks: [check(THURSDAY)] });
       expect([before.strip.length, after.strip.length]).toEqual([0, 1]);
-      expect({ ...after, strip: before.strip }).toEqual(before);
+      // The strip, and the sentence that says whose results it holds.
+      expect(after.stripStart).not.toBe(before.stripStart);
+      const { strip, stripStart } = before;
+      expect({ ...after, strip, stripStart }).toEqual(before);
     });
 
     it('is not shown on Free', () => {
@@ -501,6 +504,7 @@ describe('the crawler strip', () => {
     const ALLOWED = { crawler_access: { GPTBot: 'allowed' } };
     const NOT_STARTED =
       'There are no day-by-day results yet. They start with the first look that records crawler access.';
+    const FROM_AUDITS = 'Results from full audits; daily results start with the next daily look';
     const check = (at: string): TimelineCheck => ({
       id: id(600),
       site_id: id(900),
@@ -533,8 +537,20 @@ describe('the crawler strip', () => {
       expect(view({ siteAddedAt: TODAY }).stripStart).toBe(NOT_STARTED);
       expect(view({ looks: [look(TODAY), unread] }).stripStart).toBe(NOT_STARTED);
       const v = view({ siteAddedAt: YESTERDAY, checks: [check(YESTERDAY)] });
-      expect(v.stripStart).toBe(NOT_STARTED);
+      expect(v.stripStart).toBe(FROM_AUDITS);
       expect(daysOf(v)).toEqual(['Sat 26 Dec: blocked', 'Sun 27 Dec: not_checked']);
+    });
+
+    it('says the results are full audits’ only where the drawn grid has one', () => {
+      const unread = look(TODAY, { crawler_access: { GPTBot: 'not_measured' } });
+      // A look that says nothing of a crawler hides its own day's check.
+      const hidden = view({ looks: [unread], checks: [check(TODAY)] });
+      expect(hidden.strip[0]!.days.every((d) => d.access === 'not_checked')).toBe(true);
+      expect(hidden.stripStart).toBe(NOT_STARTED);
+      // Older than the grid's first day.
+      expect(view({ checks: [check('2026-11-28T04:59:59.999Z')] }).stripStart).toBe(NOT_STARTED);
+      expect(view({ looks: [unread], checks: [check(YESTERDAY)] }).stripStart).toBe(FROM_AUDITS);
+      expect(view({ plan: 'free', checks: [check(TODAY)] }).stripStart).toBeNull();
     });
 
     it('keeps an older site’s earlier days not checked, but for one with a full check', () => {

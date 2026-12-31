@@ -240,6 +240,30 @@ describe('the crawler strip', () => {
     expect(marks.at(-1)).toBe('Sun 27 Dec: Allowed');
   });
 
+  it('says the results are full audits’ where no look has one, over the grid that shows them', () => {
+    const el = screen({
+      looks: [look()],
+      siteAddedAt: '2026-12-26T15:00:00.000Z',
+      checks: [
+        {
+          id: id(600),
+          site_id: id(900),
+          status: 'finished',
+          finished_at: '2026-12-27T15:00:00.000Z',
+          crawlers: [{ ua: 'GPTBot', verdict: 'allowed' }],
+        },
+      ],
+    });
+    expect([...el.querySelector('ol')!.children].map((li) => text(li))).toEqual([
+      'Sat 26 Dec: Not checked',
+      'Sun 27 Dec: Allowed',
+    ]);
+    expect(text(el)).toContain(
+      'Results from full audits; daily results start with the next daily look',
+    );
+    expect(text(el)).not.toContain('There are no day-by-day results yet.');
+  });
+
   it('says nothing of a start where the results fill the strip', () => {
     expect(text(preview('unchanged'))).not.toMatch(/Day-by-day results|day-by-day results/);
   });
