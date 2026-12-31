@@ -18,7 +18,7 @@
  * - Search crawlers blocked together are one cause, so one rule makes one incident.
  * - An urgent change is judged again by each later read that still shows it, until an incident answers
  *   for it. That is how the next look decides after a confirm read that failed.
- * - A crawler let back in ends the incident about it. It opens one of its own only when none was there.
+ * - A crawler let in opens no incident: it is on the Timeline, and it ends the open incident about it.
  * - 429s and pages that turn all our requests away (`OURS`) say nothing about a crawler.
  */
 import { isAllowedByRobots } from '@crawlmouse/engine';
@@ -117,7 +117,7 @@ interface Found {
   access: { ua: string; scope: string; to: VerdictClass } | null;
   /** Pages it was seen on, when it names any. */
   paths: string[];
-  /** Back as it should be. */
+  /** A grade back up: no incident of its own when one answers for the grade. */
   restores: boolean;
 }
 
@@ -143,14 +143,14 @@ function access(change: Change, a: Access): Found {
   const urgent = a.urgent && !training && BLOCKING.has(to);
   return {
     change,
-    level: urgent ? 'urgent' : training ? 'for_the_record' : 'worth_knowing',
+    level: urgent ? 'urgent' : training || to === 'allowed' ? 'for_the_record' : 'worth_knowing',
     key: urgent
       ? ['blocked', scope === 'robots' ? 'robots' : 'page', [ua]]
       : ['moved', ua, to, scope],
     topic: `${ua} ${scope}`,
     access: { ua, scope, to },
     paths: a.paths,
-    restores: to === 'allowed',
+    restores: false,
   };
 }
 
@@ -554,6 +554,8 @@ export function decide(e: Evidence, incidents: readonly Incident[]): Plan {
   for (const f of found) {
     if (seen.has(f.topic)) continue;
     seen.add(f.topic);
+    // A crawler let in is no problem to open: the recoveries above ended the incident about it, if any.
+    if (f.access?.to === 'allowed') continue;
     // An hourly look is a whole day's, so a later read of it may show again what an earlier one found.
     const still = f.level === 'urgent' ? stillAt(f, e) : null;
     const at = still ?? (e.own.has(f.change.id) ? f.change.detected_at : null);
@@ -597,7 +599,7 @@ export function decide(e: Evidence, incidents: readonly Incident[]): Plan {
       // What it puts right began at the change before it, which an incident may have answered for.
       const began = found.find((x) => x.topic === f.topic && after(since, x.change.detected_at));
       const from = began?.change.detected_at ?? since;
-      if (incidents.some((i) => sameThing(i, f) && answers(i, from))) continue;
+      if (incidents.some((i) => sameGrade(i, f) && answers(i, from))) continue;
     }
     const mine = cause(key, f.level);
     const ended = incidents.some(
@@ -624,13 +626,11 @@ export function decide(e: Evidence, incidents: readonly Incident[]): Plan {
   return plan;
 }
 
-/** Whether an incident is about what `f` says is back: the same crawler, or the same grade. */
-function sameThing(i: Incident, f: Found): boolean {
+/** Whether an incident is about another move of the grade `f` says is back. */
+function sameGrade(i: Incident, f: Found): boolean {
   const k = readCauseKey(i.cause_key);
-  if (k === null || i.cause_key === JSON.stringify(f.key)) return false;
-  if (k[0] === 'grade') return f.key[0] === 'grade' && k[1] === f.key[1];
-  if (f.access === null) return false;
-  return k[0] === 'blocked' ? k[2].includes(f.access.ua) : k[0] === 'moved' && k[1] === f.access.ua;
+  if (k?.[0] !== 'grade' || i.cause_key === JSON.stringify(f.key)) return false;
+  return f.key[0] === 'grade' && k[1] === f.key[1];
 }
 
 function conditionOf(key: CauseKey, group: readonly Found[], e: Evidence): Condition | null {
@@ -659,7 +659,6 @@ const GRADES: Readonly<Record<string, string>> = {
   ai_readability: 'AI readability',
 };
 const BECAME: Readonly<Record<string, string>> = {
-  allowed: 'can read',
   blocked: 'is blocked from',
   refused: 'is refused',
   challenged: 'is challenged on',
@@ -722,10 +721,7 @@ function partsOf(key: CauseKey, group: readonly Found[], e: Evidence): FiveParts
           (scope === 'robots'
             ? 'A rule in robots.txt changed'
             : 'The site answers this crawler differently'),
-        next_step:
-          to === 'allowed'
-            ? `Nothing, if you want ${ua} to read this`
-            : `Check that you meant to treat ${ua} this way`,
+        next_step: `Check that you meant to treat ${ua} this way`,
         what_tested: scope === 'robots' ? `robots.txt, for ${ua}` : `${pages}, asked for as ${ua}`,
       });
     }
