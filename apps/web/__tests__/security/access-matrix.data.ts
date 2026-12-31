@@ -752,7 +752,7 @@ const ROUTES: readonly Spec[] = [
     identity: 'signed-in seat covering the incident’s site, whichever account it acts in',
     gate: 'member_for_site',
     detail:
-      'Acts in a stored incident’s account, then opens its page (issue #803): sets the account switcher’s cookie to it and writes nothing else. `readIncidentForPage` asks `is_member_for_site` through the session, and an incident the caller may not open is the 404 of a missing one, with no cookie. A 404 too with V2_CHECKS_PUBLIC off, or with V2_MONITORING_UI or the incident switches off for the caller. Only a page navigation by GET is acted on; any other request is answered before the session is read. A signed-out caller is sent to sign in.',
+      'Acts in a stored incident’s account, then opens its page (issue #803): sets the account switcher’s cookie to it and writes nothing else. `readIncidentForPage` asks `is_member_for_site` through the session, and an incident the caller may not open is the 404 of a missing one, with no cookie. A 404 too with V2_CHECKS_PUBLIC off, or with V2_MONITORING_UI or the incident switches off for the caller. Only a page navigation by GET is acted on; any other request is answered before the session is read. A GET with neither `Sec-Fetch-Mode` nor `Sec-Fetch-Dest`, as some browsers and mail apps send, counts as a page navigation unless it is marked a prefetch or a prerender; with either header, both must say so. A signed-out caller is sent to sign in.',
     check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
     proof: by(
       'app/alerts/[id]/workspace/route.db.test.tsx',

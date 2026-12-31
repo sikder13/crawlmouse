@@ -87,6 +87,8 @@ const FROM_MAIL = {
 };
 const IN_APP = { ...FROM_MAIL, 'sec-fetch-site': 'same-origin' };
 type Headers_ = Record<string, string>;
+/** An older browser, or a mail app's own view: it sends no `Sec-Fetch-*` header. */
+const SAYS_NOTHING: Headers_ = {};
 
 let w: IncidentsWorld;
 beforeAll(async () => {
@@ -350,6 +352,21 @@ describe('who is refused', () => {
     await refusedAs404(id);
   });
 
+  it('a person with no seat on its account, from a browser with neither navigation header', async () => {
+    const id = await w.open();
+    h.userId = (await w.stranger('silent.lab.crawlmouse.com')).userId;
+    const before = [await w.incident(id), await seatRows(), await defaults()];
+    const res = await ask(`/alerts/${id}/workspace?confirm=intended`, SAYS_NOTHING);
+    saysNothing(res);
+    expect(res).toMatchObject({ status: 404, location: null, cache: 'no-store' });
+    expect(JSON.parse(res.body)).toEqual({ code: 'not_found' });
+    expect(res).toEqual(
+      await ask(`/alerts/${randomUUID()}/workspace?confirm=intended`, SAYS_NOTHING),
+    );
+    expect(res).toEqual(await unknown());
+    expect([await w.incident(id), await seatRows(), await defaults()]).toEqual(before);
+  });
+
   it('a removed seat', async () => {
     const id = await w.open();
     const { seatId } = await member();
@@ -525,12 +542,44 @@ describe('what may set the cookie', () => {
     ['a frame', { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'iframe' }],
     ['a fetch', { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' }],
     ['a fetch of the router', { 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty', rsc: '1' }],
-    ['a request that does not say', {}],
+    ['a mode of navigate with no destination', { 'sec-fetch-mode': 'navigate' }],
+    ['a destination of document with no mode', { 'sec-fetch-dest': 'document' }],
+    ['a mode of cors with no destination', { 'sec-fetch-mode': 'cors' }],
+    ['a destination of image with no mode', { 'sec-fetch-dest': 'image' }],
+    ['an empty mode with no destination', { 'sec-fetch-mode': '' }],
+    ['an empty destination with no mode', { 'sec-fetch-dest': '' }],
+    ['a document that is not navigated to', { ...FROM_MAIL, 'sec-fetch-mode': 'cors' }],
   ] as [string, Headers_][])('not %s', async (_, headers) => {
     const res = await ask(`/alerts/${id}/workspace`, headers);
     expect(res.status).toBe(204);
     untouched(res);
   });
+
+  it('a request with neither navigation header is answered as a page navigation is', async () => {
+    for (const [query, kept] of [
+      ['', ''],
+      ['?confirm=acknowledge', '?confirm=acknowledge'],
+      ['?confirm=intended&next=//evil.example', '?confirm=intended'],
+    ]) {
+      const res = await ask(`/alerts/${id}/workspace${query}`, SAYS_NOTHING);
+      expect(res).toMatchObject({ status: 303, location: `/alerts/${id}${kept}` });
+      expect(res.cookie).toContain(`cm_account=${w.accountId};`);
+      expect(wrote()).toEqual([]);
+      expect(res).toEqual(await ask(`/alerts/${id}/workspace${query}`, FROM_MAIL));
+    }
+    const { through, text } = await browse(`/alerts/${id}`, SAYS_NOTHING);
+    expect(through).toEqual([`/alerts/${id}`, `/alerts/${id}/workspace`, `/alerts/${id}`]);
+    expect(text).toContain(HOST);
+  });
+
+  it.each(MARKERS.map((m) => [JSON.stringify(m), m] as const))(
+    'not a prefetch with neither navigation header: %s',
+    async (_, marker) => {
+      const res = await ask(`/alerts/${id}/workspace`, { ...SAYS_NOTHING, ...marker });
+      expect(res.status).toBe(204);
+      untouched(res);
+    },
+  );
 
   const OTHERS = ['HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'] as const;
   it.each(OTHERS)('not %s given to GET', async (method) => {

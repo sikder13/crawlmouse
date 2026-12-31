@@ -29,6 +29,11 @@ export const isSpeculative = (headers: Headers): boolean =>
   ROUTER_PREFETCH.some((name) => headers.has(name)) ||
   PURPOSE.some((name) => /prefetch|prerender/i.test(headers.get(name) ?? ''));
 
-/** Whether a browser made the request to show its answer as the page: not a fetch, a frame or an image. */
+/**
+ * Whether a browser made the request to show its answer as the page: not a fetch, a frame or an image.
+ * Some browsers and mail apps send neither header, so a request with neither counts as one. A request
+ * with either header must have both, and both must say so.
+ */
 export const isDocumentNavigation = (headers: Headers): boolean =>
-  headers.get('sec-fetch-mode') === 'navigate' && headers.get('sec-fetch-dest') === 'document';
+  (!headers.has('sec-fetch-mode') && !headers.has('sec-fetch-dest')) ||
+  (headers.get('sec-fetch-mode') === 'navigate' && headers.get('sec-fetch-dest') === 'document');

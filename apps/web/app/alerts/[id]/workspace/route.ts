@@ -36,7 +36,9 @@ const seeOther = (location: string, headers: Record<string, string> = {}) =>
  * It answers only a browser opening it as a page, and decides that before the session is read. Any
  * other method is a 405; a prefetch, a prerender, a frame, an image or a fetch is an empty 204. The
  * router's own request is such a fetch, and an answer that is not the router's makes it open the
- * address as a page, which comes back here as a navigation.
+ * address as a page, which comes back here as a navigation. A browser that sends neither
+ * `Sec-Fetch-Mode` nor `Sec-Fetch-Dest` cannot be told apart that way: its GET counts as opening the
+ * page, unless it is marked a prefetch or a prerender.
  *
  * The layouts do not run for a route, so every check of the page is made again here. An incident the
  * caller may not open is one 404, the same as for an id that does not exist.
