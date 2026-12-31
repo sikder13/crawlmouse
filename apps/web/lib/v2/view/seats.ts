@@ -15,7 +15,7 @@
  * would not refuse for its state or for a plan that does not renew (`extrasOffered`). Any other
  * member sees the people and the role table. The routes ask `seat_may` again.
  */
-import type { Seat, SeatRole, Site } from '@crawlmouse/types/v2';
+import type { Seat, Site } from '@crawlmouse/types/v2';
 import {
   EXTRA_SEAT,
   EXTRA_SEAT_YEARLY,
@@ -32,17 +32,18 @@ import { INVITE_LINK_DAYS } from '../agency/seats';
 import { INVITE_COPY, SEATS_COPY as COPY, SEATS_WORDS, type SeatsWords } from '../copy/seats';
 import { capitalise, count, numberWord, plural } from '../words';
 import {
+  bySeatOrder,
   PLAN_NAMES,
   primarySites,
   readerRole,
   readerSeat,
+  SEAT_ROLES,
   viewAt,
   type AccountDataset,
   type Viewer,
 } from './account';
 import { accountShellView, type ShellView } from './account-shell';
 
-const ROLES = ['owner', 'account_manager', 'developer'] as const satisfies readonly SeatRole[];
 const INVITED_ROLES = ['account_manager', 'developer'] as const;
 
 export interface Option {
@@ -203,7 +204,7 @@ function clientsCell(
 
 /** "owner, 2 account managers, 1 developer": the owner unnumbered, the other roles counted. */
 function roleCounts(seats: readonly Seat[]): string {
-  return ROLES.flatMap((role) => {
+  return SEAT_ROLES.flatMap((role) => {
     const n = seats.filter((s) => s.role === role).length;
     if (n === 0) return [];
     const [one, many] = COPY.rolePlural[role];
@@ -228,12 +229,7 @@ export function seatsView(
   const role = readerRole(v);
   const mine = readerSeat(v);
   const sites = [...primarySites(v)].sort((a, b) => a.host.localeCompare(b.host));
-  const seats = [...v.d.seats].sort(
-    (a, b) =>
-      ROLES.indexOf(a.role) - ROLES.indexOf(b.role) ||
-      a.invited_at.localeCompare(b.invited_at) ||
-      a.id.localeCompare(b.id),
-  );
+  const seats = [...v.d.seats].sort(bySeatOrder);
   const partial = v.seatId !== null && mine !== null && mine.client_scope !== 'all';
   const shown = partial ? seats.filter((s) => s.id === mine.id || s.role === 'owner') : seats;
   const limit = seatLimit ?? v.account.limits.seats;
@@ -350,10 +346,10 @@ export function seatsView(
     },
     roles: {
       title: COPY.rolesTitle,
-      columns: [COPY.columns.can, ...ROLES.map((r) => COPY.roleName[r])],
+      columns: [COPY.columns.can, ...SEAT_ROLES.map((r) => COPY.roleName[r])],
       rows: words.roleRows.map((r) => ({
         can: r.can,
-        cells: ROLES.map((roleOf) => r.action === null || roleMay(roleOf, r.action)),
+        cells: SEAT_ROLES.map((roleOf) => r.action === null || roleMay(roleOf, r.action)),
       })),
     },
     invite:
