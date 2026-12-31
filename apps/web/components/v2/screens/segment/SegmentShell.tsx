@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Button } from '../../Button';
+import { ButtonLink } from '../../ButtonLink';
 import type { SegmentFrame } from '../../../../lib/v2/view/segment/frame';
 import { ResultShell } from '../result/ResultScreen';
 import { KeepBar, type InlineKeep } from '../result/KeepBar';
@@ -40,9 +41,16 @@ export function SegmentShell({
         <KeepBar domain={frame.domain} expires={frame.keptUntil} inline={keep} />
       ) : null}
       <div className={`${layout.row} ${styles.nav}`}>
-        <Button variant="quiet" href={frame.back.href}>
-          {frame.back.label}
-        </Button>
+        {/* Crawler access is the first section: its back link leads to the overview, on the client. */}
+        {frame.key === 'access' ? (
+          <ButtonLink variant="quiet" href={frame.back.href}>
+            {frame.back.label}
+          </ButtonLink>
+        ) : (
+          <Button variant="quiet" href={frame.back.href}>
+            {frame.back.label}
+          </Button>
+        )}
         <Button
           variant={last ? 'quiet' : nextPrimary ? 'primary' : 'default'}
           href={frame.next.href}

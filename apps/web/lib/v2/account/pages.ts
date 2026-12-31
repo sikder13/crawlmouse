@@ -13,7 +13,7 @@ import { supabaseCheckReader } from '../pipeline/load';
 import { resultChecks, viewAt, type AccountDataset, type Viewer } from '../view/account';
 import { checksKnownTo, type KnownFixes } from '../view/client-before-after';
 import { todo } from '../view/site';
-import { loadAccountDataset } from './dataset';
+import { loadAccountDataset, startAccountDataset, type AccountLoad } from './dataset';
 import {
   countFirstSeenBy,
   countLiveByState,
@@ -53,6 +53,29 @@ export async function readAccount(
     asked,
   );
   return { d, viewer: { accountId, seatId, userId, now: now.toISOString() } };
+}
+
+/**
+ * The records `readAccount` reads, while they are being read, for a page that draws its first screen
+ * before the last of them has answered (the dashboard, issue #773): the same clients, for the same
+ * account and caller.
+ */
+export function startAccount(
+  session: SupabaseClient,
+  accountId: string,
+  seatId: string,
+  now: Date,
+  { userId }: { userId: string },
+): { load: AccountLoad; viewer: Viewer } {
+  const admin = supabaseAdmin();
+  return {
+    load: startAccountDataset(
+      { session, admin, records: supabaseCheckReader(admin, { counted: true }) },
+      accountId,
+      now,
+    ),
+    viewer: { accountId, seatId, userId, now: now.toISOString() },
+  };
 }
 
 /**

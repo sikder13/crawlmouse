@@ -288,6 +288,12 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  // Issue #773: the first screen of the same account, while the sections under it are read.
+  {
+    path: '/v2-preview/screens/dashboard/rest-loading',
+    name: 'Dashboard, the rest loading',
+    kind: 'screen',
+  },
   // b2: the dashboard on Free (d1 v2-dashboard-free.html), on stand-in accounts built from bad-site.
   { path: '/v2-preview/screens/dashboard/free', name: 'Dashboard, back on Free', kind: 'screen' },
   {

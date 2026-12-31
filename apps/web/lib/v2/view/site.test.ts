@@ -60,6 +60,15 @@ describe('Site page, example-outfitter.com at as_of', () => {
     ]);
   });
 
+  it('opens the latest audit at its overview, on the client, not at the address that redirects', () => {
+    expect(v.header.actions[0]).toMatchObject({
+      label: 'Open the latest audit',
+      method: 'get',
+      href: '/audit/c0000000-0000-4000-8000-000000000006/overview',
+      client: true,
+    });
+  });
+
   it('gives both grades, their move since Thursday and their parts', () => {
     expect(v.grades.title).toBe('Grades, six checks');
     expect(v.grades.sub).toBe(

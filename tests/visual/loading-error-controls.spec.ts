@@ -81,7 +81,83 @@ function expectClean(watch: Watch) {
   expect(watch.pageErrors, 'uncaught page errors').toEqual([]);
 }
 
+/** The dashboard while its lower sections load, and the same account's dashboard once they are read. */
+const REST_LOADING = '/v2-preview/screens/dashboard/rest-loading';
+const REST_LOADED = '/v2-preview/screens/dashboard/withheld';
+/** The two tables that run the page's full width, as the placeholder's two cards do. */
+const FULL_WIDTH_TABLES = ['What changed, by site', 'Watched sites'];
+
+/** Where a row's content starts and ends, and how far that is from its card's outer edges. */
+interface Inset {
+  left: number;
+  right: number;
+  insetLeft: number;
+  insetRight: number;
+}
+
+/** The placeholder rows, from the outer edges of their bars. */
+const placeholderRows = (page: Page): Promise<Inset[]> =>
+  page.locator('main [data-v2-skeleton="sections"] [data-v2-skeleton-row]').evaluateAll((rows) =>
+    rows.map((row) => {
+      const bars = [...row.querySelectorAll('[data-v2-skeleton-bar]')].map((b) =>
+        b.getBoundingClientRect(),
+      );
+      const card = row.parentElement!.parentElement!.getBoundingClientRect();
+      const left = Math.min(...bars.map((b) => b.left));
+      const right = Math.max(...bars.map((b) => b.right));
+      return { left, right, insetLeft: left - card.left, insetRight: card.right - right };
+    }),
+  );
+
+/** A real table's rows, from the content boxes of their cells. */
+const tableRows = (page: Page, label: string): Promise<Inset[]> =>
+  page.locator(`main table[aria-label="${label}"] tbody tr`).evaluateAll((rows) =>
+    rows.map((row) => {
+      const cells = [...row.children].map((cell) => {
+        const box = cell.getBoundingClientRect();
+        const style = getComputedStyle(cell);
+        return {
+          left: box.left + parseFloat(style.paddingLeft),
+          right: box.right - parseFloat(style.paddingRight),
+        };
+      });
+      const card = row.closest('section')!.getBoundingClientRect();
+      const left = Math.min(...cells.map((c) => c.left));
+      const right = Math.max(...cells.map((c) => c.right));
+      return { left, right, insetLeft: left - card.left, insetRight: card.right - right };
+    }),
+  );
+
 for (const width of WIDTHS) {
+  test(`Dashboard, the rest loading: the placeholder rows stand where the table rows arrive, ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: HEIGHT[width] });
+    await openPreview(page, REST_LOADING);
+    const placeholder = await placeholderRows(page);
+    expect(placeholder.length, 'placeholder rows').toBeGreaterThan(0);
+
+    await openPreview(page, REST_LOADED);
+    for (const label of FULL_WIDTH_TABLES) {
+      const real = await tableRows(page, label);
+      expect(real.length, `rows of "${label}"`).toBeGreaterThan(0);
+      test.info().annotations.push({
+        type: `${width}px "${label}"`,
+        description: JSON.stringify({ placeholder: placeholder[0], real: real[0] }),
+      });
+      for (const row of real) {
+        for (const drawn of placeholder) {
+          for (const edge of ['left', 'right', 'insetLeft', 'insetRight'] as const) {
+            expect(
+              Math.abs(drawn[edge] - row[edge]),
+              `${edge}: placeholder ${drawn[edge]}, "${label}" ${row[edge]}`,
+            ).toBeLessThanOrEqual(0.5);
+          }
+        }
+      }
+    }
+  });
+
   for (const scheme of SCHEMES) {
     test.describe(`loading and error controls ${width}px ${scheme}`, () => {
       test.use({ viewport: { width, height: HEIGHT[width] }, colorScheme: scheme });

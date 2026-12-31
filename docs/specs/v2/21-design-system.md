@@ -647,6 +647,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                    | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                      | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                   | screen    |                                       |
+| Dashboard, the rest loading                         | `/v2-preview/screens/dashboard/rest-loading`               | screen    |                                       |
 | Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                       | screen    |                                       |
 | Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`                 | screen    |                                       |
 | Dashboard, Free, a fix proven                       | `/v2-preview/screens/dashboard/free-proven`                | screen    |                                       |

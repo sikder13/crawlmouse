@@ -114,7 +114,8 @@ export const ONCE_SPECS = [
   // Opens Home and Product by name; run in every share it opened them cold in the two shares that
   // did not own them, and failed there on page.goto (#345, note 166).
   'footer-meets-page.spec.ts',
-  // Opens the segment error preview and the four loading previews by name (U-1).
+  // Opens the segment error preview, the four loading previews and two dashboard previews by name
+  // (U-1, #773).
   'loading-error-controls.spec.ts',
   // Opens the two client report previews by name (R-1): run once, as fix-narrow.spec.ts is.
   'client-report-table-fit.spec.ts',

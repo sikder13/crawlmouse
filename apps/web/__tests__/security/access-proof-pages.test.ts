@@ -46,6 +46,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/supabase/server', () => ({ supabaseServer: async () => sessionOver(h.db, h.user) }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => adminOver(h.db) }));
 
+import { settled } from '../helpers/settled';
 import AgencyTrialPage from '@/app/agency-trial/page';
 import AlertsPage from '@/app/alerts/(list)/page';
 import ChangesPage from '@/app/changes/page';
@@ -105,7 +106,8 @@ async function read(page: string, p: Person | null) {
   h.user = p && { id: p.id, email: p.email };
   h.chosen = w.accountId;
   return PAGES[page]!().then(
-    (el) => ({ rendered: true as const, all: strings(el) }),
+    // With what the page streams after its first screen.
+    async (el) => ({ rendered: true as const, all: strings(await settled(el)) }),
     (e: { digest?: string }) => {
       if (!e.digest) throw e;
       return { rendered: false as const, digest: e.digest, all: [] as string[] };
