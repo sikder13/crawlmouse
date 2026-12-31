@@ -249,6 +249,11 @@ describe('the stored messages', () => {
       ' OAI-SearchBot is allowed again.',
     ],
     [
+      '["blocked","robots",["Bingbot","ChatGPT-User","Claude-SearchBot","Googlebot","OAI-SearchBot","PerplexityBot"]]',
+      'Bingbot, ChatGPT-User, Claude-SearchBot, Googlebot, OAI-SearchBot and 1 more are blocked by robots.txt',
+      ' Bingbot and 5 more are allowed again.',
+    ],
+    [
       '["text",null,300,"/pricing"]',
       '/pricing lost most of its text: it had 300 words',
       ' The page /pricing has its text back.',

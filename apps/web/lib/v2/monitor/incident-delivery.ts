@@ -85,6 +85,7 @@ import {
 } from './delivery-rules';
 import { howSeen, type FiveParts } from './five-parts';
 import { whatOf } from './incident-engine';
+import type { IncidentWhat } from './incident-sentence';
 import { NO_DELIVERY, type DeliveryPorts } from './incident-functions';
 import { incidentWebhook, webhooksOnFor } from './incident-webhook';
 import type { Level } from './incidents';
@@ -157,7 +158,7 @@ export interface IncidentMail {
   incidentId: string;
   level: Level;
   condition: 'block' | 'text_loss';
-  what: { condition: 'block'; crawler: string } | { condition: 'text_loss'; page: string };
+  what: IncidentWhat;
   openedAt: string;
   zone: string;
   parts: FiveParts;

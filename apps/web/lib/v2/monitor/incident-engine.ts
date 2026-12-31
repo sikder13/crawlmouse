@@ -75,8 +75,8 @@ export function whatOf(causeKey: string): IncidentWhat | null {
   if (key?.[0] === 'text') return { condition: 'text_loss', page: key[3] };
   if (key?.[0] !== 'blocked') return null;
   const [first, ...more] = key[2];
-  const crawler = more.length > 0 ? `${first} and ${more.length} more` : first!;
-  return { condition: 'block', crawler };
+  if (more.length === 0) return { condition: 'block', crawler: first! };
+  return { condition: 'block', crawler: `${first} and ${more.length} more`, several: true };
 }
 
 /** What a confirm read looks for: every crawler named still blocked, or the text still gone. */
