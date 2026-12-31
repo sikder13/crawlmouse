@@ -34,17 +34,13 @@ describe('the schedule cell', () => {
 
 describe('the site page', () => {
   it('gives the schedule the same time as the next check', () => {
-    expect(scheduleRow(bad, next).value).toBe(
-      'weekly, Fri around 06:37, America/Indiana/Indianapolis',
-    );
+    expect(scheduleRow(bad, next).value).toBe('weekly, Fri around 06:37 EST');
     expect(siteView(bad, viewer, SITE, next).header.line).toContain('next Fri 6 Nov around 06:37');
   });
 
   it('keeps the chosen hour where the scheduler has no time for the site', () => {
-    expect(scheduleRow(bad).value).toBe('weekly, Fri around 06:00, America/Indiana/Indianapolis');
-    expect(scheduleRow(bad, new Map([[SITE, null]])).value).toBe(
-      'weekly, Fri around 06:00, America/Indiana/Indianapolis',
-    );
+    expect(scheduleRow(bad).value).toBe('weekly, Fri around 06:00 EST');
+    expect(scheduleRow(bad, new Map([[SITE, null]])).value).toBe('weekly, Fri around 06:00 EST');
   });
 
   it('the dashboard’s set-up line says the same time', () => {
