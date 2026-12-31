@@ -77,14 +77,12 @@ async function edgeRows(
   if (need === 'none') return [];
   if (need === 'all' || (need === 'into-errors' && typeof counted !== 'number'))
     return read.rows('link_edges', 'check_id', [checkId]);
-  // Needs no page, so it is read beside them; a failed read of the pages is still the one thrown.
-  const one = held(read.rows('link_edges', 'check_id', [checkId], { limit: 1 }));
   // The worker stores a link's target in the engine's spelling, and errorLinkTargets lists both the
   // recorded and the spelled URL, so a filter on to_url finds every edge linksFacts lists.
   const targets = errorLinkTargets((await pages).map(pageResultFromRow));
   const [into, any] = await Promise.all([
     read.rows('link_edges', 'to_url', targets, { where: { check_id: checkId } }),
-    one,
+    read.rows('link_edges', 'check_id', [checkId], { limit: 1 }),
   ]);
   const key = (r: Record<string, unknown>) => `${String(r.from_url)}\n${String(r.to_url)}`;
   const seen = new Set(into.map(key));
@@ -203,7 +201,7 @@ export async function loadCheckParts(
   const edgeLineages = lineagesOf(edgeList).filter((id) => !lineageIds.includes(id));
   const lineageRows = [
     ...lineagesHere,
-    ...(await read.rows('measurement_lineages', 'id', edgeLineages)),
+    ...(edgeLineages.length ? await read.rows('measurement_lineages', 'id', edgeLineages) : []),
   ];
   const grading = checkRow.lineage_id;
 
