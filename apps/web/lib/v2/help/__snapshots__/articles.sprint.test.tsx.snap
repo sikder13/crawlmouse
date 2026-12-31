@@ -1,0 +1,115 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the help centre with every sprint switch off > the article and its page are the recorded ones 1`] = `
+{
+  "blocks": [
+    {
+      "kind": "paragraph",
+      "sentences": [
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "To test an AI crawler, the audit requests a sample of your pages with that crawler’s user agent, sent from our servers with our tag added: “Crawlmouse/2.0 (+https://crawlmouse.com/bot)”.",
+        },
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "It reports what each request got back.",
+        },
+      ],
+    },
+    {
+      "kind": "paragraph",
+      "sentences": [
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "The audit says blocked in two cases: “blocked by robots.txt”, when your robots.txt disallows that crawler, and “blocked by a rule”, when a page refused that crawler’s user agent while it served another crawler the audit sent to the same page.",
+        },
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "A crawler your robots.txt disallows is your choice, so it is left out of the AI readability score rather than counted against it.",
+        },
+      ],
+    },
+    {
+      "kind": "paragraph",
+      "sentences": [
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "When a page refuses everything that claims to be a crawler, the audit cannot tell a rule about that crawler from a rule about who is asking. It then says “challenged: the real crawler may pass” and leaves that page out of the crawler’s score.",
+        },
+      ],
+    },
+    {
+      "kind": "paragraph",
+      "sentences": [
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "A rule that refuses crawlers by user agent is often set in a CDN or a firewall in front of the site, rather than in the site itself.",
+        },
+      ],
+    },
+    {
+      "kind": "paragraph",
+      "sentences": [
+        {
+          "capabilities": [
+            "fix_packets",
+          ],
+          "coming": false,
+          "text": "Where the audit opens a fix for a blocked crawler, its steps end with a command under Verify that you can run from your own machine. It sends the request with the crawler’s own user agent.",
+        },
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "Our request differs from it: it carries our tag after the user agent and a From header, and it comes from our servers. A rule that matches the exact user-agent string, reads the From header, or looks at where a request comes from can answer the two differently.",
+        },
+      ],
+    },
+    {
+      "kind": "paragraph",
+      "sentences": [
+        {
+          "capabilities": [
+            "change_emails",
+          ],
+          "coming": false,
+          "text": "Before an alert about a crawler is sent, we read the same pages again ten minutes after the check, and send it only if that second look sees the same. An alert we could not read again says so.",
+        },
+        {
+          "capabilities": [],
+          "coming": false,
+          "text": "Both reads come from the same servers, so the second read rules out a passing answer, such as a timeout or a challenge page, but not a rule that refuses our servers alone.",
+        },
+      ],
+    },
+    {
+      "href": "/help/how-we-crawl",
+      "kind": "see",
+      "label": "See also:",
+      "question": "How does Crawlmouse crawl my site, and how do I allow or block it?",
+    },
+  ],
+  "canonical": "/help/crawler-shown-as-blocked",
+  "comingLabel": "coming",
+  "description": "What the audit sent as each AI crawler, what “blocked” means in it, and how to check it yourself.",
+  "footerComing": null,
+  "h1": "Your audit says a crawler is blocked, but we never blocked it. Why?",
+  "index": {
+    "href": "/help",
+    "label": "Help",
+  },
+  "support": {
+    "href": "mailto:support@crawlmouse.com?subject=Crawlmouse%20support&body=Page%3A%20%2Fhelp%2Fcrawler-shown-as-blocked%0D%0A%0D%0AYour%20question%3A%0D%0A",
+    "label": "Email support",
+    "lead": "Not answered here?",
+  },
+  "title": "Your audit says a crawler is blocked, but we never blocked it. Why?",
+}
+`;
+
+exports[`the help centre with every sprint switch off > the article and its page are the recorded ones 2`] = `"<div class="_shell_69c037" data-v2-shell=""><a href="#v2-content" class="_skip_69c037">Skip to content</a><header class="_header_69c037 _marketing_69c037"><span hidden=""></span><div class="_wrap_c59efd _row_c59efd _bar_69c037"><a href="/" class="_brand_69c037" aria-label="Crawlmouse home"><svg width="24" height="22" viewBox="0 0 48 44" fill="none" class="_mark_69c037" xmlns="http://www.w3.org/2000/svg"><line x1="12" y1="10" x2="24" y2="26" stroke="#1a1a18" stroke-width="2.2" stroke-linecap="round"></line><line x1="36" y1="10" x2="24" y2="26" stroke="#1a1a18" stroke-width="2.2" stroke-linecap="round"></line><path d="M 32 31 Q 42 33, 45 42" stroke="#1a1a18" stroke-width="2.2" stroke-linecap="round" fill="none"></path><circle cx="12" cy="10" r="5" fill="#ff7849"></circle><circle cx="36" cy="10" r="5" fill="#ff7849"></circle><circle cx="24" cy="26" r="9" fill="#ff7849"></circle><circle cx="20.5" cy="24" r="1.3" fill="#fdfaf5"></circle><circle cx="27.5" cy="24" r="1.3" fill="#fdfaf5"></circle></svg><span class="_wordmark_69c037" data-v2-wordmark="">crawl<span class="_wordmarkMouse_69c037">mouse</span></span></a><nav class="_row_c59efd _nav_69c037" aria-label="Primary"><a href="/product">Product</a><a href="/agencies">For agencies</a><div class="_menu_141eb5" data-v2-nav-menu=""><button type="button" class="_trigger_141eb5" aria-expanded="false" aria-controls="_R_ei_">Learn<svg class="_chevron_141eb5" viewBox="0 0 10 6" aria-hidden="true" focusable="false"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"></path></svg></button><ul id="_R_ei_" class="_panel_141eb5" hidden=""><li><a href="/blog">Blog</a></li><li><a href="/blog/research">Research</a></li><li><a href="/guides">Guides</a></li><li><span class="_planned_141eb5" data-v2-planned="">Docs</span></li><li><a href="/developers">Developers</a></li></ul></div><a href="/pricing">Pricing</a></nav><div class="_row_c59efd _actions_69c037"><a class="_btn_3efa70 _quiet_3efa70" href="/login" data-v2-button="quiet">Log in</a></div></div></header><span id="v2-content" tabindex="-1" class="_content_69c037"></span><main class="_wrap_c59efd _main_ab5d5b" data-v2-help=""><div class="_column_ab5d5b"><div class="_head_ab5d5b" data-v2-help-head=""><p class="_crumb_ab5d5b"><a href="/help">Help</a></p><h1 class="_h_bfe73f _l_bfe73f">Your audit says a crawler is blocked, but we never blocked it. Why?</h1></div><div class="_body_ab5d5b" data-v2-help-body=""><p class="_p_ab5d5b"><span>To test an AI crawler, the audit requests a sample of your pages with that crawler’s user agent, sent from our servers with our tag added: “Crawlmouse/2.0 (+https://crawlmouse.com/bot)”.</span><span> It reports what each request got back.</span></p><p class="_p_ab5d5b"><span>The audit says blocked in two cases: “blocked by robots.txt”, when your robots.txt disallows that crawler, and “blocked by a rule”, when a page refused that crawler’s user agent while it served another crawler the audit sent to the same page.</span><span> A crawler your robots.txt disallows is your choice, so it is left out of the AI readability score rather than counted against it.</span></p><p class="_p_ab5d5b"><span>When a page refuses everything that claims to be a crawler, the audit cannot tell a rule about that crawler from a rule about who is asking. It then says “challenged: the real crawler may pass” and leaves that page out of the crawler’s score.</span></p><p class="_p_ab5d5b"><span>A rule that refuses crawlers by user agent is often set in a CDN or a firewall in front of the site, rather than in the site itself.</span></p><p class="_p_ab5d5b"><span><span data-capability="fix_packets">Where the audit opens a fix for a blocked crawler, its steps end with a command under Verify that you can run from your own machine. It sends the request with the crawler’s own user agent.</span></span><span> Our request differs from it: it carries our tag after the user agent and a From header, and it comes from our servers. A rule that matches the exact user-agent string, reads the From header, or looks at where a request comes from can answer the two differently.</span></p><p class="_p_ab5d5b"><span><span data-capability="change_emails">Before an alert about a crawler is sent, we read the same pages again ten minutes after the check, and send it only if that second look sees the same. An alert we could not read again says so.</span></span><span> Both reads come from the same servers, so the second read rules out a passing answer, such as a timeout or a challenge page, but not a rule that refuses our servers alone.</span></p><p class="_see_ab5d5b">See also: <a href="/help/how-we-crawl">How does Crawlmouse crawl my site, and how do I allow or block it?</a></p><p class="_more_ab5d5b">Not answered here? <a href="mailto:support@crawlmouse.com?subject=Crawlmouse%20support&amp;body=Page%3A%20%2Fhelp%2Fcrawler-shown-as-blocked%0D%0A%0D%0AYour%20question%3A%0D%0A">Email support</a></p></div></div></main><footer class="_footer_6caefe" data-v2-footer=""><div class="_wrap_c59efd _grid_6caefe"><div class="_brand_6caefe" data-v2-footer-brand=""><a href="/" class="_brand_69c037" aria-label="Crawlmouse home"><svg width="24" height="22" viewBox="0 0 48 44" fill="none" class="_mark_69c037" xmlns="http://www.w3.org/2000/svg"><line x1="12" y1="10" x2="24" y2="26" stroke="#1a1a18" stroke-width="2.2" stroke-linecap="round"></line><line x1="36" y1="10" x2="24" y2="26" stroke="#1a1a18" stroke-width="2.2" stroke-linecap="round"></line><path d="M 32 31 Q 42 33, 45 42" stroke="#1a1a18" stroke-width="2.2" stroke-linecap="round" fill="none"></path><circle cx="12" cy="10" r="5" fill="#ff7849"></circle><circle cx="36" cy="10" r="5" fill="#ff7849"></circle><circle cx="24" cy="26" r="9" fill="#ff7849"></circle><circle cx="20.5" cy="24" r="1.3" fill="#fdfaf5"></circle><circle cx="27.5" cy="24" r="1.3" fill="#fdfaf5"></circle></svg><span class="_wordmark_69c037" data-v2-wordmark="">crawl<span class="_wordmarkMouse_69c037">mouse</span></span></a><p class="_line_6caefe" data-capability="weekly_checks change_emails">Crawlmouse fetches your site as each AI crawler and tells you when that changes.</p><p class="_mut_c59efd">Nahl Technologies Inc. · Indianapolis</p><div class="_email_6caefe"><span class="_address_6caefe">support@crawlmouse.com</span><button class="_btn_3efa70 _sm_3efa70" type="button" data-v2-button="default">Copy address</button><span role="status" class="_notice_6caefe"></span></div><ul class="_social_6caefe" aria-label="Crawlmouse elsewhere"><li><a href="https://www.facebook.com/profile.php?id=61596663805615" target="_blank" rel="noopener">Facebook<span class="_srOnly_c59efd" data-v2-sr-only=""> (opens in a new tab)</span></a></li></ul><p class="_mut_c59efd">© <span data-v2-year="">2026</span></p></div><nav class="_columns_6caefe" aria-label="Footer"><div data-v2-footer-column=""><h2 class="_title_6caefe">Product</h2><ul class="_list_6caefe"><li><a href="/">Free audit</a></li><li><a href="/product">Product</a></li><li><a href="/pricing">Pricing</a></li><li><a href="/agencies">For agencies</a></li><li><a href="/developers">Developers</a></li><li><a href="/status" class="_status_6caefe" data-v2-status="unknown">Status<svg class="_glyph_6caefe _unverified_6caefe" viewBox="0 0 10 10" aria-hidden="true" focusable="false" data-v2-glyph="unverified" data-v2-glyph-char="○"><circle cx="5" cy="5" r="3.9" fill="none" stroke="currentColor" stroke-width="1.4"></circle></svg></a></li></ul></div><div data-v2-footer-column=""><h2 class="_title_6caefe">Learn</h2><ul class="_list_6caefe"><li><a href="/blog">Blog</a></li><li><a href="/blog/screaming-frog-alternative">Screaming Frog alternatives</a></li><li><a href="/blog/research">Research</a></li><li><a href="/guides">Guides</a></li><li><span class="_planned_6caefe" data-v2-planned="">How the grade works</span></li><li><a href="/bot">Our crawler</a></li></ul></div><div data-v2-footer-column=""><h2 class="_title_6caefe">Free checks</h2><ul class="_list_6caefe"><li><span class="_planned_6caefe" data-v2-planned="">Is GPTBot blocked?</span></li><li><span class="_planned_6caefe" data-v2-planned="">JavaScript-only content?</span></li><li><span class="_planned_6caefe" data-v2-planned="">robots.txt for AI</span></li><li><a href="/ai-readiness-checker">AI readiness checker</a></li><li><a href="/blog/can-ai-crawlers-see-javascript">Can AI crawlers see JavaScript?</a></li><li><a href="/blog/block-ai-crawlers-robots-txt">Blocking AI crawlers in robots.txt</a></li></ul></div><div data-v2-footer-column=""><h2 class="_title_6caefe">Company and legal</h2><ul class="_list_6caefe"><li><a href="/about">About</a></li><li><a href="/contact">Contact</a></li><li><span class="_planned_6caefe" data-v2-planned="">Help</span></li><li><a href="/privacy">Privacy</a></li><li><a href="/terms">Terms</a></li><li><a href="/aup">Acceptable use</a></li><li><span class="_planned_6caefe" data-v2-planned="">Refunds</span></li><li><span class="_planned_6caefe" data-v2-planned="">DPA</span></li><li><a href="/subprocessors">Subprocessors</a></li><li><button type="button" class="_control_6caefe">Cookie settings</button></li></ul></div></nav></div></footer></div>"`;

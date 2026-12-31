@@ -8,3 +8,9 @@ export const WATCHED_PAGES_MAX = 25;
 
 export const PRO_HISTORY_DAYS = 90;
 export const AGENCY_HISTORY_MONTHS = 12;
+
+/**
+ * The minute of each UTC hour the robots.txt reads start at, which the example alert's time is read
+ * from. The job writes its schedule itself (inngest/looks.ts); example-alert.test.ts holds the two equal.
+ */
+export const ROBOTS_READ_MINUTE = 37;

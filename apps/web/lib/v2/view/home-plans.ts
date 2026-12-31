@@ -8,6 +8,7 @@
 import { GATES, type PaidTier } from '../../entitlement-v2';
 import { TRIAL_DAYS } from '../copy/account';
 import type { Tagged } from '../copy/agencies';
+import { HOME_COPY } from '../copy/home';
 import { formatPlanPrice } from '../copy/plan-price';
 import { BUY_COPY, planPages, pricingHref } from '../copy/pricing';
 import { isSoon, type Features } from '../features';
@@ -133,7 +134,7 @@ export function homePlans(f: Features, doors: PlanDoors, on: SprintPublic = NO_S
         ...(on.dailyWatch
           ? [
               {
-                text: 'watched daily, robots.txt hourly',
+                text: `watched ${HOME_COPY.watched.card.looks}`,
                 capabilities: ['daily_watch'],
               } as Tagged,
             ]

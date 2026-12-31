@@ -30,6 +30,12 @@ const ROOT_ID = 'product-story';
 /** The log's axis is marked every half minute. */
 const TICK_MS = 30_000;
 
+/** A comparison row's cells, ours in the Watching row as the view words it, when it does. */
+const ours = (label: string, cells: readonly string[], watching?: string): readonly string[] =>
+  watching && label === COPY.compareWatchingRow
+    ? cells.map((cell, i) => (i === cells.length - 1 ? watching : cell))
+    : cells;
+
 const fraction = (f: number): CSSProperties => ({ ['--v2-m2-f' as string]: f.toFixed(3) });
 
 const Mark = ({ label }: { label: string | null }) =>
@@ -711,7 +717,7 @@ export function ProductScreen({
                     {COPY.compare.rows.map(([label, ...cells]) => (
                       <tr key={label}>
                         <td>{label}</td>
-                        {cells.map((cell, i) => (
+                        {ours(label, cells, data.watching).map((cell, i) => (
                           <td
                             key={COPY.compare.cols[i]}
                             data-l={COPY.compare.cols[i]}
