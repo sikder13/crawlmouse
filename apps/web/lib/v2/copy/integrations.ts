@@ -52,3 +52,144 @@ export function slackFailureReason(code: string): string {
 /** What a test posts: fixed, so nothing of the account or its sites reaches Slack. */
 export const SLACK_TEST_TEXT =
   'Crawlmouse test message: alerts for this account will post to this channel.';
+
+/**
+ * The outgoing webhook and the deploy hooks on the same page (issue #767), while
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the reader.
+ */
+export const WEBHOOK_COPY = {
+  title: 'Webhook for Zapier, Make, n8n and your own tools',
+  none: 'Each alert can also be sent as data to an address you choose. Paste the address your tool gives you.',
+  saved: (host: string, last4: string) =>
+    `Each alert is also sent as data to an address on ${host} that ends in ${last4}. We do not show the rest.`,
+  off: (host: string, last4: string) =>
+    `Nothing is sent now. The stored address is on ${host} and ends in ${last4}.`,
+  url: 'Webhook address',
+  newUrl: 'New webhook address',
+  placeholder: 'https://',
+  urlHint: 'It must start with https://.',
+  newUrlHint: 'Left empty, the stored address stays as it is.',
+  recovery: 'Also send a message when a problem ends',
+  save: 'Save webhook',
+  saveChanges: 'Save changes',
+  saving: 'Saving…',
+  test: 'Send a test',
+  testing: 'Sending…',
+  turnOn: 'Turn it on',
+  rotate: 'Replace signing secret',
+  remove: 'Remove',
+  status: { none: 'Not connected', on: 'Connected', off: 'Off', failing: 'Last message failed' },
+  lastDelivered: (when: string) => `Last message delivered ${when}.`,
+  neverDelivered: 'No message has been delivered yet.',
+  lastFailed: (status: number | null) =>
+    status === null
+      ? 'The last message did not arrive.'
+      : `The last message did not arrive: the address answered ${status}.`,
+  confirmRotate: {
+    ask: 'Replace the signing secret? The one you have now stops working at once.',
+    yes: 'Replace it',
+  },
+  confirmRemove: {
+    ask: 'Remove this webhook? Alerts stop going to it, and its signing secret is deleted.',
+    yes: 'Remove it',
+  },
+  secret: {
+    label: 'Signing secret',
+    what: 'the signing secret',
+    note: 'Copy it now: it is not shown again. Your tool uses it to check that a message came from Crawlmouse.',
+  },
+  said: {
+    created: 'The webhook is saved. Send a test to see it arrive.',
+    changed: 'Your changes are saved.',
+    rotated: 'The signing secret is replaced.',
+    removed: 'The webhook is removed.',
+    turnedOn: 'The webhook is on.',
+    sent: 'The test was delivered.',
+    waiting: 'The test is waiting to be sent. Reload this page in a minute to see how it went.',
+    failed: (reason: string, retrying: boolean) =>
+      `The test was not delivered. ${reason}${retrying ? ' We will try it again in a minute.' : ''}`,
+  },
+} as const;
+
+/** Why a test did not arrive, from the code the sender recorded (`lib/v2/monitor/webhook-post.ts`). */
+export function webhookFailureReason(code: unknown): string {
+  if (code === 'http_error') return 'The address answered with an error.';
+  if (code === 'redirect') return 'The address sent us to another one, and we do not follow it.';
+  if (code === 'timeout') return 'The address did not answer within ten seconds.';
+  if (code === 'tls_failed') return 'The address has no valid https certificate.';
+  if (code === 'dns_failed') return 'We could not find that host.';
+  if (code === 'url_refused' || code === 'address_refused')
+    return 'The stored address is not one we can send to. Save a new one.';
+  return 'The address could not be reached.';
+}
+
+export const DEPLOY_HOOKS_COPY = {
+  title: 'Deploy hook',
+  body: 'Call a private address after each release. Two minutes later we read the site’s robots.txt and its watched pages. Add the address to Vercel, Netlify or a GitHub workflow.',
+  /** On Free, for an address kept from a paid plan: a call to it is refused, and it can be deleted. */
+  onFree:
+    'Deploy hooks are on Pro. A call to an address below is refused on Free. Delete it if you no longer need it.',
+  empty: 'Add a site first, then create its address here.',
+  count: (n: number, of: number) => `${n} of ${of} ${of === 1 ? 'site' : 'sites'}`,
+  columns: { site: 'Site', address: 'Private address', last: 'Last call' },
+  never: 'never called',
+  noAddress: 'no address',
+  create: 'Create an address',
+  creating: 'Creating…',
+  rotate: 'Replace',
+  remove: 'Delete',
+  context: (host: string) => `the deploy hook of ${host}`,
+  createContext: (host: string) => `for ${host}`,
+  confirmRotate: {
+    ask: 'Replace this address? The one you have now stops working at once.',
+    yes: 'Replace it',
+  },
+  confirmRemove: {
+    ask: 'Delete this address? Deploys that call it are no longer checked.',
+    yes: 'Delete it',
+  },
+  shown: {
+    what: 'the private address',
+    note: 'Copy it now: it is not shown again. Anyone who has it can call it.',
+  },
+  said: {
+    created: (host: string) => `The address for ${host} is ready.`,
+    rotated: (host: string) => `The address for ${host} is replaced.`,
+    removed: (host: string) => `The address for ${host} is deleted.`,
+  },
+} as const;
+
+/** What both say beside their own answers. */
+export const TOOLS_COPY = {
+  copy: 'Copy',
+  done: 'I have copied it',
+  keep: 'Keep it',
+  working: 'Working…',
+  noAnswer:
+    'We got no clear answer, so the change may not have been saved. Reload this page before you try again.',
+} as const;
+
+/** A refusal of either route in the reader's words, by its code; null for one it has no words for. */
+const REFUSALS: Readonly<Record<string, string>> = {
+  auth_required: 'You are signed out, so nothing was changed. Sign in and try again.',
+  role_refused: 'Your role cannot change this. Ask the account’s owner.',
+  scoped_seat: 'Your seat covers only some of the account’s sites, so it cannot change this.',
+  upgrade_required: 'This is on Pro, so nothing was changed.',
+  not_found: 'It is no longer there. Reload this page to see what is stored.',
+  invalid: 'Those details could not be used. Check them and try again.',
+  webhook_storage_unavailable:
+    'Webhooks cannot be saved or sent right now. Nothing was changed. Try again later.',
+  webhook_off: 'The webhook is off, so no test was sent. Turn it on first.',
+  webhook_not_sent: 'No test was sent. Reload this page and try again.',
+  no_site: 'Add a site first, then send a test.',
+  rate_limited: 'An account can send ten tests a day, and today’s are used. Try again tomorrow.',
+  hook_exists: 'This site already has an address. Reload this page to see it.',
+  conflict: 'Someone else changed this address at the same moment. Reload this page to see it.',
+  staging_site: 'A staging site has its own deploy hook, on its site page.',
+  no_account: 'There is no account to change. Reload this page.',
+  account_ambiguous: 'Choose an account in the menu first, then try again.',
+};
+
+export const refusalLine = (code: unknown): string =>
+  (typeof code === 'string' && Object.hasOwn(REFUSALS, code) && REFUSALS[code]) ||
+  TOOLS_COPY.noAnswer;

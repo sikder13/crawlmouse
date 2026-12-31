@@ -3,7 +3,11 @@ import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
-import type { IntegrationCardView, IntegrationsView } from '../../../../lib/v2/view/integrations';
+import type {
+  IntegrationCardView,
+  IntegrationsView,
+  ToolsView,
+} from '../../../../lib/v2/view/integrations';
 import type { ClientRoutingView } from '../../../../lib/v2/view/client-routing';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
@@ -12,7 +16,15 @@ import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 import { NoticeLine } from '../settings/NoticeLine';
 import { ClientRouteForm } from './ClientRouteForm';
 import { ClientRoutingTable } from './ClientRoutingTable';
+import { DeployHooksTable } from './DeployHooksTable';
 import styles from './IntegrationsScreen.module.css';
+import { WebhookSection } from './WebhookSection';
+
+/** The outgoing webhook and the deploy hooks, with what a preview shows as just created. */
+export interface IntegrationTools extends ToolsView {
+  /** A preview's made-up values. The page has none: a live value is in a route's answer alone. */
+  justCreated?: { secret: string; addresses: Readonly<Record<string, string>> };
+}
 
 /**
  * One connection: what it does or holds, its state, and what the reader can do with it. D2's panel
@@ -56,6 +68,17 @@ function IntegrationCard({
   );
 }
 
+function Tools({ tools }: { tools: IntegrationTools | null }) {
+  if (tools === null) return null;
+  const { webhook, hooks, justCreated } = tools;
+  return (
+    <>
+      {webhook ? <WebhookSection data={webhook} secret={justCreated?.secret} /> : null}
+      {hooks ? <DeployHooksTable data={hooks} shown={justCreated?.addresses} /> : null}
+    </>
+  );
+}
+
 /**
  * Settings › Integrations of an agency: one client's form when it is open, where each client's
  * alerts go, then the channel a client
@@ -65,10 +88,12 @@ function AgencyIntegrations({
   data,
   notice,
   routing,
+  tools,
 }: {
   data: IntegrationsView;
   notice: Notice | null;
   routing: ClientRoutingView;
+  tools: IntegrationTools | null;
 }) {
   const { headline, table, form, coming } = routing;
   const subClass = `${styles.sub} ${styles.measure}`;
@@ -82,6 +107,7 @@ function AgencyIntegrations({
       {data.cards.map((card) => (
         <IntegrationCard key={card.key} card={card} subClass={subClass} />
       ))}
+      <Tools tools={tools} />
       <Card as="section" className={styles.panel}>
         <div className={styles.head}>
           <div>
@@ -104,13 +130,17 @@ export function IntegrationsScreen({
   data,
   notice = null,
   routing = null,
+  tools = null,
 }: {
   data: IntegrationsView;
   notice?: Notice | null;
   /** An agency's per-client routing (issue #647); null on every other account, and while it is off. */
   routing?: ClientRoutingView | null;
+  /** The webhook and the deploy hooks (issue #767); null while V2_WEBHOOKS_AND_DEPLOY_HOOKS is off. */
+  tools?: IntegrationTools | null;
 }) {
-  if (routing) return <AgencyIntegrations data={data} notice={notice} routing={routing} />;
+  if (routing)
+    return <AgencyIntegrations data={data} notice={notice} routing={routing} tools={tools} />;
   return (
     <AccountFrame shell={data.shell}>
       <header className={shared.header}>
@@ -123,6 +153,7 @@ export function IntegrationsScreen({
       {data.cards.map((card) => (
         <IntegrationCard key={card.key} card={card} />
       ))}
+      <Tools tools={tools} />
     </AccountFrame>
   );
 }
