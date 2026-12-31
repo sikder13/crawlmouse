@@ -43,25 +43,35 @@ function Mark({ access }: { access: StripAccess }) {
   );
 }
 
-/** A crawler's last known state, and the day it is from when that is not today. */
-function Latest({ days }: { days: Strip['days'] }) {
-  const last = days.filter((d) => d.access !== 'not_checked').at(-1);
-  const access = last?.access ?? 'not_checked';
+/** A crawler's newest result, and the day it is from when that is not today. */
+function Latest({ strip: { days, latest } }: { strip: Strip }) {
+  const access = latest?.access ?? 'not_checked';
   const name = COPY.access[access];
   return (
     <span className={styles.state} {...vouch(access)}>
       <Mark access={access} />
-      <span>{last && last !== days.at(-1) ? COPY.latest(name, last.day) : name}</span>
+      <span>
+        {latest && latest.day !== days.at(-1)!.day ? COPY.latest(name, latest.day) : name}
+      </span>
     </span>
   );
 }
 
 /** Each crawler's access day by day, and when those results start (`stripStart` of the view). */
-export function CrawlerStrip({ strip, start }: { strip: readonly Strip[]; start: string | null }) {
+export function CrawlerStrip({
+  strip,
+  start,
+  days,
+}: {
+  strip: readonly Strip[];
+  start: string | null;
+  /** How many days the table below shows. */
+  days: number;
+}) {
   const read = strip.some((c) => c.days.some((d) => d.access !== 'not_checked'));
   return (
     <Card as="section" className={shared.panel}>
-      <CardHead title={COPY.title} sub={read ? COPY.sub(strip[0]!.days.length) : null} />
+      <CardHead title={COPY.title} sub={read ? COPY.sub(strip[0]!.days.length, days) : null} />
       {read ? (
         <>
           {start ? <p className={styles.none}>{start}</p> : null}
@@ -85,7 +95,7 @@ export function CrawlerStrip({ strip, start }: { strip: readonly Strip[]; start:
                       </li>
                     ))}
                   </ol>,
-                  <Latest key="l" days={c.days} />,
+                  <Latest key="l" strip={c} />,
                 ],
               }))}
             />

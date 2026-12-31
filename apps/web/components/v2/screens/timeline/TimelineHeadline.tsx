@@ -4,9 +4,9 @@ import { HeadlineCard } from '../dashboard-pro/ProDashboardScreen';
 
 /** What the reader is told first: the open incident and the way to it, else how today went. */
 export function TimelineHeadline({
-  data: { site, incident, view },
+  data: { site, incident, view, planActions },
 }: {
-  data: Pick<TimelineScreenView, 'site' | 'incident' | 'view'>;
+  data: Pick<TimelineScreenView, 'site' | 'incident' | 'view' | 'planActions'>;
 }) {
   const head = view?.head ?? COPY.noSite;
   return (
@@ -19,7 +19,7 @@ export function TimelineHeadline({
         lead: incident ? head.title : head.body,
         actions: incident
           ? [{ label: COPY.status.openIncident, href: incident.href, primary: true }]
-          : [],
+          : planActions,
         evidence: null,
       }}
     />

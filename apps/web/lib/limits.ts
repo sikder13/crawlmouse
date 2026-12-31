@@ -29,6 +29,9 @@ export const GLOBAL_AUDITS_BUCKET = 'global:audits:day';
 // Issue #641: robots.txt reads and manual looks over all sites in an hour. Apart from the ceiling above
 // on purpose: hourly reads of a few hundred sites would use up the day's audits.
 export const GLOBAL_LOOKS_PER_HOUR = 5000;
+// Pages asked as they are added to a site's watched pages (issue #808). Over it a page is still added,
+// and first read by the next look, so adding and removing in a loop cannot be used to load a site.
+export const WATCHED_ADD_CHECKS_PER_SITE_PER_HOUR = 60;
 // Sign-in emails per IP: a backstop, not the main protection (CTO note 189, owner-approved §5).
 // Offices, agencies, co-working spaces and CGNAT put many people behind one address; 5 refused them.
 export const MAGIC_LINK_PER_IP_PER_HOUR = 30;

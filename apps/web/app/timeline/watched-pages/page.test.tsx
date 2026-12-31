@@ -11,6 +11,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import type { Call } from '../../../__tests__/helpers/postgrest-pglite';
+import { insertRow, prepareMeasurement, ROWS } from '../../../__tests__/helpers/v2-check-tables';
 import {
   addSeat,
   adminOver,
@@ -210,6 +211,80 @@ describe('/timeline/watched-pages, what each reader is offered', () => {
     expect(text).toContain('/agency-page');
     expect(buttons(main)).toEqual([]);
     expect(text).toContain('Only the account’s owner can add or remove pages.');
+  });
+});
+
+describe('/timeline/watched-pages, a page that answers 404 (issue #808)', () => {
+  const WARNING = 'This page answered 404 when we tried it. Check the address.';
+  const path = '/gone-page';
+  const read = (status: number) =>
+    h.db.query(
+      `update public.watched_pages set last_status = $2::int, last_checked_at = now(),
+         last_state = jsonb_build_object('status', $2::int, 'words', null, 'crawlers', '{}'::jsonb)
+       where path = $1`,
+      [path, status],
+    );
+  const rowOf = (main: Element | null) =>
+    [...main!.querySelectorAll('tbody tr')].find((r) => r.textContent!.includes(path))!
+      .textContent!;
+  /** A look's change of the page on this site. */
+  const changed = async (site: { id: string }, before: string, after: string) => {
+    const look = randomUUID();
+    await h.db.query(
+      `insert into public.looks (id, site_id, kind, day, started_at, finished_at, outcome)
+       values ($1, $2, 'manual_look', now()::date, now(), now(), 'changed')`,
+      [look, site.id],
+    );
+    await h.db.query(
+      `insert into public.changes (site_id, look_id, detected_at, kind, subject, summary, "where",
+         pages_affected, grade_deltas, before, after)
+       values ($1, $2, now(), 'changed', 'page_state', 's', $3, 1, '[]', $4, $5)`,
+      [site.id, look, path, JSON.stringify([before]), JSON.stringify([after])],
+    );
+  };
+  beforeAll(async () => {
+    await prepareMeasurement(h.db);
+    await watch(pro, path, second);
+  });
+
+  it('has the warning beside it where it never worked, and none before it is read', async () => {
+    const before = rowOf((await open(pro, { site: second.id })).main);
+    expect(before).not.toContain(WARNING);
+    expect(before.match(/Not checked/g)).toHaveLength(3);
+    await read(404);
+    const row = rowOf((await open(pro, { site: second.id })).main);
+    expect(row).toContain('Answered 404');
+    expect(row).toContain(WARNING);
+    expect(row).toContain('No change seen');
+    // The viewer, the sites and the pages, then what is known of the one page.
+    expect(h.log.map((c) => (c as Call[])[0]![1]).slice(5)).toEqual(['changes', 'checks']);
+  });
+
+  it('keeps it where a full audit was answered at the other spelling alone', async () => {
+    const audit = async (final: string) => {
+      const id = randomUUID();
+      await insertRow(h.db, 'checks', ROWS.checks(id, second.id));
+      await insertRow(h.db, 'page_results', {
+        ...ROWS.page_results(id, `https://${second.host}${path}`),
+        final_url: `https://${second.host}${final}`,
+      });
+      return id;
+    };
+    const other = await audit(`${path}/`);
+    expect(rowOf((await open(pro, { site: second.id })).main)).toContain(WARNING);
+    const same = await audit(path);
+    expect(rowOf((await open(pro, { site: second.id })).main)).not.toContain(WARNING);
+    await h.db.query('delete from public.checks where id = any($1)', [[other, same]]);
+  });
+
+  it('has none where it answered 200 before', async () => {
+    // A change of the same page on another site says nothing of this one.
+    await changed(pro.site, 'status 200', 'status 404');
+    expect(rowOf((await open(pro, { site: second.id })).main)).toContain(WARNING);
+    await changed(second, 'status 200', 'status 404');
+    const row = rowOf((await open(pro, { site: second.id })).main);
+    expect(row).toContain('Answered 404');
+    expect(row).not.toContain('Check the address');
   });
 });
 

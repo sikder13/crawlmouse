@@ -7,10 +7,16 @@
  * measured is not compared, and the page keeps what was last known of it. A page that timed out,
  * answered 5xx or refused our own request is a failed or refused read: no change is written for it.
  *
+ * A page answered 404 or 410 at an address that has never answered 2xx for us may be served at its other
+ * spelling (issue #808, ./page-spelling.ts): `pagesResult` stores what it read and names those pages,
+ * `pagesSpellings` asks each one's other spelling once, `pagesPostAgain` posts those that answered as
+ * the look's second batch, so their crawlers are tested, and `pagesFinish` stores each at the address
+ * that answered. The look is settled there and not before.
+ *
  * `last_content_hash` is not used: it is for skipping the parse of a page that did not change, and the
  * worker, which counts the words, answers no hash.
  */
-import { canonicalizeUrl, stableId } from '@crawlmouse/engine/v2/pipeline';
+import { canonicalizeUrl, stableId, type safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import { IdentityRoleSchema, VerdictSchema } from '@crawlmouse/types/v2';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
@@ -18,9 +24,19 @@ import { batchIdOf, WorkerError, type WorkerClient } from '../../worker-client/t
 import { evidenceAt, quotedLines, type LookEvent } from '../record/record-event';
 import { OURS, REFUSED_STATUS } from './daily-look';
 import type { CrawlerAccess, LookResult, LookStore } from './look-store';
+import {
+  answeredBefore,
+  askPage,
+  endsInSlash,
+  isGone,
+  isServed,
+  otherSpelling,
+  spelled,
+  type KnownPage,
+} from './page-spelling';
 import { lookable, type LookGate } from './robots-functions';
 import { verdictClass } from './sentinel';
-import { crawlerAccess, type SentinelStore } from './sentinel-work';
+import { crawlerAccess, withMeasured, worstOf, type SentinelStore } from './sentinel-work';
 
 /** Pages one batch may hold (the worker's MAX_URLS_PER_BATCH); the database caps a site below it. */
 const PAGES_PER_BATCH = 50;
@@ -48,7 +64,10 @@ export interface WatchedPage {
 
 export interface WatchedPagesStore {
   enabled(siteId: string): Promise<WatchedPage[]>;
-  save(id: string, state: PageState, at: string, changed: boolean): Promise<void>;
+  /** Stores what the page was read as and, when `url` is given, that it is read there from then on. */
+  save(id: string, state: PageState, at: string, changed: boolean, url?: string): Promise<void>;
+  /** The pages whose address has answered 2xx for us, by id. */
+  answeredBefore(siteId: string, pages: readonly KnownPage[]): Promise<Set<string>>;
 }
 
 export function supabaseWatchedPages(sb: SupabaseClient): WatchedPagesStore {
@@ -70,10 +89,13 @@ export function supabaseWatchedPages(sb: SupabaseClient): WatchedPagesStore {
       }));
     },
 
-    async save(id, state, at, changed) {
+    answeredBefore: (siteId, pages) => answeredBefore(sb, siteId, pages),
+
+    async save(id, state, at, changed, url) {
       const { error } = await sb
         .from('watched_pages')
         .update({
+          ...(url === undefined ? {} : { url }),
           last_state: state,
           last_status: state.status,
           last_checked_at: at,
@@ -160,7 +182,24 @@ export interface PagesDeps extends LookGate {
   /** Null when no worker is configured. */
   worker(): WorkerClient | null;
   nonce(): string;
+  fetch: typeof safeFetch;
 }
+
+/** What `pagesResult` leaves to `pagesFinish`, in a step's output: under inngest's 4 KB for 25 pages. */
+export interface Waiting {
+  changed: number;
+  access: CrawlerAccess | null;
+}
+/** A page whose other spelling answered: whether that one ends in a slash, and its status. */
+export interface Found {
+  id: string;
+  slash: boolean;
+  status: number;
+}
+/** Other spellings asked at once, all of one site. */
+const SPELLINGS_AT_ONCE = 3;
+
+const ended = (changed: number): LookResult => ({ outcome: changed > 0 ? 'changed' : 'unchanged' });
 
 /** The id a look's page batch is posted under, which no `checks` row holds. */
 export const pagesCheckId = (lookId: string): string => stableId('pages_look', lookId);
@@ -178,7 +217,8 @@ export function postable(pages: readonly WatchedPage[], host: string): WatchedPa
 export function pagesWork(deps: PagesDeps) {
   /**
    * Ends the look with what its pages said. A daily look's row is the crawler tests' to settle, so
-   * its pages only add a change to it. `access` is a manual look's alone, for the same reason.
+   * its pages only add a change to it, and `access` is stored on the other two alone. It is stored
+   * with what the look's robots.txt read declared, the worst of the two for each crawler.
    */
   const settle = async (
     lookId: string,
@@ -186,11 +226,43 @@ export function pagesWork(deps: PagesDeps) {
     access: CrawlerAccess | null = null,
   ): Promise<void> => {
     const look = await deps.looks.look(lookId);
-    const manual = look?.kind === 'manual_look';
-    const own = manual || look?.kind === 'deploy_look';
+    const own = look?.kind === 'manual_look' || look?.kind === 'deploy_look';
     if (!own && result.outcome !== 'changed') return;
     const at = new Date(deps.now()).toISOString();
-    await deps.looks.settle(lookId, result, at, manual ? access : null);
+    const met = own && access ? withMeasured(look.access, access) : null;
+    await deps.looks.settle(lookId, result, at, met, true);
+  };
+
+  /** Posts pages as the look's batch `batch`; its id, also where an earlier try posted it already. */
+  const post = async (
+    worker: WorkerClient,
+    site: { id: string; host: string },
+    lookId: string,
+    batch: number,
+    urls: readonly string[],
+  ): Promise<string> => {
+    const checkId = pagesCheckId(lookId);
+    try {
+      const posted = await worker.postBatch({
+        kind: 'access',
+        check_id: checkId,
+        site_id: site.id,
+        site_host: site.host,
+        batch,
+        nonce: deps.nonce(),
+        budget: {
+          max_requests: urls.length * REQUESTS_PER_PAGE + 10,
+          max_bytes: PAGES_MAX_BYTES,
+          max_seconds: PAGES_MAX_SECONDS,
+        },
+        pages: urls.map((url) => ({ url, template_key: '/watched' })),
+      });
+      return posted.batch_id;
+    } catch (e) {
+      // A retry after a lost answer: the batch is there to be read.
+      if (e instanceof WorkerError && e.kind === 'batch_exists') return batchIdOf(checkId, batch);
+      throw e;
+    }
   };
 
   return {
@@ -209,39 +281,31 @@ export function pagesWork(deps: PagesDeps) {
       if (pages.length === 0) return stop('no_pages');
       const worker = deps.worker();
       if (worker === null) return stop('no_worker');
-      const checkId = pagesCheckId(lookId);
       try {
-        const posted = await worker.postBatch({
-          kind: 'access',
-          check_id: checkId,
-          site_id: siteId,
-          site_host: site.host,
-          batch: 0,
-          nonce: deps.nonce(),
-          budget: {
-            max_requests: pages.length * REQUESTS_PER_PAGE + 10,
-            max_bytes: PAGES_MAX_BYTES,
-            max_seconds: PAGES_MAX_SECONDS,
-          },
-          pages: pages.map((p) => ({ url: p.url, template_key: '/watched' })),
-        });
-        return { batchId: posted.batch_id };
+        const urls = pages.map((p) => p.url);
+        return { batchId: await post(worker, { id: siteId, host: site.host }, lookId, 0, urls) };
       } catch (e) {
-        if (!(e instanceof WorkerError)) throw e;
-        // A retry after a lost answer: the batch is there to be read.
-        if (e.kind === 'batch_exists') return { batchId: batchIdOf(checkId, 0) };
-        if (e.kind === 'busy' || e.kind === 'paused') return stop(`worker_${e.kind}`);
+        if (e instanceof WorkerError && (e.kind === 'busy' || e.kind === 'paused')) {
+          return stop(`worker_${e.kind}`);
+        }
         throw e;
       }
     },
 
-    /** The batch's answer, compared and stored. `last`: nothing will ask again. */
+    /**
+     * The batch's answer, compared and stored. `last`: nothing will ask again. `waiting`: the look is
+     * not settled, and `ids` are the pages whose other spelling is to be asked.
+     */
     async pagesResult(
       siteId: string,
       lookId: string,
       batchId: string,
       last: boolean,
-    ): Promise<{ status: 'running' | 'failed' } | { status: 'done'; changed: number }> {
+    ): Promise<
+      | { status: 'running' | 'failed' }
+      | { status: 'done'; changed: number }
+      | ({ status: 'waiting'; ids: string[] } & Waiting)
+    > {
       const fail = async (reason: string) => {
         await settle(lookId, { outcome: 'failed', reason });
         return { status: 'failed' as const };
@@ -261,6 +325,7 @@ export function pagesWork(deps: PagesDeps) {
       let read = 0;
       let unread: Unread | null = null;
       const told: PageTest[] = [];
+      const gone: KnownPage[] = [];
       for (const page of postable(await deps.pages.enabled(siteId), site.host)) {
         const url = canonicalizeUrl(page.url);
         const tests = answer.data.access_tests.filter((t) => t.page_url === url);
@@ -272,6 +337,9 @@ export function pagesWork(deps: PagesDeps) {
         read += 1;
         told.push(...tests);
         const before = page.lastState;
+        if (isGone(now.status) && otherSpelling(page.url) !== null) {
+          gone.push({ ...page, status: before?.status ?? null });
+        }
         const moved = before === null ? [] : pageDiff(before, now);
         if (moved.length > 0) {
           changed += 1;
@@ -309,15 +377,107 @@ export function pagesWork(deps: PagesDeps) {
           moved.length > 0,
         );
       }
+      const access = crawlerAccess(told);
+      if (gone.length > 0) {
+        const answered = await deps.pages.answeredBefore(siteId, gone);
+        const ids = gone.filter((p) => !answered.has(p.id)).map((p) => p.id);
+        if (ids.length > 0) return { status: 'waiting', ids, changed, access };
+      }
       await settle(
         lookId,
-        changed > 0
-          ? { outcome: 'changed' }
-          : read > 0
-            ? { outcome: 'unchanged' }
-            : (unread ?? { outcome: 'failed', reason: 'no_pages' }),
-        crawlerAccess(told),
+        read > 0 ? ended(changed) : (unread ?? { outcome: 'failed', reason: 'no_pages' }),
+        access,
       );
+      return { status: 'done', changed };
+    },
+
+    /** Asks the other spelling of each page named, once; those that answered 2xx on the site's host. */
+    async pagesSpellings(siteId: string, ids: readonly string[]): Promise<{ found: Found[] }> {
+      const site = deps.paused() ? null : await deps.sites.watchableSite(siteId);
+      if (site === null) return { found: [] };
+      const pages = postable(await deps.pages.enabled(siteId), site.host).filter((p) =>
+        ids.includes(p.id),
+      );
+      const found: Found[] = [];
+      for (let i = 0; i < pages.length; i += SPELLINGS_AT_ONCE) {
+        const asked = pages.slice(i, i + SPELLINGS_AT_ONCE).map(async ({ id, url }) => {
+          const other = otherSpelling(url);
+          const status = other === null ? null : await askPage(deps.fetch, other);
+          return other !== null && status !== null && isServed(status)
+            ? [{ id, slash: endsInSlash(other), status }]
+            : [];
+        });
+        found.push(...(await Promise.all(asked)).flat());
+      }
+      return { found };
+    },
+
+    /**
+     * Posts the spellings that answered as the look's second batch, for their crawlers' tests. Null
+     * when the worker does not take it: the pages are then stored with what they answered alone.
+     */
+    async pagesPostAgain(
+      siteId: string,
+      lookId: string,
+      found: readonly Found[],
+    ): Promise<{ batchId: string | null }> {
+      const worker = deps.paused() ? null : deps.worker();
+      const site = await deps.sites.watchableSite(siteId);
+      if (worker === null || site === null) return { batchId: null };
+      const urls = postable(await deps.pages.enabled(siteId), site.host).flatMap((p) => {
+        const at = found.find((f) => f.id === p.id);
+        return at ? [spelled(p.url, at.slash)] : [];
+      });
+      if (urls.length === 0) return { batchId: null };
+      try {
+        return { batchId: await post(worker, { id: siteId, host: site.host }, lookId, 1, urls) };
+      } catch (e) {
+        if (e instanceof WorkerError) return { batchId: null };
+        throw e;
+      }
+    },
+
+    /**
+     * Stores each page found at its other spelling, there, and settles the look. No change is written:
+     * what the typed address answered is not an earlier state of this one. A page the second batch met
+     * as not served keeps its typed address and the state already stored.
+     */
+    async pagesFinish(
+      siteId: string,
+      lookId: string,
+      waiting: Waiting,
+      found: readonly Found[],
+      batchId: string | null,
+      last: boolean,
+    ): Promise<{ status: 'running' } | { status: 'done'; changed: number }> {
+      const { changed, access } = waiting;
+      const worker = batchId === null ? null : deps.worker();
+      let tests: PageTest[] = [];
+      if (worker !== null && batchId !== null) {
+        const poll = await worker.pollBatch(batchId);
+        if (poll.status === 'running' && !last) return { status: 'running' };
+        const answer = poll.status === 'done' ? AnswerSchema.safeParse(poll.result) : null;
+        tests = answer?.data?.access_tests ?? [];
+      }
+      const at = new Date(deps.now()).toISOString();
+      const told: PageTest[] = [];
+      for (const page of found.length > 0 ? await deps.pages.enabled(siteId) : []) {
+        const here = found.find((f) => f.id === page.id);
+        if (!here) continue;
+        const url = spelled(page.url, here.slash);
+        const own = tests.filter((t) => t.page_url === canonicalizeUrl(url));
+        const now = readPage(own);
+        const read = 'outcome' in now ? null : now;
+        if (read !== null && read.status !== null && !isServed(read.status)) continue;
+        if (read !== null) told.push(...own);
+        const state = {
+          status: read?.status ?? here.status,
+          words: read?.words ?? null,
+          crawlers: read?.crawlers ?? {},
+        };
+        await deps.pages.save(page.id, state, at, false, url);
+      }
+      await settle(lookId, ended(changed), worstOf(access, crawlerAccess(told)));
       return { status: 'done', changed };
     },
   };

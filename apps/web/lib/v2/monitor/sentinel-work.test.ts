@@ -13,7 +13,7 @@ import {
   type WorkerClient,
 } from '../../worker-client/types';
 import type { LookEvent } from '../record/record-event';
-import type { CrawlerAccess, LookResult } from './look-store';
+import type { LookResult, StoredAccess } from './look-store';
 import { sentinelHour } from './sentinel';
 import {
   SENTINEL_LOOK_BUDGET,
@@ -317,7 +317,7 @@ describe('the stored daily look (issue #641)', () => {
     const opened: string[] = [];
     const settled: LookResult[] = [];
     /** What each settle stored of the crawlers. */
-    const access: (CrawlerAccess | null | undefined)[] = [];
+    const access: (StoredAccess | null | undefined)[] = [];
     const events: LookEvent[] = [];
     const pagesAsked: string[] = [];
     const h = harness(

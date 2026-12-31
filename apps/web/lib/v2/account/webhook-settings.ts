@@ -47,18 +47,21 @@ export interface WebhookView {
   label: string;
   /** `failing`: on, and its last attempt failed. */
   status: 'on' | 'off' | 'failing';
+  /** Whether it is sent the message that an incident is over. */
+  include_recovery: boolean;
 }
 
 export const viewOf = (
   d: Pick<
     WebhookDestination,
-    'url_host' | 'url_last4' | 'label' | 'enabled' | 'consecutive_failures'
+    'url_host' | 'url_last4' | 'label' | 'enabled' | 'include_recovery' | 'consecutive_failures'
   >,
 ): WebhookView => ({
   url_host: d.url_host,
   url_last4: d.url_last4,
   label: d.label,
   status: !d.enabled ? 'off' : d.consecutive_failures > 0 ? 'failing' : 'on',
+  include_recovery: d.include_recovery,
 });
 
 export type UrlRefusal = WebhookUrlRefusal | 'dns_failed' | 'address_refused';

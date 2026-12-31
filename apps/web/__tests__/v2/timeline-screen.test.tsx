@@ -94,7 +94,6 @@ describe('the headline', () => {
     ['unchanged', 'Nothing changed today.'],
     ['first', 'This is the first day of the timeline.'],
     ['unchecked', 'Not checked today.'],
-    ['free', 'The Free plan keeps no history.'],
   ] as const)('of %s says so, and asks for no action', (state, title) => {
     const el = preview(state);
     expect(text(el.querySelector('h1'))).toBe(title);
@@ -177,6 +176,37 @@ describe('the days', () => {
     expect(rows(el)[0]).toContain('You pressed Check now');
   });
 
+  it.each([
+    [1, 'First check: 1 fix found'],
+    [2, 'First check: 2 fixes found'],
+  ])('call a site’s first full audit a first check, with %i found', (n, title) => {
+    const events = Array.from({ length: n }, (_, i) =>
+      event({
+        id: id(i + 1),
+        check_id: id(600),
+        kind: 'opened',
+        summary: `/found-${i + 1}`,
+        source: null,
+        look_id: null,
+      }),
+    );
+    const el = screen({ events });
+    expect(text(el.querySelector('h1'))).toBe(title);
+    expect(el.querySelector('[data-v2-situation]')!.getAttribute('data-v2-situation')).toBe(
+      'first',
+    );
+    const [today, ...more] = rows(el);
+    expect(more).toEqual([]);
+    for (const said of ['First check', 'Full audit', ...events.map((e) => e.summary)])
+      expect(today).toContain(said);
+    // The column "What changed" keeps its name; the day's result is not "Changed".
+    expect(text(el)).not.toMatch(/Changed|found today/);
+
+    const later = screen({ events: [{ ...events[0]!, previous_check_id: id(599) }] });
+    expect(text(later.querySelector('h1'))).toBe('1 change was found today.');
+    expect(rows(later)[0]).toContain('Changed');
+  });
+
   it('are the newest first, with every earlier day one press away', () => {
     const data = timelinePreview('unchanged');
     const el = draw(data);
@@ -190,6 +220,46 @@ describe('the days', () => {
       `Show ${days.length - NEWEST_DAYS} earlier days`,
     );
     expect(text(el)).toContain('Pro keeps 90 days.');
+  });
+});
+
+describe('a day with many changes alike', () => {
+  const today = () =>
+    preview('repeated').querySelector('table[aria-label="Day by day"] tbody tr')!.children;
+
+  it('says them in one sentence, with each of them one press away', () => {
+    const cell = today()[2]!;
+    const [fold, ...more] = cell.querySelectorAll('details');
+    expect(more).toEqual([]);
+    expect(fold!.hasAttribute('open')).toBe(false);
+    expect(text(fold!.querySelector('summary'))).toBe('Show all 12');
+    const each = [...fold!.querySelectorAll('li')].map((li) => text(li));
+    expect(each).toHaveLength(12);
+    expect(each[0]).toBe(
+      'robots.txt rules for OAI-SearchBot changed: 1 rule added, 1 removed, read at 14:37 EST',
+    );
+    fold!.remove();
+    expect(text(cell)).toContain(
+      'robots.txt rules for OAI-SearchBot changed 12 times: 1 rule added, 1 removed each time, last read at 14:37 EST',
+    );
+  });
+
+  it('says its messages in one line, with each of them one press away', () => {
+    const fold = today()[4]!.querySelector('details')!;
+    expect(text(fold.querySelector('summary'))).toBe('Show all 6');
+    expect(fold.querySelectorAll('li')).toHaveLength(6);
+    fold.remove();
+    expect(text(today()[4])).toContain(
+      'you@example-outfitter.com by email, 6 times, last at 14:37 EST',
+    );
+  });
+
+  it('still counts each of them in the headline', () => {
+    expect(text(preview('repeated').querySelector('h1'))).toBe('12 changes were found today.');
+  });
+
+  it('is drawn without a disclosure where nothing repeats', () => {
+    expect(preview('incident').querySelectorAll('td details')).toHaveLength(0);
   });
 });
 
@@ -240,6 +310,64 @@ describe('the crawler strip', () => {
     expect(marks.at(-1)).toBe('Sun 27 Dec: Allowed');
   });
 
+  it('says the results are full audits’ where no look has one, over the grid that shows them', () => {
+    const el = screen({
+      looks: [
+        look(),
+        look({
+          id: id(501),
+          started_at: '2026-12-26T11:00:00.000Z',
+          finished_at: '2026-12-26T11:00:00.000Z',
+        }),
+      ],
+      checks: [
+        {
+          id: id(600),
+          site_id: id(900),
+          status: 'finished',
+          finished_at: '2026-12-27T15:00:00.000Z',
+          crawlers: [{ ua: 'GPTBot', verdict: 'allowed' }],
+        },
+      ],
+    });
+    expect([...el.querySelector('ol')!.children].map((li) => text(li))).toEqual([
+      'Sat 26 Dec: Not checked',
+      'Sun 27 Dec: Allowed',
+    ]);
+    expect(text(el)).toContain(
+      'Results from full audits; daily results start with the next daily look',
+    );
+    expect(text(el)).not.toContain('There are no day-by-day results yet.');
+  });
+
+  it('says over the grid how many days the table shows, where it draws the newest of them', () => {
+    const el = preview('unchanged');
+    expect(text(el)).toContain(
+      'The last 30 of the 40 days below, oldest on the left and today on the right.',
+    );
+    expect(text(el)).toContain('Showing 40 of 90 days.');
+  });
+
+  it('marks a day by its worst result, and names the newest beside it', () => {
+    const el = screen({
+      looks: [
+        look({
+          kind: 'hourly_robots_day',
+          finished_at: '2026-12-27T19:37:00.000Z',
+          crawler_access: {
+            'OAI-SearchBot': {
+              blocked: ['2026-12-27T17:37:00.000Z', '2026-12-27T17:37:00.000Z'],
+              allowed: ['2026-12-27T11:37:00.000Z', '2026-12-27T19:37:00.000Z'],
+            },
+          },
+        }),
+      ],
+    });
+    const row = el.querySelector('ol')!.closest('tr')!;
+    expect(text(row.querySelector('ol > li:last-child'))).toBe('Sun 27 Dec: Blocked');
+    expect(text(row.querySelector('td:last-child'))).toBe('Allowed');
+  });
+
   it('says nothing of a start where the results fill the strip', () => {
     expect(text(preview('unchanged'))).not.toMatch(/Day-by-day results|day-by-day results/);
   });
@@ -267,6 +395,21 @@ describe('the robots.txt card', () => {
 });
 
 describe('Free', () => {
+  it('says its plan keeps no history, starts Pro with its one orange element, and leads to the plans', () => {
+    const el = preview('free');
+    expect(text(el.querySelector('h1'))).toBe('The Free plan keeps no history.');
+    expect(el.querySelector('[data-v2-situation]')!.getAttribute('data-v2-situation')).toBe('free');
+    expect(
+      [...el.querySelectorAll('section a')].map((a) => [text(a), a.getAttribute('href')]),
+    ).toEqual([
+      ['Start 14 days of Pro', '/settings/plan'],
+      ['Compare plans', '/pricing'],
+    ]);
+    expect([...el.querySelectorAll('[data-v2-primary]')].map(text)).toEqual([
+      'Start 14 days of Pro',
+    ]);
+  });
+
   it('shows no history: no strip, robots.txt or days, whatever is passed', () => {
     const el = screen({ plan: 'free', events: [event()], looks: [look()] });
     expect(el.querySelectorAll('table, article, details')).toHaveLength(0);

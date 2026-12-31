@@ -6,7 +6,7 @@
  * holds a seat's id and no name.
  */
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
-import { listOf } from '../format';
+import { dayDateTime, listOf } from '../format';
 import type {
   IncidentDelivery,
   StoredIncident,
@@ -19,7 +19,6 @@ import {
   elapsed,
   LEVELS,
   roughly,
-  stamp,
   STATES,
   tabLinks,
   WINDOW_DAYS,
@@ -43,10 +42,10 @@ function stateOf(i: StoredIncident, zone: string): Pick<IncidentRowView, 'state'
       stateNote:
         i.acknowledged_at === null
           ? COPY.unanswered
-          : COPY.takenBy(S.someone, stamp(i.acknowledged_at, zone)),
+          : COPY.takenBy(S.someone, dayDateTime(i.acknowledged_at, zone)),
     };
   if (i.close_reason === 'recovered')
-    return { state: STATES.recovered, stateNote: COPY.proven(stamp(i.closed_at, zone)) };
+    return { state: STATES.recovered, stateNote: COPY.proven(dayDateTime(i.closed_at, zone)) };
   return {
     state: STATES.closed,
     stateNote: i.close_reason === 'accepted' ? COPY.history.results.accepted : COPY.storedReplaced,
@@ -58,10 +57,10 @@ const BEST = ['sent', 'pending', 'failed', 'suppressed'] as const;
 
 /**
  * Each destination once, under the best result any message to it had: "Sent: o…@example.com, by email.
- * Failed: #alerts, by Slack." None is said to have arrived.
+ * Failed: #alerts, by Slack." None is said to have arrived. With none, "yet" is for an open incident.
  */
-function told(deliveries: readonly IncidentDelivery[], cut: boolean): string {
-  if (deliveries.length === 0) return cut ? S.unknown : COPY.nobodyYet;
+function told(deliveries: readonly IncidentDelivery[], cut: boolean, open: boolean): string {
+  if (deliveries.length === 0) return cut ? S.unknown : open ? COPY.nobodyYet : COPY.nobody;
   const seen = new Set<string>();
   return BEST.flatMap((status) => {
     const to = [...new Set(deliveries.filter((d) => d.status === status).map(toWhom))].filter(
@@ -124,12 +123,12 @@ export function storedAlertsView(
       : null,
     rows: rows.map(({ incident: i, host, deliveries }) => ({
       key: i.id,
-      opened: stamp(i.opened_at, zone),
+      opened: dayDateTime(i.opened_at, zone),
       level: LEVELS[i.level],
       host,
       what: what(i),
       ...stateOf(i, zone),
-      told: told(deliveries, cut.messages),
+      told: told(deliveries, cut.messages, i.closed_at === null),
       lasted: elapsed(between(i.opened_at, i.closed_at ?? v.now)),
       open: { label: COPY.openIncident, href: links.incident(i.id) },
       verdicts: [],

@@ -10,7 +10,9 @@ import { readMonitoringStatus } from '@/lib/v2/account/monitoring-status';
 import { readAccount } from '@/lib/v2/account/pages';
 import { viewerFor } from '@/lib/v2/account/viewer';
 import { openClient } from '@/lib/v2/agency/client-page';
+import { readAlertContacts } from '@/lib/v2/agency/client-routes';
 import { noticeLine } from '@/lib/v2/copy/notices';
+import { agencyTodayOn } from '@/lib/v2/screen-flags';
 import { viewAt } from '@/lib/v2/view/account';
 import { agencyClientView } from '@/lib/v2/view/agency-client';
 import { agencyGate } from '@/lib/v2/view/agency-matrix';
@@ -49,9 +51,13 @@ export default async function ClientPage({
   if (!user) redirect(loginPath(`/agency/clients/${encodeURIComponent(siteId)}`));
   if (site === null) notFound();
   const now = new Date();
-  const { d, viewer } = await readAccount(session, site.accountId, site.seatId, now, {
-    userId: user.id,
-  });
+  const [{ d, viewer }, alerts] = await Promise.all([
+    readAccount(session, site.accountId, site.seatId, now, { userId: user.id }),
+    // Who is told of this client's alerts (issue #647), read beside the account's own records.
+    agencyTodayOn(user.id) && site.tier === 'agency'
+      ? readAlertContacts(session, site.accountId, siteId)
+      : undefined,
+  ]);
   const found = await viewerFor(session, user);
   const reader =
     found.kind === 'viewer'
@@ -66,7 +72,7 @@ export default async function ClientPage({
       </LiveActions>
     );
   }
-  const page = agencyClientView(d, viewer, siteId, reader);
+  const page = agencyClientView(d, viewer, siteId, { ...reader, alerts });
   if (page === null) notFound();
   const { tier, account } = viewAt(d, viewer);
   // Today's monitoring status (issue #696), as on the site page: for a reader acting in this account.

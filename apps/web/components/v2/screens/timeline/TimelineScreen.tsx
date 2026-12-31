@@ -69,7 +69,7 @@ export function TimelineScreen({
 
       {site && view && view.state !== 'free' ? (
         <>
-          <CrawlerStrip strip={view.strip} start={view.stripStart} />
+          <CrawlerStrip strip={view.strip} start={view.stripStart} days={view.daysShown} />
           {view.robots ? <RobotsDiffCard change={view.robots} host={site.host} /> : null}
           <Card as="section" className={shared.panel}>
             <CardHead title={COPY.daysTitle} />

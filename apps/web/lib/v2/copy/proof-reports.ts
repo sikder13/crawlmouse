@@ -81,6 +81,7 @@ export const PROOF_LIST_COPY = {
   none: {
     title: 'No proof report has been made yet.',
     lead: 'A proof report covers a month: its grades, the fixes proven, the incidents and what was watched.',
+    first: 'Your first proof report appears here after the site’s first full audit.',
     table: 'No reports yet.',
   },
 } as const;

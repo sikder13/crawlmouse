@@ -5,14 +5,28 @@
 import { count, plural } from '../words';
 import { INCIDENTS_COPY } from './incidents';
 
+const fixesFound = (n: number) => `${count(n)} ${plural(n, 'fix', 'fixes')}`;
+
 export const TIMELINE_COPY = {
-  results: { changed: 'Changed', unchanged: 'Unchanged', unchecked: 'Not checked' },
+  results: {
+    changed: 'Changed',
+    unchanged: 'Unchanged',
+    unchecked: 'Not checked',
+    firstCheck: 'First check',
+  },
 
   // What changed
   noChange: 'Nothing changed',
   noLook: 'No look finished on this day, so we cannot say whether anything changed',
   changeElsewhere: 'A look found a change that is not listed on this day',
   readAt: (summary: string, at: string) => `${summary}, read at ${at}`,
+  /** A robots.txt change found `n` times; `each` is what every one of them was, null when they differ. */
+  changedTimes: (what: string, n: number, each: string | null, at: string) =>
+    `${what} ${count(n)} times${each === null ? '' : `: ${each} each time`}, last read at ${at}`,
+  /** Any other change found `n` times. */
+  foundTimes: (summary: string, n: number, at: string) =>
+    `${summary}, ${count(n)} times, last read at ${at}`,
+  showAll: (n: number) => `Show all ${count(n)}`,
 
   // How it was seen
   manualLook: 'You pressed Check now',
@@ -21,6 +35,8 @@ export const TIMELINE_COPY = {
   nothingSent: 'Nothing was sent',
   channels: { email: 'email', slack: 'Slack', webhook: 'webhook' },
   sentTo: (who: string | null, by: string, at: string) => `${who ?? 'Sent'} by ${by} at ${at}`,
+  sentTimes: (who: string | null, by: string, n: number, at: string) =>
+    `${who ?? 'Sent'} by ${by}, ${count(n)} times, last at ${at}`,
 
   // The headline area
   head: {
@@ -36,6 +52,11 @@ export const TIMELINE_COPY = {
       title: 'This is the first day of the timeline.',
       checked: 'There is no earlier day to compare with yet.',
       unchecked: 'Not checked yet today, and there is no earlier day to compare with.',
+    },
+    /** The day of the site's first full audit. On the first day its body is `first.checked`. */
+    firstCheck: {
+      title: (n: number) => `First check: ${fixesFound(n)} found`,
+      body: 'These are what the first check found, not changes.',
     },
     unchecked: { title: 'Not checked today.' },
     free: {
@@ -83,13 +104,16 @@ export const TIMELINE_COPY = {
   incidentOpen: 'An incident is open on this site.',
   strip: {
     title: 'Can AI crawlers read your site?',
-    sub: (days: number) =>
-      days === 1
-        ? 'One day so far: today.'
-        : `The last ${days} days, oldest on the left and today on the right.`,
+    /** `all` is the number of days the table below shows. */
+    sub: (days: number, all: number) => {
+      if (all === 1) return 'One day so far: today.';
+      const which = days === all ? `${days} days` : `${days} of the ${count(all)} days below`;
+      return `The last ${which}, oldest on the left and today on the right.`;
+    },
     starts: (day: string) => `Day-by-day results start on ${day}.`,
     notStarted:
       'There are no day-by-day results yet. They start with the first look that records crawler access.',
+    fromAudits: 'Results from full audits; daily results start with the next daily look',
     columns: ['Crawler', 'Day by day', 'Latest'],
     access: {
       allowed: 'Allowed',
@@ -119,6 +143,8 @@ export const TIMELINE_COPY = {
     unchanged: (at: string) => `Checked today at ${at}, and nothing has changed today.`,
     changedQuietly: (at: string) =>
       `Checked today at ${at}: something changed today, and no incident is open.`,
+    firstCheck: (at: string, n: number) =>
+      `Checked today at ${at}: the first check found ${fixesFound(n)}, and nothing has changed today.`,
     incident: INCIDENTS_COPY.openCount,
     unchecked: 'Not checked today, so we cannot say whether anything changed.',
     openTimeline: 'Open the timeline',

@@ -191,6 +191,52 @@ describe('a Technical SEO grade refused for crawl_refused', () => {
   });
 });
 
+describe('a Technical SEO grade that was not given', () => {
+  const NOT_GRADED = 'Technical SEO was not graded at this check';
+  /** The sentence on the client page and on the site page for a grade refused with `triggers`. */
+  const said = (triggers: Seo['refusal']['triggers'] | null) => {
+    const d = structuredClone(fixture('challenged-site'));
+    for (const c of d.checks) {
+      if (c.site_id !== GRANITEPEAK_SITE || !c.technical_seo) continue;
+      c.technical_seo =
+        triggers === null
+          ? null
+          : {
+              ...c.technical_seo,
+              ...EMPTY,
+              refusal: { ...c.technical_seo.refusal, refused: true, triggers },
+            };
+    }
+    const page = agencyClientView(d, northwind(), GRANITEPEAK_SITE);
+    if (page?.kind !== 'client') throw new Error('expected the client page');
+    const line = page.grades.cards[0].withheld;
+    expect(siteView(d, northwind(), GRANITEPEAK_SITE).grades.cards[0].withheld).toBe(line);
+    return line;
+  };
+
+  it.each([
+    ['crawl_refused', 'the site refused the crawl'],
+    ['nothing_read', 'no page of the site could be read'],
+    [
+      'too_few_gradeable_after_exclusion',
+      'fewer than five of the pages read are content pages we grade',
+    ],
+    ['site_too_small_to_measure', 'the site has fewer than five pages we can grade'],
+    ['too_few_gradeable_pages', 'the crawl stopped before it read five pages we can grade'],
+    ['no_observed_links', 'no internal link was found between the pages we grade'],
+  ] as const)('says why, from the reason stored with it: %s', (trigger, why) => {
+    expect(said([trigger])).toBe(`${NOT_GRADED}: ${why}.`);
+  });
+
+  it('says the first cause of several, and no cause where none is stored', () => {
+    expect(said(['no_observed_links', 'nothing_read'])).toBe(
+      `${NOT_GRADED}: no page of the site could be read.`,
+    );
+    expect(said([])).toBe(`${NOT_GRADED}.`);
+    expect(said(null)).toBe(`${NOT_GRADED}.`);
+  });
+});
+
 describe('a crawl the site refused, stored before the reason exists', () => {
   /** The audit in issue #631: refused, unkept, Technical SEO B- 70.8 and structure 68 stored. */
   function shown(seo: (t: Seo) => Seo = (t) => t) {

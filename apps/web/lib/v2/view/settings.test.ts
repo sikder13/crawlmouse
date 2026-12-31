@@ -2,12 +2,15 @@
  * Settings (Final-Settings) against values worked out by hand: bad-site at its as_of (Fri 30 Oct
  * 10:05Z), and the stand-in Free account.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ACCOUNT_VIEWERS,
   CLEAN_VIEWER,
+  freeBackDataset,
+  freeBackViewer,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
+import type { Viewer } from './account';
 import { settingsNotice } from '../copy/settings-notices';
 import { noticeHead, settingsView } from './settings';
 
@@ -68,6 +71,50 @@ describe('Settings, email', () => {
   });
 });
 
+describe('Settings, what the change note is, by the reader’s switches', () => {
+  const LAB = 'b0000000-0000-4000-8000-000000000001';
+  const CUSTOMER = 'b0000000-0000-4000-8000-000000000002';
+  const RULES = 'alerts@crawlmouse.com · per the rules under Alerts';
+  const PLAIN =
+    'alerts@crawlmouse.com · one email after a check that finds a change such as a crawler newly blocked or a grade moved a full letter';
+  const note = (data: 'bad-site' | 'clean-site', viewer: Viewer, userId: string | null) =>
+    settingsView(fixture(data), { ...viewer, userId }).email.rows.find(
+      (r) => r.kind === 'change_note',
+    )!.detail;
+  const onFree = (userId: string | null = CUSTOMER) => note('clean-site', CLEAN_VIEWER, userId);
+  const onPro = (userId: string | null = CUSTOMER) =>
+    note('bad-site', ACCOUNT_VIEWERS.home(), userId);
+  const switches = (ui: string, engine: string, incidents: string) => {
+    vi.stubEnv('V2_MONITORING_UI', ui);
+    vi.stubEnv('V2_MONITORING_ENGINE', engine);
+    vi.stubEnv('V2_INCIDENT_ALERTS', incidents);
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  // Alerts shows Free the plan only with all three on; with any off the text stays.
+  it.each([
+    ['', '', '', RULES],
+    ['1', '', '', RULES],
+    ['1', '1', '', RULES],
+    ['1', '', '1', RULES],
+    ['', '1', '1', RULES],
+    ['1', '1', '1', PLAIN],
+  ])('on Free, screens %j, engine %j, incident alerts %j', (ui, engine, incidents, said) => {
+    switches(ui, engine, incidents);
+    expect(onFree()).toBe(said);
+    expect(onPro()).toBe(RULES);
+  });
+
+  it('at preview, for a listed Free reader only', () => {
+    switches('preview', 'preview', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
+    expect(onFree(LAB)).toBe(PLAIN);
+    expect(onFree(CUSTOMER)).toBe(RULES);
+    expect(onFree(null)).toBe(RULES);
+    expect(onPro(LAB)).toBe(RULES);
+  });
+});
+
 describe('Settings, the plan', () => {
   it('reads the trial, the slots and the largest site against the plan’s page cap', () => {
     const p = home().plan;
@@ -82,9 +129,7 @@ describe('Settings, the plan', () => {
       ['Pages crawled, largest site', '214 of 2,000'],
     ]);
     expect(p.keep).toMatchObject({ label: 'Keep Pro, $19 a month', href: '/api/billing/checkout' });
-    expect(p.other).toBe(
-      'Or $190 a year. Agency, $99 a month: 25 sites, 5 seats, reports under your brand.',
-    );
+    expect(p.other).toBe('Or $190 a year. Agency, $99 a month: 25 client sites and 5 seats.');
     expect(p.terms.map((t) => [t.label, t.text, t.action?.label ?? null])).toEqual([
       [
         'Cancel',
@@ -164,6 +209,41 @@ describe('Settings, on a trial with a card and on a plan past due (challenged-si
   });
 });
 
+describe('Settings, the Agency line under the plan’s price', () => {
+  const LAB = 'b0000000-0000-4000-8000-000000000001';
+  const CUSTOMER = 'b0000000-0000-4000-8000-000000000002';
+  const SWITCHES = ['V2_AGENCY_TODAY', 'V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'];
+  const ALL = '25 client sites, 5 seats, the Today board and alert routing per client.';
+  const NONE = '25 client sites and 5 seats.';
+  const line = (d: ReturnType<typeof fixture>, viewer: Viewer, userId = CUSTOMER) =>
+    settingsView(d, { ...viewer, userId }).plan.other;
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ['Free', freeBackDataset(), freeBackViewer()],
+    ['a Pro trial', fixture('bad-site'), ACCOUNT_VIEWERS.home()],
+  ])('on %s: names what is built, and no brand', (_plan, d, viewer) => {
+    expect(line(d, viewer)).toContain(` Agency, $99 a month: ${NONE}`);
+    for (const name of SWITCHES) vi.stubEnv(name, '1');
+    expect(line(d, viewer)).toContain(` Agency, $99 a month: ${ALL}`);
+    expect(line(d, viewer)).not.toMatch(/brand/i);
+  });
+
+  it('names each part only with its switches on for the reader', () => {
+    const home = (userId?: string) => line(fixture('bad-site'), ACCOUNT_VIEWERS.home(), userId);
+    vi.stubEnv('V2_AGENCY_TODAY', '1');
+    expect(home()).toContain('25 client sites, 5 seats and the Today board.');
+    vi.stubEnv('V2_AGENCY_TODAY', '');
+    vi.stubEnv('V2_MONITORING_ENGINE', '1');
+    vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+    expect(home()).toContain(NONE);
+    for (const name of SWITCHES) vi.stubEnv(name, 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
+    expect(home(LAB)).toContain(ALL);
+    expect(home(CUSTOMER)).toContain(NONE);
+  });
+});
+
 describe('Settings, the card decides, not the plan (the matcher keys on card_last4)', () => {
   // The fixtures pair card and plan (bad-site: Pro, no card; Kestrel: Agency, a card), so each is
   // read here with the other: a Pro trial with a card, an Agency trial without one.
@@ -190,7 +270,7 @@ describe('Settings, the card decides, not the plan (the matcher keys on card_las
       '/api/billing/portal',
     ]);
     expect(p.other).toBe(
-      'Pro is $19 a month, or $190 a year. Agency, $99 a month: 25 sites, 5 seats, reports under your brand.',
+      'Pro is $19 a month, or $190 a year. Agency, $99 a month: 25 client sites and 5 seats.',
     );
   });
 

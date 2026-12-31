@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inngest } from './client';
 import {
+  AGAIN_POLLS_S,
   createDeployLookFn,
   createPagesLookFn,
   createRobotsReadFn,
@@ -106,6 +107,9 @@ describe("the watched pages' function (issue #641)", () => {
   const pages = (over: Partial<PagesLookSteps> = {}): PagesLookSteps => ({
     pagesPost: async () => ({ batchId: 'b:0' }),
     pagesResult: async () => ({ status: 'done', changed: 0 }),
+    pagesSpellings: async () => ({ found: [] }),
+    pagesPostAgain: async () => ({ batchId: null }),
+    pagesFinish: async () => ({ status: 'done', changed: 0 }),
     ...over,
   });
   const event = { data: { siteId: SITE, lookId: LOOK } };
@@ -146,6 +150,70 @@ describe("the watched pages' function (issue #641)", () => {
     expect(lasts).toEqual(PAGES_POLLS_S.map((_, i) => i === PAGES_POLLS_S.length - 1));
     expect(slept.reduce((a, b) => a + b, 0)).toBeGreaterThan(240_000);
     expect(out).toEqual({ status: 'failed' });
+  });
+
+  describe('when a page may be served at its other spelling (issue #808)', () => {
+    const waiting = { changed: 1, access: { GPTBot: 'allowed' as const } };
+    const found = [{ id: 'p1', slash: true, status: 200 }];
+    const asks = (over: Partial<PagesLookSteps>) =>
+      pages({
+        pagesResult: async () => ({ status: 'waiting', ids: ['p1', 'p2'], ...waiting }),
+        ...over,
+      });
+
+    it('asks, posts those that answered, and polls that batch to its end', async () => {
+      const calls: unknown[] = [];
+      const fn = createPagesLookFn(
+        asks({
+          pagesSpellings: async (...a) => (calls.push(a), { found }),
+          pagesPostAgain: async (...a) => (calls.push(a), { batchId: 'b:1' }),
+          pagesFinish: async (...a) => (
+            calls.push(a),
+            calls.length < 4 ? { status: 'running' } : { status: 'done', changed: 1 }
+          ),
+        }),
+      );
+      const { out, ids } = await run(fn, event);
+      expect(ids).toEqual([
+        'post',
+        'wait-1',
+        'result-1',
+        'spellings',
+        'post-again',
+        'wait-again-1',
+        'finish-1',
+        'wait-again-2',
+        'finish-2',
+      ]);
+      expect(out).toEqual({ status: 'done', changed: 1 });
+      const finish = [SITE, LOOK, waiting, found, 'b:1', false];
+      expect(calls).toEqual([[SITE, ['p1', 'p2']], [SITE, LOOK, found], finish, finish]);
+    });
+
+    it('ends at once when none answered', async () => {
+      const { out, ids } = await run(createPagesLookFn(asks({})), event);
+      expect(ids).toEqual(['post', 'wait-1', 'result-1', 'spellings', 'finish-1']);
+      expect(out).toEqual({ status: 'done', changed: 0 });
+    });
+
+    it('says which poll is the last, past the 240 s a batch may take', async () => {
+      const lasts: boolean[] = [];
+      const { slept } = await run(
+        createPagesLookFn(
+          asks({
+            pagesSpellings: async () => ({ found }),
+            pagesPostAgain: async () => ({ batchId: 'b:1' }),
+            pagesFinish: async (_s, _l, _w, _f, _b, last) => {
+              lasts.push(last);
+              return last ? { status: 'done', changed: 0 } : { status: 'running' };
+            },
+          }),
+        ),
+        event,
+      );
+      expect(lasts).toEqual(AGAIN_POLLS_S.map((_, i) => i === AGAIN_POLLS_S.length - 1));
+      expect(slept.slice(1).reduce((a, b) => a + b, 0)).toBeGreaterThan(240_000);
+    });
   });
 
   it('polls nothing when the post was skipped', async () => {

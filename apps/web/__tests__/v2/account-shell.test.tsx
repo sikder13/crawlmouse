@@ -528,6 +528,13 @@ describe('every account preview names its page in the top bar', () => {
     const title = /data-v2-page-title="">([^<]*)</.exec(html)?.[1] ?? '';
     expect(title.trim()).not.toBe('');
   });
+  it('keeps the whole title in its text and its title attribute, for a phone’s cut (issue #807)', () => {
+    const html = elements['/v2-preview/screens/site']!();
+    const doc = new JSDOM(renderToStaticMarkup(html)).window.document;
+    const title = doc.querySelector('[data-v2-page-title]')!;
+    expect(title.textContent).toBe('example-outfitter.com');
+    expect(title.getAttribute('title')).toBe('example-outfitter.com');
+  });
   it('titles the agency gate and switch pages by the page the reader came to', () => {
     const titleOf = (path: string) =>
       /data-v2-page-title="">([^<]*)</.exec(renderToStaticMarkup(elements[path]!()))?.[1];

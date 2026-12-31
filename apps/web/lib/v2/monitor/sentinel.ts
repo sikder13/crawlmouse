@@ -45,6 +45,14 @@ export function pickPages(tests: readonly TestedPage[]): { template_key: string;
 
 export type VerdictClass = 'allowed' | 'blocked' | 'challenged' | 'refused' | 'unknown';
 
+/** Worst first: where two answers for a crawler disagree, the first of these stands. */
+export const WORST: readonly Exclude<VerdictClass, 'unknown'>[] = [
+  'blocked',
+  'challenged',
+  'refused',
+  'allowed',
+];
+
 /** The verdicts grouped as the screens name them (lib/v2/sentences.ts, isAllowed and the rest). */
 export function verdictClass(v: Verdict): VerdictClass {
   switch (v) {

@@ -22,6 +22,9 @@ export const WATCHED_PAGES_COPY = {
   noChange: 'No change seen',
   answered: (status: number) => `Answered ${status}`,
   noAnswerCode: 'Read',
+  /** Beside a page whose address has never worked for us. */
+  checkAddress: (status: number) =>
+    `This page answered ${status} when we tried it. Check the address.`,
   crawlers: (allowed: number, of: number) =>
     `${count(allowed)} of ${count(of)} ${plural(of, 'crawler', 'crawlers')} let in`,
   empty: 'No page is being watched on this site yet.',
@@ -41,6 +44,10 @@ export const WATCHED_PAGES_COPY = {
 
   said: {
     added: (path: string) => `${path} is now watched.`,
+    /** After `added`, where the address stored is the page's other spelling. */
+    servedAt: (address: string) => `We read it at ${address}, the address the site answered at.`,
+    /** After `added`, where the page answered 404 or 410 as it was added. */
+    gone: (status: number) => `It answered ${status} when we tried it.`,
     removed: (path: string) => `${path} is no longer watched.`,
     signedOut: 'You are signed out, so nothing was changed. Sign in and try again.',
     notFound: 'This site could not be found in your account, so nothing was changed.',

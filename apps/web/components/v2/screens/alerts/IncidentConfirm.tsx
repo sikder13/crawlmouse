@@ -26,9 +26,9 @@ function refusal(status: number): string {
  * Outside a live page (`LiveActions`) the button is inert, as every account control is.
  *
  * The status line is in the page from the first render, so a screen reader announces what is put
- * into it. Once the action is saved the button goes, focus moves to that line, and the page is read
- * again so its header says what is stored (issue #783). `action` is null from then on; the saved
- * action is kept here, so the line and its focus stay.
+ * into it. Once the action is saved the question and its button go, focus moves to that line, and
+ * the page is read again so its header says what is stored (issue #783). `action` is null from then
+ * on; the saved action is kept here, so the line and its focus stay.
  */
 export function IncidentConfirm(props: Props) {
   return useLive() ? <LiveConfirm {...props} /> : <Confirm {...props} onSaved={null} />;
@@ -86,14 +86,18 @@ function Confirm({ incidentId, action, onSaved }: Props & { onSaved: (() => void
   };
 
   return (
-    <Card as="section" className={shared.panel} aria-label={copy.title}>
-      <CardHead title={copy.title} sub={copy.lead}>
-        {saved !== null ? null : (
+    <Card
+      as="section"
+      className={shared.panel}
+      aria-label={saved === null ? copy.title : undefined}
+    >
+      {saved === null ? (
+        <CardHead title={copy.title} sub={copy.lead}>
           <Button size="sm" onClick={press} disabled={busy || !onSaved} busy={busy}>
             {copy.button}
           </Button>
-        )}
-      </CardHead>
+        </CardHead>
+      ) : null}
       {/* With nothing to say, the head's bottom line would double the card's edge: it is tucked under. */}
       <div
         className={said === null ? undefined : shared.note}

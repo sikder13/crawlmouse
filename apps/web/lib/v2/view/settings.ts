@@ -44,6 +44,7 @@ import {
 import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-change-page';
 import type { SeatRole } from '../account/profile';
 import { SUPPORT_COPY } from '../copy/support';
+import { agencyTodayOn, incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
 import { supportMailto } from '../support/mailto';
 import { ZONE_OPTIONS, listedZone, type ZoneOption } from './zone-field';
 
@@ -424,6 +425,8 @@ export function settingsView(
   const plan = PLAN_NAMES[v.tier];
   const days = trial ? calendarDays(v.now, a.trial_ends_at!, zone) : null;
   const agency = v.gates.agencyBranding;
+  // The case in which /alerts shows Free the plan in place of its rules (app/alerts/(list)/page.tsx).
+  const alertsIsPlan = v.tier === 'free' && monitoringUiOn(v.userId) && incidentAlertsOn(v.userId);
 
   const reminder = trial
     ? dayDate(daysBefore(a.trial_ends_at!, TRIAL_REMINDER_DAYS_BEFORE_END, zone), zone)
@@ -443,7 +446,7 @@ export function settingsView(
     change_note: () => ({
       kind: 'change_note',
       label: COPY.kinds.change_note,
-      detail: COPY.changeNoteDetail(ALERTS_SENDER),
+      detail: (alertsIsPlan ? COPY.changeNoteDetailFree : COPY.changeNoteDetail)(ALERTS_SENDER),
       control: pref('change_notes', COPY.kinds.change_note),
     }),
     trial_reminder: () => {
@@ -708,12 +711,15 @@ export function settingsView(
       // "Or …" follows a Keep; where the card has none, the plan's own prices lead.
       other: [
         keepShown
-          ? v.tier === 'agency'
-            ? COPY.otherYearly(yearly)
-            : COPY.other(yearly, AGENCY_MONTHLY, GATES.agency.sites, GATES.agency.seats)
+          ? COPY.otherYearly(yearly)
           : COPY.prices(v.tier === 'free' ? PLAN_NAMES.pro : plan, monthly, yearly),
-        ...(!keepShown && v.tier !== 'agency'
-          ? [COPY.agencyLine(AGENCY_MONTHLY, GATES.agency.sites, GATES.agency.seats)]
+        ...(v.tier !== 'agency'
+          ? [
+              COPY.agencyLine(AGENCY_MONTHLY, GATES.agency.sites, GATES.agency.seats, {
+                today: agencyTodayOn(v.userId),
+                routing: agencyTodayOn(v.userId) && incidentAlertsOn(v.userId),
+              }),
+            ]
           : []),
       ].join(' '),
       compare: action('pricing', COPY.compare),

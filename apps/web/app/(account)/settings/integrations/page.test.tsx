@@ -19,6 +19,8 @@ const h = vi.hoisted(() => ({
   settled: false,
   /** The page's own database calls, in the order they were sent. */
   own: [] as string[],
+  /** Every database call of the page function, `readSettingsPage`'s among them. */
+  every: 0,
   /** Resolves when the call of that name may go on. */
   holds: new Map<string, Promise<void>>(),
   /** The call of that name rejects with this. */
@@ -32,6 +34,11 @@ vi.mock('next/headers', () => ({
     get: (name: string) =>
       name === 'cm_account' && h.chosen !== null ? { name, value: h.chosen } : undefined,
   }),
+}));
+// The live controls read the page again after a change; every other export is the real one.
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => undefined }),
 }));
 vi.mock('@/lib/supabase/server', () => ({
   supabaseServer: async () => watched(sessionOver(h.db, h.user), 'session'),
@@ -66,6 +73,7 @@ import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migratio
 import {
   addSeat,
   adminOver,
+  keptSite,
   makePaid,
   person,
   scopeWorld,
@@ -103,6 +111,7 @@ function watched(client: SupabaseClient, who: 'session' | 'admin'): SupabaseClie
 }
 
 async function sent(name: string, send: () => Promise<unknown>): Promise<unknown> {
+  h.every += 1;
   if (!h.settled) return send();
   h.own.push(name);
   await h.holds.get(name);
@@ -178,6 +187,7 @@ beforeEach(() => {
   h.settingsReads = 0;
   h.settled = false;
   h.own.length = 0;
+  h.every = 0;
   h.holds.clear();
   h.fails.clear();
   h.viewFails = null;
@@ -186,6 +196,8 @@ beforeEach(() => {
   vi.stubEnv('V2_CHECKS_PUBLIC', '1');
   vi.stubEnv('V2_AGENCY_TODAY', '1');
   vi.stubEnv('V2_HIDE_FEATURES', '');
+  vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
+  vi.stubEnv('V2_SPRINT_PREVIEW_USERS', '');
   vi.stubEnv('TRIAL_LEDGER_PEPPER', PEPPER);
   as(w.owner, w.accountId);
 });
@@ -477,6 +489,148 @@ describe('when a read fails', () => {
     searchParams.catch(() => {});
     h.fails.set(SITES, routingError);
     expect(await errorOf(IntegrationsPage({ searchParams }))).toBe(queryError);
+    expect(unhandled).toEqual([]);
+  });
+});
+
+describe('the webhook and the deploy hooks (issue #767)', () => {
+  const HOOKS = 'session deploy_hooks';
+  const TITLES = ['Webhook for Zapier, Make, n8n and your own tools', 'Deploy hook'];
+  let proSite: { id: string; host: string };
+  beforeAll(async () => {
+    proSite = await keptSite(h.db, pro.accountId);
+  });
+
+  /** One load: its markup, its own calls and how many calls it made in all. */
+  async function load() {
+    h.own.length = 0;
+    h.every = 0;
+    h.settled = false;
+    const page = await html();
+    return { page, own: [...h.own].sort(), every: h.every };
+  }
+  const switchOn = () => vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '1');
+
+  it('with the switch off, or in preview for another person, the screen and its calls are the same', async () => {
+    // One instant for every render, so two renders of one screen are the same markup.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date() });
+    try {
+      for (const [p, own] of [
+        [pro, SLACK_READS],
+        [free, [LAST4]],
+        [w.owner, [...SLACK_READS, ...ROUTING_READS]],
+      ] as const) {
+        as(p, p.accountId === w.owner.accountId ? w.accountId : p.accountId);
+        const off = await load();
+        expect(off.own).toEqual([...own].sort());
+        for (const title of TITLES) expect(off.page).not.toContain(title);
+        vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', 'preview');
+        vi.stubEnv('V2_SPRINT_PREVIEW_USERS', bare.id);
+        expect(await load()).toEqual(off);
+        for (const value of ['0', 'true', 'on']) {
+          vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', value);
+          expect(await load()).toEqual(off);
+        }
+        vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('on, Pro and Agency make two calls more, through the session alone', async () => {
+    for (const [p, accountId] of [
+      [pro, pro.accountId],
+      [w.owner, w.accountId],
+    ] as const) {
+      as(p, accountId);
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
+      const off = await load();
+      switchOn();
+      const on = await load();
+      expect(on.own).toEqual([...off.own, WEBHOOKS, HOOKS].sort());
+      expect(on.every).toBe(off.every + 2);
+      for (const title of TITLES) expect(on.page).toContain(title);
+    }
+  });
+
+  it('on, a seat scoped to one client makes one more; a Free owner one for a kept webhook, and one with a site', async () => {
+    const bareFree = await person(h.db, 'bare-free');
+    await keptSite(h.db, free.accountId);
+    for (const [p, accountId, more, listsHooks] of [
+      [scoped, w.accountId, [HOOKS], true],
+      [bareFree, bareFree.accountId, [WEBHOOKS], false],
+      [free, free.accountId, [WEBHOOKS, HOOKS], false],
+    ] as const) {
+      as(p, accountId);
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
+      const off = await load();
+      switchOn();
+      const on = await load();
+      expect(on.own).toEqual([...off.own, ...more].sort());
+      expect(on.every).toBe(off.every + more.length);
+      expect(on.page).not.toContain(TITLES[0]);
+      expect(on.page).not.toContain('A webhook is still saved from your paid plan');
+      expect(on.page.includes(TITLES[1]!)).toBe(listsHooks);
+    }
+  });
+
+  it('are read together, beside the Slack reads', async () => {
+    switchOn();
+    as(pro, pro.accountId);
+    const release = [LAST4, WEBHOOKS, HOOKS].map(hold);
+    const page = open();
+    await vi.waitFor(() => expect(h.own).toHaveLength(3), 4_000);
+    expect([...h.own].sort()).toEqual([LAST4, HOOKS, WEBHOOKS].sort());
+    release.forEach((go) => go());
+    await page;
+  });
+
+  it('hands its components no address, token hash or Vault id, and nothing as just created', async () => {
+    switchOn();
+    as(pro, pro.accountId);
+    await h.db.query(`select public.save_webhook_destination($1, null, 'w', $2, $3)`, [
+      pro.accountId,
+      CLIENT_HOOK,
+      SIGNING,
+    ]);
+    const hash = 'ab'.repeat(32);
+    await h.db.query(
+      `insert into public.deploy_hooks (site_id, token_hash, provider) values ($1, $2, 'generic')`,
+      [proSite.id, hash],
+    );
+    const { rows } = await h.db.query<{ id: string }>(`select id from vault.secrets`);
+    const el = await open();
+    const props = JSON.stringify(el.props);
+    expect(props).toContain('hooks.client.example');
+    expect(props).toContain('api/hooks/deploy/••••••••');
+    expect(props).not.toContain('justCreated');
+    for (const text of [renderToStaticMarkup(el), props]) {
+      expect(text).not.toMatch(/Canary/);
+      expect(text).not.toContain(hash);
+      for (const { id } of rows) expect(text).not.toContain(id);
+    }
+  });
+
+  it.each([WEBHOOKS, HOOKS])('when %s fails, the page throws that error', async (name) => {
+    switchOn();
+    as(pro, pro.accountId);
+    const error = new Error('the read');
+    h.fails.set(name, error);
+    expect(await errorOf(open())).toBe(error);
+    expect(unhandled).toEqual([]);
+  });
+
+  it('a read of theirs that fails after a Slack read has ended the page leaves nothing unhandled', async () => {
+    switchOn();
+    as(pro, pro.accountId);
+    const slackError = new Error('the Slack read');
+    const release = hold(HOOKS);
+    h.fails.set(LAST4, slackError);
+    h.fails.set(HOOKS, new Error('the read'));
+    expect(await errorOf(open())).toBe(slackError);
+    release();
+    await settle();
     expect(unhandled).toEqual([]);
   });
 });

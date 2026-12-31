@@ -15,7 +15,12 @@ import {
   clientRoutingView,
   withDefaultChannel,
 } from '../../../../lib/v2/view/client-routing';
-import { integrationsView } from '../../../../lib/v2/view/integrations';
+import {
+  deployHooksView,
+  integrationsView,
+  toolsScope,
+  webhookView,
+} from '../../../../lib/v2/view/integrations';
 import {
   proofListView,
   proofReportsShell,
@@ -60,6 +65,35 @@ export function routingPreview(open = false) {
   return {
     data: { ...data, shell: inSystemTheme(data.shell) },
     routing: clientRoutingView(CLIENT_ROUTES, open ? clientRouteFormView(OPEN_ROUTE) : null),
+  };
+}
+
+/** The same page with V2_WEBHOOKS_AND_DEPLOY_HOOKS on (issue #767): a webhook, and one client's hook. */
+export function routingToolsPreview() {
+  const { sites } = toolsScope(...northwind());
+  return {
+    ...routingPreview(),
+    tools: {
+      webhook: webhookView(
+        {
+          url_host: 'hooks.northwind.example',
+          url_last4: 'erts',
+          enabled: true,
+          include_recovery: true,
+          consecutive_failures: 0,
+          last_delivered_at: '2026-11-01T19:48:00Z',
+          last_http_status: 200,
+        },
+        zone(),
+      ),
+      kept: null,
+      hooks: deployHooksView(
+        sites,
+        [{ site_id: sites[0]!.id, label: null, last_fired_at: '2026-11-01T19:12:00Z' }],
+        zone(),
+        true,
+      ),
+    },
   };
 }
 

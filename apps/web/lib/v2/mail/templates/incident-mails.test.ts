@@ -1,7 +1,8 @@
 /** The incident alert, the recovery and the weekly digest (S-645, S-660). */
 import { describe, expect, it } from 'vitest';
 import { FIVE_PARTS, type FiveParts } from '../../monitor/five-parts';
-import { incidentSentence } from '../../monitor/incident-sentence';
+import { whatOf } from '../../monitor/incident-engine';
+import { endedClause, incidentSentence } from '../../monitor/incident-sentence';
 import { CONFIRM_ACTIONS, CONFIRM_PARAM } from '../../monitor/incidents';
 import { html as escaped } from '../escape';
 import { SUBJECT_MAX } from '../headers';
@@ -172,6 +173,22 @@ describe('the incident’s sentence', () => {
     expect(incidentSentence(what, host, '12 min')).toBe(
       'Perplexity is allowed again on example-outfitter.com, after 12 min',
     );
+  });
+
+  it.each([
+    [['OAI-SearchBot'], 'OAI-SearchBot is'],
+    [['Bingbot', 'Googlebot'], 'Bingbot and 1 more are'],
+    [['Bingbot', 'B', 'C', 'D', 'E', 'F'], 'Bingbot and 5 more are'],
+  ])('agrees with how many crawlers its cause names: %j', (uas, who) => {
+    const what = whatOf(JSON.stringify(['blocked', 'robots', uas]))!;
+    const opened = incidentAlertTemplate({ ...alert, what });
+    expect(opened.subject).toBe(`Urgent: ${who} blocked on ${host}`);
+    expect(headings(opened)).toEqual([`${who} blocked on ${host}`, `${who} blocked on ${host}`]);
+    const over = incidentRecoveryTemplate({ ...recovery, what });
+    const back = `${who} allowed again on ${host}, after 3 h 12 min`;
+    expect(over.subject).toBe(back);
+    expect(headings(over)).toEqual([back, back]);
+    expect(endedClause(what)).toBe(`${who} allowed again`);
   });
 
   it('names the page that lost its text, and has it back', () => {

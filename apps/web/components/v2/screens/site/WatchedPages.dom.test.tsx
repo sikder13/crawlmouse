@@ -78,6 +78,16 @@ describe('the table', () => {
     expect(lantern).not.toMatch(/Answered|let in/);
   });
 
+  it('says beside a page whose address never worked to check it, and beside no other', () => {
+    const warning = 'This page answered 404 when we tried it. Check the address.';
+    draw();
+    expect(text(main())).not.toContain('Check the address');
+    const data = watchedPagesPreview('pages');
+    draw({ ...data, pages: data.pages.map((p, i) => (i === 1 ? { ...p, warning } : p)) });
+    expect(rows().map((r) => text(r).includes(warning))).toEqual([false, true, false, false]);
+    expect(text(rows()[1])).toContain('Answered 404');
+  });
+
   it('says there are none, and still offers the form', () => {
     draw(watchedPagesPreview('empty'));
     expect(main().querySelector('table')).toBeNull();
@@ -137,6 +147,37 @@ describe('adding', () => {
     await act(async () => answer(json(201, { added: true, page: { path: '/new' } })));
     expect(said()).toBe('/new is now watched.');
     expect(input('url').value).toBe('');
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each<[string, object, string]>([
+    [
+      'the other spelling was stored',
+      { page: { path: '/about', last_status: 200 }, servedAt: '/about/' },
+      '/about is now watched. We read it at /about/, the address the site answered at.',
+    ],
+    [
+      'the page answered 404',
+      { page: { path: '/about', last_status: 404 } },
+      '/about is now watched. It answered 404 when we tried it.',
+    ],
+    [
+      'the page answered 410',
+      { page: { path: '/about', last_status: 410 } },
+      '/about is now watched. It answered 410 when we tried it.',
+    ],
+    [
+      'it answered where it was typed',
+      { page: { path: '/about', last_status: 200 } },
+      '/about is now watched.',
+    ],
+    ['it was not asked', { page: { path: '/about', last_status: null } }, '/about is now watched.'],
+  ])('says what was done where %s', async (_what, answer, sentence) => {
+    server(() => json(201, { added: true, ...answer }));
+    draw();
+    input('url').value = '/about';
+    await submit();
+    expect(said()).toBe(sentence);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 

@@ -251,6 +251,7 @@ export const INCIDENTS_COPY = {
     },
     channels: { email: 'Email', slack: 'Slack', webhook: 'Webhook' },
     changed: (what: string) => `What changed: ${what}`,
+    ended: (what: string) => `${what}.`,
     recorded: (at: string) => `Recorded ${at}`,
     bounced: 'The email bounced',
     title: (failed: number, all: number, more: boolean) => {

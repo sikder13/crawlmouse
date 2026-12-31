@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { TimelineDay } from '../../../lib/v2/view/timeline-day';
+import type { TimelineDay, TimelineLine } from '../../../lib/v2/view/timeline-day';
 import { Table } from '../Table';
 import { EvidenceLabel } from './EvidenceLabel';
 import { StatusPill } from './StatusPill';
@@ -43,7 +43,7 @@ export function TimelineTable({
             // The pill says its own name, so a phone does not name its column.
             <StatusPill key="r" level={d.level} label={d.result} />,
             <Named key="c" column={2}>
-              {d.changed}
+              <Said text={d.changed} lines={d.changedLines} />
             </Named>,
             // A day nothing looked at has nothing to name on a phone.
             d.seenBy?.length || d.seen.length ? (
@@ -57,12 +57,36 @@ export function TimelineTable({
               </Named>
             ) : null,
             <Named key="t" column={4}>
-              {d.told}
+              <Said text={d.told} lines={d.toldLines} />
             </Named>,
           ],
         }))}
       />
     </div>
+  );
+}
+
+/** A cell's sentences: a line each where one stands for several, which its disclosure lists. */
+function Said({ text, lines }: { text: string; lines?: readonly TimelineLine[] }) {
+  if (!lines) return text;
+  return (
+    <ul className={styles.said}>
+      {lines.map((l, i) => (
+        <li key={i}>
+          {l.text}
+          {l.all ? (
+            <details className={styles.all}>
+              <summary>{l.all.label}</summary>
+              <ul>
+                {l.all.lines.map((line, n) => (
+                  <li key={n}>{line}</li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 

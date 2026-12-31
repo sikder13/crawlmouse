@@ -11,11 +11,14 @@ import styles from './TimelineScreen.module.css';
 const COPY = TIMELINE_COPY.manual;
 
 /**
- * How long to wait before each further refresh while the site's watched pages are being read. With the
- * refresh made when the look starts that is six at most, the last after the job has stopped waiting
- * for the pages (`PAGES_POLLS_S` in inngest/looks.ts).
+ * How long to wait before each further refresh while the site's watched pages are being read: about
+ * five seconds apart while a look usually ends, then further apart. With the refresh made when the look
+ * starts that is twenty at most, the last after the job has stopped waiting for the pages
+ * (`PAGES_POLLS_S` in inngest/looks.ts).
  */
-export const REFRESH_AFTER_S: readonly number[] = [25, 30, 45, 60, 125];
+export const REFRESH_AFTER_S: readonly number[] = [
+  3, 4, 5, 5, 5, 5, 5, 5, 5, 8, 10, 10, 15, 15, 30, 30, 30, 30, 65,
+];
 
 /** The sentence for an answer that started nothing: the route's own, else one for its status. */
 function refusal(status: number, message: unknown): string {

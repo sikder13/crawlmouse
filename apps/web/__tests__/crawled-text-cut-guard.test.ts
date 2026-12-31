@@ -533,6 +533,10 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice (a chunk of site ids to send) \u2014 cannot split a surrogate pair',
   ],
   [
+    'apps/web/lib/v2/monitor/watched-pages-look.ts :: const asked = pages.slice(i, i + SPELLINGS_AT_ONCE).map(async ({ id, url }) => {',
+    'array slice (the watched pages asked at once) \u2014 cannot split a surrogate pair',
+  ],
+  [
     'apps/web/lib/v2/monitor/sentinel.ts :: .slice(0, SENTINEL_MAX_TEMPLATES)',
     'array slice (template keys, to the look\u2019s limit) \u2014 cannot split a surrogate pair',
   ],

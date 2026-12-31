@@ -1425,7 +1425,7 @@ const ROUTES: readonly Spec[] = [
     gate: 'seat_may',
     action: 'edit_account_alerts',
     detail:
-      'Reads, sets, tests and removes the account’s outgoing webhooks after `seat_may(edit_account_alerts)`, on a paid tier. A site’s own needs `is_member_for_site` as well, and a seat scoped to some sites is refused the account-wide one.',
+      'Reads, sets, tests and removes the account’s outgoing webhooks after `seat_may(edit_account_alerts)`, on a paid tier; removing one is open on Free too. A site’s own needs `is_member_for_site` as well, and a seat scoped to some sites is refused the account-wide one.',
     check: at('app/api/integrations/webhook/route.ts', 'seat_may'),
     proof: by(
       'app/api/integrations/webhook/route.test.ts',
@@ -1456,7 +1456,7 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in owner or account manager',
     gate: 'member',
     detail:
-      'The Slack destination of the viewer account, as its last four characters, and whether the last alert to it failed (`slackFailure`: the URL is read and hashed on the server, never returned); `member_role` decides the role, a developer is a 404.',
+      'The Slack destination of the viewer account, as its last four characters, and whether the last alert to it failed (`slackFailure`: the URL is read and hashed on the server, never returned); `member_role` decides the role, a developer is a 404. While V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the reader, the caller’s session also reads the account-wide webhook, for a paid plan and a seat that covers every site, and the deploy hooks of the sites the seat covers: no address, Vault id or token hash.',
     check: at('lib/v2/account/settings-pages.ts', 'member_role'),
     proof: by(SETTINGS_TEST, 'Integrations is a 404 for a developer'),
     calls: 2,
@@ -2484,6 +2484,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/seats/id/[id]/resend/route.ts',
       'apps/web/app/api/seats/route.ts',
       'apps/web/app/api/sites/[id]/route.ts',
+      'apps/web/app/api/sites/[id]/watched-pages/route.ts',
       'apps/web/app/api/takedown/route.ts',
       'apps/web/app/api/verify/check/[id]/route.ts',
       'apps/web/app/api/verify/start/route.ts',

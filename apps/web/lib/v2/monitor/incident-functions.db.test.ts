@@ -9,6 +9,7 @@ import type { Verdict } from '@crawlmouse/types/v2';
 import type { Call } from '../../../__tests__/helpers/postgrest-pglite';
 import type { BatchPost, PollResult, WorkerClient } from '../../worker-client/types';
 import { WorkerError } from '../../worker-client/types';
+import { readEvents } from '../record/read-events';
 import { recordEvent } from '../record/record-event';
 import { FIVE_PARTS } from './five-parts';
 import { readCauseKey } from './incident-engine';
@@ -298,6 +299,27 @@ describe('an urgent change in robots.txt', () => {
     expect(await incidents()).toEqual(ended);
     clock += 2 * 3_600_000;
     expect(await work().evaluate(trigger)).toMatchObject({ deliver: [] });
+  });
+
+  it('let in with no incident open stores none; blocked after that is urgent, and its end recovers it', async () => {
+    site = { status: 200, body: shutTo('OAI-SearchBot') };
+    await hourly(11);
+    // The block is gone before its confirm read, so it opened nothing.
+    site = { status: 200, body: OPEN };
+    expect(await confirm()).toEqual({ outcome: 'not_confirmed' });
+    expect((await hourly(12)).answer).toEqual(NOTHING);
+    expect(await incidents()).toEqual([]);
+
+    site = { status: 200, body: shutTo('OAI-SearchBot') };
+    expect((await hourly(13)).answer).toMatchObject({ opened: 0, confirming: 1 });
+    expect(await confirm()).toMatchObject({ outcome: 'opened' });
+    site = { status: 200, body: OPEN };
+    expect((await hourly(14)).answer).toMatchObject({ opened: 0, confirming: 0, recovered: 1 });
+    const stored = await incidents();
+    expect(stored).toHaveLength(1);
+    expect(stored[0]).toMatchObject({ level: 'urgent', close_reason: 'recovered' });
+    // Every flip is on the Timeline.
+    expect(await readEvents(w.sb, w.siteId, new Date(clock))).toHaveLength(4);
   });
 
   it('is found by Check now, and ended by the hourly read that no longer sees it', async () => {

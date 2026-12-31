@@ -231,7 +231,7 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-/** "Sun 27 Dec, 21:40". */
+/** "Sun 27 Dec, 21:40", on the boards' sample; stored incidents name the zone (`dayDateTime`). */
 export const stamp = (ts: string, zone: string) => `${dayDate(ts, zone)}, ${hourMinute(ts, zone)}`;
 
 /** The time alone on the same date as `ref`, the date with it on any other. */

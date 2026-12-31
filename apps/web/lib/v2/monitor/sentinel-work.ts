@@ -36,12 +36,13 @@ import { batchIdOf, WorkerError, type WorkerClient } from '../../worker-client/t
 import { clockFromAccountRow } from '../pipeline/load-for';
 import type { LookEvent } from '../record/record-event';
 import { dailyEvents, OURS, unreadLook, type DailyTest } from './daily-look';
-import type { CrawlerAccess, LookResult, LookStore } from './look-store';
+import type { CrawlerAccess, LookResult, LookStore, StoredAccess } from './look-store';
 import {
   movements,
   pickPages,
   sentinelHour,
   verdictClass,
+  WORST,
   type Look,
   type TestedPage,
 } from './sentinel';
@@ -138,9 +139,6 @@ const LookResultSchema = z.object({
   ),
 });
 
-/** Worst first: where a crawler's pages disagree, the first of these that one of them met. */
-const WORST: readonly CrawlerAccess[string][] = ['blocked', 'challenged', 'refused', 'allowed'];
-
 /**
  * Each crawler's worst measured class over the pages tested, or null when no test tells of a crawler.
  * The control and the canary are ours, and a verdict about our own requests (`OURS`) or one not
@@ -160,6 +158,17 @@ export function crawlerAccess(
   return worst.size > 0 ? Object.fromEntries(worst) : null;
 }
 
+/** Two sets of pages' worst classes as one. */
+export function worstOf(a: CrawlerAccess | null, b: CrawlerAccess | null): CrawlerAccess | null {
+  if (a === null || b === null) return a ?? b;
+  const out = { ...a };
+  for (const [ua, met] of Object.entries(b)) {
+    const had = Object.hasOwn(out, ua) ? out[ua] : undefined;
+    if (had === undefined || WORST.indexOf(met) < WORST.indexOf(had)) out[ua] = met;
+  }
+  return out;
+}
+
 /**
  * What a robots.txt says to each crawler of the registry: `blocked` when the group that binds it (its
  * own, else `*`, as `rulesOf` in robots-hourly.ts picks it) disallows the home page.
@@ -172,6 +181,35 @@ export function declaredAccess(robotsTxt: string): CrawlerAccess {
       isAllowedByRobots(robots, c.robots_token, '/') ? 'allowed' : 'blocked',
     ]),
   );
+}
+
+/** `had` with what a robots.txt read at `at` says to each crawler. */
+export function declaredRead(
+  robotsTxt: string,
+  at: string,
+  had: StoredAccess | null = null,
+): StoredAccess {
+  const out: StoredAccess = { ...had };
+  for (const [ua, met] of Object.entries(declaredAccess(robotsTxt)) as [
+    string,
+    'allowed' | 'blocked',
+  ][]) {
+    const before = out[ua];
+    const reads = typeof before === 'object' ? before : {};
+    out[ua] = { ...reads, [met]: [reads[met]?.[0] ?? at, at] };
+  }
+  return out;
+}
+
+/**
+ * What a row holds with what its look then measured, the worse of the two for each crawler. A block in
+ * robots.txt stays as declared, so a later read without the rule is known to end it.
+ */
+export function withMeasured(stored: StoredAccess | null, measured: CrawlerAccess): StoredAccess {
+  const shut = Object.entries(stored ?? {}).filter(
+    ([, met]) => typeof met === 'object' && met.blocked,
+  );
+  return { ...stored, ...measured, ...Object.fromEntries(shut) };
 }
 
 /** Whether any of our requests, the control's included, was served a page. */

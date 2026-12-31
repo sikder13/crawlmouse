@@ -9,6 +9,49 @@
   gap: 4px;
 }
 
+/* A cell that names several sentences: a line each, and the disclosure under the one it belongs to. */
+.said,
+.all > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.said > li + li,
+.all li + li {
+  margin-top: 4px;
+}
+
+.all > summary {
+  width: fit-content;
+  padding: 4px 0;
+  font-size: var(--v2-text-small);
+  font-weight: 500;
+  color: var(--v2-sec);
+  cursor: pointer;
+}
+
+.all > summary:hover {
+  text-decoration: underline;
+}
+
+.all > summary:focus-visible {
+  outline: 2px solid var(--v2-focus);
+  outline-offset: 2px;
+}
+
+/* Said here as well as by the browser, so a reader of computed styles does not take the closed lines
+   for clipped text. */
+.all:not([open]) > ul {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .all > summary {
+    padding: 12px 0;
+  }
+}
+
 /* A column's name inside its cell: drawn on a phone, where the header row is not. */
 .cellName {
   display: none;

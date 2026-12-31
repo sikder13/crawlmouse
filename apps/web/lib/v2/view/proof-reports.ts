@@ -107,8 +107,9 @@ export function proofListView(
         situation: 'proof-none',
         meta: COPY.page,
         title: COPY.none.title,
-        lead: COPY.none.lead,
-        actions: [{ ...make, primary: true }],
+        // No button: a proof report is worked out from a month's checks, and no page makes one.
+        lead: `${COPY.none.lead} ${COPY.none.first}`,
+        actions: [],
         evidence: null,
       },
       rows,

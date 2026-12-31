@@ -149,15 +149,15 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `NavItemView`
 
-| Field     | Type             | Note                                                                                            |
-| --------- | ---------------- | ----------------------------------------------------------------------------------------------- |
-| `label`   | `string`         |                                                                                                 |
-| `href`    | `string \| null` | Null for an entry whose page is not built yet, which the rail marks coming.                     |
-| `group`   | `string \| null` | The heading it sits under ("Monitoring"); null for an entry of its own.                         |
-| `count`   | `string \| null` | "5", "1 open"; null when there is nothing to count.                                             |
-| `current` | `boolean`        |                                                                                                 |
-| `urgent`  | `boolean`        | The count names open incidents.                                                                 |
-| `tag`     | `string \| null` | "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. |
+| Field     | Type             | Note                                                                                             |
+| --------- | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `label`   | `string`         |                                                                                                  |
+| `href`    | `string \| null` | Null for an entry whose page is not built yet, which the rail marks coming.                      |
+| `group`   | `string \| null` | The heading it sits under ("Monitoring"); null for an entry of its own.                          |
+| `count`   | `string \| null` | "5", "1 open"; null when there is nothing to count.                                              |
+| `current` | `boolean`        |                                                                                                  |
+| `urgent`  | `boolean`        | The count names open incidents.                                                                  |
+| `tag`     | `string \| null` | "Pro" on Free's entries for paid pages (`proTagged`; v2 files: `[data-tier=free] .nav3 a .tag`). |
 
 #### `TrialCardView`
 

@@ -14,6 +14,8 @@ import type { Call } from '../../__tests__/helpers/postgrest-pglite';
 const h = vi.hoisted(() => ({
   db: null as unknown,
   userId: null as string | null,
+  /** The signed-in address, as the session gives it. */
+  email: 'reader@example.test',
   chosen: null as string | null,
   session: [] as unknown[][],
   admin: [] as unknown[][],
@@ -40,7 +42,7 @@ vi.mock('@/lib/supabase/server', async () => {
       }),
       auth: {
         getUser: async () => ({
-          data: { user: h.userId ? { id: h.userId, email: 'reader@example.test' } : null },
+          data: { user: h.userId ? { id: h.userId, email: h.email } : null },
           error: null,
         }),
       },
@@ -113,6 +115,7 @@ beforeEach(async () => {
   `);
   await w.rows(`select public.seed_default_alert_rules($1)`, [w.accountId]);
   h.userId = w.userId;
+  h.email = 'reader@example.test';
   h.chosen = null;
   h.failOn = null;
   for (const name of SWITCHES) vi.stubEnv(name, '1');
@@ -342,13 +345,13 @@ describe('nothing set', () => {
     }
   });
 
-  it('on the Free plan nothing is said to be sent, whatever is stored', async () => {
+  it('on the Free plan the page says what Pro sends, and no rule, whatever is stored', async () => {
     await slack().setSlack(w.accountId, SLACK_URL);
     await w.tier('free');
     await datePlans();
     const { main, title, html } = await drawn();
-    expect(title).toBe(S.freeTitle);
-    for (const i of [0, 1, 3]) expect(level(main, i)).toEqual([S.freeHow, COPY.nobody]);
+    expect(title).toBe('Incident alerts are on Pro.');
+    expect(rows(main)).toEqual([]);
     expect(html).not.toContain('At once, by');
     expect(main.innerHTML).not.toContain(masked(owner));
   });
@@ -437,8 +440,37 @@ describe('whose rules', () => {
     expect((await drawn()).text).toContain(S.sitesCut(SENT_SITES_MAX));
   });
 
-  it('shows no whole address anywhere in the page, the frame and its switcher included', async () => {
+  it('shows the rail’s email and the account block whole, as the other tabs do (issue #807)', async () => {
+    const named = 'Shop of boss@shop.example';
+    await w.rows(`update public.accounts set name = $2 where id = $1`, [w.accountId, named]);
+    try {
+      const frame = async (tab: string) => {
+        const { document } = await drawn(tab);
+        const email = document.querySelector('[data-v2-rail-email]')!;
+        return {
+          email: [email.textContent, email.getAttribute('title')],
+          account: document.querySelector('[data-v2-account-block] b')!.textContent,
+        };
+      };
+      const rules = await frame('rules');
+      expect(rules).toEqual({ email: [owner, owner], account: named });
+      for (const tab of ['incidents', 'sent']) expect(await frame(tab), tab).toEqual(rules);
+      const { main, title } = await drawn();
+      expect(title).toBe(S.title(masked(owner)));
+      expect(main.innerHTML).not.toContain(owner);
+    } finally {
+      await w.rows(`update public.accounts set name = null where id = $1`, [w.accountId]);
+    }
+  });
+
+  it('shows no whole address but the reader’s own in the frame, its switcher included', async () => {
     const m = await seat('m');
+    h.email = owner;
+    // An account of someone else's, named by their address.
+    await w.rows(`update public.accounts set name = $2 where id = $1`, [
+      w.other.accountId,
+      m.email,
+    ]);
     await w.rows(
       `insert into public.seats (account_id, user_id, invited_email, role, status, accepted_at,
          client_scope_all) values ($1, $2, $3, 'account_manager', 'active', now(), true)`,
@@ -446,11 +478,20 @@ describe('whose rules', () => {
     );
     h.chosen = w.accountId;
     try {
-      const { html, document } = await drawn();
-      expect(document.body.innerHTML).toContain(masked(owner));
-      for (const whole of [owner, m.email]) expect(html).not.toContain(whole);
-      expect(html).not.toMatch(/[\w.+-]{2,}@[\w-]+\.\w/);
+      const { html, document, main } = await drawn();
+      const WHOLE = /[\w.+-]{2,}@[\w-]+\.\w/;
+      expect(main.innerHTML).toContain(masked(owner));
+      expect(main.innerHTML).not.toMatch(WHOLE);
+      expect(html).not.toContain(m.email);
+      expect(html.replaceAll(owner, '')).not.toMatch(WHOLE);
+      const rail = document.querySelector('aside')!;
+      expect(rail.querySelector('[data-v2-rail-email]')!.textContent).toBe(owner);
+      // The switcher names the reader's own account by their address, and the other by its name.
+      const switcher = rail.textContent!.replace(owner, '');
+      expect(switcher).toContain(owner);
+      expect(switcher).toContain(masked(m.email));
     } finally {
+      await w.rows(`update public.accounts set name = null where id = $1`, [w.other.accountId]);
       await w.rows(`delete from public.seats where account_id = $1 and user_id = $2`, [
         w.other.accountId,
         w.userId,
@@ -537,7 +578,7 @@ describe('webhooks', () => {
       ]);
     });
 
-    it.each(['free', 'pro', 'agency'] as const)(
+    it.each(['pro', 'agency'] as const)(
       'on, with no webhook on %s: only that entry leaves the coming list',
       async (tier) => {
         await plan(tier);
@@ -788,7 +829,8 @@ describe('webhooks', () => {
     expect(one).toEqual({
       agency: { off: 28, on: 30, added: ['client_alert_routes', 'webhook_destinations'] },
       pro: { off: 28, on: 29, added: ['webhook_destinations'] },
-      free: { off: 27, on: 27, added: [] },
+      // Free reads the viewer and the sites its menu counts, and no rule.
+      free: { off: 4, on: 4, added: [] },
     });
     for (const host of ['a.lab.crawlmouse.com', 'b.lab.crawlmouse.com']) await w.addSite(host);
     for (const [tier, { added }] of Object.entries(await asked()))
