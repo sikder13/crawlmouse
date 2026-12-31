@@ -9,6 +9,7 @@ import type {
   IntegrationsView,
   ToolsView,
 } from '../../../../lib/v2/view/integrations';
+import { capitalise } from '../../../../lib/v2/words';
 import type { ClientRoutingView } from '../../../../lib/v2/view/client-routing';
 import { AccountFrame } from '../account/AccountFrame';
 import { ActionControl } from '../account/ActionControl';
@@ -69,11 +70,15 @@ function IntegrationCard({
   );
 }
 
-/** The cards as they stand beside the webhook, whose test has the same label: Slack's says which it is. */
+/**
+ * The cards as they stand beside the webhook: its test has the same label, so Slack's says which it
+ * is, and the two states are written alike.
+ */
 const cardsBeside = (cards: IntegrationCardView[], tools: IntegrationTools | null) =>
   tools?.webhook
     ? cards.map((c) => ({
         ...c,
+        status: { ...c.status, label: capitalise(c.status.label) },
         test: c.test && { ...c.test, context: WEBHOOK_COPY.slackContext },
       }))
     : cards;

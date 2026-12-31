@@ -10,6 +10,7 @@ import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
+import board from '../agency/BoardTable.module.css';
 import { StackedTable } from '../agency/StackedTable';
 import styles from './IntegrationsScreen.module.css';
 import { ask, Confirm, NOTHING_SAID, SaidLine, ShownOnce, useOnce, type Said } from './tool-parts';
@@ -177,7 +178,7 @@ function Hooks({
             rows={data.rows.map((row) => ({
               key: row.siteId,
               cells: [
-                <span key="h" className={styles.masked}>
+                <span key="h" className={`${board.host} ${board.keep}`}>
                   {row.host}
                 </span>,
                 address(row),
