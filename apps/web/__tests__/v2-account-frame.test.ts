@@ -6,7 +6,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { loadAccountDataset } from '../lib/v2/account/dataset';
+import { loadAccountDataset, startAccountDataset } from '../lib/v2/account/dataset';
 import { readFrame, readHeldAccount, settledRules } from '../lib/v2/account/frame';
 import { loadSettingsDataset } from '../lib/v2/account/settings-dataset';
 import {
@@ -20,6 +20,7 @@ import {
   type ScopeWorld,
 } from '../lib/v2/account/sites-test-support';
 import { readViewer } from '../lib/v2/account/viewer-read';
+import { supabaseCheckReader } from '../lib/v2/pipeline/load';
 import { pgliteCheckReader } from '../lib/v2/pipeline/test-support/pglite';
 import { catalogSnapshot } from './helpers/catalog-snapshot';
 import {
@@ -348,12 +349,37 @@ describe('the frame’s reader', () => {
       );
   });
 
+  it('with the frame still being read nothing else is, and its failure is every part’s', async () => {
+    const log: Call[][] = [];
+    const begin = (frame: ReturnType<typeof readHeldAccount>) =>
+      startAccountDataset(
+        {
+          session: session(w.owner, log),
+          admin: postgrestOver(db, { log }),
+          records: supabaseCheckReader(postgrestOver(db, { log })),
+          frame,
+        },
+        w.accountId,
+        new Date(),
+      );
+    let fail = (_: Error) => {};
+    const load = begin(new Promise((_, no) => (fail = no)));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(log).toEqual([]);
+    fail(new Error('account_frame failed: gone'));
+    for (const part of [load.siteIds, load.sites, load.first, load.whole])
+      await expect(part).rejects.toThrow('account_frame failed: gone');
+    await expect(begin(Promise.resolve(null)).whole).rejects.toThrow(`no account ${w.accountId}`);
+    expect(log).toEqual([]);
+  });
+
   it('a failed call is thrown, and so is an answer without a column', async () => {
     const answering = (answer: object) => ({ rpc: async () => answer }) as never;
     await expect(
       readFrame(answering({ data: null, error: { message: 'gone' } }), null),
     ).rejects.toThrow('account_frame failed: gone');
-    const { tier: _tier, ...short } = (await frameOf(w.owner.id, w.accountId)).account!;
+    const short = { ...(await frameOf(w.owner.id, w.accountId)).account! };
+    delete short.tier;
     await expect(
       readFrame(
         answering({ data: { ...(await frameOf(w.owner.id)), account: short }, error: null }),
