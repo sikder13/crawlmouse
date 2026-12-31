@@ -2,16 +2,20 @@
  * The actions of a page that shows a Free account its plan in place of what Pro has there (Timeline,
  * Alerts): the dashboard's own Pro action, for the owner, whom Plan & billing answers, and the plans.
  */
-import type { AccountViewer } from '../account/viewer-read';
+import type { SeatRole } from '../account/profile';
 import { FREE_PLAN_COPY as COPY } from '../copy/free-plan';
 import { action } from './account-actions';
-import { proAction } from './dashboard-free';
+import { proAction, type ProReader } from './dashboard-free';
 import type { HeadlineAction } from './dashboard-pro';
 
-export type FreePlanReader = {
-  seat: Pick<AccountViewer['seat'], 'role'>;
-  account: Pick<AccountViewer['account'], 'state' | 'stateHistory'>;
-};
+/** What the actions read of the signed-in viewer (`AccountViewer`). */
+export interface FreePlanReader {
+  seat: { role: SeatRole };
+  account: {
+    state: ProReader['account']['state'];
+    stateHistory: ProReader['account']['state_history'];
+  };
+}
 
 export function freePlanActions({ seat, account }: FreePlanReader): HeadlineAction[] {
   const pro = proAction(
