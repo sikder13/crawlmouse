@@ -31,6 +31,7 @@ import { changeFromRow, checkFromRow, siteFromRow } from '../pipeline/rows';
 import type { CheckReader } from '../pipeline/types';
 import { cardFor } from './card';
 import { accountFixes, type FixesAsked } from './fix-rows';
+import { settledRules, type HeldAccount } from './frame';
 import { mintedLinks } from './public-links';
 import { sitesInScope } from '../agency/guard';
 import { agencyTrialConsentAt } from './trial-consent';
@@ -43,6 +44,11 @@ export interface DatasetDeps {
   admin: SupabaseClient;
   /** The service role's paged reader (`supabaseCheckReader(admin)` in production). */
   records: CheckReader;
+  /**
+   * The account's rows as the caller's session reads them, where the request has them in one call
+   * (frame.ts): null when the account is not there for the caller. Left out, each is read here.
+   */
+  frame?: HeldAccount | null | Promise<HeldAccount | null>;
 }
 
 type Row = Record<string, unknown>;
@@ -130,6 +136,10 @@ export async function loadAccountDataset(
  *    records once the session has returned the site ids, for exactly those ids;
  * 4. the fixes, after the checks and changes, which name some of them.
  *
+ * With `frame` the first step is that one call: the role, the seats, their scopes, the site ids, the
+ * subscription and the account's rules, once settled, come with the account, and what is left of the
+ * second step is sent beside the third.
+ *
  * The answers are awaited in one fixed order, so of several failed reads the same one is thrown.
  */
 export function startAccountDataset(
@@ -138,36 +148,55 @@ export function startAccountDataset(
   now: Date,
   asked: Pick<FixesAsked, 'page' | 'everyChange'> = {},
 ): AccountLoad {
-  const { session, admin, records } = deps;
+  const { session, admin, records, frame } = deps;
+  const noAccount = () => new Error(`loadAccountDataset: no account ${accountId}`);
   const readAccountRow = async (): Promise<Row> => {
     const found = await row(
       'accounts read',
       session.from('accounts').select(ACCOUNT_COLUMNS).eq('id', accountId).maybeSingle(),
     );
-    if (found === null) throw new Error(`loadAccountDataset: no account ${accountId}`);
+    if (found === null) throw noAccount();
     return found;
   };
-  const account = held(readAccountRow());
+  const readFramed = async (given: Exclude<typeof frame, undefined>): Promise<HeldAccount> => {
+    const found = await given;
+    if (found === null) throw noAccount();
+    return found;
+  };
+  /** The frame, where the request has one: a promise of the account's own rows. */
+  const framed = frame === undefined ? null : held(readFramed(frame));
+  const account: Promise<Row> = framed
+    ? held(framed.then((f) => f.account))
+    : held(readAccountRow());
   /** A read begun once the caller's session has returned the account. */
   const onAccount = <T>(read: (account: Row) => Promise<T>) => held(account.then(read));
+  /** Rows the frame holds, or without one the caller's read of them. */
+  const own = <T>(inFrame: (f: HeldAccount) => T, read: (account: Row) => Promise<T>) =>
+    framed ? held(framed.then(inFrame)) : onAccount(read);
 
   // Not in ACCOUNT_COLUMNS: the session may not read it (Q25); `cardFor` gives the owner alone the digits.
-  const card = onAccount(() => cardFor(session, admin, accountId));
-  const seatRows = onAccount(() =>
-    rows(
-      'seats read',
-      session
-        .from('seats')
-        .select(SEAT_COLUMNS)
-        .eq('account_id', accountId)
-        .not('status', 'eq', 'removed'),
-    ),
+  const card = framed
+    ? held(framed.then((f) => cardFor(session, admin, accountId, f.member_role ?? undefined)))
+    : onAccount(() => cardFor(session, admin, accountId));
+  const seatRows = own<Row[]>(
+    (f) => f.account_seats,
+    () =>
+      rows(
+        'seats read',
+        session
+          .from('seats')
+          .select(SEAT_COLUMNS)
+          .eq('account_id', accountId)
+          .not('status', 'eq', 'removed'),
+      ),
   );
-  const scopeRows = onAccount(() =>
-    rows(
-      'seat_sites read',
-      session.from('seat_sites').select('seat_id, site_id').eq('account_id', accountId),
-    ),
+  const scopeRows = own<Row[]>(
+    (f) => f.seat_sites,
+    () =>
+      rows(
+        'seat_sites read',
+        session.from('seat_sites').select('seat_id, site_id').eq('account_id', accountId),
+      ),
   );
   const keyRows = onAccount(() =>
     rows('api_keys read', session.from('api_keys').select(KEY_COLUMNS).eq('account_id', accountId)),
@@ -178,8 +207,11 @@ export function startAccountDataset(
       session.from('agency_brands').select(BRAND_COLUMNS).eq('account_id', accountId).maybeSingle(),
     ),
   );
-  const siteIds = onAccount(() => sitesInScope(session, accountId));
-  const accountRules = onAccount(() =>
+  const siteIds = own(
+    (f) => f.site_ids,
+    () => sitesInScope(session, accountId),
+  );
+  const readRules = () =>
     rows(
       'alert_rules read',
       session
@@ -187,19 +219,23 @@ export function startAccountDataset(
         .select(ALERT_COLUMNS)
         .eq('account_id', accountId)
         .is('site_id', null),
-    ),
-  );
-  const subscription = onAccount(async (a) =>
-    a.current_subscription_id === null
-      ? null
-      : row(
-          'subscriptions read',
-          session
-            .from('subscriptions')
-            .select(SUBSCRIPTION_COLUMNS)
-            .eq('id', a.current_subscription_id as string)
-            .maybeSingle(),
-        ),
+    );
+  const accountRules = framed
+    ? held(framed.then((f) => settledRules(f) ?? readRules()))
+    : onAccount(readRules);
+  const subscription = own<Row | null>(
+    (f) => f.subscription,
+    async (a) =>
+      a.current_subscription_id === null
+        ? null
+        : row(
+            'subscriptions read',
+            session
+              .from('subscriptions')
+              .select(SUBSCRIPTION_COLUMNS)
+              .eq('id', a.current_subscription_id as string)
+              .maybeSingle(),
+          ),
   );
   const trialConsent = onAccount((a) => agencyTrialConsentAt(admin, a));
 

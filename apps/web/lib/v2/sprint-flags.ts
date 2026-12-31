@@ -68,6 +68,15 @@ export function agencyToday(env: Env = process.env): SprintSwitch {
   return read(env.V2_AGENCY_TODAY);
 }
 
+/**
+ * V2_ACCOUNT_FRAME_FN: the viewer and the account loaders read the caller's own rows in one call
+ * (`account_frame`, account/frame.ts) rather than a table at a time. The rows are the same, so there is
+ * no `preview`: `1` is on, anything else is off. Leave it off where migration 20261230000002 is not
+ * applied: the call fails there.
+ */
+export const accountFrameFn = (env: Env = process.env): boolean =>
+  read(env.V2_ACCOUNT_FRAME_FN) === 'on';
+
 /** The user ids `preview` is on for; none when the variable is unset. */
 export function sprintPreviewUsers(env: Env = process.env): string[] {
   return (env.V2_SPRINT_PREVIEW_USERS ?? '')

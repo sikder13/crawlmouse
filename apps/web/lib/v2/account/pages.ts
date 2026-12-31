@@ -13,7 +13,13 @@ import { supabaseCheckReader } from '../pipeline/load';
 import { resultChecks, viewAt, type AccountDataset, type Viewer } from '../view/account';
 import { checksKnownTo, type KnownFixes } from '../view/client-before-after';
 import { todo } from '../view/site';
-import { loadAccountDataset, startAccountDataset, type AccountLoad } from './dataset';
+import { accountFrameFn } from '../sprint-flags';
+import {
+  loadAccountDataset,
+  startAccountDataset,
+  type AccountLoad,
+  type DatasetDeps,
+} from './dataset';
 import {
   countFirstSeenBy,
   countLiveByState,
@@ -25,12 +31,20 @@ import {
   withPackets,
   type FixesAsked,
 } from './fix-rows';
+import { readHeldAccount } from './frame';
 import { readEntitlement } from './viewer';
 
 export interface AccountRead {
   d: AccountDataset;
   viewer: Viewer;
 }
+
+/**
+ * With V2_ACCOUNT_FRAME_FN on, the request's one read of `accountId`'s own rows (frame.ts), for the
+ * loader to take them from; off, nothing, and the loader asks for each.
+ */
+const framed = (session: SupabaseClient, accountId: string): Pick<DatasetDeps, 'frame'> =>
+  accountFrameFn() ? { frame: readHeldAccount(session, accountId) } : {};
 
 /**
  * `accountId`'s records, read at `now` for the caller sitting on it as `seatId`. Of each site's fixes
@@ -47,7 +61,12 @@ export async function readAccount(
 ): Promise<AccountRead> {
   const admin = supabaseAdmin();
   const d = await loadAccountDataset(
-    { session, admin, records: supabaseCheckReader(admin, { counted: true }) },
+    {
+      session,
+      admin,
+      records: supabaseCheckReader(admin, { counted: true }),
+      ...framed(session, accountId),
+    },
     accountId,
     now,
     asked,
@@ -70,7 +89,12 @@ export function startAccount(
   const admin = supabaseAdmin();
   return {
     load: startAccountDataset(
-      { session, admin, records: supabaseCheckReader(admin, { counted: true }) },
+      {
+        session,
+        admin,
+        records: supabaseCheckReader(admin, { counted: true }),
+        ...framed(session, accountId),
+      },
       accountId,
       now,
     ),
