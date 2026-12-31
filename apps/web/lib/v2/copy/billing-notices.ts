@@ -43,5 +43,7 @@ export const PLAN_STATE_COPY = {
     `${plan} is cancelled and stops when the paid period ends. The owner can keep it on Plan & billing.`,
   payFailed: (plan: string, price: string, until: string) =>
     `Your ${plan} payment of ${price} did not go through. ${plan} stays on until ${until}. Update the card before then to keep it.`,
-  toPlan: 'Plan & billing',
+  /** Each line's link to Plan & billing, named for what is done there. */
+  toKeep: 'Keep your plan',
+  toCard: 'Update your card',
 } as const;

@@ -49,7 +49,10 @@ describe('the account’s first page', () => {
   ] as const)('%s set to end: one line, with the owner’s way to keep it', (state, name) => {
     const ending = { ...on(state), renews_at: null };
     const text = `${name} is cancelled and stops when the paid period ends. The owner can keep it on Plan & billing.`;
-    expect(shell(ending).standing).toMatchObject({ text, link: { href: '/settings/plan' } });
+    expect(shell(ending).standing).toMatchObject({
+      text,
+      link: { label: 'Keep your plan', href: '/settings/plan' },
+    });
     expect(shell(ending, 'developer').standing).toEqual({ text, link: null });
     const html = renderToStaticMarkup(<AccountFrame shell={shell(ending)}>page</AccountFrame>);
     expect(html).toContain('stops when the paid period ends');

@@ -392,22 +392,25 @@ export function withSwitcher<T extends { shell: ShellView }>(
  * A plan that will not simply go on, in one line. A subscription set to end is read as the contract
  * holds it: a billed plan with no renewal date (`accountFromRow`).
  */
-function standingOf(v: AccountView): string | null {
+function standingOf(v: AccountView): { text: string; link: string } | null {
   const a = v.account;
   if (a.state === 'past_due' && v.tier === 'agency') {
     const since = a.state_history.at(-1)!.since;
     const until = new Date(Date.parse(since) + PAST_DUE_GRACE_DAYS * 86_400_000).toISOString();
-    return PLAN_STATE_COPY.payFailed(
+    const text = PLAN_STATE_COPY.payFailed(
       PLAN_NAMES.agency,
       formatPlanPrice('agency', a.billing_period_months === 12 ? 'year' : 'month'),
       dayDate(until, a.timezone),
     );
+    return { text, link: PLAN_STATE_COPY.toCard };
   }
   const ends =
     (a.state === 'pro' || a.state === 'agency') &&
     a.billing_period_months !== null &&
     a.renews_at === null;
-  return ends ? PLAN_STATE_COPY.ending(PLAN_NAMES[a.state === 'agency' ? 'agency' : 'pro']) : null;
+  if (!ends) return null;
+  const text = PLAN_STATE_COPY.ending(PLAN_NAMES[a.state === 'agency' ? 'agency' : 'pro']);
+  return { text, link: PLAN_STATE_COPY.toKeep };
 }
 
 /** The Agency plan card: the plan's terms for every seat, the renewal and card for the owner. */
@@ -608,10 +611,10 @@ export function accountShellView(
   };
   shell.planLine = planLineOf(v, shell);
   if (firstPage) {
-    const text = standingOf(v);
-    if (text !== null) {
-      const link = role === 'owner' ? action('plan', PLAN_STATE_COPY.toPlan) : null;
-      shell.standing = { text, link };
+    const said = standingOf(v);
+    if (said !== null) {
+      const link = role === 'owner' ? action('plan', said.link) : null;
+      shell.standing = { text: said.text, link };
     }
   }
   return accounts ? withSwitcher({ shell }, accounts, v.account.id, actingIn).shell : shell;
