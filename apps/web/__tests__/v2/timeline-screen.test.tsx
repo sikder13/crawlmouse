@@ -242,8 +242,14 @@ describe('the crawler strip', () => {
 
   it('says the results are full audits’ where no look has one, over the grid that shows them', () => {
     const el = screen({
-      looks: [look()],
-      siteAddedAt: '2026-12-26T15:00:00.000Z',
+      looks: [
+        look(),
+        look({
+          id: id(501),
+          started_at: '2026-12-26T11:00:00.000Z',
+          finished_at: '2026-12-26T11:00:00.000Z',
+        }),
+      ],
       checks: [
         {
           id: id(600),
@@ -262,6 +268,34 @@ describe('the crawler strip', () => {
       'Results from full audits; daily results start with the next daily look',
     );
     expect(text(el)).not.toContain('There are no day-by-day results yet.');
+  });
+
+  it('says over the grid how many days the table shows, where it draws the newest of them', () => {
+    const el = preview('unchanged');
+    expect(text(el)).toContain(
+      'The last 30 of the 40 days below, oldest on the left and today on the right.',
+    );
+    expect(text(el)).toContain('Showing 40 of 90 days.');
+  });
+
+  it('marks a day by its worst result, and names the newest beside it', () => {
+    const el = screen({
+      looks: [
+        look({
+          kind: 'hourly_robots_day',
+          finished_at: '2026-12-27T19:37:00.000Z',
+          crawler_access: {
+            'OAI-SearchBot': {
+              blocked: ['2026-12-27T17:37:00.000Z', '2026-12-27T17:37:00.000Z'],
+              allowed: ['2026-12-27T11:37:00.000Z', '2026-12-27T19:37:00.000Z'],
+            },
+          },
+        }),
+      ],
+    });
+    const row = el.querySelector('ol')!.closest('tr')!;
+    expect(text(row.querySelector('ol > li:last-child'))).toBe('Sun 27 Dec: Blocked');
+    expect(text(row.querySelector('td:last-child'))).toBe('Allowed');
   });
 
   it('says nothing of a start where the results fill the strip', () => {

@@ -15,7 +15,7 @@ import { TIMELINE_COPY as COPY } from '../copy/timeline';
 import { calendarDays, dayDate, hourMinuteZoned, listOf, sameDay } from '../format';
 import { howSeen } from '../monitor/five-parts';
 import type { LookKind, LookResult } from '../monitor/look-store';
-import { verdictClass, type VerdictClass } from '../monitor/sentinel';
+import { verdictClass, WORST, type VerdictClass } from '../monitor/sentinel';
 import type { MemberDelivery } from '../record/read-deliveries';
 import { AGENCY_HISTORY_MONTHS, historyStart, PRO_HISTORY_DAYS } from '../record/read-events';
 import type { StatusLineView } from './status-line';
@@ -35,14 +35,15 @@ export interface TimelineLook {
   read_count: number;
   failed_count: number;
   /**
-   * Each crawler's access by its name, as a class (`CrawlerAccess` in ../monitor/look-store.ts) or as a
-   * verdict; any other value reads as not checked. Null on a look that says nothing of a crawler, and
-   * on those stored before looks wrote it. A look that failed can hold one: what robots.txt declares.
+   * Each crawler's access by its name (`StoredAccess` in ../monitor/look-store.ts): a class, a verdict,
+   * or when robots.txt alone was read to let it in or shut it out; any other value reads as not checked.
+   * Null on a look that says nothing of a crawler, and on those stored before looks wrote it. A look
+   * that failed can hold one: what robots.txt declares.
    */
   crawler_access: Readonly<Record<string, unknown>> | null;
 }
 
-/** The columns of `public.checks` the crawler strip reads, for a day no look says of a crawler. */
+/** The columns of `public.checks` the crawler strip reads. */
 export interface TimelineCheck {
   id: string;
   site_id: string;
@@ -64,8 +65,6 @@ export interface TimelineInput {
   looks: readonly TimelineLook[];
   /** The site's full checks of the strip's days; none where the strip is not drawn. */
   checks?: readonly TimelineCheck[];
-  /** When the site was added: the strip draws no day before it. Left out, it draws all its days. */
-  siteAddedAt?: string;
   deliveries: readonly MemberDelivery[];
   plan: Tier;
   /** The account's time zone. */
@@ -82,8 +81,10 @@ export type StripAccess = Exclude<VerdictClass, 'unknown'> | 'not_checked';
 
 export interface CrawlerStrip {
   crawler: string;
-  /** STRIP_DAYS days, or those since a newer site was added; oldest first, today last. */
+  /** The rows' days, the newest STRIP_DAYS of them; oldest first, today last. Each is its day's worst. */
   days: { day: string; access: StripAccess }[];
+  /** The newest result, which a day's worst can differ from; null where no day has one. */
+  latest: { day: string; access: StripAccess } | null;
 }
 
 export interface RobotsBeforeAfter {
@@ -115,6 +116,8 @@ export interface TimelineView {
   state: TimelineState;
   head: { title: string; body: string };
   rows: TimelineRow[];
+  /** How many days the rows show, as the history sentence says it. */
+  daysShown: number;
   strip: CrawlerStrip[];
   /**
    * When the looks' results start, that the strip's are full audits' alone, or that there is none; null
@@ -126,10 +129,13 @@ export interface TimelineView {
   history: string | null;
 }
 
-/** What one look or check says of each crawler, and when it ended. */
-interface CrawlersSaid {
+/** What one look or check says of one crawler, and when. */
+interface Said {
   at: string;
-  crawlers: [crawler: string, access: StripAccess][];
+  crawler: string;
+  access: StripAccess;
+  /** Read in robots.txt alone, which does not say whether a firewall lets the crawler in. */
+  declared: boolean;
 }
 
 /** One day's records, before they are worded. */
@@ -138,8 +144,8 @@ interface Day {
   events: TimelineEvent[];
   /** What succeeded on the day: the looks, and when each last did. */
   read: { look: TimelineLook; at: string }[];
-  /** What the looks that ended on the day say of each crawler. */
-  said: CrawlersSaid[];
+  /** What the day's looks say of each crawler. */
+  said: Said[];
   /** A look that found a change ended on this day. */
   changed: boolean;
 }
@@ -181,8 +187,11 @@ function dayNamer(now: string, zone: string): (ago: number) => string {
 const daysAgo = (ts: string, { now, zone }: Pick<TimelineInput, 'now' | 'zone'>) =>
   Math.max(0, calendarDays(ts, now, zone));
 
-/** Each day from the first recorded to today, by how many days ago it was; today is the first. */
-function daysOf(input: TimelineInput): Day[] {
+/**
+ * Each day from the first recorded to today, by how many days ago it was; today is the first. `least` is
+ * how many there are at the least.
+ */
+function daysOf(input: TimelineInput, least = 1): Day[] {
   const { events, looks, zone } = input;
   const ago = (ts: string) => daysAgo(ts, input);
   const found = new Map<number, Day>();
@@ -199,10 +208,8 @@ function daysOf(input: TimelineInput): Day[] {
     // An hourly change always has its own event, on the day it was read.
     if (l.outcome === 'changed' && l.kind !== 'hourly_robots_day') day.changed = true;
     for (const t of readTimes(l, zone)) at(ago(t)).read.push({ look: l, at: t });
-    if (l.crawler_access !== null) {
-      const crawlers = Object.entries(l.crawler_access);
-      day.said.push({ at: endOf(l), crawlers: crawlers.map(([c, v]) => [c, accessOf(v)]) });
-    }
+    // The hourly reads' one row can fall on two days, so each read it names goes to its own.
+    for (const s of saidByLook(l)) at(ago(s.at)).said.push(s);
   }
   for (const day of found.values()) {
     day.events.sort(
@@ -210,7 +217,9 @@ function daysOf(input: TimelineInput): Day[] {
         time(b.detected_at) - time(a.detected_at) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
     );
   }
-  return Array.from({ length: Math.max(...found.keys()) + 1 }, (_, n) => at(n));
+  return Array.from({ length: Math.max(least, ...[...found.keys()].map((n) => n + 1)) }, (_, n) =>
+    at(n),
+  );
 }
 
 const isChanged = (d: Day) => d.events.length > 0 || d.changed;
@@ -317,19 +326,33 @@ function accessOf(value: unknown): StripAccess {
   return read === 'unknown' ? 'not_checked' : read;
 }
 
+const Reads = z.tuple([z.iso.datetime(), z.iso.datetime()]).optional();
+const Declared = z.object({ allowed: Reads, blocked: Reads });
+
+/** What a look says of each crawler: at its end, or when robots.txt was first and last read so. */
+function saidByLook(l: TimelineLook): Said[] {
+  return Object.entries(l.crawler_access ?? {}).flatMap(([crawler, stored]): Said[] => {
+    const { data } = Declared.safeParse(stored);
+    if (!data) return [{ at: endOf(l), crawler, access: accessOf(stored), declared: false }];
+    return (['allowed', 'blocked'] as const).flatMap((access) =>
+      (data[access] ?? []).map((at) => ({ at, crawler, access, declared: true })),
+    );
+  });
+}
+
 const CheckedCrawler = z.object({ ua: z.string(), verdict: z.unknown() });
 
-/** What a full check says of each crawler it measured; null for one that did not end with results. */
-function saidByCheck(c: TimelineCheck): CrawlersSaid | null {
-  if ((c.status !== 'finished' && c.status !== 'partial') || c.finished_at === null) return null;
-  const crawlers = (Array.isArray(c.crawlers) ? c.crawlers : []).flatMap(
-    (stored): CrawlersSaid['crawlers'] => {
-      const { data } = CheckedCrawler.safeParse(stored);
-      const access = accessOf(data?.verdict);
-      return data && access !== 'not_checked' ? [[data.ua, access]] : [];
-    },
-  );
-  return { at: c.finished_at, crawlers };
+/** What a full check says of each crawler it measured; nothing for one that did not end with results. */
+function saidByCheck(c: TimelineCheck): Said[] {
+  const at = c.finished_at;
+  if ((c.status !== 'finished' && c.status !== 'partial') || at === null) return [];
+  return (Array.isArray(c.crawlers) ? c.crawlers : []).flatMap((stored): Said[] => {
+    const { data } = CheckedCrawler.safeParse(stored);
+    const access = accessOf(data?.verdict);
+    return data && access !== 'not_checked'
+      ? [{ at, crawler: data.ua, access, declared: false }]
+      : [];
+  });
 }
 
 /**
@@ -343,7 +366,7 @@ function stripStartOf(
   name: (ago: number) => string,
 ): string | null {
   const recorded = days.flatMap((d, ago) =>
-    d.said.some((s) => s.crawlers.some(([, access]) => access !== 'not_checked')) ? [ago] : [],
+    d.said.some((s) => s.access !== 'not_checked') ? [ago] : [],
   );
   const first = recorded.at(-1);
   if (first === undefined) {
@@ -353,38 +376,61 @@ function stripStartOf(
   return first < STRIP_DAYS - 1 ? COPY.strip.starts(name(first)) : null;
 }
 
+/** What the strip's full checks say, by how many days ago; a check older than the strip is left out. */
+const checksOf = (input: TimelineInput): { ago: number; said: Said[] }[] =>
+  (input.checks ?? [])
+    .map((c) => ({ ago: c.finished_at ? daysAgo(c.finished_at, input) : 0, said: saidByCheck(c) }))
+    .filter((c) => c.said.length > 0 && c.ago < STRIP_DAYS);
+
+/** How long before a measured block robots.txt may have been read to say it, and still be its cause. */
+const ROBOTS_BLOCK_MS = DAY_MS;
+
 /**
- * Each crawler's access on each of the last STRIP_DAYS days, by the day's last look that says. A day
- * no look wrote it on takes that day's full checks instead, and no day takes another's. Days before
- * the site was added are left out, unless a record is older still.
+ * One crawler's results that count, oldest first. "Allowed" in robots.txt alone does not undo a worse
+ * answer the site itself gave, unless robots.txt was read to block the crawler then too.
+ */
+function counted(said: readonly Said[]): Said[] {
+  let measured: Said | null = null;
+  let shutAt = -Infinity;
+  return [...said]
+    .sort((a, b) => time(a.at) - time(b.at))
+    .filter((s) => {
+      if (s.access === 'not_checked') return false;
+      if (!s.declared) measured = s;
+      else if (s.access === 'blocked') shutAt = time(s.at);
+      else if (measured && measured.access !== 'allowed') {
+        return measured.access === 'blocked' && shutAt >= time(measured.at) - ROBOTS_BLOCK_MS;
+      }
+      return true;
+    });
+}
+
+/**
+ * Each crawler's access on each of the rows' days, the newest STRIP_DAYS of them: the worst any look or
+ * full check of the day found, so a crawler shut out at one read shows it. No day takes another's.
  */
 function stripOf(
   days: readonly Day[],
+  checks: ReturnType<typeof checksOf>,
   input: TimelineInput,
   name: (ago: number) => string,
 ): CrawlerStrip[] {
-  const checks = (input.checks ?? [])
-    .flatMap((c) => saidByCheck(c) ?? [])
-    .map((said) => ({ said, ago: daysAgo(said.at, input) }));
-  const oldest =
-    input.siteAddedAt === undefined
-      ? STRIP_DAYS - 1
-      : Math.max(daysAgo(input.siteAddedAt, input), days.length - 1, ...checks.map((c) => c.ago));
-  const shown = Array.from({ length: Math.min(STRIP_DAYS, oldest + 1) }, (_, n) => {
-    const access = new Map<string, StripAccess>();
-    const looks = days[n]?.said ?? [];
-    const said = looks.length > 0 ? looks : checks.filter((c) => c.ago === n).map((c) => c.said);
-    for (const { crawlers } of [...said].sort((a, b) => time(a.at) - time(b.at))) {
-      for (const [crawler, met] of crawlers) {
-        if (met !== 'not_checked' || !access.has(crawler)) access.set(crawler, met);
-      }
-    }
-    return { day: name(n), access };
-  }).reverse();
-  return [...new Set(shown.flatMap((d) => [...d.access.keys()]))].sort().map((crawler) => ({
-    crawler,
-    days: shown.map((d) => ({ day: d.day, access: d.access.get(crawler) ?? 'not_checked' })),
-  }));
+  const shown = Array.from({ length: Math.min(STRIP_DAYS, days.length) }, (_, n) => n).reverse();
+  const said = [...shown.flatMap((n) => days[n]!.said), ...checks.flatMap((c) => c.said)];
+  return [...new Set(said.map((s) => s.crawler))].sort().map((crawler) => {
+    const own = counted(said.filter((s) => s.crawler === crawler));
+    const found = own.map((s) => ({ ago: daysAgo(s.at, input), access: s.access }));
+    const last = found.at(-1);
+    return {
+      crawler,
+      days: shown.map((n) => ({
+        day: name(n),
+        access:
+          WORST.find((w) => found.some((f) => f.ago === n && f.access === w)) ?? 'not_checked',
+      })),
+      latest: last ? { day: name(last.ago), access: last.access } : null,
+    };
+  });
 }
 
 /** The lines as they were and are; the cause's diff only for a row that holds neither. */
@@ -435,13 +481,10 @@ function kept(input: TimelineInput): TimelineInput {
     : { ...input, looks: input.looks.filter((l) => time(endOf(l)) >= since.getTime()) };
 }
 
-const historyOf = (plan: Tier, rows: number): string | null =>
-  plan === 'free'
-    ? null
-    : plan === 'pro'
-      ? // Ninety days back from midday touch 91 dates.
-        COPY.proHistory(Math.min(rows, PRO_HISTORY_DAYS), PRO_HISTORY_DAYS)
-      : COPY.agencyHistory(rows, AGENCY_HISTORY_MONTHS);
+const historyOf = (plan: Exclude<Tier, 'free'>, shown: number): string =>
+  plan === 'pro'
+    ? COPY.proHistory(shown, PRO_HISTORY_DAYS)
+    : COPY.agencyHistory(shown, AGENCY_HISTORY_MONTHS);
 
 function headOf(
   days: readonly Day[],
@@ -493,6 +536,7 @@ export function timelineView(input: TimelineInput): TimelineView {
       state: 'free',
       head: { title, body: body(PRO_HISTORY_DAYS) },
       rows: [],
+      daysShown: 0,
       strip: [],
       stripStart: null,
       robots: null,
@@ -500,7 +544,9 @@ export function timelineView(input: TimelineInput): TimelineView {
     };
   }
   const { looks } = input;
-  const days = daysOf(kept(input));
+  const checks = checksOf(input);
+  // One range for the rows and the strip: back to the first look, change or full check.
+  const days = daysOf(kept(input), Math.max(1, ...checks.map((c) => c.ago + 1)));
   const name = dayNamer(now, zone);
   const clock = (ts: string) => hourMinuteZoned(ts, zone);
   const kinds = new Map(looks.map((l) => [l.id, l.kind]));
@@ -558,14 +604,17 @@ export function timelineView(input: TimelineInput): TimelineView {
     };
   });
 
-  const strip = stripOf(days, input, name);
+  // Ninety days back from midday touch 91 dates.
+  const daysShown = plan === 'pro' ? Math.min(rows.length, PRO_HISTORY_DAYS) : rows.length;
+  const strip = stripOf(days, checks, input, name);
   return {
     ...headOf(days, name),
     rows,
+    daysShown,
     strip,
     stripStart: stripStartOf(days, strip, name),
     robots: robotsOf(days, name, clock, sent),
-    history: historyOf(plan, rows.length),
+    history: historyOf(plan, daysShown),
   };
 }
 

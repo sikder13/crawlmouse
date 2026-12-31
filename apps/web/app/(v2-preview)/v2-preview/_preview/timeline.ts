@@ -40,8 +40,8 @@ const morning = (n: number) =>
   new Date(Date.parse('2026-12-27T11:04:00.000Z') - n * DAY_MS).toISOString();
 
 const SITES: TimelineSite[] = [
-  { id: id(900), host: 'example-outfitter.com', staging: false, addedAt: morning(60) },
-  { id: id(901), host: 'blog.example-outfitter.com', staging: false, addedAt: morning(60) },
+  { id: id(900), host: 'example-outfitter.com', staging: false },
+  { id: id(901), host: 'blog.example-outfitter.com', staging: false },
 ];
 
 /** The days ago each crawler was not simply let in; the days not named here are allowed. */
@@ -201,7 +201,6 @@ const RECORDS: Record<
         crawlers: Object.keys(ACCESS).map((ua) => ({ ua, verdict: 'allowed' })),
       },
     ],
-    siteAddedAt: morning(5),
   },
   unchecked: UNCHECKED,
   // "Check now" pressed on that day: the look under way, and the one past the day's last.

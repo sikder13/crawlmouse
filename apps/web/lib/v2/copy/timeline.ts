@@ -83,10 +83,12 @@ export const TIMELINE_COPY = {
   incidentOpen: 'An incident is open on this site.',
   strip: {
     title: 'Can AI crawlers read your site?',
-    sub: (days: number) =>
-      days === 1
-        ? 'One day so far: today.'
-        : `The last ${days} days, oldest on the left and today on the right.`,
+    /** `all` is the number of days the table below shows. */
+    sub: (days: number, all: number) => {
+      if (all === 1) return 'One day so far: today.';
+      const which = days === all ? `${days} days` : `${days} of the ${count(all)} days below`;
+      return `The last ${which}, oldest on the left and today on the right.`;
+    },
     starts: (day: string) => `Day-by-day results start on ${day}.`,
     notStarted:
       'There are no day-by-day results yet. They start with the first look that records crawler access.',
