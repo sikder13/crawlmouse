@@ -35,6 +35,12 @@ describe('the cancel parameter', () => {
   });
 });
 
+it('links the refund and cancelling terms on every plan', () => {
+  for (const { plan } of [settingsView(agency, onAgency), settingsView(trial, onTrial)]) {
+    expect(plan.refunds).toEqual({ label: 'How refunds and cancelling work', href: '/refunds' });
+  }
+});
+
 describe('Cancel, the second click (D1)', () => {
   it('is not offered before the first click', () => {
     expect(settingsView(agency, onAgency, { role: 'owner' }).plan.confirm).toBeNull();

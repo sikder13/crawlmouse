@@ -64,6 +64,11 @@ export function PlanCard({
             ],
           }))}
         />
+        <div className={styles.hint}>
+          <a href={plan.refunds.href} className={styles.inlineLink}>
+            {plan.refunds.label}
+          </a>
+        </div>
         {plan.confirm ? (
           <div className={styles.term}>
             <span>{plan.confirm.text}</span>
