@@ -692,6 +692,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Timeline, an incident open                          | `/v2-preview/screens/timeline`                             | screen    |                                       |
 | Timeline, nothing changed                           | `/v2-preview/screens/timeline/unchanged`                   | screen    |                                       |
 | Timeline, the first day                             | `/v2-preview/screens/timeline/first`                       | screen    |                                       |
+| Timeline, results just started                      | `/v2-preview/screens/timeline/started`                     | screen    |                                       |
 | Timeline, not checked today                         | `/v2-preview/screens/timeline/unchecked`                   | screen    |                                       |
 | Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
 | Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |
