@@ -14,7 +14,7 @@ import { signUp } from '../../../__tests__/helpers/v2-check-tables';
 
 vi.mock('server-only', () => ({}));
 
-const { ownPlanIsAgency, readAgencyAccounts } = await import('./read');
+const { ownPaidPlan, readAgencyAccounts } = await import('./read');
 
 let db: PGlite;
 beforeAll(async () => {
@@ -97,7 +97,7 @@ describe('readAgencyAccounts, as the person', () => {
   });
 });
 
-describe('ownPlanIsAgency, as the person', () => {
+describe('ownPaidPlan, as the person', () => {
   /** A person whose own account is on `plan`, with its subscription. */
   async function payer(plan: 'pro' | 'agency', state: string = plan) {
     const userId = await signUp(db, `payer-${randomUUID()}@example.com`);
@@ -125,25 +125,38 @@ describe('ownPlanIsAgency, as the person', () => {
     return { userId, accountId };
   }
   const own = (userId: string) =>
-    ownPlanIsAgency(postgrestOver(db, { as: { userId } }) as never, userId);
+    ownPaidPlan(postgrestOver(db, { as: { userId } }) as never, userId);
 
-  it('is true for a personal account on Agency, which readAgencyAccounts does not return', async () => {
+  it('finds a personal account on Agency, which readAgencyAccounts does not return', async () => {
     const p = await payer('agency');
     expect(await read(p.userId)).toEqual([]);
-    expect(await own(p.userId)).toBe(true);
-    expect(await own((await payer('agency', 'past_due')).userId)).toBe(true);
+    expect(await own(p.userId)).toMatchObject({ plan: 'agency' });
+    expect(await own((await payer('agency', 'past_due')).userId)).toMatchObject({ plan: 'agency' });
   });
 
-  it('is false on Pro, on Free, and for someone who only sits on such an account', async () => {
-    expect(await own((await payer('pro')).userId)).toBe(false);
+  it('finds paid Pro, and whether it can move or is ending', async () => {
+    const p = await payer('pro');
+    expect(await own(p.userId)).toEqual({ plan: 'pro', ending: false, upgradable: true });
+    await db.query(
+      `update public.subscriptions set cancel_at_period_end = true where account_id = $1`,
+      [p.accountId],
+    );
+    expect(await own(p.userId)).toEqual({ plan: 'pro', ending: true, upgradable: false });
+    expect(await own((await payer('pro', 'past_due')).userId)).toMatchObject({
+      plan: 'pro',
+      upgradable: false,
+    });
+  });
+
+  it('is null on Free, and for someone who only sits on such an account', async () => {
     const other = await signUp(db, `seated-${randomUUID()}@example.com`);
-    expect(await own(other)).toBe(false);
+    expect(await own(other)).toBeNull();
     const host = await payer('agency');
     await db.query(
       `insert into public.seats (account_id, user_id, invited_email, role, status, accepted_at)
        values ($1, $2, 'seated@example.org', 'developer', 'active', now())`,
       [host.accountId, other],
     );
-    expect(await own(other)).toBe(false);
+    expect(await own(other)).toBeNull();
   });
 });

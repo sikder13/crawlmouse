@@ -14,7 +14,7 @@ const h = vi.hoisted(() => ({
   viewer: { kind: 'signed_out' } as Record<string, unknown>,
   rows: [] as unknown[],
   used: null as unknown,
-  onAgency: false,
+  own: null as unknown,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -28,7 +28,7 @@ vi.mock('@/lib/v2/account/viewer', () => ({
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }));
 vi.mock('@/lib/v2/pricing/read', () => ({
   readAgencyAccounts: async () => h.rows,
-  ownPlanIsAgency: async () => h.onAgency,
+  ownPaidPlan: async () => h.own,
 }));
 vi.mock('@/lib/billing/portal-v2', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/portal-v2')>()),
@@ -68,20 +68,57 @@ beforeEach(() => {
   h.viewer = { kind: 'signed_out' };
   h.rows = [];
   h.used = null;
-  h.onAgency = false;
+  h.own = null;
   vi.stubEnv('V2_BILLING', '1');
   vi.stubEnv('V2_AGENCY_SALES', '1');
 });
 afterEach(() => vi.unstubAllEnvs());
 
-describe('/agency-trial for a person whose own account is on Agency', () => {
-  it('offers no trial form', async () => {
+describe('/agency-trial for a person whose own account pays for a plan', () => {
+  const FORM = 'action="/api/agency-trial"';
+  const page = async (own: unknown, upgrade = '') => {
     h.viewer = signedIn;
-    expect(renderToStaticMarkup(await render())).toContain('action="/api/agency-trial"');
-    h.onAgency = true;
-    const html = renderToStaticMarkup(await render());
+    h.own = own;
+    vi.stubEnv('V2_PRO_TO_AGENCY_UPGRADE', upgrade);
+    return renderToStaticMarkup(await render());
+  };
+  const PRO = { plan: 'pro', ending: false, upgradable: true };
+  const KEEPS = 'The trial is a separate account. Your Pro plan keeps billing until you cancel it.';
+
+  it('Agency: no trial form', async () => {
+    const html = await page({ plan: 'agency', ending: false, upgradable: false });
     expect(html).toContain('You already have Agency.');
-    expect(html).not.toContain('action="/api/agency-trial"');
+    expect(html).not.toContain(FORM);
+  });
+
+  it('Pro, the upgrade off: the form, saying that Pro keeps billing', async () => {
+    const html = await page(PRO);
+    expect(html).toContain(FORM);
+    expect(html).toContain(KEEPS);
+  });
+
+  it('Pro, the upgrade on: the way to the upgrade in place of the form', async () => {
+    const html = await page(PRO, '1');
+    expect(html).not.toContain(FORM);
+    expect(html).toContain('Move your Pro plan to Agency.');
+    expect(html).toContain('href="/settings/plan"');
+  });
+
+  it('Pro that cannot move now keeps the form; one set to end is not said to keep billing', async () => {
+    expect(await page({ ...PRO, upgradable: false }, '1')).toContain(KEEPS);
+    const ending = await page({ plan: 'pro', ending: true, upgradable: false }, '1');
+    expect(ending).toContain(FORM);
+    expect(ending).not.toContain(KEEPS);
+  });
+
+  it('no plan: the form as it was', async () => {
+    expect(await page(null, '1')).not.toContain(KEEPS);
+  });
+
+  it('shows why the form posted without script was refused', async () => {
+    h.viewer = signedIn;
+    const html = renderToStaticMarkup(await render({ refused: 'rate_limited' }));
+    expect(html).toContain('That is too many tries for now.');
   });
 });
 

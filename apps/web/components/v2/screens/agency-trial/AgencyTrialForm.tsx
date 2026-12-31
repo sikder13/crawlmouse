@@ -18,7 +18,7 @@ export type TrialFormState = 'idle' | 'sending' | { error: string; reason?: stri
 function refusalText(state: TrialFormState): string | null {
   if (typeof state !== 'object') return null;
   if (state.error === 'trial_refused' && state.reason) return state.reason;
-  return COPY.errors[state.error] ?? COPY.errors.failed!;
+  return Object.hasOwn(COPY.errors, state.error) ? COPY.errors[state.error]! : COPY.errors.failed!;
 }
 
 /**

@@ -7,9 +7,9 @@ import { supabasePortalAccounts } from '@/lib/billing/portal-v2';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { loadViewer } from '@/lib/v2/account/viewer';
-import { ownPlanIsAgency, readAgencyAccounts } from '@/lib/v2/pricing/read';
+import { ownPaidPlan, readAgencyAccounts } from '@/lib/v2/pricing/read';
 import { readUsedAgencyTrial } from '@/lib/v2/pricing/used-trial';
-import { sprintPublic } from '@/lib/v2/sprint-flags';
+import { proToAgencyUpgradeFor, sprintPublic } from '@/lib/v2/sprint-flags';
 import { agencyStanding, agencyTrialPath, agencyTrialView } from '@/lib/v2/view/agency-trial';
 import { intervalFrom } from '@/lib/v2/view/pricing';
 
@@ -55,9 +55,9 @@ export default async function AgencyTrialPage({
   const rows = await readAgencyAccounts(session, userId);
   const admin = supabaseAdmin();
   const used = await readUsedAgencyTrial(admin, userId);
-  const own = agencyStanding(rows, used, now);
-  // Agency on the person's own account counts as held too: a trial beside it would bill twice.
-  const standing = { ...own, held: own.held || (await ownPlanIsAgency(session, userId)) };
+  const standing = agencyStanding(rows, used, now);
+  // The plan their own account pays for: the trial would be billed beside it.
+  const own = await ownPaidPlan(session, userId);
   // The portal's own reader, for the accounts this page offers it on (Q26).
   const portal = supabasePortalAccounts(admin);
   const customers = new Map(
@@ -71,11 +71,15 @@ export default async function AgencyTrialPage({
       interval,
       timeZone: r.kind === 'viewer' ? r.viewer.account.timezone : 'UTC',
       standing,
+      own,
+      upgrade: proToAgencyUpgradeFor(userId),
       customers,
       cancelAsked: typeof params.cancel === 'string' ? params.cancel : null,
       renewalEmail: sprintPublic().renewalEmail,
     },
     now,
   );
-  return <AgencyTrialScreen view={view} />;
+  // A refusal of the form posted without script (app/api/agency-trial/route.ts).
+  const refused = typeof params.refused === 'string' ? { error: params.refused } : undefined;
+  return <AgencyTrialScreen view={view} form={refused} />;
 }

@@ -17,7 +17,8 @@ import { supabaseAdmin } from '../../supabase/admin';
 import { supabaseServer } from '../../supabase/server';
 import { loadViewer } from '../account/viewer';
 import { proToAgencyUpgradeFor } from '../sprint-flags';
-import { agencyStanding, type AgencyAccountRow } from '../view/agency-trial';
+import { upgradeRefusal } from '../../billing/upgrade-refusal';
+import { agencyStanding, type AgencyAccountRow, type OwnPaidPlan } from '../view/agency-trial';
 import type { PricingAccount, PricingViewer } from '../view/pricing';
 import { readUsedAgencyTrial } from './used-trial';
 
@@ -142,12 +143,15 @@ export async function readAgencyAccounts(
 }
 
 /**
- * Whether a personal account the person owns is on Agency itself (bought, or upgraded from Pro), past
- * due included: Stripe still collects for it. `readAgencyAccounts` reads the agency kind alone, and a personal account
- * keeps its kind on any plan, so the Agency trial asks this too: started beside it, the trial would
- * become a second Agency charge.
+ * The plan the person's own personal account pays for: Agency (bought, or upgraded from Pro) or Pro,
+ * past due included, since Stripe still collects for it; null for neither. `readAgencyAccounts` reads
+ * the agency kind alone, and a personal account keeps its kind on any plan, so the Agency trial asks
+ * this too: started beside a paid plan, the trial becomes a second charge.
  */
-export async function ownPlanIsAgency(session: SupabaseClient, userId: string): Promise<boolean> {
+export async function ownPaidPlan(
+  session: SupabaseClient,
+  userId: string,
+): Promise<OwnPaidPlan | null> {
   const seats = await session
     .from('seats')
     .select('account_id')
@@ -156,10 +160,10 @@ export async function ownPlanIsAgency(session: SupabaseClient, userId: string): 
     .eq('status', 'active');
   if (seats.error) failed('seats read', seats.error);
   const owned = z.array(z.object({ account_id: z.string() })).parse(seats.data);
-  if (owned.length === 0) return false;
+  if (owned.length === 0) return null;
   const accounts = await session
     .from('accounts')
-    .select('state, tier, past_due_tier')
+    .select('id, state, tier, past_due_tier, current_subscription_id')
     .in(
       'id',
       owned.map((s) => s.account_id),
@@ -167,16 +171,37 @@ export async function ownPlanIsAgency(session: SupabaseClient, userId: string): 
     .eq('kind', 'personal')
     .is('deleted_at', null);
   if (accounts.error) failed('own accounts read', accounts.error);
-  return z
-    .array(AccountRow.pick({ state: true, tier: true, past_due_tier: true }))
-    .parse(accounts.data)
-    .some((a) => a.state !== 'free' && (a.past_due_tier ?? a.tier) === 'agency');
+  const plans: OwnPaidPlan[] = [];
+  for (const a of z
+    .array(
+      AccountRow.pick({
+        id: true,
+        state: true,
+        tier: true,
+        past_due_tier: true,
+        current_subscription_id: true,
+      }),
+    )
+    .parse(accounts.data)) {
+    const plan = a.past_due_tier ?? a.tier;
+    if (a.state === 'free' || plan === 'free') continue;
+    if (plan === 'agency') return { plan, ending: false, upgradable: false };
+    // A trial with no card has no subscription: nothing is paid.
+    const followed = await followedPlan(session, a.id, a.current_subscription_id);
+    if (followed === null) continue;
+    plans.push({
+      plan,
+      ending: followed.ending,
+      upgradable: upgradeRefusal(a.state, followed) === null,
+    });
+  }
+  return plans[0] ?? null;
 }
 
 /** The subscription an account follows as the upgrade's refusal reads it, by its mirror row. */
-async function followedPlan(admin: SupabaseClient, accountId: string, id: string | null) {
+async function followedPlan(sb: SupabaseClient, accountId: string, id: string | null) {
   if (id === null) return null;
-  const { data, error } = await admin
+  const { data, error } = await sb
     .from('subscriptions')
     .select('status, interval, cancel_at_period_end')
     .eq('id', id)
@@ -234,7 +259,7 @@ async function pricingViewer(
   const session = await supabaseServer();
   const standing = agencyStanding(await readAgencyAccounts(session, userId), used, now);
   const agency = {
-    held: standing.held || (await ownPlanIsAgency(session, userId)),
+    held: standing.held || (await ownPaidPlan(session, userId))?.plan === 'agency',
     used:
       used === null
         ? null

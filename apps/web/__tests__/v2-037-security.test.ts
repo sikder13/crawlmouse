@@ -378,7 +378,7 @@ describe('§B the route: a removed-seat repeat gets the Agency trial page’s re
         rateLimit: async () => ({ allowed: true }),
         admit: (site) => admittedHost(site, async () => undefined),
         // As app/api/agency-trial/route.ts calls it.
-        ownPlanIsAgency: async () => false,
+        ownPlanStops: async () => null,
         async startAccount(userId, name, host) {
           const { data, error } = await admin.rpc('start_agency_trial_account', {
             p_user: userId,

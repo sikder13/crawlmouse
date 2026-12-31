@@ -34,6 +34,7 @@ import { ALL_SHOWN, type Features } from '../features';
 import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { comingLabel, footerComing, shown, taggedWith, type TaggedView } from './agencies';
 import { agencyTrialPath } from './agency-trial';
+import { AGENCY_TRIAL_COPY as TRIAL } from '../copy/agency-trial';
 import { UPGRADE_COPY } from '../copy/upgrade';
 import {
   BUY_COPY,
@@ -437,7 +438,17 @@ function agencyAction(viewer: PricingViewer, interval: Interval, flags: PricingF
   const upgrade = upgradeAction(viewer, interval, flags);
   if (upgrade !== null) return upgrade;
   const used = viewer.agency.used;
-  if (used === null) return trial;
+  if (used === null) {
+    const own = viewer.account;
+    const pays =
+      own !== null &&
+      own.owner &&
+      own.snapshot.subscriptionId !== null &&
+      (own.snapshot.state === 'pro' || own.snapshot.state === 'past_due');
+    if (!pays) return trial;
+    const { label, note } = COPY.buttons.agencyTrial;
+    return link(agencyTrialPath(interval), { label, note: `${note}. ${TRIAL.proKeepsBilling}` });
+  }
   if (used.account === null) return { kind: 'note', note: COPY.buttons.agencyUsed.note };
   return paidAction(
     used.account,
