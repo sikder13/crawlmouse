@@ -8,7 +8,7 @@ import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { supabaseAlertRulePorts } from '@/lib/v2/account/alert-rules';
 import { slackFailureForPage } from '@/lib/v2/account/slack-failure';
-import { readClientRoutes } from '@/lib/v2/agency/client-routes';
+import { readClientRoutes, type ClientRouteRecord } from '@/lib/v2/agency/client-routes';
 import { mailPepper } from '@/lib/v2/mail/address-hash';
 import { readSettingsPage } from '@/lib/v2/account/settings-pages';
 import { settingsNotice } from '@/lib/v2/copy/settings-notices';
@@ -48,6 +48,12 @@ export default async function IntegrationsPage({
   if (page.kind === 'none') notFound();
   if (page.role !== 'owner' && page.role !== 'account_manager') notFound();
   const { accountId } = page.viewer;
+  // The clients' routes need nothing from the Slack reads, so they are read beside them. They are
+  // awaited last, so a failure of theirs is thrown only when nothing before it failed; the handler
+  // here keeps it from being an unhandled rejection when something did.
+  const routes =
+    agencyTodayOn(page.userId) && page.tier === 'agency' ? clientRoutesOf(accountId) : null;
+  routes?.catch(() => {});
   const last4 = await supabaseAlertRulePorts(supabaseAdmin()).slackLast4(accountId);
   // The last alert to that webhook, if it failed: read on the server, its address never sent on.
   // A failed read costs that line alone (slackFailureForPage).
@@ -61,10 +67,7 @@ export default async function IntegrationsPage({
     accountId,
   );
   const query = await searchParams;
-  const routing =
-    agencyTodayOn(page.userId) && page.tier === 'agency'
-      ? await routingOf(accountId, query.client)
-      : null;
+  const routing = routes ? routingOf(await routes, query.client) : null;
   return (
     <LiveActions>
       <IntegrationsScreen
@@ -76,9 +79,13 @@ export default async function IntegrationsPage({
   );
 }
 
-/** The routes the caller's seat covers, with the form of the one `client` names open. */
-async function routingOf(accountId: string, client: string | string[] | undefined) {
-  const records = await readClientRoutes(await supabaseServer(), accountId);
+/** The routes the caller's seat covers, read through their own session. */
+async function clientRoutesOf(accountId: string): Promise<ClientRouteRecord[]> {
+  return readClientRoutes(await supabaseServer(), accountId);
+}
+
+/** Those routes as the page draws them, with the form of the one `client` names open. */
+function routingOf(records: ClientRouteRecord[], client: string | string[] | undefined) {
   const open = records.find((r) => r.siteId === client);
   return clientRoutingView(records.map(clientRouteOf), open ? clientRouteFormView(open) : null);
 }
