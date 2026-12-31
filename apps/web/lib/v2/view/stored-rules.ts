@@ -5,10 +5,13 @@
  *
  * It says what is set, never that a message arrived. On Free the sender skips the account, so nobody
  * is named. The weekly digest goes by email whatever channels the rules name (digest-functions.ts).
+ *
+ * Where webhooks are on for the reader, each webhook a site's urgent alert goes to has a row of its
+ * own, and one for the recovery when it takes those.
  */
-import { INCIDENTS_COPY as COPY } from '../copy/incidents';
+import { INCIDENTS_COPY as COPY, WEBHOOK_COMING } from '../copy/incidents';
 import { COMING_SOON } from '../features';
-import { dayDate, listOf } from '../format';
+import { dayDate, listOf, listSome } from '../format';
 import { readerRole, viewAt, type AccountDataset, type Viewer } from './account';
 import { accountShellView, type ShellView } from './account-shell';
 import {
@@ -18,7 +21,17 @@ import {
   tabLinks,
   type AlertsLinks,
   type AlertsTabView,
+  type PillView,
+  type RuleView,
 } from './incidents';
+
+/** A webhook a site's urgent alert goes to, without its address. */
+export interface RuleWebhook {
+  id: string;
+  /** Its host, or null where the reader's seat may not see it. */
+  host: string | null;
+  recovery: boolean;
+}
 
 /** A live site, and who can be told about it. An address is masked, or null when it cannot be shown. */
 export interface RuleSite {
@@ -32,6 +45,8 @@ export interface RuleSite {
   digest: readonly (string | null)[];
   /** The Slack channel written on the site, or null when none can be shown. */
   slackLabel: string | null;
+  /** The webhook its urgent alert goes to; null when there is none, or webhooks are off. */
+  webhook: RuleWebhook | null;
 }
 
 export interface StoredRules {
@@ -47,6 +62,8 @@ export interface StoredRules {
   /** When each bounced email the Sent log lists was recorded, newest first. */
   bounced: string[];
   cut: { sites: boolean };
+  /** Set where webhooks are on for the reader. `cut`: not all were read, so no site names one. */
+  webhooks?: { cut: boolean };
 }
 
 const S = COPY.storedRules;
@@ -59,6 +76,30 @@ function people(labels: readonly (string | null)[]): string[] {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
   return [...counts].map(([name, n]) => (n > 1 ? S.sameWords(name, n) : name));
+}
+
+/** A row for each webhook the sites' alerts go to, naming its sites unless every site has the same. */
+function webhookRows(
+  sites: readonly RuleSite[],
+  event: { key: string; level: PillView; trigger: string },
+  goes: (webhook: RuleWebhook) => boolean,
+): RuleView[] {
+  const found = new Map<string, { webhook: RuleWebhook; hosts: string[] }>();
+  for (const { host, webhook } of sites) {
+    if (webhook === null || !goes(webhook)) continue;
+    const row = found.get(webhook.id) ?? { webhook, hosts: [] };
+    row.hosts.push(host);
+    found.set(webhook.id, row);
+  }
+  return [...found.values()].map(({ webhook, hosts }, i) => {
+    const name = webhook.host ?? S.webhookUnnamed;
+    return {
+      ...event,
+      key: `${event.key}-webhook-${i}`,
+      how: S.webhookHow,
+      who: hosts.length === sites.length ? name : S.webhookFor(name, listSome(hosts, S.otherSites)),
+    };
+  });
 }
 
 /** The page's frame with every address in it masked: the reader's own, and an account named by one. */
@@ -172,6 +213,11 @@ export function storedRulesView(
         // With no rule stored the sender adds the default ones first, so "Nobody" would not hold.
         who: none && !free ? COPY.nobodyYet : urgent,
       },
+      ...webhookRows(
+        sites,
+        { key: 'urgent', level: LEVELS.urgent, trigger: rules.urgent.trigger },
+        () => true,
+      ),
       {
         key: 'worth_knowing',
         level: LEVELS.worth_knowing,
@@ -193,6 +239,11 @@ export function storedRulesView(
         how: free ? S.freeHow : rules.recovered.how,
         who: free ? COPY.nobody : rules.recovered.who,
       },
+      ...webhookRows(
+        sites,
+        { key: 'recovered', level: STATES.recovered, trigger: rules.recovered.trigger },
+        (webhook) => webhook.recovery,
+      ),
     ],
     bySite: differs
       ? told.map(({ key, host, urgent, digest }) => ({ key, host, urgent, digest }))
@@ -202,7 +253,10 @@ export function storedRulesView(
       ...(!free && sites.length && !v.account.email_prefs.change_notes ? [S.notesOff] : []),
       ...(!free && !everyone ? [S.notEveryone] : []),
       ...(stored.cut.sites ? [S.sitesCut(sites.length)] : []),
+      ...(stored.webhooks?.cut ? [S.webhooksCut] : []),
     ].join(' '),
-    coming: COPY.coming.map((label) => ({ label, mark: COMING_SOON })),
+    coming: COPY.coming
+      .filter((label) => !(stored.webhooks && label === WEBHOOK_COMING))
+      .map((label) => ({ label, mark: COMING_SOON })),
   };
 }
