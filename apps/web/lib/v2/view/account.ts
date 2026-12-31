@@ -360,6 +360,27 @@ export function readerSeat(v: AccountView): Seat | null {
   return v.d.seats.find((s) => (v.seatId ? s.id === v.seatId : s.role === 'owner')) ?? null;
 }
 
+/** The roles in the order an account's people are listed. */
+export const SEAT_ROLES = [
+  'owner',
+  'account_manager',
+  'developer',
+] as const satisfies readonly Seat['role'][];
+
+/**
+ * The order an account's seats are listed in: by role, then the earlier invitation, then the id, so
+ * the list is the same whatever order the rows were read in. The invitations are compared as
+ * instants: one time is written `.69Z` or `.690Z` by how it was read, and as text `.69Z` comes after
+ * `.691Z`.
+ */
+export function bySeatOrder(a: Seat, b: Seat): number {
+  return (
+    SEAT_ROLES.indexOf(a.role) - SEAT_ROLES.indexOf(b.role) ||
+    instant(a.invited_at) - instant(b.invited_at) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
 /**
  * The reader's role. A preview names no seat and reads as the owner, whether or not its fixture
  * holds an owner seat (clean-site's stand-in account holds none); a live reader is their seat's.

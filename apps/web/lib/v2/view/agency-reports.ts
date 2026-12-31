@@ -22,6 +22,7 @@ import { CLIENT_COPY } from '../copy/agency';
 import { CLIENT_REPORTS_COPY as COPY } from '../copy/client-reports';
 import { dayDate, hourMinute, hourMinuteZoned } from '../format';
 import {
+  bySeatOrder,
   primarySites,
   readerRole,
   readerSeat,
@@ -59,7 +60,6 @@ const CHANGE_ANCHOR = 'change';
 const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 /** The cadences a client report has, in the order the header and the form give them. */
 const CADENCES = ['weekly', 'monthly'] as const;
-const ROLES = ['owner', 'account_manager', 'developer'] as const satisfies readonly Seat['role'][];
 
 /** A schedule's columns the reader's session is not granted, as the page read them. */
 export interface ScheduleSide {
@@ -352,12 +352,7 @@ function owningSeats(v: AccountView, s: Site): Option[] {
     .filter(
       (x) => x.accepted_at !== null && (x.client_scope === 'all' || x.client_scope.includes(s.id)),
     )
-    .sort(
-      (a, b) =>
-        ROLES.indexOf(a.role) - ROLES.indexOf(b.role) ||
-        a.invited_at.localeCompare(b.invited_at) ||
-        a.id.localeCompare(b.id),
-    )
+    .sort(bySeatOrder)
     .map((x) => ({ value: x.id, label: seatLabel(x) }));
 }
 

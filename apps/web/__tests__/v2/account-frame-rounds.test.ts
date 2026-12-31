@@ -104,10 +104,28 @@ async function earlierResults(): Promise<void> {
   );
 }
 
+/**
+ * Two managers invited a millisecond apart, the first at a time whose last digit is a zero: the
+ * frame's JSON leaves that zero out (`.69`) and the read of the table writes it (`.690`).
+ */
+async function invitedTogether(): Promise<void> {
+  for (const [person, ms] of [
+    [w.manager, 690],
+    [w.leaver, 691],
+  ] as const)
+    await h.db.query(
+      `update public.seats
+          set created_at = date_trunc('second', created_at) - interval '1 second' + $3 * interval '1 ms'
+        where account_id = $1 and user_id = $2`,
+      [w.accountId, person.id, ms],
+    );
+}
+
 beforeAll(async () => {
   h.db = await freshDb();
   await applyAllMigrations(h.db);
   w = await scopeWorld(h.db);
+  await invitedTogether();
   await earlierResults();
 }, 300_000);
 afterAll(async () => {
