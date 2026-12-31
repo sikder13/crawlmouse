@@ -120,9 +120,131 @@
   gap: 8px;
 }
 
+/* The outgoing webhook and the deploy hooks (issue 767). */
+.toolForm {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+}
+
+.toolForm .field {
+  width: 100%;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.note {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--v2-mut);
+  font-size: var(--v2-text-small);
+}
+
+.ask {
+  margin: 0;
+  max-width: 64ch;
+  font-size: var(--v2-text-ui);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Focused by the page, not by a key: each is text to be read, and takes no ring. */
+.confirm:focus,
+.said:focus {
+  outline: none;
+}
+
+.said {
+  margin: 0;
+  max-width: 64ch;
+  font-size: var(--v2-text-ui);
+  overflow-wrap: anywhere;
+}
+
+/* In the page from the start for a screen reader, and out of the layout until it speaks. */
+.said:empty {
+  position: absolute;
+}
+
+.saidBad {
+  color: var(--v2-bad);
+}
+
+/* A credential shown once: long, unbroken text that wraps anywhere inside its own box. */
+.once {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 720px;
+}
+
+.onceLabel {
+  color: var(--v2-fg2);
+  font-size: var(--v2-text-small);
+}
+
+.onceValue {
+  padding: 10px 14px;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-control);
+  background: var(--v2-s2);
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+  overflow-wrap: anywhere;
+}
+
+/* The hooks' table: its own hairline inside the card, as the approved screen draws it. */
+.hooks {
+  overflow: hidden;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius-surface);
+}
+
+.address {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 260px;
+}
+
+.masked {
+  font-family: var(--v2-font-mono);
+  font-size: var(--v2-text-small);
+  overflow-wrap: anywhere;
+}
+
+.lastCall {
+  font-size: var(--v2-text-small);
+}
+
+.never {
+  color: var(--v2-mut);
+}
+
 @media (max-width: 760px) {
   .panel {
     padding: 16px;
+  }
+
+  /* Stacked, the address and its buttons have the row's whole width. */
+  .hooks table tbody td {
+    grid-column: 1 / -1;
+  }
+
+  .address {
+    min-width: 0;
   }
 
   .body form {

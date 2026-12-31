@@ -53,6 +53,7 @@ import {
   reportsPreview,
   deletePreview,
   integrationsPreview,
+  integrationToolsPreview,
   planPreview,
   settingsAgencyPreview,
   settingsPreview,
@@ -139,6 +140,7 @@ import {
   proofListPreview,
   proofReportPreview,
   routingPreview,
+  routingToolsPreview,
   todayPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/boards';
 import { TodayBoard } from '../../../components/v2/screens/agency/TodayBoard';
@@ -273,6 +275,16 @@ export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/settings/integrations': () => (
     <IntegrationsScreen data={integrationsPreview()} />
   ),
+  // Issue #767: the same page with the webhook and the deploy hooks.
+  '/v2-preview/screens/settings/integrations/tools': () => (
+    <IntegrationsScreen {...integrationToolsPreview('none')} />
+  ),
+  '/v2-preview/screens/settings/integrations/tools/saved': () => (
+    <IntegrationsScreen {...integrationToolsPreview('saved')} />
+  ),
+  '/v2-preview/screens/settings/integrations/tools/created': () => (
+    <IntegrationsScreen {...integrationToolsPreview('created')} />
+  ),
   '/v2-preview/screens/settings/agency': () => <SettingsScreen data={settingsAgencyPreview()} />,
 };
 
@@ -352,6 +364,9 @@ export const BOARD_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/settings/integrations/agency/form': () => (
     <IntegrationsScreen {...routingPreview(true)} />
+  ),
+  '/v2-preview/screens/settings/integrations/agency/tools': () => (
+    <IntegrationsScreen {...routingToolsPreview()} />
   ),
   '/v2-preview/screens/reports/proof-list': () => <ProofListScreen data={proofListPreview()} />,
   '/v2-preview/screens/reports/proof-list/none': () => (

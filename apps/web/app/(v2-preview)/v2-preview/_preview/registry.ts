@@ -637,6 +637,12 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Settings, Integrations, one client’s route open',
     kind: 'screen',
   },
+  // Issue #767, V2_WEBHOOKS_AND_DEPLOY_HOOKS: the outgoing webhook and the deploy hooks under them.
+  {
+    path: '/v2-preview/screens/settings/integrations/agency/tools',
+    name: 'Settings, Integrations, an agency’s webhook',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/reports/proof-list', name: 'Proof reports', kind: 'screen' },
   {
     path: '/v2-preview/screens/reports/proof-list/none',
@@ -1000,6 +1006,26 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/settings/integrations',
     name: 'Settings, Integrations, Slack connected',
+    kind: 'screen',
+    orange: 0,
+  },
+  // Issue #767, V2_WEBHOOKS_AND_DEPLOY_HOOKS: nothing stored, a webhook and one site's hook, and both
+  // just created, with the values shown once made up. None has a primary action.
+  {
+    path: '/v2-preview/screens/settings/integrations/tools',
+    name: 'Settings, Integrations, no webhook yet',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/integrations/tools/saved',
+    name: 'Settings, Integrations, a webhook and a hook',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/integrations/tools/created',
+    name: 'Settings, Integrations, just created',
     kind: 'screen',
     orange: 0,
   },
