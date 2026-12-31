@@ -1,6 +1,7 @@
 /**
  * The client matrix (Final-Ag-Matrix) as data: one row per client site the reader's seat covers,
- * with both grades and what moved since each site's previous check, sites with a new problem first.
+ * with both grades and what moved since each site's previous check, sites with an open incident first,
+ * then those with a new problem.
  *
  * Each row's grades, pills, last check and schedule are the dashboard's own site row
  * (`dashboardView`), and a client with no result yet reads as its site page does (`sitePage`), so
@@ -39,6 +40,7 @@ import {
 import { nextCheck, zoneOf, type GradeCell } from './checks';
 import { dashboardView, type SinceCellView, type SiteRowView } from './dashboard';
 import { BUY_ANCHOR } from './seats';
+import { PILL } from './segment/changes';
 import { sitePage } from './site';
 
 const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -55,6 +57,8 @@ export interface ClientRowView {
   /** The AI grade is withheld at the site's latest result. */
   aiWithheld: boolean;
   since: SinceCellView;
+  /** The site's open incidents, which outrank what its two latest audits compared. */
+  openIncidents: number;
   /** The cell's words when it has no pills: "first audit · 13 fixes", "no change". */
   sinceLabel: string | null;
   /**
@@ -169,6 +173,8 @@ export interface AgencyReader {
    * client; the matrix asks it of no other seat (`nextStep`).
    */
   reportSent?: boolean;
+  /** Each site's open incidents, by site id, where the page read them; left out, none is known. */
+  openIncidents?: ReadonlyMap<string, number>;
 }
 
 /**
@@ -252,7 +258,8 @@ const names = (rows: readonly ClientRowView[]) => COPY.strip.at(listOf(rows.map(
 function stripOf(rows: readonly ClientRowView[], compared: number): MatrixStripView | null {
   if (compared === 0) return null;
   const opened = rows.filter((r) => r.since.opened > 0);
-  const resolved = rows.filter((r) => r.since.resolved > 0);
+  // A site with an open incident is not said to be resolved, whatever its audits compared.
+  const resolved = rows.filter((r) => r.since.resolved > 0 && r.openIncidents === 0);
   const sum = (xs: readonly ClientRowView[], key: 'opened' | 'resolved') =>
     xs.reduce((n, r) => n + r.since[key], 0);
   return {
@@ -321,17 +328,33 @@ function nextStep(
   return null;
 }
 
-/** Sites with a new problem first, the most opened first; then by host. */
+/**
+ * The "Since last check" cell of a site with incidents open: they are said first, and nothing beside
+ * them says resolved. What the audits found opened stays.
+ */
+function withIncidents(since: SinceCellView, open: number): SinceCellView {
+  if (open === 0) return since;
+  return {
+    ...since,
+    pills: [
+      { state: PILL.opened, label: COPY.incidentsOpen(open) },
+      ...since.pills.filter((p) => p.state !== PILL.resolved),
+    ],
+  };
+}
+
+/** Sites with an open incident first, then those with a new problem, the most first; then by host. */
 const byProblem = (a: ClientRowView, b: ClientRowView) =>
-  b.since.opened - a.since.opened || a.host.localeCompare(b.host, 'en');
+  b.openIncidents - a.openIncidents ||
+  b.since.opened - a.since.opened ||
+  a.host.localeCompare(b.host, 'en');
 
 function matrixView(
   d: AccountDataset,
   viewer: Viewer,
   v: AccountView,
   shell: ShellView,
-  billing: boolean,
-  reportSent: boolean | undefined,
+  { billing = false, reportSent, openIncidents }: AgencyReader,
 ): MatrixView {
   const zone = zoneOf(v);
   const clients = primarySites(v);
@@ -341,6 +364,7 @@ function matrixView(
   const rows = clients
     .map((s): ClientRowView => {
       const row = dash.get(s.id)!;
+      const incidents = openIncidents?.get(s.id) ?? 0;
       return {
         key: s.id,
         host: s.host,
@@ -349,7 +373,8 @@ function matrixView(
         seo: row.seo,
         ai: row.ai,
         aiWithheld: row.aiWithheld,
-        since: row.since,
+        since: withIncidents(row.since, incidents),
+        openIncidents: incidents,
         sinceLabel: row.sinceLabel,
         first: firstOf(d, viewer, s),
         nextCheck: nextCheck(s, v, (ts) => dayDate(ts, zone)) ?? COPY.noNextCheck,
@@ -496,7 +521,6 @@ export function agencyHomeView(
     viewer,
     v,
     accountShellView(v, 'Clients', { role, accounts: reader.accounts ?? [] }),
-    reader.billing === true,
-    reader.reportSent,
+    reader,
   );
 }

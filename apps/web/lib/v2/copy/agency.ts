@@ -68,6 +68,8 @@ export const MATRIX_COPY = {
     last: 'Last check',
     schedule: 'Schedule · report',
   },
+  /** In the "Since last check" cell, before what the audits compared. */
+  incidentsOpen: (n: number) => `${count(n)} ${plural(n, 'incident', 'incidents')} open`,
   noClientName: '—',
   noNextCheck: 'none scheduled',
   report: (cadence: string, weekday: string) =>

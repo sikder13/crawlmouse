@@ -14,6 +14,8 @@ export interface MonitoringStatusView {
   siteId: string;
   host: string;
   line: StatusLineView;
+  /** The site's open incidents; none known where today's read failed. */
+  openIncidents: number;
   /**
    * The site's recent manual looks, where the way on is "Check now" (`ManualLookButton` finds its own
    * in them); null where it is the line's link.
@@ -42,7 +44,7 @@ export function monitoringStatus(
         sentence: MONITORING_STATUS_COPY.unread,
         action: { label: TIMELINE_COPY.status.openTimeline, href: timeline },
       };
-      return [{ siteId: id, host, line, checkNow: null }];
+      return [{ siteId: id, host, line, openIncidents: 0, checkNow: null }];
     }
     const { events, looks, incidents } = today;
     const line = timelineStatus(
@@ -56,6 +58,6 @@ export function monitoringStatus(
     );
     if (line === null) return [];
     const checkNow = line.state === 'unchecked' ? manualLooks(looks, now) : null;
-    return [{ siteId: id, host, line, checkNow }];
+    return [{ siteId: id, host, line, openIncidents: incidents.length, checkNow }];
   });
 }
