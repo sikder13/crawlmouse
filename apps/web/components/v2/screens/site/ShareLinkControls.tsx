@@ -25,7 +25,8 @@ type Loaded = { state: 'loading' } | { state: 'ready'; control: Control } | { st
  *
  * The expiry is shown in `timeZone`, the account's, and names it; the browser's zone is not read.
  *
- * `onRevoked` is told whether the link is revoked, each time that is read or changed.
+ * `onRevoked` is told whether the link is revoked, once that is read and each time it changes; a link
+ * whose settings cannot be read is not said to be.
  */
 export function ShareLinkControls({
   slug,
@@ -107,7 +108,10 @@ export function ShareLinkControls({
 
   const control = loaded.state === 'ready' ? loaded.control : null;
   const revoked = control?.revokedAt != null;
-  useEffect(() => onRevoked?.(revoked), [onRevoked, revoked]);
+  const read = loaded.state !== 'loading';
+  useEffect(() => {
+    if (read) onRevoked?.(revoked);
+  }, [onRevoked, read, revoked]);
   const locked = busy || loaded.state !== 'ready';
   const expired = control?.expiresAt != null && Date.parse(control.expiresAt) <= Date.now();
 

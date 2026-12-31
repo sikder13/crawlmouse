@@ -148,6 +148,8 @@ describe('the first read of the link settings', () => {
     expect(select().disabled).toBe(true);
     expect(button('Revoke link')!.disabled).toBe(true);
     expect(shown()).toBe('Loading…');
+    // It may prove revoked, so it is not offered yet.
+    expect(button(COPY.copy)).toBeNull();
     await click('Revoke link');
     expect(s.posts()).toHaveLength(0);
     await act(async () => s.release());
@@ -190,6 +192,7 @@ describe('the first read of the link settings', () => {
     expect(statuses()).toContain("This link's settings could not be read. Reload the page.");
     expect(select().disabled).toBe(true);
     expect(button('Revoke link')!.disabled).toBe(true);
+    expect(button(COPY.copy)).not.toBeNull();
   });
 
   it('no link, no controls and no read', async () => {
