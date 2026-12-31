@@ -20,6 +20,13 @@ export const TIMELINE_COPY = {
   noLook: 'No look finished on this day, so we cannot say whether anything changed',
   changeElsewhere: 'A look found a change that is not listed on this day',
   readAt: (summary: string, at: string) => `${summary}, read at ${at}`,
+  /** A robots.txt change found `n` times; `each` is what every one of them was, null when they differ. */
+  changedTimes: (what: string, n: number, each: string | null, at: string) =>
+    `${what} ${count(n)} times${each === null ? '' : `: ${each} each time`}, last read at ${at}`,
+  /** Any other change found `n` times. */
+  foundTimes: (summary: string, n: number, at: string) =>
+    `${summary}, ${count(n)} times, last read at ${at}`,
+  showAll: (n: number) => `Show all ${count(n)}`,
 
   // How it was seen
   manualLook: 'You pressed Check now',
@@ -28,6 +35,8 @@ export const TIMELINE_COPY = {
   nothingSent: 'Nothing was sent',
   channels: { email: 'email', slack: 'Slack', webhook: 'webhook' },
   sentTo: (who: string | null, by: string, at: string) => `${who ?? 'Sent'} by ${by} at ${at}`,
+  sentTimes: (who: string | null, by: string, n: number, at: string) =>
+    `${who ?? 'Sent'} by ${by}, ${count(n)} times, last at ${at}`,
 
   // The headline area
   head: {
@@ -95,10 +104,12 @@ export const TIMELINE_COPY = {
   incidentOpen: 'An incident is open on this site.',
   strip: {
     title: 'Can AI crawlers read your site?',
-    sub: (days: number) =>
-      days === 1
-        ? 'One day so far: today.'
-        : `The last ${days} days, oldest on the left and today on the right.`,
+    /** `all` is the number of days the table below shows. */
+    sub: (days: number, all: number) => {
+      if (all === 1) return 'One day so far: today.';
+      const which = days === all ? `${days} days` : `${days} of the ${count(all)} days below`;
+      return `The last ${which}, oldest on the left and today on the right.`;
+    },
     starts: (day: string) => `Day-by-day results start on ${day}.`,
     notStarted:
       'There are no day-by-day results yet. They start with the first look that records crawler access.',

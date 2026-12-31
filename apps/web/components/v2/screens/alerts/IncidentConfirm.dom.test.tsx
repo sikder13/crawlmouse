@@ -54,7 +54,9 @@ describe('IncidentConfirm', () => {
     renderToStaticMarkup(live(action));
     render(action);
     expect(button()!.textContent).toBe(label);
+    expect(host.textContent).toContain(CONFIRM_COPY[action].title);
     expect(host.textContent).toContain('Nothing is saved until you confirm.');
+    const line = status();
     expect(fetchMock).not.toHaveBeenCalled();
 
     fetchMock.mockResolvedValue(Response.json({ changed: true }));
@@ -64,7 +66,10 @@ describe('IncidentConfirm', () => {
     expect(url).toBe(`/api/incidents/${ID}/state`);
     expect(init!.method).toBe('POST');
     expect(JSON.parse(String(init!.body))).toEqual({ action });
-    expect(status().textContent).toBe(CONFIRM_COPY[action].done);
+    // Only what was saved is left: the question is answered, so it is not asked, or named, again.
+    expect(status()).toBe(line);
+    expect(host.textContent).toBe(CONFIRM_COPY[action].done);
+    expect(host.querySelector('[aria-label]')).toBeNull();
     expect(button()).toBeNull();
     expect(document.activeElement).toBe(status());
     expect(refresh).toHaveBeenCalledTimes(1);
@@ -79,7 +84,7 @@ describe('IncidentConfirm', () => {
       fetchMock.mockResolvedValue(Response.json({ changed: true }));
       await press();
       expect(refresh).toHaveBeenCalledTimes(1);
-      expect(status().textContent).toBe(CONFIRM_COPY[action].done);
+      expect(host.textContent).toBe(CONFIRM_COPY[action].done);
       expect(document.activeElement).toBe(status());
       expect(button()).toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -115,7 +120,7 @@ describe('IncidentConfirm', () => {
     render('acknowledge');
     fetchMock.mockResolvedValue(Response.json({ changed: false }));
     await press();
-    expect(status().textContent).toBe(CONFIRM_COPY.already);
+    expect(host.textContent).toBe(CONFIRM_COPY.already);
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -132,6 +137,7 @@ describe('IncidentConfirm', () => {
     fetchMock.mockResolvedValue(Response.json({}, { status: code }));
     await press();
     expect(status().textContent).toBe(words);
+    expect(host.textContent).toContain(CONFIRM_COPY.accept.title);
     expect(button()!.disabled).toBe(false);
     expect(refresh).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledTimes(1);

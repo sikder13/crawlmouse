@@ -271,11 +271,21 @@ describe('how it was seen', () => {
     ]);
   });
 
-  it('is left out for a source with no label', () => {
+  it('is left out for a source with no label, and the day’s look is still named', () => {
     expect(seen({ source: 'brand_new_source' }, [look(TODAY)])).toEqual({
       evidence: [],
-      seenBy: [],
+      seenBy: ['Daily watch'],
     });
+  });
+
+  it('names a deploy check on a day that also had a change', () => {
+    const looks = [
+      look(TODAY, { outcome: 'changed' }),
+      look(TODAY, { id: id(501), kind: 'deploy_look' }),
+    ];
+    // The change's own source first, and a look of that same kind is not named twice.
+    expect(seen({ source: 'daily_look' }, looks).seenBy).toEqual(['Daily watch', 'Deploy check']);
+    expect(seen({ source: 'deploy_look' }, looks).seenBy).toEqual(['Deploy check', 'Daily watch']);
   });
 });
 
@@ -397,6 +407,20 @@ describe('a site’s first full audit (issue #807)', () => {
     expect(says({ events })).toBe(
       `Checked today at 10:00 EST: ${said}, and nothing has changed today.`,
     );
+  });
+
+  it('groups what it found alike, and names the full audit before the day’s other looks', () => {
+    const looks = [look(TODAY), look(TODAY, { id: id(501), kind: 'deploy_look' })];
+    const events = [1, 2, 3].map((n) => finding(n, { summary: 'same fix' }));
+    const v = view({ events, looks });
+    expect(v.head.title).toBe('First check: 3 fixes found');
+    expect(v.rows[0]).toMatchObject({
+      result: 'First check',
+      seenBy: ['Full audit', 'Daily watch', 'Deploy check'],
+    });
+    expect(v.rows[0]!.changedLines).toMatchObject([
+      { all: { label: 'Show all 3', lines: ['same fix', 'same fix', 'same fix'] } },
+    ]);
   });
 
   it('after days of looks alone is still a first check, and does not say no day is earlier', () => {
@@ -521,14 +545,14 @@ describe('the crawler strip', () => {
       expect(view({ looks: [look(TODAY), look(YESTERDAY)], checks: [] }).strip).toEqual([]);
     });
 
-    it('takes no check for a day a look wrote it on, not even for another crawler', () => {
-      const looks = [look(TODAY, { crawler_access: { ClaudeBot: 'allowed' } })];
+    it('is counted beside the day’s looks, the worst of them all standing', () => {
+      const looks = [look(TODAY, { crawler_access: { ClaudeBot: 'allowed', GPTBot: 'allowed' } })];
       const checks = [check('2026-12-27T18:00:00.000Z')];
-      expect(said({ looks, checks })).toEqual([]);
+      expect(said({ looks, checks })).toEqual(['Sun 27 Dec: blocked']);
       expect(said({ looks, checks }, 'ClaudeBot')).toEqual(['Sun 27 Dec: allowed']);
     });
 
-    it('takes the last of the day’s checks that says, whatever order they come in', () => {
+    it('takes the worst of the day’s checks and the newest as the latest, in any order', () => {
       const checks = [
         check('2026-12-27T12:00:00.000Z'),
         check('2026-12-27T14:00:00.000Z', { crawlers: [{ ua: 'GPTBot', verdict: 'allowed' }] }),
@@ -537,7 +561,11 @@ describe('the crawler strip', () => {
         }),
       ];
       for (const order of [checks, [...checks].reverse()]) {
-        expect(said({ checks: order })).toEqual(['Sun 27 Dec: allowed']);
+        expect(said({ checks: order })).toEqual(['Sun 27 Dec: blocked']);
+        expect(view({ checks: order }).strip[0]!.latest).toEqual({
+          day: 'Sun 27 Dec',
+          access: 'allowed',
+        });
       }
     });
 
@@ -574,15 +602,24 @@ describe('the crawler strip', () => {
       expect(view({ checks: [c] }).strip).toEqual([]);
     });
 
-    it('changes nothing else of the Timeline, and adds no day to it', () => {
+    it('changes nothing else of the Timeline within its days, and adds an older day to the rows too', () => {
       const records = { events: [event()], looks: [look(TODAY), look(YESTERDAY)] };
       const before = view(records);
-      const after = view({ ...records, checks: [check(THURSDAY)] });
+      const after = view({ ...records, checks: [check(YESTERDAY)] });
       expect([before.strip.length, after.strip.length]).toEqual([0, 1]);
       // The strip, and the sentence that says whose results it holds.
       expect(after.stripStart).not.toBe(before.stripStart);
       const { strip, stripStart } = before;
       expect({ ...after, strip, stripStart }).toEqual(before);
+
+      const older = view({ ...records, checks: [check(THURSDAY)] });
+      expect(older.rows.map((r) => r.day)).toEqual([
+        'Sun 27 Dec',
+        'Sat 26 Dec',
+        'Fri 25 Dec',
+        'Thu 24 Dec',
+      ]);
+      expect(older.head).toEqual(before.head);
     });
 
     it('is not shown on Free', () => {
@@ -605,9 +642,8 @@ describe('the crawler strip', () => {
     const daysOf = (v: ReturnType<typeof view>) =>
       v.strip[0]!.days.map((d) => `${d.day}: ${d.access}`);
 
-    it('names a new site’s first recorded day, and draws no day before the site was added', () => {
+    it('names a new site’s first recorded day, and draws no day before it', () => {
       const v = view({
-        siteAddedAt: YESTERDAY,
         looks: [look(TODAY, ALLOWED), look(YESTERDAY, ALLOWED)],
       });
       expect(v.stripStart).toBe('Day-by-day results start on Sat 26 Dec.');
@@ -624,48 +660,45 @@ describe('the crawler strip', () => {
 
     it('names no date where no look has a result, whatever a full check found', () => {
       const unread = look(TODAY, { crawler_access: { GPTBot: 'not_measured' } });
-      expect(view({ siteAddedAt: TODAY }).stripStart).toBe(NOT_STARTED);
+      expect(view().stripStart).toBe(NOT_STARTED);
       expect(view({ looks: [look(TODAY), unread] }).stripStart).toBe(NOT_STARTED);
-      const v = view({ siteAddedAt: YESTERDAY, checks: [check(YESTERDAY)] });
+      const v = view({ checks: [check(YESTERDAY)] });
       expect(v.stripStart).toBe(FROM_AUDITS);
       expect(daysOf(v)).toEqual(['Sat 26 Dec: blocked', 'Sun 27 Dec: not_checked']);
     });
 
     it('says the results are full audits’ only where the drawn grid has one', () => {
       const unread = look(TODAY, { crawler_access: { GPTBot: 'not_measured' } });
-      // A look that says nothing of a crawler hides its own day's check.
-      const hidden = view({ looks: [unread], checks: [check(TODAY)] });
-      expect(hidden.strip[0]!.days.every((d) => d.access === 'not_checked')).toBe(true);
-      expect(hidden.stripStart).toBe(NOT_STARTED);
+      const none = view({ looks: [unread] });
+      expect(none.strip[0]!.days.every((d) => d.access === 'not_checked')).toBe(true);
+      expect(none.stripStart).toBe(NOT_STARTED);
+      // A look that says nothing of a crawler does not hide its own day's check.
+      const audited = view({ looks: [unread], checks: [check(TODAY)] });
+      expect(audited.strip[0]!.days.at(-1)!.access).toBe('blocked');
+      expect(audited.stripStart).toBe(FROM_AUDITS);
       // Older than the grid's first day.
       expect(view({ checks: [check('2026-11-28T04:59:59.999Z')] }).stripStart).toBe(NOT_STARTED);
       expect(view({ looks: [unread], checks: [check(YESTERDAY)] }).stripStart).toBe(FROM_AUDITS);
       expect(view({ plan: 'free', checks: [check(TODAY)] }).stripStart).toBeNull();
     });
 
-    it('keeps an older site’s earlier days not checked, but for one with a full check', () => {
+    it('keeps the earlier recorded days not checked, but for one with a full check', () => {
       const v = view({
-        siteAddedAt: '2026-10-01T11:00:00.000Z',
         looks: [look(TODAY, ALLOWED), look(YESTERDAY), look(THURSDAY)],
         checks: [check(THURSDAY)],
       });
       expect(v.stripStart).toBe('Day-by-day results start on Sun 27 Dec.');
       const days = daysOf(v);
-      expect(days).toHaveLength(STRIP_DAYS);
-      expect(days.slice(-4)).toEqual([
+      expect(days).toEqual([
         'Thu 24 Dec: blocked',
         'Fri 25 Dec: not_checked',
         'Sat 26 Dec: not_checked',
         'Sun 27 Dec: allowed',
       ]);
-      expect(new Set(days.slice(0, -4).map((d) => d.split(': ')[1]))).toEqual(
-        new Set(['not_checked']),
-      );
     });
 
-    it('draws a record older than the site’s own date', () => {
+    it('goes back to a full check older than the first look', () => {
       const v = view({
-        siteAddedAt: TODAY,
         looks: [look(TODAY, ALLOWED)],
         checks: [check(THURSDAY)],
       });
@@ -680,6 +713,241 @@ describe('the crawler strip', () => {
       expect(from('2026-11-28T11:00:00.000Z').stripStart).toBeNull();
       expect(from('2026-11-20T11:00:00.000Z').stripStart).toBeNull();
       expect(view({ plan: 'free' }).stripStart).toBeNull();
+    });
+  });
+});
+
+describe('the days of the strip and of the rows', () => {
+  const ALLOWED = { crawler_access: { GPTBot: 'allowed' } };
+  const ago = (n: number) => new Date(Date.parse(TODAY) - n * DAY_MS).toISOString();
+  const check = (at: string): TimelineCheck => ({
+    id: id(600),
+    site_id: id(900),
+    status: 'finished',
+    finished_at: at,
+    crawlers: [{ ua: 'GPTBot', verdict: 'allowed' }],
+  });
+
+  it.each<[string, Partial<TimelineInput>, number]>([
+    ['one look today', { looks: [look(TODAY, ALLOWED)] }, 1],
+    ['a look yesterday', { looks: [look(TODAY, ALLOWED), look(YESTERDAY)] }, 2],
+    ['a change before the first look', { events: [event({ detected_at: THURSDAY })] }, 4],
+    ['a full check before the first look', { checks: [check(THURSDAY)] }, 4],
+    ['a full check older than the strip', { checks: [check(ago(30))] }, 1],
+    ['thirty days', { looks: [look(ago(29), ALLOWED)] }, 30],
+  ])('are the same ones, by their names and their number: %s', (_what, over, days) => {
+    const v = view({ ...over, looks: over.looks ?? [look(TODAY, ALLOWED)] });
+    expect(v.daysShown).toBe(days);
+    expect(v.strip[0]!.days.map((d) => d.day)).toEqual(v.rows.map((r) => r.day).reverse());
+    expect(v.history).toContain(`Showing ${days} of 90 days.`);
+  });
+
+  it('are the newest thirty of the rows once there are more', () => {
+    const v = view({ plan: 'agency', looks: [look(TODAY, ALLOWED), look(ago(44))] });
+    const names = v.rows.map((r) => r.day);
+    expect([names.length, v.daysShown]).toEqual([45, 45]);
+    expect(v.strip[0]!.days.map((d) => d.day)).toEqual(names.slice(0, STRIP_DAYS).reverse());
+  });
+});
+
+describe('crawler access read in robots.txt alone', () => {
+  type Reads = [first: string, last: string];
+  const at = (time: string) => `2026-12-27T${time}:00.000Z`;
+  /** The hourly reads' row of the 27th, whose reads were from `from` to `to`. */
+  const hourly = (from: string, to: string, gpt: { allowed?: Reads; blocked?: Reads }) =>
+    look(at(from), {
+      id: id(510),
+      kind: 'hourly_robots_day',
+      finished_at: at(to),
+      read_count: 9,
+      crawler_access: { GPTBot: gpt },
+    });
+  const daily = (time: string, access: string) =>
+    look(at(time), { crawler_access: { GPTBot: access } });
+  const gpt = (looks: TimelineLook[], zone = 'UTC') => {
+    const [own] = view({ looks, zone }).strip;
+    return {
+      days: own!.days.map((d) => `${d.day}: ${d.access}`),
+      latest: own!.latest && `${own!.latest.day}: ${own!.latest.access}`,
+    };
+  };
+
+  it('shows a crawler shut out at one read as blocked that day, and its newest read as latest', () => {
+    const opened = hourly('05:37', '09:37', {
+      blocked: [at('06:37'), at('08:37')],
+      allowed: [at('05:37'), at('09:37')],
+    });
+    expect(gpt([opened])).toEqual({
+      days: ['Sun 27 Dec: blocked'],
+      latest: 'Sun 27 Dec: allowed',
+    });
+    const shut = hourly('05:37', '08:37', {
+      blocked: [at('06:37'), at('08:37')],
+      allowed: [at('05:37'), at('07:37')],
+    });
+    expect(gpt([shut, daily('04:00', 'allowed')])).toEqual({
+      days: ['Sun 27 Dec: blocked'],
+      latest: 'Sun 27 Dec: blocked',
+    });
+  });
+
+  it('puts each read on the account’s own day', () => {
+    // 00:37 to 04:37 UTC on the 27th is the evening of the 26th in New York.
+    const row = hourly('00:37', '09:37', {
+      blocked: [at('01:37'), at('02:37')],
+      allowed: [at('00:37'), at('09:37')],
+    });
+    expect(gpt([row], ZONE).days).toEqual(['Sat 26 Dec: blocked', 'Sun 27 Dec: allowed']);
+  });
+
+  it.each(['blocked', 'challenged', 'refused'])(
+    'does not let "allowed" there undo a site that was measured as %s',
+    (access) => {
+      const yesterday = look(YESTERDAY, { crawler_access: { GPTBot: access } });
+      const open = hourly('05:37', '09:37', { allowed: [at('05:37'), at('09:37')] });
+      expect(gpt([yesterday, open])).toEqual({
+        days: [`Sat 26 Dec: ${access}`, 'Sun 27 Dec: not_checked'],
+        latest: `Sat 26 Dec: ${access}`,
+      });
+      // The site's own newer answer does.
+      expect(gpt([yesterday, open, daily('07:00', 'allowed')]).latest).toBe('Sun 27 Dec: allowed');
+    },
+  );
+
+  it('ends a measured block that robots.txt was read to make', () => {
+    const row = hourly('05:37', '09:37', {
+      blocked: [at('05:37'), at('06:37')],
+      allowed: [at('07:37'), at('09:37')],
+    });
+    expect(gpt([row, daily('07:00', 'disallowed_by_robots')])).toEqual({
+      days: ['Sun 27 Dec: blocked'],
+      latest: 'Sun 27 Dec: allowed',
+    });
+  });
+
+  it('reads as not checked where the record has another shape', () => {
+    const odd = look(TODAY, { crawler_access: { GPTBot: { blocked: 'yes' }, X: 'allowed' } });
+    expect(gpt([odd])).toEqual({ days: ['Sun 27 Dec: not_checked'], latest: null });
+  });
+});
+
+describe('sentences alike in one day', () => {
+  /** `n` robots.txt changes an hour apart, the last at 14:37 in New York. */
+  const flips = (n: number, over: (i: number) => Partial<Change> = () => ({})) =>
+    Array.from({ length: n }, (_, i) =>
+      robots({
+        id: id(100 + i),
+        detected_at: new Date(Date.parse('2026-12-27T19:37:00.000Z') - i * 3_600_000).toISOString(),
+        summary: 'robots.txt rules for GPTBot changed: 1 rule added, 1 removed',
+        ...over(i),
+      }),
+    );
+  const today = (events: Change[]) => view({ events }).rows[0]!;
+
+  it('are one, with the original ones listed under it', () => {
+    const row = today(flips(5));
+    const text =
+      'robots.txt rules for GPTBot changed 5 times: 1 rule added, 1 removed each time, last read at 14:37 EST';
+    expect(row.changed).toBe(text);
+    expect(row.changedLines).toEqual([
+      {
+        text,
+        all: {
+          label: 'Show all 5',
+          lines: [14, 13, 12, 11, 10].map(
+            (h) =>
+              `robots.txt rules for GPTBot changed: 1 rule added, 1 removed, read at ${h}:37 EST`,
+          ),
+        },
+      },
+    ]);
+  });
+
+  it('leave their counts out where these differ', () => {
+    const row = today(
+      flips(3, (i) =>
+        i === 1 ? { summary: 'robots.txt rules for GPTBot changed: 2 rules added, 0 removed' } : {},
+      ),
+    );
+    expect(row.changed).toBe('robots.txt rules for GPTBot changed 3 times, last read at 14:37 EST');
+  });
+
+  it('stay as they are when they are two, or of two crawlers', () => {
+    const line = 'robots.txt rules for GPTBot changed: 1 rule added, 1 removed, read at';
+    const two = today(flips(2));
+    expect(two.changed).toBe(`${line} 14:37 EST. ${line} 13:37 EST`);
+    expect(two.changedLines).toBeUndefined();
+    const both = today(
+      flips(4, (i) =>
+        i % 2 ? { summary: 'robots.txt rules for ClaudeBot changed: 1 rule added, 1 removed' } : {},
+      ),
+    );
+    expect(both.changedLines).toBeUndefined();
+  });
+
+  it('keep their place among the day’s other changes', () => {
+    const page = event({ id: id(2), detected_at: '2026-12-27T19:00:00.000Z' });
+    const older = event({ id: id(3), summary: '/b', detected_at: '2026-12-27T12:00:00.000Z' });
+    const lines = today([...flips(3), page, older]).changedLines!;
+    expect(lines.map((l) => l.all?.label ?? l.text)).toEqual([
+      'Show all 3',
+      '/a: status 200 → 404',
+      '/b',
+    ]);
+  });
+
+  it('are one for a change of another kind too', () => {
+    expect(today([1, 2, 3].map((n) => event({ id: id(n) }))).changed).toBe(
+      '/a: status 200 → 404, 3 times, last read at 10:00 EST',
+    );
+  });
+
+  it('do not change how many changes the headline counts', () => {
+    expect(view({ events: flips(7) }).head.title).toBe('7 changes were found today.');
+  });
+
+  describe('of who was told', () => {
+    const told = (deliveries: Delivery[], events = [event()]) => {
+      const { told: text, toldLines } = view({ events, deliveries }).rows[0]!;
+      return { text, toldLines };
+    };
+    const sent = (n: number, over: Partial<Delivery> = {}) =>
+      Array.from({ length: n }, (_, i) =>
+        delivery({ id: id(700 + i), sent_at: `2026-12-27T1${i}:39:00.000Z`, ...over }),
+      );
+
+    it('are one for each address and channel', () => {
+      const slack = delivery({ id: id(790), channel: 'slack', destination_label: '#seo' });
+      const { text, toldLines } = told([...sent(5), slack]);
+      expect(text).toBe(
+        'you@company.com by email, 5 times, last at 09:39 EST; #seo by Slack at 10:40 EST',
+      );
+      expect(toldLines![0]!.all).toMatchObject({
+        label: 'Show all 5',
+        lines: expect.arrayContaining(['you@company.com by email at 05:39 EST']),
+      });
+      expect(toldLines![1]).toEqual({ text: '#seo by Slack at 10:40 EST' });
+    });
+
+    it('stay as they are when they are two', () => {
+      const { text, toldLines } = told(sent(2));
+      expect(text).toBe(
+        'you@company.com by email at 05:39 EST; you@company.com by email at 06:39 EST',
+      );
+      expect(toldLines).toBeUndefined();
+    });
+
+    it('count a message that told of several changes once', () => {
+      const notified: Change['notified'] = {
+        channels: ['email'],
+        slack_channel: null,
+        sent_at: '2026-12-27T15:05:00.000Z',
+      };
+      const events = [1, 2, 3].map((n) => event({ id: id(n), summary: `/${n}`, notified }));
+      expect(told([], events)).toEqual({
+        text: 'Sent by email at 10:05 EST',
+        toldLines: undefined,
+      });
     });
   });
 });

@@ -36,7 +36,7 @@ import {
 } from './page-spelling';
 import { lookable, type LookGate } from './robots-functions';
 import { verdictClass } from './sentinel';
-import { crawlerAccess, worstOf, type SentinelStore } from './sentinel-work';
+import { crawlerAccess, withMeasured, worstOf, type SentinelStore } from './sentinel-work';
 
 /** Pages one batch may hold (the worker's MAX_URLS_PER_BATCH); the database caps a site below it. */
 const PAGES_PER_BATCH = 50;
@@ -217,7 +217,8 @@ export function postable(pages: readonly WatchedPage[], host: string): WatchedPa
 export function pagesWork(deps: PagesDeps) {
   /**
    * Ends the look with what its pages said. A daily look's row is the crawler tests' to settle, so
-   * its pages only add a change to it. `access` is a manual look's alone, for the same reason.
+   * its pages only add a change to it, and `access` is stored on the other two alone. It is stored
+   * with what the look's robots.txt read declared, the worst of the two for each crawler.
    */
   const settle = async (
     lookId: string,
@@ -225,11 +226,11 @@ export function pagesWork(deps: PagesDeps) {
     access: CrawlerAccess | null = null,
   ): Promise<void> => {
     const look = await deps.looks.look(lookId);
-    const manual = look?.kind === 'manual_look';
-    const own = manual || look?.kind === 'deploy_look';
+    const own = look?.kind === 'manual_look' || look?.kind === 'deploy_look';
     if (!own && result.outcome !== 'changed') return;
     const at = new Date(deps.now()).toISOString();
-    await deps.looks.settle(lookId, result, at, manual ? access : null);
+    const met = own && access ? withMeasured(look.access, access) : null;
+    await deps.looks.settle(lookId, result, at, met, true);
   };
 
   /** Posts pages as the look's batch `batch`; its id, also where an earlier try posted it already. */

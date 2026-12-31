@@ -18,7 +18,7 @@ import { readEvents } from '../record/read-events';
 import { recordEvent, type LookEvent } from '../record/record-event';
 import { timelineView, type TimelineLook } from '../view/timeline';
 import { makeDeployLook, writeDeployLook, type DeployLookDeps } from './deploy-look';
-import { supabaseLookStore } from './look-store';
+import { supabaseLookStore, type DeclaredReads } from './look-store';
 import { deployLookDeps, engineOn } from './look-wiring';
 import { MANUAL_LOOKS_PER_DAY, startManualLook, type ManualLookDeps } from './manual-look';
 import { robotsWork, type RobotsDeps, type RobotsRequested } from './robots-functions';
@@ -247,6 +247,85 @@ describe('the hourly robots.txt read', () => {
     });
   });
 
+  describe('and what it says to each crawler', () => {
+    const OPEN = { status: 200, body: 'User-agent: *\nDisallow: /cart\n' };
+    const SHUT = { status: 200, body: `${OPEN.body}\nUser-agent: OAI-SearchBot\nDisallow: /\n` };
+    const at = (time: string) => `2026-12-01T${time}:00.000Z`;
+    const read = async (hour: number, given: Answer) => {
+      answer = given;
+      await readAt(`2026-12-01T${String(hour).padStart(2, '0')}:00:00Z`);
+    };
+    const access = async () =>
+      (await w.looks('hourly_robots_day'))[0]!.crawler_access as Record<string, unknown>;
+
+    it('keeps when each crawler was first and last let in and shut out that day', async () => {
+      await read(4, OPEN);
+      expect((await access())['OAI-SearchBot']).toEqual({ allowed: [at('04:37'), at('04:37')] });
+      await read(5, SHUT);
+      await read(6, OPEN);
+      await read(7, SHUT);
+      await read(8, OPEN);
+      expect(await access()).toMatchObject({
+        'OAI-SearchBot': {
+          blocked: [at('05:37'), at('07:37')],
+          allowed: [at('04:37'), at('08:37')],
+        },
+        GPTBot: { allowed: [at('04:37'), at('08:37')] },
+      });
+    });
+
+    it('keeps it through a read that failed, which says nothing of a crawler', async () => {
+      await read(4, { status: 503 });
+      expect(await access()).toBeNull();
+      await read(5, SHUT);
+      const had = await access();
+      await read(6, { status: 503 });
+      expect(await access()).toEqual(had);
+    });
+
+    it('is shown on the grid as blocked that day, with the newest read as the latest', async () => {
+      const grid = async () => {
+        const [row] = await w.looks('hourly_robots_day');
+        const iso = (t: unknown) => new Date(t as string).toISOString();
+        const { strip } = timelineView({
+          events: [],
+          looks: [
+            {
+              ...(row as unknown as TimelineLook),
+              started_at: iso(row!.started_at),
+              finished_at: iso(row!.finished_at),
+            },
+          ],
+          deliveries: [],
+          plan: 'agency',
+          zone: 'UTC',
+          now: iso(row!.finished_at),
+        });
+        const own = strip.find((s) => s.crawler === 'OAI-SearchBot')!;
+        return [own.days.at(-1)!.access, own.latest!.access];
+      };
+      await read(4, OPEN);
+      expect(await grid()).toEqual(['allowed', 'allowed']);
+      await read(5, SHUT);
+      expect(await grid()).toEqual(['blocked', 'blocked']);
+      await read(6, OPEN);
+      expect(await grid()).toEqual(['blocked', 'allowed']);
+    });
+
+    it('takes no call to the database more than a read that stores none', async () => {
+      const calls = async (given: Answer) => {
+        const log: Call[][] = [];
+        answer = given;
+        await readAt(new Date(clock + 3_600_000 - 37 * 60_000).toISOString(), {
+          looks: supabaseLookStore(postgrestOver(w.db, { log })),
+        });
+        return log.length;
+      };
+      await read(4, OPEN);
+      expect(await calls(OPEN)).toBe(await calls({ status: 503 }));
+    });
+  });
+
   it('asks nothing of a site while crawling is paused, over the ceiling, off, or on Free', async () => {
     const skip = async (over: Partial<RobotsDeps>) => readAt('2026-12-01T10:00:00Z', over);
     expect(await skip({ paused: () => true })).toEqual({ skip: 'crawl_paused' });
@@ -362,6 +441,22 @@ describe('the manual look', () => {
       await start();
       expect(await only()).toMatchObject({ outcome: 'unchanged', reason: null });
       expect((await w.changes()).map((c) => c.source)).toEqual(['hourly_robots_read']);
+    });
+
+    it('stores what robots.txt says to each crawler, changed or not, and none it did not read', async () => {
+      const said = async () => {
+        await start();
+        const [look] = (await w.looks('manual_look')).slice(-1);
+        clock += 60_000;
+        return (look!.crawler_access as Record<string, unknown> | null)?.GPTBot;
+      };
+      const both = [new Date(clock).toISOString(), new Date(clock).toISOString()];
+      expect(await said()).toEqual({ allowed: both });
+      await hourly();
+      answer = { status: 200, body: CLOSED };
+      expect(await said()).toHaveProperty('blocked');
+      answer = { status: 503 };
+      expect(await said()).toBeUndefined();
     });
 
     it('ends unchanged with no hourly read to compare with', async () => {
@@ -601,6 +696,9 @@ describe('the manual look', () => {
         },
       ]);
       expect(look).toMatchObject({ outcome: 'failed', reason: 'not_finished' });
+      // What robots.txt said is there before the pages are, and does not end the look.
+      expect(look.finished_at).toEqual(look.started_at);
+      expect(look.crawler_access).toHaveProperty('GPTBot.allowed');
     });
 
     it('keeps a robots.txt change whatever its pages say', async () => {
@@ -902,15 +1000,15 @@ describe("the watched pages' look", () => {
       await daily(measured());
       expect(await accessOf('daily_look')).toEqual([['unchanged', MEASURED]]);
       const [row] = await w.looks('daily_look');
+      const today = {
+        ...(row as unknown as TimelineLook),
+        started_at: at(),
+        finished_at: at(),
+      };
+      const before = new Date(clock - 86_400_000).toISOString();
       const { strip } = timelineView({
         events: [],
-        looks: [
-          {
-            ...(row as unknown as TimelineLook),
-            started_at: at(),
-            finished_at: at(),
-          },
-        ],
+        looks: [today, { ...today, started_at: before, finished_at: before, crawler_access: null }],
         deliveries: [],
         plan: 'agency',
         zone: 'UTC',
@@ -972,6 +1070,32 @@ describe("the watched pages' look", () => {
       expect(row).toMatchObject({ outcome: 'unchanged', crawler_access: { GPTBot: 'challenged' } });
       expect(await accessOf('daily_look')).toEqual([['unchanged', MEASURED]]);
     });
+
+    it.each(['manual_look', 'deploy_look'] as const)(
+      'on a %s is the worse of what robots.txt declared and what its pages met, `changed` or not',
+      async (kind) => {
+        const store = supabaseLookStore(w.sb);
+        const shut: DeclaredReads = { blocked: [at(), at()] };
+        const open: DeclaredReads = { allowed: [at(), at()] };
+        for (const changed of [false, true]) {
+          const id =
+            kind === 'manual_look'
+              ? await manual()
+              : await writeDeployLook(store, {
+                  siteId: w.siteId,
+                  deployRef: null,
+                  startedAt: at(),
+                  finishedAt: at(),
+                  result: { outcome: 'unchanged' },
+                });
+          if (changed) await store.settle(id, { outcome: 'changed' }, at());
+          await store.storeAccess(id, { GPTBot: open, ClaudeBot: shut, Bingbot: open });
+          const row = await look(measured(), id);
+          expect(row.outcome).toBe(changed ? 'changed' : 'unchanged');
+          expect(row.crawler_access).toEqual({ GPTBot: 'blocked', ClaudeBot: shut, Bingbot: open });
+        }
+      },
+    );
 
     it('stays null on a manual look that read no page', async () => {
       expect(await look(page({ status: 502 }))).toMatchObject({

@@ -17,7 +17,7 @@ export type WatchedPagesPreview =
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const HOST = 'example-outfitter.com';
-const SITE = { id: id(900), host: HOST, staging: false, addedAt: '2026-12-01T09:00:00.000Z' };
+const SITE = { id: id(900), host: HOST, staging: false };
 const CHECKED = '2026-12-27T11:04:00.000Z';
 
 const LET_IN = {

@@ -696,6 +696,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Timeline, the first day                             | `/v2-preview/screens/timeline/first`                       | screen    |                                       |
 | Timeline, results just started                      | `/v2-preview/screens/timeline/started`                     | screen    |                                       |
 | Timeline, not checked today                         | `/v2-preview/screens/timeline/unchecked`                   | screen    |                                       |
+| Timeline, many changes alike in a day               | `/v2-preview/screens/timeline/repeated`                    | screen    |                                       |
 | Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
 | Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |
 | Timeline, Free                                      | `/v2-preview/screens/timeline/free`                        | screen    |                                       |
