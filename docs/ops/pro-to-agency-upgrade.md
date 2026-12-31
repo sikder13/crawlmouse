@@ -49,11 +49,12 @@ a period than the same day, put the customer on a Stripe test clock.
 | Card `4000 0000 0000 0341` as the default, then confirm     | Stripe asks for another card; read the subscription's status and invoice in Stripe, and what the plan page says |
 | Card `4000 0027 6000 3184` as the default, then confirm     | the bank's confirmation is asked for, then Agency                                                               |
 | Press the button twice, and confirm in both tabs            | one change, one invoice for it                                                                                  |
-| Cancel Pro in the billing portal, then open Settings › Plan | the plan page says when Pro ends, and the upgrade is refused until Pro is renewed there                         |
+| Cancel Pro in the billing portal, then open Settings › Plan | the plan page says when Pro ends, and offers Keep Pro; after it, the upgrade is offered                         |
 
 After each upgrade: one subscription on the customer, one invoice for the change, `accounts.state` is
 `agency` with 5 seats and 25 sites, and both sites are still there on their schedules. Then open
-`/agency-trial`: it says the account has Agency and offers no trial.
+`/agency-trial`: it says the account has Agency and offers no trial. Before the
+upgrade, with the switch on, the same page sends an owner who pays for Pro to Plan & billing instead.
 
 ## Turning it off
 
