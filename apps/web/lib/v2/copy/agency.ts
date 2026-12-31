@@ -68,6 +68,8 @@ export const MATRIX_COPY = {
     last: 'Last check',
     schedule: 'Schedule · report',
   },
+  /** In the "Since last check" cell, before what the audits compared. */
+  incidentsOpen: (n: number) => `${count(n)} ${plural(n, 'incident', 'incidents')} open`,
   noClientName: '—',
   noNextCheck: 'none scheduled',
   report: (cadence: string, weekday: string) =>
@@ -120,7 +122,10 @@ export const CLIENT_COPY = {
   clientTitle: 'This client',
   clientLabel: 'Client settings',
   clientColumns: { setting: 'Setting', value: 'Value', change: 'Change' },
-  contact: 'Contact',
+  contact: 'Report contact',
+  alertContact: 'Alert contact',
+  /** After the alert contacts, where the client's alerts are off and they are told nothing. */
+  alertsOff: 'client alerts are off',
   report: 'Report',
   seatLabel: 'Seat',
   change: 'Change',
@@ -292,6 +297,11 @@ export const MATRIX_ADDITIONS: Addition[] = [
   },
   {
     screen: 'agency-matrix',
+    what: 'On a phone each row is stacked, and each value has its column’s name over it, as on the Today board',
+    source: 'An owner’s test of the signed-in screens at 390 px: the table scrolled sideways',
+  },
+  {
+    screen: 'agency-matrix',
     what: 'Setup’s one next step, as a card above the list: run a first check, invite a colleague, send the first report; and, with no client yet, the header and the card ask for the first one',
     source: 'CC-31 D5: the first-run states guide setup in order, one step at a time',
   },
@@ -412,8 +422,9 @@ export const CLIENT_CHANGES: CopyChange[] = [
     screen: 'agency-client',
     kind: 'fixture',
     locked: 'Contact maya@example-outfitter.com',
-    rendered: 'Contact Jordan · ops@granitepeak.example',
-    source: 'The fixture’s client_contact_name and client_contact_email of granitepeak.example',
+    rendered: 'Report contact Jordan · ops@granitepeak.example',
+    source:
+      'The fixture’s client_contact_name and client_contact_email of granitepeak.example. Named for what it is used for: the contact a report is sent to, not the one an alert is (issue #647)',
   },
   {
     screen: 'agency-client',

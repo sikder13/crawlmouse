@@ -26,6 +26,7 @@ import { action, type ActionView } from './account-actions';
 import { accountShellView, type ShellView, type SwitcherAccount } from './account-shell';
 import { clientCardHref } from './agency-reports';
 import { beforeAfterLink } from './client-before-after';
+import { clientRouteHref } from './client-routing';
 import {
   sitePage,
   siteView,
@@ -47,7 +48,7 @@ export interface ClientRowView {
   value: string;
   /** An address or a host: the data face. */
   mono: boolean;
-  /** The client's card on the client reports screen, for a seat that may schedule reports. */
+  /** Where the row's value is changed, for a seat that may schedule reports. */
   change: ActionView | null;
 }
 
@@ -89,21 +90,33 @@ export interface ClientReader {
   accounts?: readonly SwitcherAccount[];
   /** The account the reader acts in, where it may not be the client's (`withSwitcher`). */
   actingIn?: string;
+  /**
+   * Who is told of the client's alerts, as its stored route says (`readAlertContacts`): null where it
+   * has none. Left out, as with V2_AGENCY_TODAY off, the page has no row for it.
+   */
+  alerts?: { enabled: boolean; contacts: readonly string[] } | null;
 }
 
 /** The client reports screen, where a client's contact, schedule and owning seat are changed. */
 const CLIENT_REPORTS = '/agency/reports';
 
-/** "Change", to the client's card on the client reports screen; `context` names the row for a screen reader. */
-const changeLink = (siteId: string, context: string): ActionView => ({
+/** Where a client's alert route is changed. */
+const INTEGRATIONS = '/settings/integrations';
+
+/** "Change", to `href`; `context` names the row for a screen reader. */
+const changeTo = (href: string, route: string, context: string): ActionView => ({
   label: COPY.change,
-  route: CLIENT_REPORTS,
-  href: clientCardHref(CLIENT_REPORTS, siteId),
+  route,
+  href,
   method: 'get',
   fields: {},
   primary: false,
   context,
 });
+
+/** "Change", to the client's card on the client reports screen. */
+const changeLink = (siteId: string, context: string): ActionView =>
+  changeTo(clientCardHref(CLIENT_REPORTS, siteId), CLIENT_REPORTS, context);
 
 /** A grade as the client page draws it: the letter, the score and its move, or why it is withheld. */
 const letterOnly = (g: GradeCardView): GradeCardView => ({ ...g, parts: null, verdicts: [] });
@@ -111,6 +124,12 @@ const letterOnly = (g: GradeCardView): GradeCardView => ({ ...g, parts: null, ve
 function contactOf(s: Site): string {
   const parts = [s.client_contact_name, s.client_contact_email].filter(Boolean);
   return parts.length ? parts.join(' · ') : COPY.none;
+}
+
+function alertContactOf(alerts: NonNullable<ClientReader['alerts']> | null): string {
+  if (!alerts?.contacts.length) return COPY.none;
+  const told = alerts.contacts.join(', ');
+  return alerts.enabled ? told : `${told} · ${COPY.alertsOff}`;
 }
 
 function reportOf(s: Site): string {
@@ -135,7 +154,7 @@ export function agencyClientView(
   d: AccountDataset,
   viewer: Viewer,
   siteId: string,
-  { accounts, actingIn }: ClientReader = {},
+  { accounts, actingIn, alerts }: ClientReader = {},
 ): ClientPageView | null {
   const v = viewAt(d, viewer);
   const site = v.d.sites.find((s) => s.id === siteId);
@@ -193,6 +212,18 @@ export function agencyClientView(
           mono: site.client_contact_email !== null,
           change: mayReport ? changeLink(site.id, COPY.contact) : null,
         },
+        ...(alerts === undefined
+          ? []
+          : [
+              {
+                label: COPY.alertContact,
+                value: alertContactOf(alerts),
+                mono: Boolean(alerts?.contacts.length),
+                change: mayReport
+                  ? changeTo(clientRouteHref(site.id), INTEGRATIONS, COPY.alertContact)
+                  : null,
+              },
+            ]),
         {
           label: COPY.report,
           value: reportOf(site),
