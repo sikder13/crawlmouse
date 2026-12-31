@@ -566,7 +566,8 @@ describe('the address the site serves (issue #808)', () => {
     await audit(o, '/about', '/about', 200, 9);
     await audit(o, '/about', '/about/', 200, 1);
     h.site = { '/about/': 200 };
-    expect((await add(o.site.id, '/about'))[0]).toBe(201);
+    const [status, body] = await add(o.site.id, '/about');
+    expect([status, body.servedAt]).toEqual([201, '/about/']);
     expect(await row(o)).toMatchObject({
       url: on(o, '/about/'),
       path: '/about',
@@ -624,7 +625,8 @@ describe('the address the site serves (issue #808)', () => {
   it('is the other spelling where no audit knows the page and the typed one answers 404', async () => {
     const o = await owner();
     h.site = { '/about': 404, '/about/': 200 };
-    await add(o.site.id, '/about');
+    const [, body] = await add(o.site.id, '/about');
+    expect(body).toMatchObject({ servedAt: '/about/', page: { last_status: 200 } });
     expect(askedPaths()).toEqual(['/about', '/about/']);
     expect(await row(o)).toMatchObject({ url: on(o, '/about/'), last_status: 200 });
   });
@@ -645,7 +647,8 @@ describe('the address the site serves (issue #808)', () => {
     const o = await owner();
     h.site = site;
     const [status, body] = await add(o.site.id, '/about');
-    expect([status, body.added]).toEqual([201, true]);
+    expect([status, body.added, body.servedAt]).toEqual([201, true, undefined]);
+    expect(body.page).toMatchObject({ last_status: site['/about'] });
     expect(askedPaths()).toEqual(asked);
     expect(await row(o)).toMatchObject({
       url: on(o, '/about'),

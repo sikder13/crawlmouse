@@ -150,6 +150,37 @@ describe('adding', () => {
     expect(refresh).toHaveBeenCalledTimes(1);
   });
 
+  it.each<[string, object, string]>([
+    [
+      'the other spelling was stored',
+      { page: { path: '/about', last_status: 200 }, servedAt: '/about/' },
+      '/about is now watched. We read it at /about/, the address the site answered at.',
+    ],
+    [
+      'the page answered 404',
+      { page: { path: '/about', last_status: 404 } },
+      '/about is now watched. It answered 404 when we tried it.',
+    ],
+    [
+      'the page answered 410',
+      { page: { path: '/about', last_status: 410 } },
+      '/about is now watched. It answered 410 when we tried it.',
+    ],
+    [
+      'it answered where it was typed',
+      { page: { path: '/about', last_status: 200 } },
+      '/about is now watched.',
+    ],
+    ['it was not asked', { page: { path: '/about', last_status: null } }, '/about is now watched.'],
+  ])('says what was done where %s', async (_what, answer, sentence) => {
+    server(() => json(201, { added: true, ...answer }));
+    draw();
+    input('url').value = '/about';
+    await submit();
+    expect(said()).toBe(sentence);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     [200, { added: false, code: 'exists', message: 'Already there.' }, 'Already there.'],
     [409, { code: 'full', message: 'At most 25.' }, 'At most 25.'],

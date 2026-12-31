@@ -23,6 +23,15 @@ function refusal(status: number, message: unknown): string {
   return COPY.said.noAnswer;
 }
 
+/** What is said of a page added: where it is read when not as typed, and a 404 or 410 it answered. */
+function addedText(path: string, servedAt: unknown, status: unknown): string {
+  return [
+    COPY.said.added(path),
+    ...(typeof servedAt === 'string' ? [COPY.said.servedAt(servedAt)] : []),
+    ...(status === 404 || status === 410 ? [COPY.said.gone(status)] : []),
+  ].join(' ');
+}
+
 type ListProps = Omit<WatchedPagesView, 'shell' | 'timelineHref' | 'lead'>;
 
 /** The form and the table. A preview draws the controls and they do nothing. */
@@ -71,14 +80,21 @@ function List({
       const answer = (await res.json().catch(() => null)) as {
         added?: unknown;
         removed?: unknown;
-        page?: { path?: unknown };
+        page?: { path?: unknown; last_status?: unknown };
+        servedAt?: unknown;
         message?: unknown;
       } | null;
       saved = res.ok && (answer?.added === true || answer?.removed === true);
       const path = answer?.page?.path;
       setSaid(
         saved
-          ? { text: typeof path === 'string' ? COPY.said.added(path) : done, bad: false }
+          ? {
+              text:
+                typeof path === 'string'
+                  ? addedText(path, answer?.servedAt, answer?.page?.last_status)
+                  : done,
+              bad: false,
+            }
           : {
               text: refusal(res.status, answer?.message),
               bad: !res.ok || !answer?.message,

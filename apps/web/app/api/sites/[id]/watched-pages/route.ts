@@ -100,6 +100,12 @@ async function answered(run: () => Promise<Response>): Promise<Response> {
   }
 }
 
+/** The path and query of an address, its trailing slash kept. */
+function pathOf(url: string): string {
+  const { pathname, search } = new URL(url);
+  return `${pathname}${search}`;
+}
+
 const HOUR_MS = 60 * 60 * 1000;
 
 /** Whether a page being added may be asked for now. A count that cannot be read refuses it. */
@@ -125,7 +131,8 @@ export async function GET(_req: Request, ctx: Context) {
  * Adds one page, `{url, label?}`, for the owner on Pro or Agency. A page already watched answers
  * `added: false` and stores nothing. Once nothing refuses it, the page is asked for (issue #808): it is
  * stored at the spelling the site serves (`addressToAdd`), with what it answered, whatever that was. It
- * is not asked while crawling is paused, or past the site's hourly count of these.
+ * is not asked while crawling is paused, or past the site's hourly count of these. `servedAt` is the path
+ * it is stored at, given where that is not the spelling typed.
  */
 export async function POST(req: Request, ctx: Context) {
   if (!checksPublicEnabled()) return notFound();
@@ -180,7 +187,8 @@ export async function POST(req: Request, ctx: Context) {
     });
     if (added.outcome === 'exists') return exists();
     if (added.outcome === 'full') return full();
-    return Response.json({ added: true, page: added.page }, { status: 201 });
+    const servedAt = pathOf(url) === pathOf(address.url) ? {} : { servedAt: pathOf(url) };
+    return Response.json({ added: true, page: added.page, ...servedAt }, { status: 201 });
   });
 }
 
