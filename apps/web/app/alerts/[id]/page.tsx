@@ -1,5 +1,5 @@
 import '../../../styles/v2/tokens.css';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
@@ -58,7 +58,7 @@ export default async function IncidentPage({
   const { result: r, stored, switchTo } = await openStoredIncident(id);
   // A page cannot set the switcher's cookie, so the route beside it does and comes back (issue #803).
   if (switchTo !== null)
-    redirect(incidentWorkspacePath(id, confirmParam((await searchParams)?.confirm)));
+    redirect(incidentWorkspacePath(id, confirmParam((await searchParams)?.confirm)) as Route);
   if (r.kind === 'signed_out') {
     // An incident email's link comes back with the action it asks to confirm.
     const linked = incidentSwitches(process.env) !== 'off' && isId(id);
