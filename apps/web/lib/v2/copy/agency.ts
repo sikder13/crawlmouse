@@ -297,6 +297,11 @@ export const MATRIX_ADDITIONS: Addition[] = [
   },
   {
     screen: 'agency-matrix',
+    what: 'On a phone each row is stacked, and each value has its column’s name over it, as on the Today board',
+    source: 'An owner’s test of the signed-in screens at 390 px: the table scrolled sideways',
+  },
+  {
+    screen: 'agency-matrix',
     what: 'Setup’s one next step, as a card above the list: run a first check, invite a colleague, send the first report; and, with no client yet, the header and the card ask for the first one',
     source: 'CC-31 D5: the first-run states guide setup in order, one step at a time',
   },

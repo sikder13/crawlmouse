@@ -14,12 +14,15 @@ export function StackedTable({
   columns,
   rows,
   shade = true,
+  addition = false,
 }: {
   label: string;
   columns: (TableColumn & { saysName?: boolean })[];
   rows: { key: string; cells: ReactNode[] }[];
   /** The shade at an edge a wide table continues past (`Table`). */
   shade?: boolean;
+  /** The names over the values are an addition to the screen's artboard (`data-v2-addition`). */
+  addition?: boolean;
 }) {
   return (
     <div className={styles.stacked}>
@@ -37,7 +40,11 @@ export function StackedTable({
               cell
             ) : (
               <>
-                <span className={styles.cellName} aria-hidden="true" data-v2-addition="">
+                <span
+                  className={styles.cellName}
+                  aria-hidden="true"
+                  data-v2-addition={addition ? '' : undefined}
+                >
                   {columns[i]!.header}
                 </span>
                 {cell}

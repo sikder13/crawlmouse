@@ -113,6 +113,7 @@ function Clients({ clients }: { clients: MatrixView['clients'] }) {
         <StackedTable
           label={COPY.tableLabel}
           shade={false}
+          addition
           columns={[
             { header: C.site, mono: true },
             { header: C.client },
