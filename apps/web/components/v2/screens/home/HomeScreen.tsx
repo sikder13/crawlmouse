@@ -815,7 +815,7 @@ export function HomeScreen({
                     <div className={c('bd')}>
                       <p className={c('h4')}>{story.alert.title}</p>
                       {watching ? (
-                        <dl className={c('parts')}>
+                        <dl className={c('alertParts')}>
                           {watching.parts.map((p) => (
                             <div key={p.label}>
                               <dt>{p.label}</dt>
