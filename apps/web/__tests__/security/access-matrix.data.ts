@@ -2132,7 +2132,7 @@ const LIBS: readonly Spec[] = [
     gate: 'own_rows',
     detail:
       'The page theme: the caller’s own seats through their own client; the service role reads only their own `users.default_account_id`, to land on the seat the dashboard lands on (`pickSeat`).',
-    check: at('lib/v2/account/session-theme.ts', 'getUser'),
+    check: at('lib/v2/account/session-theme.ts', 'sessionUser'),
     proof: by(
       'lib/v2/account/session-theme.test.tsx',
       'with no account chosen and seats on different themes, gives the landing seat’s, as the dashboard does',

@@ -22,7 +22,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
 import { ThemeSchema } from '@crawlmouse/types/v2';
-import { supabaseServer } from '../../supabase/server';
+import { sessionUser } from '../../supabase/session-user';
 import { ACCOUNT_COOKIE, chosenAccount } from './viewer-cookie';
 import { knownZone } from '../../auth/schedule';
 import { pickSeat, SeatRow, type SeatDeps } from './seat-pick';
@@ -102,9 +102,7 @@ export async function sessionSeat(known?: KnownSession): Promise<SessionSeat> {
     let session = known?.session;
     let user = known?.user ?? null;
     if (!known) {
-      const client = await supabaseServer();
-      session = client;
-      user = (await client.auth.getUser()).data.user;
+      ({ session, user } = await sessionUser());
     }
     if (!session || !user) return NO_SEAT;
     const chosen = chosenAccount((await cookies()).get(ACCOUNT_COOKIE)?.value);

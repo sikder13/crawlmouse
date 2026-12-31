@@ -50,13 +50,19 @@ export async function accountKeepingCheck(checkId: string): Promise<string | nul
 /**
  * Schedules `sendReportViewed` for after the response, with this request's cookie and user agent.
  * An event never fails the page: outside a request (a test rendering the route) nothing is sent.
+ *
+ * `keptBy` is the account that keeps the check's site, or null for none, from a caller that has read
+ * the site; without it, `accountKeepingCheck` reads it.
  */
-export async function reportViewedAfterResponse(checkId: string): Promise<void> {
+export async function reportViewedAfterResponse(
+  checkId: string,
+  keptBy?: string | null,
+): Promise<void> {
   try {
     const h = await headers();
     const request = { cookie: h.get('cookie'), userAgent: h.get('user-agent') };
     after(async () => {
-      const accountId = await accountKeepingCheck(checkId);
+      const accountId = keptBy === undefined ? await accountKeepingCheck(checkId) : keptBy;
       await sendReportViewed(checkId, request, accountId);
     });
   } catch {
