@@ -30,6 +30,7 @@ import {
   siteRunningPreview,
   siteRunningShell,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
+import { ShareControlPreview } from '../../../app/(v2-preview)/v2-preview/_preview/ShareControlPreview';
 import { dashboardView } from '../../../lib/v2/view/dashboard';
 import { fixture } from '../../../lib/v2/fixtures';
 import { crawlProps } from '../../../app/(v2-preview)/v2-preview/_preview/CrawlPreview';
@@ -208,6 +209,12 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/site/running': () => (
     <SiteScreen data={siteRunningPreview()} shell={siteRunningShell()} />
+  ),
+  // Issue #770: the site page with its public link's expiry.
+  '/v2-preview/screens/site/share-link': () => (
+    <ShareControlPreview>
+      <SiteScreen data={sitePreview('home')} shell={shellPreview('home')} />
+    </ShareControlPreview>
   ),
   // Issue #696: the site page with its monitoring status.
   '/v2-preview/screens/site/status': () => (

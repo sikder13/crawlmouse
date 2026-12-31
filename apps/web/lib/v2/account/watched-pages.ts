@@ -7,8 +7,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { instantFromDb } from '../pipeline/rows';
 
-/** The most pages one site may have; the database's trigger holds the same number. */
-export const WATCHED_PAGES_MAX = 25;
+export { WATCHED_PAGES_MAX } from '../watch-limits';
 
 /** Columns a signed-in member is granted; `last_content_hash` and `created_by` are not. */
 const COLUMNS =

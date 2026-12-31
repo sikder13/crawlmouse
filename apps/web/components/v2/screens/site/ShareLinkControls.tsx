@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { dateTimeZoned } from '../../../../lib/v2/format';
 import { Button } from '../../Button';
 import styles from './ShareLinkControls.module.css';
 
+/** The select's label, as shown and as a screen reader hears it. */
+const EXPIRY_LABEL = 'Public link expires';
 const CHOICES = [1, 7, 30, 90] as const;
 
 interface Control {
@@ -13,17 +16,16 @@ interface Control {
 
 type Loaded = { state: 'loading' } | { state: 'ready'; control: Control } | { state: 'failed' };
 
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-
 /**
  * S-13: the owner's controls for a public share link: set when it expires, revoke it, and restore a
  * link they revoked. The server decides who may change it; this only asks.
  *
  * Until the link's settings are read, nothing here can be changed: a revoked link must not look
  * active, and a change made before the read came back would be overwritten by it.
+ *
+ * The expiry is shown in `timeZone`, the account's, and names it; the browser's zone is not read.
  */
-export function ShareLinkControls({ slug }: { slug: string }) {
+export function ShareLinkControls({ slug, timeZone }: { slug: string; timeZone: string }) {
   const [loaded, setLoaded] = useState<Loaded>({ state: 'loading' });
   const [said, setSaid] = useState('');
   const [failed, setFailed] = useState(false);
@@ -104,7 +106,7 @@ export function ShareLinkControls({ slug }: { slug: string }) {
       : loaded.state === 'failed'
         ? 'Unavailable'
         : control?.expiresAt
-          ? `${expired ? 'expired on' : 'on'} ${day(control.expiresAt)}`
+          ? `${expired ? 'expired on' : 'on'} ${dateTimeZoned(control.expiresAt, timeZone)}`
           : 'never';
 
   // A link that loads already revoked says so, so the disabled select is not left unexplained.
@@ -116,10 +118,10 @@ export function ShareLinkControls({ slug }: { slug: string }) {
   return (
     <span className={styles.controls} data-v2-share-controls="">
       <label className={styles.expiry}>
-        Link expires
+        {EXPIRY_LABEL}
         <select
           className={styles.select}
-          aria-label="When the share link expires"
+          aria-label={EXPIRY_LABEL}
           disabled={locked || revoked}
           value=""
           onChange={(e) => {

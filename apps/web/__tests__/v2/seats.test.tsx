@@ -669,6 +669,126 @@ describe('Seats against Final-Ag-Seats', () => {
   });
 });
 
+describe('Seats: the words of each plan (issue #771)', () => {
+  /** What an account whose sites are its own is not told of. */
+  const AGENCY_WORDS = /client|brand/i;
+  const page = (data: ReturnType<typeof seatsView>, live = false) => {
+    const screen = <SeatsScreen data={data} />;
+    const html = renderToStaticMarkup(live ? <LiveActions>{screen}</LiveActions> : screen);
+    return html.slice(html.indexOf('<main'), html.indexOf('</main>'));
+  };
+  /** The Pro account with its owner's seat alone: a seat is free, so the invite form is drawn. */
+  const proWithRoom = () => {
+    const p = SEATS_PREVIEWS[PRO_FULL];
+    const d = p.data();
+    return seatsView({ ...d, seats: d.seats.filter((s) => s.role === 'owner') }, p.viewer());
+  };
+  /** The words of a page's own that each plan writes its own way. */
+  const words = (v: ReturnType<typeof seatsView>) => ({
+    sub: v.people.sub,
+    column: v.people.sitesColumn,
+    owner: v.people.rows[0]!.role,
+    can: v.roles.rows.map((r) => r.can),
+  });
+  const OWN_SITES = {
+    sub: 'Who sees which sites and who gets which alerts',
+    column: 'Sites',
+    owner: 'Owner · billing, seats',
+    can: [
+      'See audits and packets',
+      'Mark fixes done, run checks',
+      'Add or remove sites',
+      'Seats, billing',
+    ],
+  };
+
+  it('Free and Pro speak of sites', () => {
+    expect(words(seatsPreview(FREE))).toEqual(OWN_SITES);
+    expect(words(seatsPreview(PRO_FULL))).toEqual(OWN_SITES);
+    expect(seatsPreview(PRO_FULL).people.rows[1]!.role).toBe('Developer · packets only');
+  });
+
+  it('Free and Pro name no client, no branding and no client report, on the page and in its forms', () => {
+    for (const v of [seatsPreview(FREE), seatsPreview(PRO_FULL), proWithRoom()]) {
+      for (const live of [false, true]) {
+        // What is read or announced: class names and form fields are not.
+        const text = page(v, live).replace(/ class="[^"]*"/g, '');
+        expect(text).toContain('Seats');
+        expect(text).not.toMatch(AGENCY_WORDS);
+      }
+    }
+  });
+
+  it('Pro’s invite form and each seat’s change ask which sites the seat covers', () => {
+    const invite = proWithRoom().invite!.fields;
+    const change = seatsPreview(PRO_FULL).people.rows[1]!.change!.change.fields;
+    for (const f of [invite, change]) {
+      expect([f.scopeLabel, f.scope.map((o) => o.label), f.someLabel]).toEqual([
+        'Sites',
+        ['Every site', 'Only the sites ticked'],
+        'Only the sites ticked',
+      ]);
+      // The values posted are the same on every plan.
+      expect(f.scope.map((o) => o.value)).toEqual(['all', 'some']);
+    }
+    expect(page(proWithRoom())).toMatch(/<legend[^>]*>Only the sites ticked<\/legend>/);
+  });
+
+  it('a Pro seat that covers some sites is told so in the same words', () => {
+    const p = SEATS_PREVIEWS[PRO_FULL];
+    const d = p.data();
+    const invited = d.seats.find((s) => s.role === 'developer')!;
+    const siteId = d.sites.find((s) => s.account_id === invited.account_id)!.id;
+    const scoped = {
+      ...d,
+      seats: d.seats.map((s) =>
+        s.id === invited.id
+          ? { ...s, client_scope: [siteId], accepted_at: '2026-10-29T15:00:00Z' }
+          : s,
+      ),
+    };
+    const v = seatsView(scoped, { ...p.viewer(), seatId: invited.id });
+    expect(v.header.line).toBe(
+      'Your seat and the owner’s. A seat that covers some sites is not shown the others.',
+    );
+    expect(v.people.rows[0]!.clients).toBe('all sites');
+  });
+
+  it('Free, which cannot invite, does not explain invitations; Pro and Agency do', () => {
+    expect(seatsPreview(FREE).people.mailNote).toBeNull();
+    expect(page(seatsPreview(FREE))).not.toMatch(/invit/i);
+    const note =
+      'An invitation is one email with a link to accept it. The link works for seven days.';
+    for (const path of [PRO_FULL, OWNER] as const) {
+      expect(seatsPreview(path).people.mailNote).toBe(note);
+      expect(page(seatsPreview(path))).toContain(note);
+    }
+  });
+
+  it('Agency reads as it did, for its owner and for a member', () => {
+    for (const path of [OWNER, PAID, MEMBER] as const) {
+      expect(words(seatsPreview(path)), path).toEqual({
+        sub: 'Who sees which clients and who gets which alerts',
+        column: 'Clients',
+        owner: 'Owner · billing, branding, seats',
+        can: [
+          'See audits and packets',
+          'Mark fixes done, run checks',
+          'Edit and send client reports',
+          'Add or remove client sites',
+          'Branding, seats, billing',
+        ],
+      });
+    }
+    const f = seatsPreview(OWNER).invite!.fields;
+    expect([f.scopeLabel, f.scope.map((o) => o.label), f.someLabel]).toEqual([
+      'Clients',
+      ['Every client', 'Only the clients ticked'],
+      'Only the clients ticked',
+    ]);
+  });
+});
+
 describe('seatsView: the headline (v2-seats.html)', () => {
   it('counts the seats in use against the plan’s, in words for two and for all', () => {
     // Northwind: 4 of Agency's 5; Pro full: the owner and an invitation, 2 of 2.

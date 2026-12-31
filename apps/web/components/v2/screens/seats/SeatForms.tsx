@@ -12,7 +12,7 @@ import styles from './SeatsScreen.module.css';
 
 const F = SEATS_COPY.form;
 
-/** A seat's role, and which clients it covers: every one, or the boxes ticked. */
+/** A seat's role, and which sites (an agency's clients) it covers: every one, or the boxes ticked. */
 function RoleAndScope({ id, fields }: { id: string; fields: SeatFields }) {
   return (
     <>
@@ -25,14 +25,14 @@ function RoleAndScope({ id, fields }: { id: string; fields: SeatFields }) {
       />
       <Select
         id={`${id}-scope`}
-        label={F.scope}
+        label={fields.scopeLabel}
         name="scope"
         options={fields.scope}
         defaultValue={fields.scopeValue}
       />
       {fields.sites.length ? (
         <fieldset className={styles.sites}>
-          <legend className={styles.legend}>{F.someClients}</legend>
+          <legend className={styles.legend}>{fields.someLabel}</legend>
           {fields.sites.map((s) => (
             <label key={s.name} className={styles.site}>
               <input type="checkbox" name={s.name} defaultChecked={s.ticked} />

@@ -222,6 +222,68 @@ for (const [plan, path] of [
   }
 }
 
+/** The long-email preview's address (LONG_EMAIL, _preview/accounts.ts), written out here. */
+const LONG_EMAIL = 'accounts-payable.northern-region@whitcombe-okonkwo-featherstonehaugh.example';
+
+/** Issue #764: the reader's address keeps to one line beside Log out, whatever its length. */
+for (const width of [1280, 390] as const) {
+  test.describe(`the rail's email at ${width}`, () => {
+    test.use({ viewport: { width, height: HEIGHT[width] } });
+
+    test('a long one is cut with an ellipsis, and is whole in its title and to a screen reader', async ({
+      page,
+    }) => {
+      await openPreview(page, '/v2-preview/account-shell/long-email');
+      if (width === 390) await menu(page).click();
+      const email = rail(page).locator('[data-v2-rail-email]');
+      await expect(email).toBeVisible();
+      const box = await email.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return {
+          lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+          cut: el.scrollWidth > el.clientWidth,
+          overflow: getComputedStyle(el).textOverflow,
+          right: el.getBoundingClientRect().right,
+        };
+      });
+      const logOut = rail(page).getByRole('button', { name: 'Log out' });
+      await expect(logOut).toBeInViewport({ ratio: 1 });
+      expect(box.right).toBeLessThanOrEqual((await logOut.boundingBox())!.x);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      expect(await rail(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      expect(box).toMatchObject({ lines: 1, cut: true, overflow: 'ellipsis' });
+      await expect(email).toHaveAttribute('title', LONG_EMAIL);
+      expect(await rail(page).ariaSnapshot()).toContain(LONG_EMAIL);
+    });
+  });
+}
+
+// visual.spec.ts draws the same preview at 1280, where the rail is open; on a phone it draws the menu
+// closed, so the open menu is drawn here.
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`the rail's email in the open menu at 390, ${colorScheme}`, () => {
+    test.use({ viewport: { width: 390, height: HEIGHT[390] }, colorScheme });
+
+    test('is drawn on one line beside Log out', async ({ page }) => {
+      await openPreview(page, '/v2-preview/account-shell/long-email');
+      await menu(page).click();
+      await expect(rail(page)).toBeVisible();
+      await expect(page).toHaveScreenshot(`rail-long-email-menu-390-${colorScheme}.png`);
+    });
+  });
+}
+
+test.describe('the rail’s email that fits', () => {
+  test.use({ viewport: { width: 1280, height: HEIGHT[1280] } });
+
+  test('is drawn whole on one line', async ({ page }) => {
+    await openPreview(page, PAGE);
+    const email = rail(page).locator('[data-v2-rail-email]');
+    expect(await email.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  });
+});
+
 test.describe('the rail in a window too short for its fixed parts', () => {
   test.use({ viewport: { width: 1280, height: 420 } });
 

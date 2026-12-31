@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { deployHookPath } from '../v2/account/deploy-hook';
+import { siteHookPath } from '../v2/account/site-deploy-hook';
 import { isShareToken } from '../v2/reports/share';
 import { scrubDoorSecrets, sentryBrowserOptions, sentryServerOptions } from './sentry-scrub';
 
@@ -158,6 +159,11 @@ describe('scrubDoorSecrets, a staging site’s deploy hook', () => {
     ['upper case', `/API/HOOKS/DEPLOY/${HOOK}`, '/API/HOOKS/DEPLOY/[Filtered]'],
   ])('%s', (_, text, scrubbed) => {
     expect(scrubDoorSecrets({ text }).text).toBe(scrubbed);
+  });
+
+  it('a kept site’s address goes whole, its 43-character token with it (issue #763)', () => {
+    const text = `POST ${ORIGIN}${siteHookPath(ID, 'Ab3_-'.repeat(8) + 'xyz')}?x=1`;
+    expect(scrubDoorSecrets({ text }).text).toBe(`POST ${ORIGIN}/api/hooks/deploy/[Filtered]?x=1`);
   });
 
   it('goes from the request URL the SDK attaches', () => {

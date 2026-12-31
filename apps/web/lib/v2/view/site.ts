@@ -255,6 +255,8 @@ export interface SiteView {
     } | null;
   };
   settings: {
+    /** The account's zone, which the public link's expiry is shown in: the browser reads the expiry. */
+    timeZone: string;
     rows: {
       label: string;
       value: string;
@@ -1143,6 +1145,7 @@ export function siteView(
         : null,
     },
     settings: {
+      timeZone: zone,
       rows: [
         {
           label: 'Schedule',

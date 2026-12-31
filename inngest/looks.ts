@@ -7,11 +7,15 @@
  * `crawlmouse.look.robots-read`, per site and hour: `read` asks for robots.txt once and counts it into
  * the site's row for the day. One read of a site at a time, since a read counts on from the last.
  *
- * `crawlmouse.look.pages`, per daily or manual look: `post` sends the site's watched pages to the worker
- * as one access batch, and `wait-{p}` / `result-{p}` poll it (`PAGES_POLLS_S`).
+ * `crawlmouse.look.pages`, per daily, manual or deploy look: `post` sends the site's watched pages to the
+ * worker as one access batch, and `wait-{p}` / `result-{p}` poll it (`PAGES_POLLS_S`).
  *
- * The work is injected (apps/web/lib/v2/monitor/robots-functions.ts and watched-pages-look.ts): this
- * package does not import the app.
+ * A fourth, `crawlmouse.look.deploy` (issue #763), is registered while V2_WEBHOOKS_AND_DEPLOY_HOOKS is on
+ * as well: per deploy a kept site's hook announced, `wait` sleeps until the look is due and `look` makes
+ * it. One look of a site at a time, so a second event for a deploy finds the first one's row.
+ *
+ * The work is injected (apps/web/lib/v2/monitor/robots-functions.ts, watched-pages-look.ts and
+ * deploy-look.ts): this package does not import the app.
  */
 import { inngest } from './client';
 import { sized } from './check';
@@ -97,6 +101,37 @@ export function createPagesLookFn(work: PagesLookSteps) {
         if (read.status !== 'running') return read;
       }
       return { status: 'failed' as const };
+    },
+  );
+}
+
+export const DEPLOY_LOOK_FN_ID = 'crawlmouse.look.deploy';
+/** Deploy looks at once: each reads one site's robots.txt. */
+const DEPLOY_LOOKS_AT_ONCE = 4;
+
+export interface DeployLookSteps {
+  /** `at` is when the look was due, which names it on a retry. */
+  deployLook(
+    siteId: string,
+    deployRef: string | null,
+    at: string,
+  ): Promise<{ skip: string } | { lookId: string }>;
+}
+
+export function createDeployLookFn(work: DeployLookSteps) {
+  return inngest.createFunction(
+    {
+      id: DEPLOY_LOOK_FN_ID,
+      retries: 3,
+      concurrency: [{ key: 'event.data.siteId', limit: 1 }, { limit: DEPLOY_LOOKS_AT_ONCE }],
+    },
+    { event: 'look.deploy.requested' },
+    async ({ event, step }) => {
+      const { siteId, deployRef, at } = event.data;
+      await step.sleepUntil('wait', at);
+      return step.run('look', async () =>
+        sized('look', await work.deployLook(siteId, deployRef, at)),
+      );
     },
   );
 }

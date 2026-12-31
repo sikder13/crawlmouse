@@ -459,15 +459,15 @@ describe('the switches', () => {
 });
 
 describe('the incident page', () => {
-  it('does not answer the links yet, so production’s wiring sends nothing', async () => {
+  it('answers the links, and production’s wiring says so', () => {
+    expect(INCIDENT_PAGE_READY).toBe(true);
+    expect(incidentDeliveryDeps(ON, w.sb, engineOn).pageReady).toBe(true);
+  });
+
+  it('were it not ready, nothing would be sent or stored', async () => {
     const id = await open();
-    expect(INCIDENT_PAGE_READY).toBe(false);
-    const deps = incidentDeliveryDeps(ON, w.sb, engineOn);
-    expect(deps.pageReady).toBe(false);
-    expect(await incidentDelivery(deps).deliver(w.accountId, id)).toEqual({
-      skip: 'no_incident_page',
-    });
-    expect(await rowCount()).toBe(0);
+    expect(await w.deliver(id, { pageReady: false })).toEqual({ skip: 'no_incident_page' });
+    expect([messages(), await rowCount()]).toEqual([0, 0]);
   });
 
   it('a mail that does not link to the incident is not sent', async () => {

@@ -4,9 +4,11 @@ import { Card } from '../../Card';
 import { Grade } from '../../Grade';
 import { Heading } from '../../Heading';
 import { PageShell } from '../../PageShell';
+import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { LOG_IN, MARKETING_NAV } from '../../footer-links';
+import { TODAY_COPY } from '../../../../lib/v2/copy/agency-today';
 import type { AgenciesView } from '../../../../lib/v2/view/agencies';
 import { AuditForm } from '../home/AuditForm';
 import { Capability, ComingMark } from './Capability';
@@ -16,13 +18,75 @@ import styles from './AgenciesScreen.module.css';
 /** How the prospect's audit is started: the home's form, live or (the preview) posting nowhere, or a link home. */
 export type ProspectAudit = 'live' | 'preview' | 'home-link';
 
+/** The Today board of the example clients, in the frame the one-pager's preview has. */
+function TodayExample({
+  today,
+  comingLabel,
+}: {
+  today: NonNullable<AgenciesView['today']>;
+  comingLabel: string;
+}) {
+  const C = TODAY_COPY.columns;
+  return (
+    <section
+      className={`${layout.wrap} ${styles.sec}`}
+      data-capability={today.title.capabilities.join(' ')}
+      data-v2-agc-today=""
+    >
+      <Card className={styles.flush}>
+        <div className={styles.cardHead}>
+          <div>
+            <Heading level={2} size="s">
+              <Capability item={today.title} comingLabel={comingLabel} />
+            </Heading>
+            <Capability
+              as="div"
+              item={today.sub}
+              comingLabel={comingLabel}
+              className={styles.small}
+            />
+          </div>
+          <span className={styles.micro}>{today.label}</span>
+        </div>
+        <Table
+          label={TODAY_COPY.tableLabel}
+          rowHeader
+          className={styles.today}
+          columns={[
+            { header: C.site },
+            { header: C.result },
+            { header: C.what },
+            { header: C.since },
+            { header: C.told },
+          ]}
+          rows={today.rows.map((r) => ({
+            key: r.key,
+            cells: [
+              r.host,
+              <span key="r" className={styles.result}>
+                <StatusPill state={r.result.state}>{r.result.label}</StatusPill>
+              </span>,
+              // The sentence may say "blocked": the verdicts it rests on go with it (FACTS I2).
+              <span key="w" data-v2-verdicts={r.verdicts.join(' ')}>
+                {r.what}
+              </span>,
+              r.since,
+              r.told,
+            ],
+          }))}
+        />
+      </Card>
+    </section>
+  );
+}
+
 /**
  * For agencies (Final-Agencies, CC-29 D4), drawn to D2's v2-pages.html: the free check pages' top,
- * the prospect card, the one-pager preview on its paper, then the plans, stacked. The one orange
- * element is the trial button (DESIGN-LOCK §6: "For agencies → the trial button"); the prospect's
- * audit form is the home's, neutral, and so is "Compare all plans". Every
- * piece of copy that names a capability carries it (`Capability`), and the one-pager preview as a
- * whole carries its own.
+ * the prospect card, the one-pager preview on its paper, then the plans, stacked. With the Today board
+ * on for everyone, the board's example comes first and the one-pager last. The one orange element is
+ * the trial button (DESIGN-LOCK §6: "For agencies → the trial button"); the prospect's audit form is
+ * the home's, neutral, and so is "Compare all plans". Every piece of copy that names a capability
+ * carries it (`Capability`), and the one-pager preview as a whole carries its own.
  */
 export function AgenciesScreen({
   data,
@@ -33,6 +97,67 @@ export function AgenciesScreen({
 }) {
   const c = data.comingLabel;
   const op = data.onePager;
+  // The one-pager names `agency_white_label` and `agency_domain`: with either hidden (`op.hidden`), the
+  // section is not rendered. The Today board's example takes its place, and it then ends the page.
+  const onePager = op.hidden ? null : (
+    <section className={`${layout.wrap} ${styles.sec}`} data-capability={op.capabilities.join(' ')}>
+      <Card className={styles.flush}>
+        <div className={styles.cardHead}>
+          <div>
+            <Heading level={2} size="s">
+              <Capability item={op.title} comingLabel={c} />
+            </Heading>
+            <Capability as="div" item={op.sub} comingLabel={c} className={styles.small} />
+          </div>
+          <span className={styles.micro}>{op.label}</span>
+        </div>
+        <div className={styles.paper}>
+          <Card className={styles.onePager}>
+            <div className={styles.between}>
+              <span className={styles.agency}>
+                <span className={styles.logo} aria-hidden="true" />
+                {op.agency}
+              </span>
+              <span className={styles.micro}>{op.meta}</span>
+            </div>
+            <Heading level={3} size="m">
+              {op.heading}
+            </Heading>
+            <div className={styles.grades}>
+              {op.grades.map((g) =>
+                g.withheld ? (
+                  <Grade key={g.label} label={g.label} withheld />
+                ) : (
+                  <Grade
+                    key={g.label}
+                    label={g.label}
+                    letter={g.letter ?? undefined}
+                    score={g.score ?? undefined}
+                    tone={g.tone}
+                  />
+                ),
+              )}
+            </div>
+            <Table
+              label={op.fixesCaption}
+              className={styles.fixes}
+              headersHidden
+              columns={[
+                { header: 'Number', mono: true, muted: true },
+                { header: 'Fix' },
+                { header: 'Estimated effect', numeric: true, mono: true },
+              ]}
+              rows={op.fixes.map((f) => ({ key: f.key, cells: [f.n, f.title, f.points] }))}
+            />
+            <div className={`${styles.micro} ${styles.opFoot}`}>
+              <div>{op.estimates}</div>
+              <div>{op.footer}</div>
+            </div>
+          </Card>
+        </div>
+      </Card>
+    </section>
+  );
   return (
     <PageShell
       nav={MARKETING_NAV}
@@ -116,70 +241,7 @@ export function AgenciesScreen({
           </Card>
         </section>
 
-        {/* The one-pager names `agency_white_label` and `agency_domain`: with either hidden
-            (`op.hidden`), the section is not rendered. */}
-        {op.hidden ? null : (
-          <section
-            className={`${layout.wrap} ${styles.sec}`}
-            data-capability={op.capabilities.join(' ')}
-          >
-            <Card className={styles.flush}>
-              <div className={styles.cardHead}>
-                <div>
-                  <Heading level={2} size="s">
-                    <Capability item={op.title} comingLabel={c} />
-                  </Heading>
-                  <Capability as="div" item={op.sub} comingLabel={c} className={styles.small} />
-                </div>
-                <span className={styles.micro}>{op.label}</span>
-              </div>
-              <div className={styles.paper}>
-                <Card className={styles.onePager}>
-                  <div className={styles.between}>
-                    <span className={styles.agency}>
-                      <span className={styles.logo} aria-hidden="true" />
-                      {op.agency}
-                    </span>
-                    <span className={styles.micro}>{op.meta}</span>
-                  </div>
-                  <Heading level={3} size="m">
-                    {op.heading}
-                  </Heading>
-                  <div className={styles.grades}>
-                    {op.grades.map((g) =>
-                      g.withheld ? (
-                        <Grade key={g.label} label={g.label} withheld />
-                      ) : (
-                        <Grade
-                          key={g.label}
-                          label={g.label}
-                          letter={g.letter ?? undefined}
-                          score={g.score ?? undefined}
-                          tone={g.tone}
-                        />
-                      ),
-                    )}
-                  </div>
-                  <Table
-                    label={op.fixesCaption}
-                    className={styles.fixes}
-                    headersHidden
-                    columns={[
-                      { header: 'Number', mono: true, muted: true },
-                      { header: 'Fix' },
-                      { header: 'Estimated effect', numeric: true, mono: true },
-                    ]}
-                    rows={op.fixes.map((f) => ({ key: f.key, cells: [f.n, f.title, f.points] }))}
-                  />
-                  <div className={`${styles.micro} ${styles.opFoot}`}>
-                    <div>{op.estimates}</div>
-                    <div>{op.footer}</div>
-                  </div>
-                </Card>
-              </div>
-            </Card>
-          </section>
-        )}
+        {data.today ? <TodayExample today={data.today} comingLabel={c} /> : onePager}
 
         <section className={`${layout.wrap} ${styles.sec} ${styles.plans}`} data-v2-agc-plans="">
           <Card className={styles.flush}>
@@ -240,6 +302,7 @@ export function AgenciesScreen({
             </Card>
           </div>
         </section>
+        {data.today ? onePager : null}
       </main>
     </PageShell>
   );

@@ -37,9 +37,9 @@ The store writes both together either way, and reads a row whose seat is gone.
 Three callers use the store, in `apps/web/lib/v2/monitor/`: the incident engine
 (`incident-functions.ts`, #678), the incident delivery (`incident-delivery.ts`, #697) and the weekly
 digest (`digest-functions.ts`, #698). With both switches on, the functions of `inngest/incidents.ts` run
-them ([`incident-wiring.md`](incident-wiring.md), #703). The delivery sends nothing until
-`INCIDENT_PAGE_READY` in its file is true, which waits for the incident page its links open. Until then
-the old alerts are sent as before.
+them ([`incident-wiring.md`](incident-wiring.md), #703). `INCIDENT_PAGE_READY` in the
+delivery's file is true, so with both switches on it sends. With either off it sends nothing, and the old
+alerts are sent as before.
 
 ## The daily cap
 

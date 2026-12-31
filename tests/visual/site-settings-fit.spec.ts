@@ -50,6 +50,30 @@ for (const width of WIDTHS) {
   }
 }
 
+/** The longest the expiry reads: a link that has expired, in a zone whose name is an offset. */
+const LONG_EXPIRY = 'expired on 28 Sep 2026, 16:32 GMT+5:30';
+
+for (const width of WIDTHS) {
+  test(`the site settings card holds the public link’s expiry at ${width}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openPreview(page, '/v2-preview/screens/site/share-link');
+    const table = page.getByRole('table', { name: 'Site settings' });
+    const expiry = table.getByRole('combobox', { name: 'Public link expires' });
+    await expect(expiry).toBeEnabled();
+    await expiry.evaluate((s, long) => {
+      (s as HTMLSelectElement).options[0]!.textContent = long;
+    }, LONG_EXPIRY);
+    const { inside, outside, past } = await measure(page, null);
+    expect(inside, `table ${inside}px in a card of ${outside}px`).toBeLessThanOrEqual(outside);
+    expect(past, 'controls past the card edge').toBe(0);
+    const { left, cell } = await expiry.evaluate((s) => ({
+      left: s.closest('label')!.getBoundingClientRect().left,
+      cell: s.closest('td')!.getBoundingClientRect().left,
+    }));
+    expect(left, 'the label starts inside its cell').toBeGreaterThanOrEqual(cell - 0.5);
+  });
+}
+
 test('in a narrow card a text field has its own line and the room on it', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openPreview(page, LIVE);

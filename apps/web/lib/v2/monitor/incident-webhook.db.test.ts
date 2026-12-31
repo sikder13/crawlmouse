@@ -663,13 +663,52 @@ describe('the switches', () => {
 });
 
 describe('production’s wiring', () => {
-  it('has the port set, honours the webhook switch, and still waits for the incident page', async () => {
+  it('has the port set, honours the webhook switch, and has the incident page ready', async () => {
     const { delivery, pageReady } = incidentDeliveryDeps(ON, w.sb, engineOn);
     expect(delivery.sendWebhook).not.toBe(NO_DELIVERY.sendWebhook);
     expect(await delivery.webhooksOn!(w.accountId)).toBe(true);
     const off = incidentDeliveryDeps(INCIDENTS_ON, w.sb, engineOn).delivery;
     expect(await off.webhooksOn!(w.accountId)).toBe(false);
-    expect([pageReady, INCIDENT_PAGE_READY]).toEqual([false, false]);
+    expect([pageReady, INCIDENT_PAGE_READY]).toEqual([true, true]);
+  });
+
+  // Issue #778. The page's readiness is the shipped constant; mail, Slack and the webhook are local.
+  it.each<[string, Record<string, string | undefined>]>([
+    ['V2_INCIDENT_ALERTS off', { V2_INCIDENT_ALERTS: '0' }],
+    ['V2_INCIDENT_ALERTS unset', { V2_INCIDENT_ALERTS: undefined }],
+    ['V2_MONITORING_ENGINE off', { V2_MONITORING_ENGINE: '0' }],
+    ['V2_MONITORING_ENGINE unset', { V2_MONITORING_ENGINE: undefined }],
+  ])('with the page ready and %s, sends nothing; switched on, it sends', async (_, off) => {
+    const run = (id: string) =>
+      incidentDelivery(
+        w.deps({ pageReady: INCIDENT_PAGE_READY, delivery: deliveryOver(w.sb) }),
+      ).deliver(w.accountId, id, 'hourly_robots_read');
+    const sent = () => ({ mails: mailed(), slack: w.posts.map((p) => p.url), webhooks: dialled });
+    const once = { mails: [MANAGER, OWNER], slack: [SLACK_URL], webhooks: 1 };
+    const twice = {
+      mails: [MANAGER, MANAGER, OWNER, OWNER],
+      slack: [SLACK_URL, SLACK_URL],
+      webhooks: 2,
+    };
+    await webhook(null, OURS_URL);
+    const id = await open();
+
+    w.env = { ...ON, ...off };
+    expect(await run(id)).toEqual({ skip: 'off' });
+    expect(sent()).toEqual({ mails: [], slack: [], webhooks: 0 });
+    expect(await w.told(id)).toEqual([]);
+    w.env = { ...ON };
+    expect(await run(id)).toMatchObject({ sent: 4, failed: 0 });
+    expect(sent()).toEqual(once);
+
+    await recover(id);
+    w.env = { ...ON, ...off };
+    expect(await run(id)).toEqual({ skip: 'off' });
+    expect(sent()).toEqual(once);
+    expect(await w.told(id, 'recovered')).toEqual([]);
+    w.env = { ...ON };
+    expect(await run(id)).toMatchObject({ sent: 4, failed: 0 });
+    expect(sent()).toEqual(twice);
   });
 });
 

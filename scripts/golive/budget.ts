@@ -50,6 +50,7 @@ export type Registration =
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_WEBHOOKS_AND_DEPLOY_HOOKS'
   | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_INCIDENT_ALERTS'
+  | 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_WEBHOOKS_AND_DEPLOY_HOOKS'
   | 'V2_BILLING|V2_CHECKS_PUBLIC'
   | 'SIGNIN_CANARY_TO'
   | 'V2_YEARLY_RENEWAL_EMAIL';
@@ -523,7 +524,7 @@ const ROWS: readonly RowInput[] = [
     trigger: 'look.robots.requested',
     steps: 1,
     stepsHow: 'read; one event per monitored site and hour',
-    stepAt: [75],
+    stepAt: [79],
   },
   {
     file: 'inngest/looks.ts',
@@ -535,7 +536,18 @@ const ROWS: readonly RowInput[] = [
     steps: 5,
     stepsHow:
       'post, then wait-p and result-p until the batch ends (two polls counted here, ten at most)',
-    stepAt: [87, 92, 94],
+    stepAt: [91, 96, 98],
+  },
+  {
+    file: 'inngest/looks.ts',
+    id: 'crawlmouse.look.deploy',
+    onFailure: false,
+    callSites: 2,
+    registration: 'V2_PIPELINE+V2_CHECKS_PUBLIC+V2_MONITORING_ENGINE+V2_WEBHOOKS_AND_DEPLOY_HOOKS',
+    trigger: 'look.deploy.requested',
+    steps: 2,
+    stepsHow: 'wait, look; one event per deploy of a kept site with a deploy hook',
+    stepAt: [131, 132],
   },
   // ── V2_WEBHOOKS_AND_DEPLOY_HOOKS, with V2_PIPELINE and V2_CHECKS_PUBLIC ──
   {

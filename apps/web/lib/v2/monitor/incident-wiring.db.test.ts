@@ -56,7 +56,7 @@ beforeEach(async () => {
     await w.rows(`delete from public.${t}`);
   }
   body = OPEN;
-  pageReady = true;
+  pageReady = INCIDENT_PAGE_READY;
   queue = [];
   taken = new Set();
   ran = [];
@@ -421,9 +421,9 @@ describe('the old alert is sent as today', () => {
     expect(await oldAlert(id)).toEqual(HELD);
   });
 
-  it('while the incident page is not ready, which is how it ships: nobody is left untold', async () => {
-    expect(INCIDENT_PAGE_READY).toBe(false);
-    pageReady = INCIDENT_PAGE_READY;
+  it('were the incident page not ready, which it is as shipped: nobody is left untold', async () => {
+    expect(INCIDENT_PAGE_READY).toBe(true);
+    pageReady = false;
     const { id } = await blockingCheck();
     await play(finished(id));
     // The incident is stored, and its message is held.

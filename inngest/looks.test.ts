@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { inngest } from './client';
 import {
+  createDeployLookFn,
   createPagesLookFn,
   createRobotsReadFn,
   createRobotsTickFn,
+  DEPLOY_LOOK_FN_ID,
   PAGES_LOOK_FN_ID,
   PAGES_POLLS_S,
   ROBOTS_READ_FN_ID,
@@ -71,6 +73,32 @@ describe('the robots.txt functions (issue #641)', () => {
     const { ids } = await run(fn, { data: { siteId: SITE, hour: HOUR } });
     expect(ids).toEqual(['read']);
     expect(reads).toEqual([[SITE, HOUR]]);
+  });
+});
+
+describe('the deploy look’s function (issue #763)', () => {
+  it('waits until the look is due, then makes it once, one look of a site at a time', async () => {
+    const made: unknown[] = [];
+    const fn = createDeployLookFn({
+      deployLook: async (...a) => (made.push(a), { lookId: LOOK }),
+    });
+    expect(config(fn)).toMatchObject({
+      id: `${inngest.id}-${DEPLOY_LOOK_FN_ID}`,
+      triggers: [{ event: 'look.deploy.requested' }],
+      concurrency: [{ key: 'event.data.siteId', limit: 1 }, { limit: 4 }],
+    });
+    const order: unknown[] = [];
+    const data = { siteId: SITE, deployRef: 'dpl_1', at: HOUR };
+    const out = await (fn as unknown as { fn(ctx: unknown): Promise<unknown> }).fn({
+      event: { data },
+      step: {
+        sleepUntil: async (id: string, at: string) => void order.push([id, at]),
+        run: async (id: string, body: () => Promise<unknown>) => (order.push(id), body()),
+      },
+    });
+    expect(order).toEqual([['wait', HOUR], 'look']);
+    expect(made).toEqual([[SITE, 'dpl_1', HOUR]]);
+    expect(out).toEqual({ lookId: LOOK });
   });
 });
 

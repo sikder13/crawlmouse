@@ -19,9 +19,10 @@ for it. Both are unset by default, and neither alone turns anything here on.
   `incident-state-switch.ts`. In preview it also asks that the signed-in user is one of the listed ones.
 
 There is a third condition, in code: `INCIDENT_PAGE_READY` in
-`apps/web/lib/v2/monitor/incident-delivery.ts`. It is `false`.
+`apps/web/lib/v2/monitor/incident-delivery.ts`. It is `true` (issue #778), so the two switches control
+whether incident messages are sent.
 
-## While the incident page is not ready
+## The incident page
 
 The incident mails link to `/alerts/<id>`, `/alerts/<id>?confirm=acknowledge` and
 `/alerts/<id>?confirm=intended`. With both switches on for the reader the page opens the stored incident
@@ -30,7 +31,9 @@ the incident's messages from `incident_deliveries`, read with the reader's own s
 times (issue #726). The incidents tab of `/alerts` lists the stored incidents the same way, for the live
 sites of the account that the reader's seat covers (issue #740), and its Sent log lists the messages
 stored for those sites, digests and tests included (issue #747). Its Rules tab shows the stored alert
-rules and who they reach, and adds no default rule (issue #757). While both switches are on and `INCIDENT_PAGE_READY` is `false`:
+rules and who they reach, and adds no default rule (issue #757).
+
+If `INCIDENT_PAGE_READY` is set back to `false`, then with both switches on:
 
 - incidents are stored, confirmed and recovered;
 - no urgent or recovery message of an incident is sent, on any channel, and no delivery row is written;
@@ -39,9 +42,8 @@ rules and who they reach, and adds no default rule (issue #757). While both swit
 - the weekly digest is sent. It links to sites and changes and to no incident. A digest that did link
   to an incident would be held too.
 
-`INCIDENT_PAGE_READY` remains `false` until the page is on staging and a real incident from a real email
-has been opened there. An incident that opened before that is not sent afterwards by itself: its
-delivery event has already been handled.
+An incident that opened while it was `false` is not sent afterwards by itself: its delivery event has
+already been handled.
 
 ## The functions and their events
 

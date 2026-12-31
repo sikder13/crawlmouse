@@ -5,6 +5,7 @@ import { agencySalesOpen, billingPublic } from '@/lib/billing/flags';
 import { shownFeatures } from '@/lib/feature-switch';
 import { socialCardPath } from '@/lib/v2/social-card';
 import { socialMetadata } from '@/lib/v2/social-metadata';
+import { sprintPublic } from '@/lib/v2/sprint-flags';
 import { agenciesView } from '@/lib/v2/view/agencies';
 import '@/styles/v2/tokens.css';
 
@@ -13,6 +14,8 @@ import '@/styles/v2/tokens.css';
 const view = agenciesView(
   { billing: billingPublic(), agencySales: agencySalesOpen(), accountDoor: accountDoorEnabled() },
   shownFeatures(),
+  // The sprint features on for everyone, read at build time as well.
+  sprintPublic(),
 );
 
 /** Indexable (the root layout's robots apply); canonical to its own address, and shared as itself. */

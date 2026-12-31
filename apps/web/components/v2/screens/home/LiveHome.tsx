@@ -4,7 +4,7 @@ import { TrackView } from '@/components/analytics/TrackView';
 import { accountDoorEnabled, checksPublicEnabled } from '../../../../lib/auth/flags';
 import { agencySalesOpen, billingPublic } from '../../../../lib/billing/flags';
 import { shownFeatures } from '../../../../lib/feature-switch';
-import { directBuyPublic } from '../../../../lib/v2/sprint-flags';
+import { directBuyPublic, sprintPublic } from '../../../../lib/v2/sprint-flags';
 import { AGENCY_TRIAL_HREF } from '../../../../lib/v2/view/agencies';
 import { homePage } from './home-page';
 import { HomeScreen } from './HomeScreen';
@@ -30,13 +30,15 @@ export function LiveHome() {
   const billingOpen = billingPublic();
   const agencyOpen = billingOpen && agencySalesOpen();
   const door = accountDoorEnabled();
-  const data = homePage(shownFeatures(), {
+  const doors = {
     signupHref: door ? '/signup' : null,
     agencyHref: door && agencyOpen ? AGENCY_TRIAL_HREF : null,
     billingOpen,
     // V2_DIRECT_BUY=1 only: a static page has no person, so `preview` leaves it as it is.
     directBuy: directBuyPublic() && checksPublicEnabled(),
-  });
+  };
+  // The sprint features on for everyone, read at build time as well.
+  const data = homePage(shownFeatures(), doors, sprintPublic());
   return (
     <>
       <TrackView event="home_viewed" />
