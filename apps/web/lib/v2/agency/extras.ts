@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { limitsFor, type Extras } from '../../entitlement-v2';
 import type { Catalog, Interval } from '../../billing/catalog';
 import { CatalogError } from '../../billing/stripe-catalog';
+import { setToEnd } from '../../billing/pending-cancel';
 import { mirrorOf } from '../../billing/subscription-mirror';
 import { noticeTo, refuse, type NoticeCode, type RequestBody } from '../account/route';
 import { MAX_EXTRA_SEATS } from './extras-bounds';
@@ -239,7 +240,7 @@ export async function changeExtras(
   if (!CHANGEABLE.has(sub.status)) {
     return { ok: false, status: 409, code: 'subscription_not_active' };
   }
-  if (sub.cancel_at_period_end) return { ok: false, status: 409, code: 'subscription_ending' };
+  if (setToEnd(sub)) return { ok: false, status: 409, code: 'subscription_ending' };
 
   try {
     const held = await mirrorOf(sub, deps.catalog);

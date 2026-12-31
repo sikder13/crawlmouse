@@ -11,13 +11,14 @@
  * as from yearly Pro to monthly Agency, stays on the customer's Stripe balance for later invoices.
  *
  * The account's stored state is asked first, then the subscription as Stripe holds it: the mirror can
- * be behind, and it has no column for a cancellation set as a date (`cancel_at`).
+ * be behind.
  */
 import type Stripe from 'stripe';
 import { z } from 'zod';
 import type { Catalog, Interval } from './catalog';
 import type { CheckoutAccounts } from './checkout-v2';
 import type { RequestBody } from './request-body';
+import { setToEnd } from './pending-cancel';
 import { mirrorOf } from './subscription-mirror';
 import type { RenewalDate } from './upgrade-config';
 import { upgradeRefusal, type UpgradeRefusal } from './upgrade-refusal';
@@ -101,7 +102,7 @@ export async function upgradeToAgency(
     if (payer !== customer) return unavailable('the subscription is another customer’s');
     const live = upgradeRefusal(state, {
       status: sub.status,
-      ending: sub.cancel_at_period_end || (sub.cancel_at ?? null) !== null,
+      ending: setToEnd(sub),
     });
     if (live !== null) return refused(live);
     const held = await mirrorOf(sub, deps.catalog);

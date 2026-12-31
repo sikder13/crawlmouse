@@ -67,7 +67,8 @@ const INELIGIBLE: [string, PricingViewer][] = [
 describe('Pricing', () => {
   it('with the switch off, a payer’s page has no upgrade', () => {
     for (const interval of INTERVALS) {
-      const { followed: _, ...account } = (viewer() as { account: Account }).account;
+      const account: Partial<Account> = { ...(viewer() as { account: Account }).account };
+      delete account.followed;
       const today = pricingView({ ...viewer(), account } as PricingViewer, interval, NOW, OFF);
       expect(pricingView(viewer(), interval, NOW, OFF)).toEqual(today);
       expect(JSON.stringify(today)).not.toContain('/api/billing/upgrade');

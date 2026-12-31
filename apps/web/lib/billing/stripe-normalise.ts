@@ -24,6 +24,7 @@
  *
  * Any Stripe error propagates, so the event is answered 500 and retried rather than recorded.
  */
+import { setToEnd } from './pending-cancel';
 import type Stripe from 'stripe';
 import type { Catalog } from './catalog';
 import type { PlannedEffect } from './effects';
@@ -390,7 +391,7 @@ class Normaliser {
             subscriptionId: sub.id,
             status: sub.status,
             plan: mirror.plan,
-            cancelAtPeriodEnd: sub.cancel_at_period_end,
+            cancelAtPeriodEnd: setToEnd(sub),
             extras: mirror.extras,
           },
           at(mirror.row),
@@ -408,7 +409,7 @@ class Normaliser {
             subscriptionId: sub.id,
             status: sub.status,
             plan: kept.row.plan,
-            cancelAtPeriodEnd: sub.cancel_at_period_end,
+            cancelAtPeriodEnd: setToEnd(sub),
             extras: { seats: kept.row.seat_quantity, sites: kept.row.extra_site_quantity },
           }
         : type === 'customer.subscription.deleted'
