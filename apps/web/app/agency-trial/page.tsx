@@ -7,7 +7,7 @@ import { supabasePortalAccounts } from '@/lib/billing/portal-v2';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { loadViewer } from '@/lib/v2/account/viewer';
-import { readAgencyAccounts } from '@/lib/v2/pricing/read';
+import { ownPlanIsAgency, readAgencyAccounts } from '@/lib/v2/pricing/read';
 import { readUsedAgencyTrial } from '@/lib/v2/pricing/used-trial';
 import { sprintPublic } from '@/lib/v2/sprint-flags';
 import { agencyStanding, agencyTrialPath, agencyTrialView } from '@/lib/v2/view/agency-trial';
@@ -51,10 +51,13 @@ export default async function AgencyTrialPage({
   const userId = r.kind === 'viewer' ? r.viewer.userId : r.userId;
   // While paying is kept to one user (V2_BILLING_ONLY_USER), the trial is that user's alone.
   if (!billingOpenTo(userId)) redirect('/agencies');
-  const rows = await readAgencyAccounts(await supabaseServer(), userId);
+  const session = await supabaseServer();
+  const rows = await readAgencyAccounts(session, userId);
   const admin = supabaseAdmin();
   const used = await readUsedAgencyTrial(admin, userId);
-  const standing = agencyStanding(rows, used, now);
+  const own = agencyStanding(rows, used, now);
+  // Agency on the person's own account counts as held too: a trial beside it would bill twice.
+  const standing = { ...own, held: own.held || (await ownPlanIsAgency(session, userId)) };
   // The portal's own reader, for the accounts this page offers it on (Q26).
   const portal = supabasePortalAccounts(admin);
   const customers = new Map(

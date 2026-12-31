@@ -5,6 +5,7 @@
  *    a form, which posts strings);
  * 2. a per-person limit;
  * 3. the first client site admitted by `admittedHost`, so a private or reserved host is refused;
+ *    and a person whose own account is on Agency is refused (`agency_held`);
  * 4. `start_agency_trial_account` creates the second account with this person as owner and stores the
  *    site, or returns the one an earlier submit made, or answers `trial_used`, which is a 409;
  * 5. a Checkout this account opened within CHECKOUT_REUSE_MS, for the interval this submit asks, is
@@ -40,6 +41,8 @@ export interface AgencyTrialDeps {
   /** Counts one request against `key`'s bucket: AGENCY_TRIAL_PER_USER_PER_HOUR an hour. */
   rateLimit(key: string): Promise<{ allowed: boolean }>;
   admit(site: string): Promise<Admitted>;
+  /** Whether the person's own account is on Agency (lib/v2/pricing/read.ts, `ownPlanIsAgency`). */
+  ownPlanIsAgency(userId: string): Promise<boolean>;
   /** `start_agency_trial_account` through the service role. */
   startAccount(userId: string, name: string, host: string): Promise<StartedAccount>;
   /** The Checkout stored on the account, or null. */
@@ -91,6 +94,10 @@ export async function startAgencyTrial(
 
   const admitted = await deps.admit(site);
   if (!admitted.ok) return refuse(400, admitted.code);
+
+  // The function below sees agency accounts alone. Agency on the person's own account would be billed
+  // beside this trial's once the trial ends.
+  if (await deps.ownPlanIsAgency(person.id)) return refuse(409, 'agency_held');
 
   const started = await deps.startAccount(person.id, agencyName, admitted.host);
   if (started.outcome === 'trial_used') {

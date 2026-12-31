@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   viewer: { kind: 'signed_out' } as Record<string, unknown>,
   rows: [] as unknown[],
   used: null as unknown,
+  onAgency: false,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -25,7 +26,10 @@ vi.mock('@/lib/v2/account/viewer', () => ({
   },
 }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => ({}) }));
-vi.mock('@/lib/v2/pricing/read', () => ({ readAgencyAccounts: async () => h.rows }));
+vi.mock('@/lib/v2/pricing/read', () => ({
+  readAgencyAccounts: async () => h.rows,
+  ownPlanIsAgency: async () => h.onAgency,
+}));
 vi.mock('@/lib/billing/portal-v2', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/billing/portal-v2')>()),
   supabasePortalAccounts: () => ({ customerOf: async () => 'cus_1' }),
@@ -64,10 +68,22 @@ beforeEach(() => {
   h.viewer = { kind: 'signed_out' };
   h.rows = [];
   h.used = null;
+  h.onAgency = false;
   vi.stubEnv('V2_BILLING', '1');
   vi.stubEnv('V2_AGENCY_SALES', '1');
 });
 afterEach(() => vi.unstubAllEnvs());
+
+describe('/agency-trial for a person whose own account is on Agency', () => {
+  it('offers no trial form', async () => {
+    h.viewer = signedIn;
+    expect(renderToStaticMarkup(await render())).toContain('action="/api/agency-trial"');
+    h.onAgency = true;
+    const html = renderToStaticMarkup(await render());
+    expect(html).toContain('You already have Agency.');
+    expect(html).not.toContain('action="/api/agency-trial"');
+  });
+});
 
 describe('/agency-trial', () => {
   it.each(['', 'true'])(

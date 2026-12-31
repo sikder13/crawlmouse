@@ -90,6 +90,7 @@ export const AGENCY_TRIAL_COPY = {
     invalid_host: 'That is not a site address. Type a domain such as clientsite.com.',
     host_refused:
       'That address is private or reserved, so it cannot be audited. Use the client’s public site.',
+    agency_held: 'Your account is on Agency already, so there is no trial to start.',
     trial_used: 'Your agency trial was used, so it cannot start again.',
     rate_limited: 'That is too many tries for now. Wait a few minutes and try again.',
     billing_unavailable: 'The card page is not available right now. Try again in a few minutes.',

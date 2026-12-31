@@ -13,6 +13,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { admittedHost } from '@/lib/v2/account/sites';
 import { agencyCaptureFor } from '@/lib/v2/agency/events';
 import { pricingCapture } from '@/lib/v2/pricing/events';
+import { ownPlanIsAgency } from '@/lib/v2/pricing/read';
 import { agencyCheckouts } from './_lib/checkouts';
 import {
   AGENCY_TRIAL_PER_USER_PER_HOUR,
@@ -54,6 +55,7 @@ export async function POST(req: Request) {
     {
       rateLimit: (key) => checkRateLimit(key, AGENCY_TRIAL_PER_USER_PER_HOUR, HOUR_MS),
       admit: (site) => admittedHost(site),
+      ownPlanIsAgency: (userId) => ownPlanIsAgency(sb, userId),
       async startAccount(userId, name, host) {
         const { data, error } = await admin.rpc('start_agency_trial_account', {
           p_user: userId,
