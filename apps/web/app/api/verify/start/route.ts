@@ -12,11 +12,17 @@ const HOUR_MS = 60 * 60 * 1000;
 
 export async function POST(req: Request) {
   const sbUser = await supabaseServer();
-  const { data: { user } } = await sbUser.auth.getUser();
+  const {
+    data: { user },
+  } = await sbUser.auth.getUser();
   if (!user) return NextResponse.json({ error: 'auth required' }, { status: 401 });
 
   const rl = await checkRateLimit(`verify:${user.id}`, VERIFY_CHECKS_PER_HOUR, HOUR_MS);
-  if (!rl.allowed) return NextResponse.json({ error: 'Too many verification requests. Try again later.' }, { status: 429 });
+  if (!rl.allowed)
+    return NextResponse.json(
+      { error: 'Too many verification requests. Try again later.' },
+      { status: 429 },
+    );
 
   const body = await req.json().catch(() => ({}));
   const parsed = schema.safeParse(body);
@@ -38,19 +44,26 @@ export async function POST(req: Request) {
     .maybeSingle();
 
   if (existing?.verified_at) {
-    return NextResponse.json({ id: existing.id, token: existing.verification_token, verified: true });
+    return NextResponse.json({
+      id: existing.id,
+      token: existing.verification_token,
+      verified: true,
+    });
   }
 
   const token = existing?.verification_token ?? newVerificationToken();
   const { data: row, error } = await sb
     .from('domain_verifications')
-    .upsert({
-      id: existing?.id,
-      user_id: user.id,
-      domain,
-      method: parsed.data.method,
-      verification_token: token,
-    }, { onConflict: 'user_id,domain' })
+    .upsert(
+      {
+        id: existing?.id,
+        user_id: user.id,
+        domain,
+        method: parsed.data.method,
+        verification_token: token,
+      },
+      { onConflict: 'user_id,domain' },
+    )
     .select('id')
     .single();
 

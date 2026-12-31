@@ -21,19 +21,31 @@ interface PageRow {
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const sb = await supabaseServer();
-  const { data: { user } } = await sb.auth.getUser();
+  const {
+    data: { user },
+  } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
 
   const { data: me } = await sb.from('users').select('pro_until').eq('id', user.id).maybeSingle();
-  if (!isProActive(me?.pro_until ?? null)) return NextResponse.json({ error: 'pro_required' }, { status: 402 });
+  if (!isProActive(me?.pro_until ?? null))
+    return NextResponse.json({ error: 'pro_required' }, { status: 402 });
 
   const admin = supabaseAdmin();
-  const { data: audit } = await admin.from('audits').select('id, url, user_id').eq('id', id)
+  const { data: audit } = await admin
+    .from('audits')
+    .select('id, url, user_id')
+    .eq('id', id)
     .maybeSingle<{ id: string; url: string; user_id: string | null }>();
   // Same response for missing OR not-owned — don't leak which audit ids exist (matches the export route).
-  if (!audit || audit.user_id !== user.id) return NextResponse.json({ error: 'not_found' }, { status: 404 });
+  if (!audit || audit.user_id !== user.id)
+    return NextResponse.json({ error: 'not_found' }, { status: 404 });
 
-  const pages = await fetchAll<PageRow>(admin, 'pages', 'url, title, pagerank, excluded_from_grade', id);
+  const pages = await fetchAll<PageRow>(
+    admin,
+    'pages',
+    'url, title, pagerank, excluded_from_grade',
+    id,
+  );
   // List the real, reachable content only — a blocked/dead page (excluded from the grade graph) has no
   // business in an "these are my pages" artifact.
   const llmsPages: LlmsTxtPage[] = pages

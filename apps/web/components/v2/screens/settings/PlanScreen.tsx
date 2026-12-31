@@ -22,7 +22,7 @@ export function PlanScreen({ data }: { data: SettingsView }) {
         </header>
         <Facts title={data.plan.facts.title} rows={data.plan.facts.rows} data-v2-plan-facts="" />
       </div>
-      <Notice notice={data.plan.upgradeNotice} />
+      <Notice notice={data.plan.notice} />
       <PlanCard plan={data.plan} columns={data.columns} />
     </AccountFrame>
   );

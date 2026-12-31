@@ -44,7 +44,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // Fail-soft (503): the valve is a courtesy — a DB error (e.g. Runbook A not yet applied) must
   // degrade quietly, never break the wait experience.
   if (error) return NextResponse.json({ error: 'unavailable' }, { status: 503 });
-  if (!data || data.length === 0) return NextResponse.json({ error: 'audit_finished' }, { status: 409 });
+  if (!data || data.length === 0)
+    return NextResponse.json({ error: 'audit_finished' }, { status: 409 });
 
   return NextResponse.json({ ok: true });
 }

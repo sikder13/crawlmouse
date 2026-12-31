@@ -2,7 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 // Route deps are mocked; authorizeCancel (lib/audit-cancel) is exercised for real through the route.
 const sendMock = vi.fn();
-let auditRow: { id: string; user_id: string | null; anonymous_session_id: string | null; status: string } | null = null;
+let auditRow: {
+  id: string;
+  user_id: string | null;
+  anonymous_session_id: string | null;
+  status: string;
+} | null = null;
 let getUserResult: { data: { user: { id: string } | null } } = { data: { user: null } };
 let anonId: string | null = null;
 let updatedRows: { id: string }[] = [{ id: 'aud-1' }];
@@ -10,7 +15,8 @@ let updatedRows: { id: string }[] = [{ id: 'aud-1' }];
 vi.mock('@/lib/inngest', () => ({ inngest: { send: (...args: unknown[]) => sendMock(...args) } }));
 vi.mock('@/lib/anon-session', () => ({ readAnonSessionId: () => Promise.resolve(anonId) }));
 vi.mock('@/lib/supabase/server', () => ({
-  supabaseServer: () => Promise.resolve({ auth: { getUser: () => Promise.resolve(getUserResult) } }),
+  supabaseServer: () =>
+    Promise.resolve({ auth: { getUser: () => Promise.resolve(getUserResult) } }),
 }));
 vi.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: () => ({
@@ -18,7 +24,11 @@ vi.mock('@/lib/supabase/admin', () => ({
       // load: .select(...).eq(...).maybeSingle()
       select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: auditRow }) }) }),
       // cancel: .update(...).eq(...).in(...).select()
-      update: () => ({ eq: () => ({ in: () => ({ select: () => Promise.resolve({ data: updatedRows, error: null }) }) }) }),
+      update: () => ({
+        eq: () => ({
+          in: () => ({ select: () => Promise.resolve({ data: updatedRows, error: null }) }),
+        }),
+      }),
     }),
   }),
 }));
@@ -69,7 +79,10 @@ describe('POST /api/audits/[id]/cancel', () => {
     const res = await POST(req(), { params });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: 'canceled' });
-    expect(sendMock).toHaveBeenCalledWith({ name: 'audit.cancel.requested', data: { auditId: 'aud-1' } });
+    expect(sendMock).toHaveBeenCalledWith({
+      name: 'audit.cancel.requested',
+      data: { auditId: 'aud-1' },
+    });
   });
 
   it('cancels a logged-in audit for its owner', async () => {

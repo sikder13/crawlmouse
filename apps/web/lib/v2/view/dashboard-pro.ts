@@ -1266,13 +1266,23 @@ function payfailHeadline(v: AccountView): HeadlineView {
     situation: 'payfail',
     meta: longDate(v.now, zone),
     title: COPY.headline.payFailed(
-      formatPlanPrice('pro', v.account.billing_period_months === 12 ? 'year' : 'month'),
+      formatPlanPrice(
+        v.tier === 'agency' ? 'agency' : 'pro',
+        v.account.billing_period_months === 12 ? 'year' : 'month',
+      ),
     ),
-    lead: COPY.headline.payLead(longDate(until, zone)),
+    lead: COPY.headline.payLead(
+      PLAN_NAMES[v.tier === 'agency' ? 'agency' : 'pro'],
+      longDate(until, zone),
+    ),
     actions: [{ label: COPY.headline.manageBilling, href: PORTAL, primary: true, post: true }],
     evidence: {
       title: COPY.headline.ifNotUpdated,
-      rows: COPY.headline.payRows(dayDate(until, zone), slots),
+      rows: COPY.headline.payRows(
+        PLAN_NAMES[v.tier === 'agency' ? 'agency' : 'pro'],
+        dayDate(until, zone),
+        slots,
+      ),
     },
   };
 }

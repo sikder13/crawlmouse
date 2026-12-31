@@ -255,12 +255,16 @@ export const PRO_DASHBOARD_COPY = {
       { label: 'Seats · competitors · Slack', value: 'off', note: null },
     ],
     payFailed: (price: string) => `Your payment of ${price} did not go through.`,
-    payLead: (until: string) =>
-      `Pro stays on for 7 days, until ${until}. Update the card before then to keep it.`,
+    payLead: (plan: string, until: string) =>
+      `${plan} stays on for 7 days, until ${until}. Update the card before then to keep it.`,
     manageBilling: 'Manage billing',
     ifNotUpdated: 'If the card is not updated',
-    payRows: (until: string, sites: number) => [
-      { label: `Until ${until}`, value: 'Pro as now', note: `Weekly checks on all ${sites} sites` },
+    payRows: (plan: string, until: string, sites: number) => [
+      {
+        label: `Until ${until}`,
+        value: `${plan} as now`,
+        note: `Weekly checks on all ${sites} sites`,
+      },
       {
         label: `From ${until}`,
         value: 'Free',

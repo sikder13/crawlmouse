@@ -3,6 +3,7 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseCheckoutAccounts } from '@/lib/billing/checkout-v2';
 import { agencySalesOpen, billingOpenTo, billingV2Enabled } from '@/lib/billing/flags';
 import { requestedAccountId } from '@/lib/billing/owner';
+import { refuseBilling } from '@/lib/billing/refusal-page';
 import { readBody, refuse, respond, seeOther } from '@/lib/billing/request-body';
 import { stripeAccount } from '@/lib/billing/stripe-account';
 import { accountCatalog } from '@/lib/billing/stripe-catalog';
@@ -11,7 +12,7 @@ import { parseUpgrade, upgradeReturnPath, upgradeToAgency } from '@/lib/billing/
 import { resolveOrigin } from '@/lib/origin';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
-import { isFormRequest, noticeTo } from '@/lib/v2/account/route';
+import { isFormRequest } from '@/lib/v2/account/route';
 import { chosenInHeader } from '@/lib/v2/account/viewer-cookie';
 import { proToAgencyUpgradeFor } from '@/lib/v2/sprint-flags';
 
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
   const {
     data: { user },
   } = await sb.auth.getUser();
-  if (!user) return refuse(401, 'auth_required');
+  if (!user) return refuseBilling(req, 401, 'auth_required');
   if (!billingV2Enabled()) return refuse(404, 'not_found');
   if (!agencySalesOpen()) return refuse(404, 'not_found');
   if (!checksPublicEnabled()) return refuse(404, 'not_found');
@@ -56,20 +57,12 @@ export async function POST(req: Request) {
     input.accountId,
     chosenInHeader(req.headers.get('cookie')),
   );
-  if (!target.ok) {
-    if (!form) return refuse(target.status, target.error);
-    return noticeTo(
-      '/dashboard',
-      target.error === 'not_owner' ? 'plan_owner_only' : 'account_ambiguous',
-    );
-  }
+  if (!target.ok) return refuseBilling(req, target.status, target.error);
   const { data: role, error: roleError } = await sb.rpc('member_role', {
     p_account: target.accountId,
   });
   if (roleError) throw new Error(`member_role failed: ${roleError.message}`);
-  if (role !== 'owner') {
-    return form ? noticeTo('/dashboard', 'plan_owner_only') : refuse(403, 'not_owner');
-  }
+  if (role !== 'owner') return refuseBilling(req, 403, 'not_owner');
 
   const result = await upgradeToAgency(
     {

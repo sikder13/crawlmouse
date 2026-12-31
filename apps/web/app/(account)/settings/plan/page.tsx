@@ -43,6 +43,7 @@ export default async function PlanPage({
             role: page.role,
             subscriptionStatus: page.subscriptionStatus,
             cancelStep,
+            billing: params.billing,
             ...(upgrade ? { upgrade: { returned: params.upgrade } } : {}),
             billingOpen: checkoutOpen(process.env, page.userId),
             rail: 'Plan & billing',

@@ -171,7 +171,10 @@ export async function keepSubscription(
 /** A form goes back to Settings › Plan on both steps; JSON gets the step and the end. */
 export function cancelResponse(kind: BodyKind, origin: string, result: CancelResult): Response {
   if (!result.ok) return refuse(result.status, result.error, result.detail);
-  if (kind === 'form') return seeOther(`${origin}/settings/plan?cancel=${result.step}`);
+  if (kind === 'form') {
+    const step = result.step === 'kept' ? 'billing=kept' : `cancel=${result.step}`;
+    return seeOther(`${origin}/settings/plan?${step}`);
+  }
   return Response.json({ step: result.step, endsAt: result.endsAt });
 }
 

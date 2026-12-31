@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Card } from '../../Card';
 import { Table } from '../../Table';
 import type { SettingsView } from '../../../../lib/v2/view/settings';
@@ -41,6 +42,16 @@ export function PlanCard({
           </div>
         ) : null}
         {plan.keepNote ? <div className={styles.keep}>{plan.keepNote}</div> : null}
+        {[plan.undoCancel, plan.settle].map((offer) =>
+          offer ? (
+            <Fragment key={offer.action.label}>
+              <div className={styles.keep}>
+                <ActionControl action={offer.action} size="md" />
+              </div>
+              <div className={styles.hint}>{offer.note}</div>
+            </Fragment>
+          ) : null,
+        )}
         {plan.upgrade ? (
           <>
             {plan.upgrade.choices.map((choice) => (

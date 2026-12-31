@@ -45,6 +45,7 @@ import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-cha
 import type { SeatRole } from '../account/profile';
 import { SUPPORT_COPY } from '../copy/support';
 import { agencyTodayOn, incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
+import { BILLING_NOTICES, KEPT, PLAN_STATE_COPY as STATE } from '../copy/billing-notices';
 import { UPGRADE_COPY } from '../copy/upgrade';
 import { upgradeRefusal } from '../../billing/upgrade-refusal';
 import { supportMailto } from '../support/mailto';
@@ -149,6 +150,18 @@ export type CancelStep = 'confirm';
 /** The `cancel` search parameter as a step; null for anything else, a repeated one included. */
 export function cancelStepFrom(value: string | string[] | undefined): CancelStep | null {
   return value === 'confirm' ? value : null;
+}
+
+/** What `?billing=` says on Settings › Plan; null for anything that is not one of its codes. */
+function billingNoticeOf(
+  value: string | string[] | undefined,
+  ending: boolean,
+): { code: string; text: string } | null {
+  if (typeof value !== 'string') return null;
+  if (value === 'kept') return { code: value, text: ending ? KEPT.waiting : KEPT.applied };
+  return Object.hasOwn(BILLING_NOTICES, value)
+    ? { code: value, text: BILLING_NOTICES[value as keyof typeof BILLING_NOTICES] }
+    : null;
 }
 
 /**
@@ -342,8 +355,15 @@ export interface SettingsView {
      * it is not offered yet. Null where neither is said, and wherever the switch is off.
      */
     upgrade: { choices: ActionView[]; note: string } | null;
-    /** What became of an upgrade, back from Stripe's page or refused by its route; null otherwise. */
-    upgradeNotice: { code: string; text: string } | null;
+    /** Withdraws a pending cancellation; null where none is pending, or not for the owner. */
+    undoCancel: { action: ActionView; note: string } | null;
+    /**
+     * In place of Keep on Free while the account still follows a subscription, whose checkout would be
+     * refused: the billing portal, where the open invoice is paid. Null otherwise.
+     */
+    settle: { action: ActionView; note: string } | null;
+    /** What a billing route or Stripe's page sent the reader back with; null otherwise. */
+    notice: { code: string; text: string } | null;
     other: string;
     compare: ActionView;
     termsLabel: string;
@@ -404,6 +424,7 @@ export function settingsView(
     undeliverable = null,
     cancelStep = null,
     upgrade,
+    billing: returned,
     billingOpen = true,
     rail = 'Settings',
   }: {
@@ -424,6 +445,8 @@ export function settingsView(
      * sale), with its `upgrade` search parameter. Left out, the card is as it was.
      */
     upgrade?: { returned: string | string[] | undefined };
+    /** The `billing` search parameter: a billing form's refusal, or `kept`. */
+    billing?: string | string[] | undefined;
     /**
      * Set where the account shown is not the reader's own personal account (an agency's, or one
      * they hold a seat on): their sign-in address and their deletion belong to their own account
@@ -541,8 +564,11 @@ export function settingsView(
         : null;
   // A trial with a card becomes the plan at its end, and an account past due on Free gets back by
   // updating its card: neither has a Keep. A trial with no card keeps its plan; Free chooses Pro.
+  // Free, and following a subscription still (unpaid after the grace days): the checkout refuses a
+  // second one (`checkoutRefusal`), so no plan is offered; the portal is.
+  const follows = v.tier === 'free' && !trial && subscriptionStatus != null;
   const keep =
-    !owner || !billingOpen
+    !owner || !billingOpen || follows
       ? null
       : trial && !cardTrial
         ? action(
@@ -576,23 +602,21 @@ export function settingsView(
       { primary: to === interval, fields: { interval: to, accountId: v.account.id } },
     );
   const upgradeView: SettingsView['plan']['upgrade'] =
-    upgradeOffered && a.state === 'agency' && ending !== null
-      ? { choices: [], note: UPGRADE_COPY.blocked.agencyEnding(date(ending)) }
-      : !upgradeOffered || v.tier !== 'pro' || trial
-        ? null
-        : upgradeStop === null
-          ? {
-              choices: [
-                upgradeChoice(interval),
-                upgradeChoice(interval === 'month' ? 'year' : 'month'),
-              ],
-              note: UPGRADE_COPY.choicesNote(interval),
-            }
-          : upgradeStop === 'ending'
-            ? { choices: [], note: UPGRADE_COPY.blocked.ending(date(ending!)) }
-            : upgradeStop === 'past_due'
-              ? { choices: [], note: UPGRADE_COPY.blocked.past_due }
-              : null;
+    !upgradeOffered || v.tier !== 'pro' || trial
+      ? null
+      : upgradeStop === null
+        ? {
+            choices: [
+              upgradeChoice(interval),
+              upgradeChoice(interval === 'month' ? 'year' : 'month'),
+            ],
+            note: UPGRADE_COPY.choicesNote(interval),
+          }
+        : upgradeStop === 'ending'
+          ? { choices: [], note: UPGRADE_COPY.blocked.ending(date(ending!)) }
+          : upgradeStop === 'past_due'
+            ? { choices: [], note: UPGRADE_COPY.blocked.past_due }
+            : null;
   // Each billing form names the account it was rendered for, so it is acted on in that account
   // whichever one the reader has switched to since.
   const billing = { fields: { accountId: v.account.id } };
@@ -607,6 +631,28 @@ export function settingsView(
   const atOnce = pastDue || (subscriptionStatus != null && AT_ONCE.has(subscriptionStatus));
   // The Cancel row offers the first click on a card trial and on a paid plan not already ending.
   const offersCancel = ending === null && (cardTrial || (!trial && paid));
+  const settle =
+    !follows || !owner || !billingOpen
+      ? null
+      : {
+          action: routeAction('billingPortal', STATE.settle, {}, { ...billing, primary: true }),
+          note:
+            pastDue || subscriptionStatus === 'past_due' || subscriptionStatus === 'unpaid'
+              ? STATE.settleUnpaid
+              : STATE.settleOther,
+        };
+  const undoCancel =
+    ending === null || !owner || !billingOpen || (trial && !cardTrial)
+      ? null
+      : {
+          action: routeAction(
+            'cancelPlan',
+            STATE.keep(trial ? COPY.trialName(plan) : plan),
+            {},
+            { fields: { accountId: v.account.id, keep: 'true' }, primary: true },
+          ),
+          note: trial ? STATE.keepTrialNote : STATE.keepNote,
+        };
   // After the first click the confirm step stands in the Cancel row's place, so the page carries
   // one cancel form at a time.
   const confirming = cancelStep === 'confirm' && cancel !== null && offersCancel;
@@ -784,12 +830,16 @@ export function settingsView(
           ? COPY.plansOpenSoon(trial ? date(a.trial_ends_at!) : null)
           : null,
       upgrade: upgradeView,
-      upgradeNotice: upgradeOffered
-        ? upgradeNoticeOf(upgrade.returned, {
-            agency: a.state === 'agency',
-            open: upgradeStop === null,
-          })
-        : null,
+      undoCancel,
+      settle,
+      notice:
+        billingNoticeOf(returned, ending !== null) ??
+        (upgradeOffered
+          ? upgradeNoticeOf(upgrade.returned, {
+              agency: a.state === 'agency',
+              open: upgradeStop === null,
+            })
+          : null),
       // "Or …" follows a Keep; where the card has none, the plan's own prices lead.
       other: [
         keepShown

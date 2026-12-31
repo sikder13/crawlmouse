@@ -36,11 +36,7 @@ export const UPGRADE_COPY = {
     `${TERMS} ${periodChange(from, from === 'month' ? 'year' : 'month')}`,
   /** On Plan & billing, where Pro is held and the upgrade is not offered yet. */
   blocked: {
-    ending: (date: string) =>
-      `Pro is set to end on ${date}. To move to Agency, renew Pro in the billing portal first.`,
-    /** Agency set to end: nothing to move to, but it can be kept. */
-    agencyEnding: (date: string) =>
-      `To keep Agency after ${date}, renew it in the billing portal before then.`,
+    ending: (date: string) => `Pro is set to end on ${date}. To move to Agency, keep Pro first.`,
     past_due: 'To move to Agency, pay the open invoice in the billing portal first.',
   },
   /** Back from Stripe's page, by what the account shows now. */
@@ -53,7 +49,7 @@ export const UPGRADE_COPY = {
   refused: {
     on_agency:
       'This account’s subscription is on Agency already. If this page still shows Pro, reload it in a minute.',
-    ending: `${NOT_STARTED} this plan is set to end. Renew it in the billing portal first.`,
+    ending: `${NOT_STARTED} this plan is set to end. Keep it first.`,
     past_due: `${NOT_STARTED} the last payment is still open. Pay it in the billing portal first.`,
     not_active: `${NOT_STARTED} the subscription is not active.`,
     not_pro: `${NOT_STARTED} this account has no paid Pro subscription.`,

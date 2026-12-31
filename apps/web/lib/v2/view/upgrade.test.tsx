@@ -94,6 +94,12 @@ describe('Pricing', () => {
     expect(doc.querySelectorAll('[aria-labelledby^="plan-"] [data-v2-primary]')).toHaveLength(1);
   });
 
+  it('with the switch off, says that Pro keeps billing beside the trial', () => {
+    const note = (v: PricingViewer) => (agencyOf(v, 'month', OFF).action as { note: string }).note;
+    expect(note(viewer())).toContain('Your Pro plan keeps billing until you cancel it.');
+    expect(note({ kind: 'signed_out' })).not.toContain('keeps billing');
+  });
+
   it('says what each change does to the billing period', () => {
     const terms =
       'Stripe shows what you pay today before you confirm. Time you already paid for on Pro is credited. Your sites and history stay.';
@@ -150,7 +156,7 @@ describe('Plan & billing', () => {
   const on = (returned?: string): Options => ({ upgrade: { returned } });
 
   it('with the switch off, there is no upgrade and no notice', () => {
-    expect(plan().plan).toMatchObject({ upgrade: null, upgradeNotice: null });
+    expect(plan().plan).toMatchObject({ upgrade: null, notice: null });
     expect(renderToStaticMarkup(<PlanScreen data={plan()} />)).not.toContain('upgrade');
   });
 
@@ -175,17 +181,7 @@ describe('Plan & billing', () => {
   it('says why where Pro is held and the upgrade waits', () => {
     const ending = plan({ ...on(), billingEnd: '2026-11-10T00:00:00Z' }).plan.upgrade!;
     expect(ending).toMatchObject({ choices: [] });
-    expect(ending.note).toMatch(
-      /^Pro is set to end on .+ renew Pro in the billing portal first\.$/,
-    );
-    const agency = plan(
-      { ...on(), billingEnd: '2026-11-10T00:00:00Z' },
-      {
-        state: 'agency',
-        state_history: [{ state: 'agency', since: '2026-10-01T00:00:00Z' }],
-      },
-    ).plan.upgrade!;
-    expect(agency.note).toMatch(/^To keep Agency after .+, renew it in the billing portal/);
+    expect(ending.note).toMatch(/^Pro is set to end on .+ keep Pro first\.$/);
     const pastDue = plan(
       { ...on(), subscriptionStatus: 'past_due' },
       {
@@ -204,13 +200,55 @@ describe('Plan & billing', () => {
     for (const over of [{ role: 'account_manager' as const }, { billingOpen: false }])
       expect(plan({ ...on('left'), ...over }).plan).toMatchObject({
         upgrade: null,
-        upgradeNotice: null,
+        notice: null,
       });
+  });
+
+  it('a plan set to end is kept from the page, with the switch off too', () => {
+    const view = plan({ billingEnd: '2026-11-10T00:00:00Z' });
+    expect(view.plan.undoCancel).toMatchObject({
+      action: {
+        label: 'Keep Pro',
+        href: '/api/billing/cancel',
+        method: 'post',
+        fields: { accountId: id, keep: 'true' },
+      },
+      note: 'The plan then renews as before. Nothing is charged today.',
+    });
+    expect(plan().plan.undoCancel).toBeNull();
+    expect(
+      plan({ billingEnd: '2026-11-10T00:00:00Z', role: 'account_manager' }).plan.undoCancel,
+    ).toBeNull();
+    expect(plan({ billing: 'kept' }).plan.notice!.text).toBe(
+      'Your plan is kept and renews as before.',
+    );
+    expect(
+      plan({ billing: 'kept', billingEnd: '2026-11-10T00:00:00Z' }).plan.notice!.text,
+    ).toContain('within a minute');
+  });
+
+  it('Free that still follows an unpaid subscription gets the portal, not a refused checkout', () => {
+    const free = {
+      state: 'free' as const,
+      state_history: [
+        { state: 'past_due' as const, since: '2026-10-01T00:00:00Z' },
+        { state: 'free' as const, since: '2026-10-08T00:00:00Z' },
+      ],
+    };
+    const { keep, settle } = plan({ subscriptionStatus: 'past_due' }, free).plan;
+    expect(keep).toBeNull();
+    expect(settle).toMatchObject({
+      action: { href: '/api/billing/portal', fields: { accountId: id }, primary: true },
+      note: 'Your last payment did not go through. Update your card and pay the open invoice, and your plan comes back.',
+    });
+    const over = plan({ subscriptionStatus: null }, free).plan;
+    expect(over.settle).toBeNull();
+    expect(over.keep!.href).toBe('/api/billing/checkout');
   });
 
   it('back from Stripe, says what the account shows now', () => {
     const notice = (returned: string, options: Options = {}, account = {}) =>
-      plan({ ...on(returned), ...options }, account).plan.upgradeNotice?.text ?? null;
+      plan({ ...on(returned), ...options }, account).plan.notice?.text ?? null;
     const agency = {
       state: 'agency' as const,
       state_history: [{ state: 'agency' as const, since: '2026-10-31T00:00:00Z' }],

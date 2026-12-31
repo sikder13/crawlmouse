@@ -10,7 +10,9 @@ const HOUR_MS = 60 * 60 * 1000;
 export async function POST(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const sbUser = await supabaseServer();
-  const { data: { user } } = await sbUser.auth.getUser();
+  const {
+    data: { user },
+  } = await sbUser.auth.getUser();
   if (!user) return NextResponse.json({ error: 'auth required' }, { status: 401 });
 
   const sb = supabaseAdmin();
@@ -28,14 +30,22 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   // scanning primitive), and only after the not-found / already-verified short-circuits so
   // harmless re-polls don't burn a user's legitimate verification budget.
   const rl = await checkRateLimit(`verify:${user.id}`, VERIFY_CHECKS_PER_HOUR, HOUR_MS);
-  if (!rl.allowed) return NextResponse.json({ error: 'Too many verification requests. Try again later.' }, { status: 429 });
+  if (!rl.allowed)
+    return NextResponse.json(
+      { error: 'Too many verification requests. Try again later.' },
+      { status: 429 },
+    );
 
-  const ok = verification.method === 'dns_txt'
-    ? await checkDnsTxtRecord(verification.domain, verification.verification_token)
-    : await checkMetaTag(verification.domain, verification.verification_token);
+  const ok =
+    verification.method === 'dns_txt'
+      ? await checkDnsTxtRecord(verification.domain, verification.verification_token)
+      : await checkMetaTag(verification.domain, verification.verification_token);
 
   if (ok) {
-    await sb.from('domain_verifications').update({ verified_at: new Date().toISOString() }).eq('id', id);
+    await sb
+      .from('domain_verifications')
+      .update({ verified_at: new Date().toISOString() })
+      .eq('id', id);
     return NextResponse.json({ verified: true });
   }
   return NextResponse.json({ verified: false });

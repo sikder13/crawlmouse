@@ -12,31 +12,46 @@ let pagesSelectArg = '';
 vi.mock('@/lib/supabase/fetch-all', () => ({
   POSTGREST_PAGE: 1000,
   fetchAll: (_c: unknown, table: string, cols: string) => {
-    if (table === 'pages') { pagesSelectArg = cols; return Promise.resolve(pagesRows); }
+    if (table === 'pages') {
+      pagesSelectArg = cols;
+      return Promise.resolve(pagesRows);
+    }
     return Promise.resolve([]);
   },
 }));
 vi.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: () => ({
     from: () => {
-      const chain = { select: () => chain, eq: () => chain, maybeSingle: () => Promise.resolve({ data: auditRow, error: null }) };
+      const chain = {
+        select: () => chain,
+        eq: () => chain,
+        maybeSingle: () => Promise.resolve({ data: auditRow, error: null }),
+      };
       return chain;
     },
   }),
 }));
 vi.mock('@/lib/supabase/server', () => ({
-  supabaseServer: () => Promise.resolve({
-    auth: { getUser: () => Promise.resolve(userResult) },
-    from: () => {
-      const chain = { select: () => chain, eq: () => chain, maybeSingle: () => Promise.resolve({ data: { pro_until: proUntil }, error: null }) };
-      return chain;
-    },
-  }),
+  supabaseServer: () =>
+    Promise.resolve({
+      auth: { getUser: () => Promise.resolve(userResult) },
+      from: () => {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          maybeSingle: () => Promise.resolve({ data: { pro_until: proUntil }, error: null }),
+        };
+        return chain;
+      },
+    }),
 }));
 
 import { GET } from './route';
 
-const run = () => GET(new Request('http://localhost/api/audits/aud-1/llms-txt'), { params: Promise.resolve({ id: 'aud-1' }) });
+const run = () =>
+  GET(new Request('http://localhost/api/audits/aud-1/llms-txt'), {
+    params: Promise.resolve({ id: 'aud-1' }),
+  });
 
 beforeEach(() => {
   userResult = { data: { user: { id: 'owner-1' } } };

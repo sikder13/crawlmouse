@@ -128,7 +128,8 @@ afterEach(() => vi.unstubAllEnvs());
 describe('POST /api/billing/upgrade', () => {
   it('401 without a session', async () => {
     h.user = null;
-    expect((await post('interval=month')).status).toBe(401);
+    expect((await post('{"interval":"month"}', 'application/json')).status).toBe(401);
+    expect(await answered()).toEqual([303, `${SITE}/login?next=%2Fsettings%2Fplan`]);
     expect(h.admin).toBe(0);
   });
 
