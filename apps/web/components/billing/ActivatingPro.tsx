@@ -39,14 +39,19 @@ export function ActivatingPro() {
           refresh();
           return;
         }
-      } catch { /* transient — keep polling */ }
+      } catch {
+        /* transient — keep polling */
+      }
       if (tries >= MAX_TRIES && !stopped) {
         stopped = true;
         clearInterval(timer);
         setSlow(true);
       }
     }, INTERVAL_MS);
-    return () => { stopped = true; clearInterval(timer); };
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
   }, [router, refresh]);
 
   return (
@@ -54,10 +59,16 @@ export function ActivatingPro() {
       <div aria-live="polite">
         <div className="font-display font-bold text-2xl">Activating your Pro plan 🐭</div>
         <div className="text-sm text-ink/60 mt-1">
-          {slow ? 'Taking a little longer than usual — refresh in a moment.' : 'Confirming your payment with Stripe… just a few seconds.'}
+          {slow
+            ? 'Taking a little longer than usual — refresh in a moment.'
+            : 'Confirming your payment with Stripe… just a few seconds.'}
         </div>
       </div>
-      <div role="status" aria-label="Activating" className="h-5 w-5 shrink-0 rounded-full border-2 border-sage border-t-transparent animate-spin" />
+      <div
+        role="status"
+        aria-label="Activating"
+        className="h-5 w-5 shrink-0 rounded-full border-2 border-sage border-t-transparent animate-spin"
+      />
     </Card>
   );
 }
