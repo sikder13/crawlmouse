@@ -13,16 +13,19 @@ export function StackedTable({
   label,
   columns,
   rows,
+  shade = true,
 }: {
   label: string;
   columns: (TableColumn & { saysName?: boolean })[];
   rows: { key: string; cells: ReactNode[] }[];
+  /** The shade at an edge a wide table continues past (`Table`). */
+  shade?: boolean;
 }) {
   return (
     <div className={styles.stacked}>
       <Table
         label={label}
-        shade
+        shade={shade}
         rowHeader
         roles
         className={shared.rowHeaded}
@@ -34,7 +37,7 @@ export function StackedTable({
               cell
             ) : (
               <>
-                <span className={styles.cellName} aria-hidden="true">
+                <span className={styles.cellName} aria-hidden="true" data-v2-addition="">
                   {columns[i]!.header}
                 </span>
                 {cell}
