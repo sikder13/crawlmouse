@@ -23,6 +23,7 @@ export function parseReportRequest(fields: unknown): ReportRequest | null {
 export function formatOf(request: ReportRequest): ReportFormat {
   switch (request.kind) {
     case 'audit_pdf':
+    case 'proof_report':
       return 'pdf';
     case 'compare':
       return 'html';

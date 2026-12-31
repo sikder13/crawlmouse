@@ -10,6 +10,7 @@
  * request's cookie header and drops a send that fails.
  */
 import type { Report } from '@crawlmouse/types/v2';
+import type { ReportFileKind } from '../reports/generate';
 import type { FunnelEvent } from '../../analytics-events';
 import {
   captureServerEvent,
@@ -34,7 +35,7 @@ export const AGENCY_EVENTS = [
 export type AgencyEventName = (typeof AGENCY_EVENTS)[number];
 
 type InvitedRole = 'account_manager' | 'developer';
-type ReportProps = Pick<Report, 'kind' | 'format'>;
+type ReportProps = Pick<Report, 'format'> & { kind: ReportFileKind };
 
 export interface AgencyEvents extends Record<AgencyEventName, object> {
   seat_invited: { role: InvitedRole; scoped: boolean };

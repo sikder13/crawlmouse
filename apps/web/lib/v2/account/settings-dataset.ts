@@ -32,6 +32,8 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { changeFromRow, checkFromRow, instantFromDb, siteFromRow } from '../pipeline/rows';
 import type { CheckReader } from '../pipeline/types';
+import { proofReportsOn } from '../screen-flags';
+import { proofFileFrom, type ProofFilesHeld } from '../view/proof-file';
 import { cardFor, type CardsOnFile } from './card';
 import { eventsOfFixes, fixesWithoutPackets } from './fix-rows';
 import { settledRules, type HeldAccount } from './frame';
@@ -64,7 +66,8 @@ export interface SettingsDatasetDeps {
  */
 export type AccountRecords = Omit<FixtureDataset, 'provenance'> & {
   provenance: 'measured';
-} & CardsOnFile;
+} & CardsOnFile &
+  ProofFilesHeld;
 
 /** The records as the views on this base type their input (see AccountRecords); goes at the merge. */
 export const viewInput = (d: AccountRecords): FixtureDataset => d as unknown as FixtureDataset;
@@ -122,16 +125,19 @@ function alertRuleFromRow(r: Row): AlertRule {
   return AlertRuleSchema.parse({ ...r, last_fired_at: instantOrNull(r.last_fired_at) });
 }
 
-function reportFromRow(r: Row): Report {
-  return ReportSchema.parse({
-    ...r,
-    created_at: instantFromDb(r.created_at),
-    share_expires_at: instantOrNull(r.share_expires_at),
-    scheduled_for: instantOrNull(r.scheduled_for),
-    sent_at: instantOrNull(r.sent_at),
-    opened_at: instantOrNull(r.opened_at),
-  });
-}
+const reportInstants = (r: Row): Row => ({
+  ...r,
+  created_at: instantFromDb(r.created_at),
+  share_expires_at: instantOrNull(r.share_expires_at),
+  scheduled_for: instantOrNull(r.scheduled_for),
+  sent_at: instantOrNull(r.sent_at),
+  opened_at: instantOrNull(r.opened_at),
+});
+
+const reportFromRow = (r: Row): Report => ReportSchema.parse(reportInstants(r));
+
+/** A proof report's PDF, which the contract has no kind for (`view/proof-file.ts`). */
+const isProofFile = (r: Row): boolean => r.kind === 'proof_report';
 
 /**
  * The account's seats, scopes, sites and rules as the caller reads them, then its owner's address,
@@ -309,7 +315,11 @@ export async function loadSettingsDataset(
     fix_events: fixEvents,
     changes: changeRows.map(changeFromRow),
     alert_rules: [...accountRules, ...siteRules].map(alertRuleFromRow),
-    reports: reportRows.map(reportFromRow),
+    reports: reportRows.filter((r) => !isProofFile(r)).map(reportFromRow),
+    // With V2_PROOF_REPORTS_V1 off no page says there are any.
+    ...(proofReportsOn()
+      ? { proofFiles: reportRows.filter(isProofFile).map((r) => proofFileFrom(reportInstants(r))) }
+      : {}),
     lineages: [],
     usage_events: [],
     withheld: [],

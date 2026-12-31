@@ -14,6 +14,7 @@ import type { Report } from '@crawlmouse/types/v2';
 import { noticeTo, refuse, type RequestBody } from '../account/route';
 import type { AgencyCapture } from '../agency/events';
 import { isNamedKind, reportFileName } from './file-name';
+import type { ReportFileKind } from './generate';
 import { GONE_PAGE } from './share-gone';
 
 // ─── the token ───────────────────────────────────────────────────────────────────────────────────
@@ -97,7 +98,8 @@ export interface MadeLink {
 
 /**
  * The cookie that carries a link just made from the share form's answer to the Reports page, which
- * shows it once to the person who made it. It is the page's alone (`Path`), a script cannot read it,
+ * shows it once to the person who made it. It is that page's and those under it, a proof report's own
+ * among them (`Path`), a script cannot read it,
  * and it expires by itself after `SHARE_FLASH_SECONDS`: a page cannot clear a cookie.
  */
 function flashCookie({ reportId, token }: MadeLink): string {
@@ -119,7 +121,7 @@ export interface SharedReport {
   reportId: string;
   accountId: string;
   siteId: string;
-  kind: Report['kind'];
+  kind: ReportFileKind;
   format: Report['format'];
   storagePath: string;
 }
@@ -162,7 +164,9 @@ export interface ShareDeps {
 }
 
 /** The report a route read through the caller's own session. */
-export type ReportToShare = Pick<Report, 'id' | 'account_id' | 'kind' | 'format'>;
+export type ReportToShare = Pick<Report, 'id' | 'account_id' | 'format'> & {
+  kind: ReportFileKind;
+};
 
 type Kind = RequestBody['kind'];
 
@@ -180,13 +184,15 @@ export async function shareReport(
   caller: { userId: string; origin: string },
   report: ReportToShare,
   kind: Kind,
+  /** The page a form goes back to: the Reports page, or the proof report it was posted from. */
+  back: string = REPORTS_PAGE,
 ): Promise<Response> {
   if (report.kind === 'client_report') return refuse(409, 'mailed_link');
   const token = newShareToken();
   const r = await deps.store.create(report.id, token, caller.userId, deps.now());
   if (r.outcome !== 'created') {
     if (r.outcome === 'not_found') return refuse(404, 'not_found');
-    return kind === 'form' ? noticeTo(REPORTS_PAGE, 'not_ready') : refuse(409, 'not_ready');
+    return kind === 'form' ? noticeTo(back, 'not_ready') : refuse(409, 'not_ready');
   }
   await deps.capture(
     'report_shared',
@@ -203,7 +209,7 @@ export async function shareReport(
       { status: 201, headers: { 'Cache-Control': 'no-store' } },
     );
   }
-  const res = noticeTo(REPORTS_PAGE, 'share_made');
+  const res = noticeTo(back, 'share_made');
   res.headers.append('Set-Cookie', flashCookie({ reportId: report.id, token }));
   return res;
 }
@@ -213,11 +219,10 @@ export async function revokeShare(
   deps: Pick<ShareDeps, 'store' | 'now'>,
   report: Pick<ReportToShare, 'id'>,
   kind: Kind,
+  back: string = REPORTS_PAGE,
 ): Promise<Response> {
   await deps.store.revoke(report.id, deps.now());
-  return kind === 'form'
-    ? noticeTo(REPORTS_PAGE, 'share_revoked')
-    : Response.json({ revoked: true });
+  return kind === 'form' ? noticeTo(back, 'share_revoked') : Response.json({ revoked: true });
 }
 
 // ─── opening a link ──────────────────────────────────────────────────────────────────────────────

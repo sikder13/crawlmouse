@@ -101,6 +101,30 @@ describe('seatsView: an Agency account read by its owner (Northwind)', () => {
     ]);
   });
 
+  it('lists the same order however the rows arrive and however their times are written', () => {
+    const { data, viewer } = SEATS_PREVIEWS[OWNER];
+    const d = data();
+    const people = (invited: Record<string, string>) => {
+      const seats = d.seats.map((s) => ({ ...s, invited_at: invited[s.name!] ?? s.invited_at }));
+      const [one, other] = [seats, [...seats].reverse()].map((rows) =>
+        seatsView({ ...d, seats: rows }, viewer()).people.rows.map((r) => r.person),
+      );
+      expect(other).toEqual(one);
+      return one;
+    };
+    const at = (fraction: string) => `2026-10-01T09:00:00${fraction}Z`;
+    // Invited at one moment: the lower id, Priya's, is first.
+    const tied = ['You, Alex', 'Priya', 'Sam', 'Lee'];
+    expect(people({ Priya: at('.69'), Sam: at('.69') })).toEqual(tied);
+    expect(people({ Priya: at('.690'), Sam: at('.69') })).toEqual(tied);
+    expect(people({ Priya: at('.69'), Sam: at('.690') })).toEqual(tied);
+    // Sam a millisecond earlier, whether or not the time's last zero is written.
+    const samFirst = ['You, Alex', 'Sam', 'Priya', 'Lee'];
+    expect(people({ Priya: at('.691'), Sam: at('.69') })).toEqual(samFirst);
+    expect(people({ Priya: at('.691'), Sam: at('.690') })).toEqual(samFirst);
+    expect(people({ Priya: at('.5'), Sam: at('') })).toEqual(samFirst);
+  });
+
   it('prices a seat beyond the plan from prices.ts, not from the artboard', () => {
     const paid = seatsPreview(PAID).people.foot;
     expect(paid).toBe(`One seat free. Beyond five, ${usd(EXTRA_SEAT)} a seat a month.`);

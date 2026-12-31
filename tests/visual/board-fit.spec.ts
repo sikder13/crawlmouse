@@ -2,7 +2,7 @@ import { test, expect } from './pw';
 import { openPreview } from './pages';
 
 /**
- * Issue #647's seven previews against its screen gate: no sideways page scroll, no sentence under
+ * Issue #647's ten previews against its screen gate: no sideways page scroll, no sentence under
  * 14px, no line over about 90 characters, and at 390 and 768 no control in the page's content under
  * 44 by 44. The rail and the phone bar are the shared shell's, so they are not measured here. A
  * sentence is a text of the page's content that ends in a full stop.
@@ -15,6 +15,9 @@ const PATHS = [
   '/v2-preview/screens/reports/proof-list',
   '/v2-preview/screens/reports/proof-list/none',
   '/v2-preview/screens/reports/proof-report',
+  '/v2-preview/screens/reports/proof-report/make',
+  '/v2-preview/screens/reports/proof-report/made',
+  '/v2-preview/screens/reports/proof-report/shared',
 ];
 const WIDTHS = [390, 768, 1024, 1280, 1440, 1920];
 

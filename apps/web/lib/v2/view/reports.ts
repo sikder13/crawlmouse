@@ -27,7 +27,16 @@ import {
   SHARE_LINK_DAYS,
 } from '../copy/reports';
 import { findCheck } from '../fixtures';
-import { calendarDays, dayDate, dayMonth, dayOfMonth, hourMinuteZoned, weekday } from '../format';
+import {
+  calendarDays,
+  dayDate,
+  dayMonth,
+  dayOfMonth,
+  hourMinuteZoned,
+  monthKey,
+  monthLong,
+  weekday,
+} from '../format';
 import {
   PLAN_NAMES,
   primarySite,
@@ -40,6 +49,7 @@ import {
   type Viewer,
 } from './account';
 import { action, type ActionView } from './account-actions';
+import type { ProofFile } from './proof-file';
 import { accountShellView, type ShellView } from './account-shell';
 import { routeAction } from './settings';
 
@@ -222,7 +232,7 @@ export function reportsView(
   const pricing = action('pricing', COPY.comparePlans);
 
   // ── reports made, and scheduled ──
-  const made = v.d.reports
+  const made: (Report | ProofFile)[] = [...v.d.reports, ...v.proofFiles]
     .filter((r) => r.kind !== 'public_link' && (r.status === 'ready' || r.status === 'sent'))
     .sort((a, b) => at(b.created_at) - at(a.created_at) || a.id.localeCompare(b.id));
   // Two checks of one day are told apart by their times: "Tue 24 Nov vs Tue 24 Nov" said nothing
@@ -234,7 +244,17 @@ export function reportsView(
           `${dayDate(b, zone)} ${hourMinuteZoned(b, zone)}`,
         )
       : COPY.vs(dayDate(a, zone), dayDate(b, zone));
-  const coversOf = (r: Report): string => {
+  /** A proof report's file: its month, and the day it was made when the month was not over. */
+  const monthOf = (r: ProofFile): string => {
+    const last = findCheck(v.d, r.covers_check_ids.at(-1)!).finished_at!;
+    const month = monthKey(last, zone);
+    return COPY.proofMonth(
+      `${monthLong(last, zone)} ${month.split('-')[0]}`,
+      monthKey(r.created_at, zone) === month ? dayDate(r.created_at, zone) : null,
+    );
+  };
+  const coversOf = (r: Report | ProofFile): string => {
+    if (r.kind === 'proof_report') return monthOf(r);
     const checks = r.covers_check_ids.map((id) => findCheck(v.d, id));
     const what =
       checks.length === 1
@@ -257,9 +277,9 @@ export function reportsView(
           : null;
     return [what, by].filter(Boolean).join(' · ');
   };
-  const stateOf = (r: Report): FileState | null => side.fileStates?.get(r.id) ?? null;
+  const stateOf = (r: Report | ProofFile): FileState | null => side.fileStates?.get(r.id) ?? null;
   /** Whether the report has a file to hand over: the page's word for it, else the row's own. */
-  const hasFile = (r: Report): boolean =>
+  const hasFile = (r: Report | ProofFile): boolean =>
     side.fileStates ? stateOf(r) === 'stored' : r.byte_count !== null || r.format === 'html';
   const mayShare = roleMay(role, 'share_report');
   /** A new link needs the plan's exports as well as the role; withdrawing one needs the role. */
@@ -268,14 +288,20 @@ export function reportsView(
    * Whether the reader may make `r` a link. A client report's link is the one its mail carries; a
    * new one would revoke it, so none is offered (it may still be withdrawn).
    */
-  const mayMake = (r: Report): boolean => mayLink && r.kind !== 'client_report';
-  const sharedUntil = (r: Report): string | null =>
+  const mayMake = (r: Report | ProofFile): boolean => mayLink && r.kind !== 'client_report';
+  const sharedUntil = (r: Report | ProofFile): string | null =>
     hasFile(r) && r.share_expires_at !== null && at(r.share_expires_at) > at(v.now)
       ? COPY.link(dayDate(r.share_expires_at, zone))
       : null;
-  const rowActions = (r: Report): ActionView[] => {
+  const typeOf = (r: Report | ProofFile): string =>
+    r.kind === 'raw_export'
+      ? RAW_TYPES[r.format]
+      : r.kind === 'proof_report'
+        ? COPY.proofReport
+        : REPORT_TYPES[r.kind];
+  const rowActions = (r: Report | ProofFile): ActionView[] => {
     if (!hasFile(r)) return [];
-    const ctx = `${REPORT_TYPES[r.kind as keyof typeof REPORT_TYPES] ?? RAW_TYPES[r.format]}, ${when(r.created_at)}`;
+    const ctx = `${typeOf(r)}, ${when(r.created_at)}`;
     const get: ActionView =
       r.format === 'html'
         ? {
@@ -315,8 +341,6 @@ export function reportsView(
         : null;
     return [get, link, withdraw].filter((a): a is ActionView => a !== null);
   };
-  const typeOf = (r: Report) =>
-    r.kind === 'raw_export' ? RAW_TYPES[r.format] : REPORT_TYPES[r.kind];
   const scheduled = v.d.reports
     .filter((r) => r.status === 'scheduled' || r.status === 'held')
     .sort((a, b) => at(a.scheduled_for!) - at(b.scheduled_for!) || a.id.localeCompare(b.id));

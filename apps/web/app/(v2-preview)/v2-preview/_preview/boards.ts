@@ -26,6 +26,8 @@ import {
   proofReportsShell,
   proofReportView,
 } from '../../../../lib/v2/view/proof-reports';
+import { proofFileView } from '../../../../lib/v2/view/proof-file';
+import { shareUrl } from '../../../../lib/v2/reports/share';
 import { ACCOUNT_VIEWERS, DATASET } from './accounts';
 import { agencyPreview } from './agency';
 
@@ -100,3 +102,66 @@ export const proofListPreview = () =>
 export const proofListEmptyPreview = () => proofListView([], null, reportsShell(), zone());
 
 export const proofReportPreview = () => proofReportView(decemberProof(zone()), reportsShell());
+
+/** What a proof report's page offers of its PDF: none made yet, one made, and a link to it just made. */
+export type ProofFileState = 'make' | 'made' | 'shared';
+
+/**
+ * The December report with its PDF's card. The PDF is a stand-in row over Northwind's latest finished
+ * check: no fixture holds a stored proof report, whose kind the contract does not name. The account is
+ * read on Agency, as before its failed invoice, since making a file needs the plan.
+ */
+export function proofReportFilePreview(state: ProofFileState) {
+  const [d, viewer] = northwind();
+  const account = d.accounts.find((a) => a.id === viewer.accountId)!;
+  const check = d.checks
+    .filter(
+      (c) =>
+        c.status === 'finished' &&
+        d.sites.some((s) => s.id === c.site_id && s.account_id === account.id),
+    )
+    .at(-1)!;
+  const site = d.sites.find((s) => s.id === check.site_id)!;
+  const id = '60000000-0000-4000-8000-0000000000f1';
+  const files = {
+    ...d,
+    proofFiles:
+      state === 'make'
+        ? []
+        : [
+            {
+              ...d.reports.find((r) => r.kind === 'raw_export')!,
+              id,
+              kind: 'proof_report' as const,
+              format: 'pdf' as const,
+              account_id: account.id,
+              site_id: site.id,
+              covers_check_ids: [check.id],
+              created_at: '2026-12-28T13:00:00Z',
+              byte_count: 28672,
+              share_expires_at: state === 'shared' ? '2027-01-27T13:05:00Z' : null,
+            },
+          ],
+  };
+  const file = proofFileView(
+    files,
+    {
+      ...viewer,
+      now: '2026-12-28T13:05:00Z',
+      account: {
+        ...account,
+        state: 'agency',
+        state_history: account.state_history.filter((h) => h.state !== 'past_due'),
+      },
+    },
+    { site, month: '2026-12', checks: [check] },
+    {
+      role: 'owner',
+      madeLink:
+        state === 'shared'
+          ? { reportId: id, url: shareUrl('https://crawlmouse.com', 'EXAMPLE-LINK-NOT-REAL0') }
+          : null,
+    },
+  );
+  return proofReportView(decemberProof(zone()), reportsShell(), file);
+}

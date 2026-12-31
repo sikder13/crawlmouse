@@ -655,6 +655,24 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  {
+    path: '/v2-preview/screens/reports/proof-report/make',
+    name: 'Proof report, no PDF made yet',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/reports/proof-report/made',
+    name: 'Proof report, its PDF made',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/reports/proof-report/shared',
+    name: 'Proof report, a share link just made',
+    kind: 'screen',
+    orange: 0,
+  },
   { path: '/v2-preview/screens/map', name: 'Final-LinkMap', kind: 'screen' },
   { path: '/v2-preview/screens/map/all', name: 'Link map, every page', kind: 'screen' },
   // No fix to open from any page: the keep bar's button is the orange element.

@@ -499,7 +499,7 @@ const ROUTES: readonly Spec[] = [
     identity: 'signed-in seat covering the site, any role',
     gate: 'member_for_site',
     detail:
-      'Generates a report file from the site’s checks. The check is `readResultChecks` through the session: row security on `checks` (`is_member_for_site`) returns nothing to a seat outside the site, and the route answers 404. The explicit `is_member_for_site` call and the session `readSite` before it refuse the same seats (sweep: removing both reddens nothing); the fix by `is_member_for_fix`.',
+      'Generates a report file from the site’s checks. The check is `readResultChecks` through the session: row security on `checks` (`is_member_for_site`) returns nothing to a seat outside the site, and the route answers 404. The explicit `is_member_for_site` call and the session `readSite` before it refuse the same seats (sweep: removing both reddens nothing); the fix by `is_member_for_fix`. With V2_PROOF_REPORTS_V1 on, also the PDF of one month’s proof report, for a caller who may open that report’s page (`openProofReport`; app/reports/proof-report-file.test.tsx).',
     check: at('app/api/reports/route.ts', 'readResultChecks'),
     proof: by(
       'app/api/reports/route.test.ts',

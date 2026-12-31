@@ -11,6 +11,7 @@ import { count, plural } from '../words';
 import { viewAt, type AccountDataset, type Viewer } from './account';
 import { accountShellView, type ShellView } from './account-shell';
 import type { HeadlineView } from './dashboard-pro';
+import type { ProofFileView } from './proof-file';
 import { proofFromRecord, type ProofRecord, type ProofReport } from './proof-from-record';
 
 type Headline = Omit<HeadlineView, 'situation'> & { situation: string };
@@ -53,6 +54,8 @@ export interface ProofReportView {
   shell: ShellView;
   headline: Headline;
   report: ProofReport;
+  /** Its PDF, made and shared from here; null where there is none and none can be made. */
+  file: ProofFileView | null;
 }
 
 /** The reports page that makes reports and lists stored files, while the proof list is on. */
@@ -142,11 +145,16 @@ export function proofListView(
 }
 
 /** One proof report's page: its headline with where the site stands beside it, then its sections. */
-export function proofReportView(record: ProofRecord, shell: ShellView): ProofReportView {
+export function proofReportView(
+  record: ProofRecord,
+  shell: ShellView,
+  file: ProofFileView | null = null,
+): ProofReportView {
   const report = proofFromRecord(record);
   return {
     shell,
     report,
+    file,
     headline: {
       situation: 'proof-report',
       meta: `${COPY.proof} · made ${report.made}`,

@@ -157,11 +157,11 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
   one_pagers: {
     status: 'coming',
     risk: 'agency_white_label',
-    what: 'The branded one-pager made from an audit: the report generator makes four kinds, and the one-pager is not one of them.',
+    what: 'The branded one-pager made from an audit: the report generator makes five kinds, and the one-pager is not one of them.',
     proof: {
       kind: 'holds',
       path: 'apps/web/lib/v2/reports/generate-run.ts',
-      text: "kind: z.enum(['audit_pdf', 'compare', 'raw_export', 'client_report']),",
+      text: "kind: z.enum(['audit_pdf', 'compare', 'raw_export', 'client_report', 'proof_report']),",
     },
     named: /one-pager|one-page summary/i,
   },

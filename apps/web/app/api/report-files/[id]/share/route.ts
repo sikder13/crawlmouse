@@ -4,6 +4,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import {
+  backFrom,
   isId,
   meantMethod,
   notFound,
@@ -67,28 +68,28 @@ async function act(req: Request, { params }: Context, method: 'DELETE' | null) {
   if (found.error) throw new Error(`reports read failed: ${found.error.message}`);
   if (found.data === null) return notFound();
   const report = found.data as ReportToShare;
+  // A proof report's PDF is shared from its own page too, and its form goes back where it was.
+  const back = report.kind === 'proof_report' ? backFrom(req, REPORTS_PAGE) : REPORTS_PAGE;
 
   const { data: allowed, error } = await sb.rpc('seat_may', {
     p_account: report.account_id,
     p_action: 'share_report',
   });
   if (error) throw new Error(`seat_may failed: ${error.message}`);
-  if (allowed !== true) return refuseTo(req, REPORTS_PAGE, 403, 'role_refused');
+  if (allowed !== true) return refuseTo(req, back, 403, 'role_refused');
 
   const body = await readBody(req);
   const kind = body?.kind ?? 'json';
   const verb = method ?? (body === null ? 'POST' : meantMethod(req, body).method);
   const store = supabaseShareStore(supabaseAdmin());
   const now = () => new Date();
-  if (verb === 'DELETE') return revokeShare({ store, now }, report, kind);
+  if (verb === 'DELETE') return revokeShare({ store, now }, report, kind, back);
   if (verb !== 'POST') return refuse(405, 'method_not_allowed');
 
   const entitlement = await readEntitlement(sb, report.account_id, now());
   if (entitlement === null) return notFound();
   if (!entitlement.gates.exports) {
-    return kind === 'form'
-      ? refuseTo(kind, REPORTS_PAGE, 402, 'upgrade_required')
-      : paywall('exports');
+    return kind === 'form' ? refuseTo(kind, back, 402, 'upgrade_required') : paywall('exports');
   }
   const limit = await checkRateLimit(
     `share-link:account:${report.account_id}`,
@@ -98,7 +99,7 @@ async function act(req: Request, { params }: Context, method: 'DELETE' | null) {
   );
   if (!limit.allowed) {
     // A form's line says links and when the bound ends; `rate_limited`'s line is the fix mail's.
-    if (kind === 'form') return noticeTo(REPORTS_PAGE, 'links_capped', limit.resetAt.toISOString());
+    if (kind === 'form') return noticeTo(back, 'links_capped', limit.resetAt.toISOString());
     const seconds = Math.max(1, Math.ceil((limit.resetAt.getTime() - Date.now()) / 1000));
     return refuse(
       429,
@@ -122,6 +123,7 @@ async function act(req: Request, { params }: Context, method: 'DELETE' | null) {
     { userId: user.id, origin: resolveOrigin(req) },
     report,
     kind,
+    back,
   );
   if (days !== null && res.status < 400) {
     // Shorten the link just made. A failure leaves the 30-day link and says so.

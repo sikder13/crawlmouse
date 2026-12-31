@@ -45,5 +45,5 @@ export const openProofReport = cache(async (id: string) => {
   const month = proofMonth(view, id);
   if (month === null) return { user, report: null };
   const record = proofRecord(view, month, await readProofEvidence(session, month), page.d.changes);
-  return { user, report: { page, record } };
+  return { user, report: { page, month, record } };
 });
