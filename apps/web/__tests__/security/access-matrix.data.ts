@@ -2332,7 +2332,11 @@ const LIBS: readonly Spec[] = [
     identity: 'its callers',
     gate: 'caller',
     detail: 'The pricing view’s read of the viewer account’s plan and Stripe customer.',
-    callers: ['apps/web/app/agency-trial/page.tsx', 'apps/web/app/v2-pricing/page.tsx'],
+    callers: [
+      'apps/web/app/agency-trial/page.tsx',
+      'apps/web/app/api/agency-trial/route.ts',
+      'apps/web/app/v2-pricing/page.tsx',
+    ],
     proof: by('lib/v2/pricing/read.db.test.ts', 'another person’s cancelled trial is not read'),
     calls: 1,
   },

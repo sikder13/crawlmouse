@@ -576,21 +576,23 @@ export function settingsView(
       { primary: to === interval, fields: { interval: to, accountId: v.account.id } },
     );
   const upgradeView: SettingsView['plan']['upgrade'] =
-    !upgradeOffered || v.tier !== 'pro' || trial
-      ? null
-      : upgradeStop === null
-        ? {
-            choices: [
-              upgradeChoice(interval),
-              upgradeChoice(interval === 'month' ? 'year' : 'month'),
-            ],
-            note: UPGRADE_COPY.choicesNote(interval),
-          }
-        : upgradeStop === 'ending'
-          ? { choices: [], note: UPGRADE_COPY.blocked.ending(date(ending!)) }
-          : upgradeStop === 'past_due'
-            ? { choices: [], note: UPGRADE_COPY.blocked.past_due }
-            : null;
+    upgradeOffered && a.state === 'agency' && ending !== null
+      ? { choices: [], note: UPGRADE_COPY.blocked.agencyEnding(date(ending)) }
+      : !upgradeOffered || v.tier !== 'pro' || trial
+        ? null
+        : upgradeStop === null
+          ? {
+              choices: [
+                upgradeChoice(interval),
+                upgradeChoice(interval === 'month' ? 'year' : 'month'),
+              ],
+              note: UPGRADE_COPY.choicesNote(interval),
+            }
+          : upgradeStop === 'ending'
+            ? { choices: [], note: UPGRADE_COPY.blocked.ending(date(ending!)) }
+            : upgradeStop === 'past_due'
+              ? { choices: [], note: UPGRADE_COPY.blocked.past_due }
+              : null;
   // Each billing form names the account it was rendered for, so it is acted on in that account
   // whichever one the reader has switched to since.
   const billing = { fields: { accountId: v.account.id } };

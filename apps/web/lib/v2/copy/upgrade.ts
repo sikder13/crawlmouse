@@ -38,6 +38,9 @@ export const UPGRADE_COPY = {
   blocked: {
     ending: (date: string) =>
       `Pro is set to end on ${date}. To move to Agency, renew Pro in the billing portal first.`,
+    /** Agency set to end: nothing to move to, but it can be kept. */
+    agencyEnding: (date: string) =>
+      `To keep Agency after ${date}, renew it in the billing portal before then.`,
     past_due: 'To move to Agency, pay the open invoice in the billing portal first.',
   },
   /** Back from Stripe's page, by what the account shows now. */
