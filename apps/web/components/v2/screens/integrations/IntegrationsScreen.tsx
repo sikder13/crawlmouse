@@ -2,6 +2,7 @@ import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
+import { WEBHOOK_COPY } from '../../../../lib/v2/copy/integrations';
 import type { Notice } from '../../../../lib/v2/copy/settings-notices';
 import type {
   IntegrationCardView,
@@ -68,6 +69,15 @@ function IntegrationCard({
   );
 }
 
+/** The cards as they stand beside the webhook, whose test has the same label: Slack's says which it is. */
+const cardsBeside = (cards: IntegrationCardView[], tools: IntegrationTools | null) =>
+  tools?.webhook
+    ? cards.map((c) => ({
+        ...c,
+        test: c.test && { ...c.test, context: WEBHOOK_COPY.slackContext },
+      }))
+    : cards;
+
 function Tools({ tools }: { tools: IntegrationTools | null }) {
   if (tools === null) return null;
   const { webhook, hooks, justCreated } = tools;
@@ -104,7 +114,7 @@ function AgencyIntegrations({
       <HeadlineCard h={headline} />
       {form ? <ClientRouteForm form={form} /> : null}
       <ClientRoutingTable table={table} />
-      {data.cards.map((card) => (
+      {cardsBeside(data.cards, tools).map((card) => (
         <IntegrationCard key={card.key} card={card} subClass={subClass} />
       ))}
       <Tools tools={tools} />
@@ -150,7 +160,7 @@ export function IntegrationsScreen({
         </div>
       </header>
       <NoticeLine notice={notice} />
-      {data.cards.map((card) => (
+      {cardsBeside(data.cards, tools).map((card) => (
         <IntegrationCard key={card.key} card={card} />
       ))}
       <Tools tools={tools} />

@@ -13,6 +13,7 @@ import { Card } from '../../Card';
 import { Field } from '../../Field';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
+import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
 import styles from './IntegrationsScreen.module.css';
 import { ask, Confirm, NOTHING_SAID, SaidLine, ShownOnce, useOnce, type Said } from './tool-parts';
@@ -179,6 +180,7 @@ function Section({
                 busy={doing === 'test'}
               >
                 {doing === 'test' ? COPY.testing : COPY.test}
+                <VisuallyHidden>{` ${COPY.testContext}`}</VisuallyHidden>
               </Button>
             ) : null}
             {saved && !saved.enabled ? (
@@ -201,6 +203,7 @@ function Section({
                   disabled={busy}
                 >
                   {COPY.remove}
+                  <VisuallyHidden>{` ${COPY.removeContext}`}</VisuallyHidden>
                 </Button>
               </>
             ) : null}

@@ -78,6 +78,10 @@ export const WEBHOOK_COPY = {
   turnOn: 'Turn it on',
   rotate: 'Replace signing secret',
   remove: 'Remove',
+  /** Read after the label by a screen reader: Slack's card has a test of its own. */
+  testContext: 'to the webhook',
+  slackContext: 'to Slack',
+  removeContext: 'the webhook',
   status: { none: 'Not connected', on: 'Connected', off: 'Off', failing: 'Last message failed' },
   lastDelivered: (when: string) => `Last message delivered ${when}.`,
   neverDelivered: 'No message has been delivered yet.',
