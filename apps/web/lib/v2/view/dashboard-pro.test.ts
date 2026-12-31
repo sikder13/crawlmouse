@@ -4,7 +4,7 @@
  * the bad-site fixture at as_of (Fri 30 Oct 06:05 in Indiana), so each string below is read off the
  * file, not off the code it checks.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixture } from '../fixtures';
 import { fixesAsOf } from '../dataset-lookups';
 import { estimateRecord, PARTS } from './ai-estimate-records';
@@ -214,6 +214,24 @@ describe('Changes this week', () => {
         '/audit/c0000000-0000-4000-8000-000000000006/fix/f0000000-0000-4000-8000-000000000000',
       ],
     ]);
+  });
+});
+
+describe('"Open the change" where the reader has the Timeline', () => {
+  it('leads to the day of that change on the Timeline of its site', () => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    const { headline, changes } = home();
+    vi.unstubAllEnvs();
+    const site = '50000000-0000-4000-8000-000000000001';
+    const links = [...headline.actions, ...changes!.rows.map((r) => r.link)].filter(
+      (a) => a.label === 'Open the change',
+    );
+    expect(links).toHaveLength(2);
+    for (const { href } of links) {
+      const url = new URL(href, 'https://crawlmouse.com');
+      expect([url.pathname, url.searchParams.get('site')]).toEqual(['/timeline', site]);
+      expect(url.hash).toBe(`#change-${url.searchParams.get('change')}`);
+    }
   });
 });
 

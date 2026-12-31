@@ -36,6 +36,7 @@ import { action, SITE_FIXES_ANCHOR, type ActionView } from './account-actions';
 import { accountShellView, siteWindow, type ShellView } from './account-shell';
 import { aiWithheldLine } from './ai-estimate';
 import { auditHrefs } from './audit-hrefs';
+import { changeHref } from './change-link';
 import { aiGivenOf, aiOf, gradeText, seoOf, zoneOf, type GradeCell } from './checks';
 import { proofHref, standingProof } from './fix-proof-link';
 import type { NextChecks } from './site';
@@ -393,12 +394,7 @@ function changeRow(v: AccountView, window: readonly Change[], c: Change): ProCha
       ? { label: COPY.changes.openFix(fixName(fix.number)), href: auditHrefs(now.id).fix(fix.id) }
       : {
           label: COPY.changes.openChange,
-          href: action(
-            'changeLog',
-            COPY.changes.openChange,
-            {},
-            { query: `?site=${c.site_id}&change=${c.id}` },
-          ).href,
+          href: changeHref(v.userId, c),
         };
   // Every title names its site, as the design's do; a summary that does not gets it appended.
   const host = v.d.sites.find((x) => x.id === c.site_id)!.host;
@@ -541,12 +537,7 @@ function blockedHeadline(v: AccountView, window: readonly Change[], c: Change): 
         : []),
       {
         label: COPY.changes.openChange,
-        href: action(
-          'changeLog',
-          COPY.changes.openChange,
-          {},
-          { query: `?site=${c.site_id}&change=${c.id}` },
-        ).href,
+        href: changeHref(v.userId, c),
         primary: !fix,
       },
     ],
@@ -631,12 +622,7 @@ function regressedHeadline(v: AccountView, c: Change, fix: Fix, site: Site): Hea
       },
       {
         label: COPY.changes.openChange,
-        href: action(
-          'changeLog',
-          COPY.changes.openChange,
-          {},
-          { query: `?site=${c.site_id}&change=${c.id}` },
-        ).href,
+        href: changeHref(v.userId, c),
         primary: false,
       },
     ],

@@ -275,6 +275,8 @@ export interface RailEntry {
 
 /** What the Changes entry reads where V2_MONITORING_UI is on for the reader (account-shell.ts). */
 export const TIMELINE_LABEL = 'Timeline';
+/** Where that entry leads then. */
+export const TIMELINE_PATH = '/timeline';
 
 /** Where Today leads once V2_AGENCY_TODAY is on for the reader: the board takes the agency's home. */
 export const TODAY_PATH = '/agency';

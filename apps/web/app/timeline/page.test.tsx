@@ -260,6 +260,31 @@ describe('/timeline, which site', () => {
   });
 });
 
+describe('/timeline, at one change', () => {
+  const changeOf = async (p: Person) => {
+    const { rows } = await h.db.query<{ id: string }>(
+      `select c.id from public.changes c join public.sites s on s.id = c.site_id
+        where s.account_id = $1`,
+      [p.accountId],
+    );
+    return rows[0]!.id;
+  };
+
+  it('puts the link’s anchor on the day of the change it names', async () => {
+    const change = await changeOf(pro);
+    const { html } = await open(pro, { change });
+    expect(html.split(`id="change-${change}"`)).toHaveLength(2);
+  });
+
+  it('opens as ever for a change it does not show', async () => {
+    for (const change of [await changeOf(agency), 'x', ['a', 'b']]) {
+      const { answer, html } = await open(pro, { change });
+      expect(answer).toBe('rendered');
+      expect(html).not.toContain('id="change-');
+    }
+  });
+});
+
 describe('/timeline on Free', () => {
   it('shows the Free state, and reads and shows no history', async () => {
     const { text } = await open(free);
@@ -465,6 +490,9 @@ describe('/changes beside it', () => {
     );
     expect((await open(pro, { site: 'a&b=//x' }, { page })).answer).toBe(
       'NEXT_REDIRECT;/timeline?site=a%26b%3D%2F%2Fx',
+    );
+    expect((await open(pro, { site: second.id, change: 'c&1' }, { page })).answer).toBe(
+      `NEXT_REDIRECT;/timeline?site=${second.id}&change=c%261#change-c%261`,
     );
     expect(historyRead()).toEqual([]);
   });
