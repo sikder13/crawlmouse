@@ -1,5 +1,5 @@
 import '../../styles/v2/tokens.css';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
@@ -46,7 +46,7 @@ export default async function ChangesPage({
   const q = await searchParams;
   // Where the reader has the Timeline, the rail's entry and old links to this page lead there.
   if (monitoringUiOn(userId)) {
-    redirect(timelineHref(one(q.site), one(q.change)));
+    redirect(timelineHref(one(q.site), one(q.change)) as Route);
   }
   // The log links each change to its fix, so every fix a change names is read.
   const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
