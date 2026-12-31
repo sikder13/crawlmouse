@@ -396,7 +396,7 @@ export const SETTINGS_CHANGES: CopyChange[] = [
     locked: '25 sites, 5 seats, reports under your brand.',
     rendered: '25 client sites and 5 seats.',
     source:
-      'No report carries an agency’s brand yet (`client_report_page`, lib/v2/view/capabilities.ts); the Today board and per-client alert routing are named with their switches on',
+      'FACTS correction: no report carries an agency’s brand yet (`client_report_page`, lib/v2/view/capabilities.ts); the Today board and per-client alert routing are named with their switches on',
   },
   {
     screen: 'settings',
