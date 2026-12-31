@@ -10,7 +10,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CLEAN_VIEWER } from '../../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../../../../lib/v2/fixtures';
+import { clientRoutingView } from '../../../../lib/v2/view/client-routing';
 import { integrationsView } from '../../../../lib/v2/view/integrations';
+import { ClientRoutingTable } from './ClientRoutingTable';
 import { IntegrationsScreen } from './IntegrationsScreen';
 import styles from './IntegrationsScreen.module.css';
 
@@ -78,5 +80,22 @@ describe('Settings › Integrations in D2’s parts', () => {
     expect(rule('.panel', '(max-width: 760px)')).toContain('padding: 16px;');
     expect(rule('.body form', '(max-width: 760px)')).toContain('width: 100%;');
     expect(rule('.body form :is(button, input)', '(max-width: 760px)')).toContain('width: 100%;');
+  });
+});
+
+describe('an agency’s client routes, a row a client', () => {
+  it('names each row’s button for a screen reader by what it does and the client’s host', () => {
+    const none = { slack: null, webhook: null, contact: null };
+    const { table } = clientRoutingView([
+      { id: 'a', host: 'a.example', ...none, contact: 'ops@a.example' },
+      { id: 'b', host: 'b.example', ...none },
+    ]);
+    const d = new JSDOM(renderToStaticMarkup(<ClientRoutingTable table={table} />)).window.document;
+    expect([...d.querySelectorAll('tbody a')].map((a) => a.textContent)).toEqual([
+      'Change the route for a.example',
+      'Set up the route for b.example',
+    ]);
+    // The page's button goes to the first client not set up.
+    expect(d.querySelector('#client-to-set-up')!.textContent).toBe('b.example');
   });
 });
