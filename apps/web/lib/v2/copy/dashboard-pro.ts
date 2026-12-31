@@ -31,15 +31,14 @@ export const PRO_DASHBOARD_COPY = {
     rendersRate: (n: number) => `${n} a month`,
   },
   sites: {
-    weekly: (isoWeekday: number, hour: number) =>
-      `Weekly, ${WEEKDAYS_PLURAL[isoWeekday]} at ${String(hour).padStart(2, '0')}:00`,
-    monthly: (isoWeekday: number, hour: number) =>
-      `Monthly, first ${WEEKDAYS[isoWeekday]} at ${String(hour).padStart(2, '0')}:00`,
+    weekly: (isoWeekday: number, hour: number, zone: string) =>
+      `Weekly, ${WEEKDAYS_PLURAL[isoWeekday]} at ${String(hour).padStart(2, '0')}:00 ${zone}`,
+    monthly: (isoWeekday: number, hour: number, zone: string) =>
+      `Monthly, first ${WEEKDAYS[isoWeekday]} at ${String(hour).padStart(2, '0')}:00 ${zone}`,
     onDeploy: 'On each deploy · staging',
     paused: 'Paused · history kept',
     notScheduled: 'Not scheduled',
     nextDeploy: 'At the next deploy',
-    nextAt: (day: string, time: string) => `${day}, ${time}`,
     checkedNext: (checked: string, next: string) => `Checked ${checked} · next ${next}`,
     nextChecks: (next: string) => `Next checks ${next}`,
     noChange: 'No change',

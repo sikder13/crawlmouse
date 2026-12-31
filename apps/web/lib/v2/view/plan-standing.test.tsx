@@ -68,6 +68,7 @@ describe('the account’s first page', () => {
     };
     const text = shell({ ...agency, billing_period_months: 12 }).standing?.text;
     if (viewAt(data(agency), viewer).tier !== 'agency') throw new Error('not in its grace');
+    expect(shell(agency).standing!.link!.label).toBe('Update your card');
     expect(text).toMatch(
       /^Your Agency payment of \$990.* did not go through\. Agency stays on until /,
     );

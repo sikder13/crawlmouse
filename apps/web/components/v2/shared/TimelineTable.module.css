@@ -1,5 +1,7 @@
 .day {
   white-space: nowrap;
+  /* A link can lead to a day: it clears the sticky top bar. */
+  scroll-margin-top: 72px;
 }
 
 .seen {

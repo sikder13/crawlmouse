@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRefresh } from '@/lib/use-refresh';
 import type { OwnershipProbe } from '@/lib/report-owner-probe';
 import { WhiteLabelControls } from './WhiteLabelControls';
 import { VisibilityControls } from './VisibilityControls';
@@ -21,11 +21,11 @@ interface Props {
 // header updates — the write route already purged the cache tag). Visibility controls + the
 // private-vs-public prompt (§4) mount alongside the white-label control here.
 export function OwnerControls({ probe, slug, refetch }: Props) {
-  const router = useRouter();
+  const [, refresh] = useRefresh();
   const [showPrompt, setShowPrompt] = useState(false);
   const afterWrite = () => {
     refetch();
-    router.refresh();
+    refresh();
   };
 
   return (

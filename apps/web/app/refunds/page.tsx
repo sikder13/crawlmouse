@@ -6,8 +6,8 @@ import { directBuyPublic } from '@/lib/v2/sprint-flags';
 const TITLE = 'Refunds and cancelling';
 
 /**
- * Not indexed, and not in the sitemap, until V2_DIRECT_BUY is on for everyone: nothing links here
- * before then. Read at build time, as this page is static.
+ * Not indexed, and not in the sitemap, until V2_DIRECT_BUY is on for everyone: only Plan & billing
+ * links here before then. Read at build time, as this page is static.
  */
 export const metadata: Metadata = {
   title: TITLE,

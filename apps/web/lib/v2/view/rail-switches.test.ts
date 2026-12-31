@@ -29,9 +29,9 @@ const nav = (
     current,
     { role: 'owner' },
   ).nav;
-/** The entry at /changes: its heading, label and whether it is marked. */
+/** The Changes or Timeline entry: its heading, label and whether it is marked. */
 const changes = (items: NavItemView[]) => {
-  const n = items.find((i) => i.href === '/changes')!;
+  const n = items.find((i) => i.href === '/changes' || i.href === '/timeline')!;
   return [n.group, n.label, n.current];
 };
 const today = (items: NavItemView[]) => items.find((n) => n.label === 'Today')!.href;
@@ -210,6 +210,10 @@ describe('the error page’s frame', () => {
     expect(changes(markedFor(frame(LAB), '/changes').shell.nav)[1]).toBe('Timeline');
     expect(changes(markedFor(frame(CUSTOMER), '/changes').shell.nav)[1]).toBe('Changes');
     // A failed /timeline marks the same entry, by the name the reader's switch gives it.
+    expect(changes(markedFor(frame(LAB), '/timeline/watched-pages').shell.nav)[2]).toBe(true);
+    expect(markedFor(frame(LAB), '/timeline').currentIs).toBe('page');
+    expect(frame(LAB).nav.find((n) => n.label === 'Timeline')!.href).toBe('/timeline');
+    expect(frame(CUSTOMER).nav.find((n) => n.label === 'Changes')!.href).toBe('/changes');
     expect(changes(markedFor(frame(LAB), '/timeline').shell.nav)).toEqual([
       'Monitoring',
       'Timeline',

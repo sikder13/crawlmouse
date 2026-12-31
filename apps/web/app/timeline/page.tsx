@@ -12,6 +12,7 @@ import { readTimeline } from '@/lib/v2/account/timeline-read';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 import { noSiteTimeline, TIMELINE_PATH, timelineScreenView } from '@/lib/v2/view/timeline-screen';
+import { OpenAtHash } from '../sites/[id]/OpenAtHash';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 
 /**
  * The Timeline of one site (issue #696): `?site=`, or the first site of the account the caller acts
- * in. A 404 while V2_CHECKS_PUBLIC is off, where V2_MONITORING_UI is off for the caller, and for an
+ * in; `?change=` names the change whose day it opens at. A 404 while V2_CHECKS_PUBLIC is off, where V2_MONITORING_UI is off for the caller, and for an
  * address that names no live site of that account; the sign-in page for a caller who is not signed
  * in. The account is the viewer's, so a site of another of the caller's accounts is a 404 too.
  */
@@ -39,14 +40,18 @@ export default async function TimelinePage({
   if (!monitoringUiOn(r.kind === 'viewer' ? r.viewer.userId : r.userId)) return notFound();
   if (r.kind !== 'viewer') return <AccountStateScreen state={r.kind} />;
   const { viewer } = r;
-  const { site } = await searchParams;
+  const { site, change } = await searchParams;
   // A repeated parameter names no one site.
   if (Array.isArray(site)) return notFound();
   const read = await readTimeline(await supabaseServer(), viewer, site, new Date());
   if (read.kind === 'not_found') return notFound();
-  const data = read.kind === 'no_site' ? noSiteTimeline(viewer) : timelineScreenView(viewer, read);
+  const data =
+    read.kind === 'no_site'
+      ? noSiteTimeline(viewer)
+      : timelineScreenView(viewer, read, typeof change === 'string' ? change : undefined);
   return (
     <LiveActions>
+      <OpenAtHash />
       <TimelineScreen
         data={data}
         checkNow={

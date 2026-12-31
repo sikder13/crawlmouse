@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRefresh } from '@/lib/use-refresh';
 import { installDashboardRefresh } from './dashboard-refresh-logic';
 
 /**
@@ -13,7 +13,7 @@ import { installDashboardRefresh } from './dashboard-refresh-logic';
  * always-fresh deltas; high-traffic pages (homepage, reports) are untouched.
  */
 export function DashboardAutoRefresh() {
-  const router = useRouter();
-  useEffect(() => installDashboardRefresh(() => router.refresh(), document), [router]);
+  const [, refresh] = useRefresh();
+  useEffect(() => installDashboardRefresh(refresh, document), [refresh]);
   return null;
 }

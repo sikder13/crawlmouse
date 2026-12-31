@@ -1,12 +1,12 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 import { KEPT_WEBHOOK_COPY as COPY, refusalLine } from '../../../../lib/v2/copy/integrations';
 import type { KeptWebhookView } from '../../../../lib/v2/view/integrations';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
 import styles from './IntegrationsScreen.module.css';
@@ -22,11 +22,8 @@ export function KeptWebhookCard({ data }: { data: KeptWebhookView }) {
 
 /** Has the page read again after the removal, which takes the card away. */
 function LiveCard({ data }: { data: KeptWebhookView }) {
-  const router = useRouter();
-  const [refreshing, start] = useTransition();
-  return (
-    <KeptCard data={data} refreshing={refreshing} onRemoved={() => start(() => router.refresh())} />
-  );
+  const [refreshing, refresh] = useRefresh();
+  return <KeptCard data={data} refreshing={refreshing} onRemoved={refresh} />;
 }
 
 function KeptCard({

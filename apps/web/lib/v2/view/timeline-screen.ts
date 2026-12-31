@@ -5,9 +5,11 @@
 import type { Tier } from '../../entitlement-v2';
 import type { OpenIncident, TimelineSite } from '../account/timeline-read';
 import { TIMELINE_COPY as COPY } from '../copy/timeline';
+import { dayDate } from '../format';
 import { FivePartsSchema } from '../monitor/five-parts';
-import type { RailLabel } from './account-actions';
+import { TIMELINE_PATH, type RailLabel } from './account-actions';
 import { viewerShell, type FrameViewer, type ShellView } from './account-shell';
+import { changeAnchor } from './change-link';
 import type { HeadlineAction } from './dashboard-pro';
 import { freePlanActions, type FreePlanReader } from './free-plan';
 import {
@@ -18,7 +20,7 @@ import {
   type TimelineView,
 } from './timeline';
 
-export const TIMELINE_PATH = '/timeline';
+export { TIMELINE_PATH };
 
 export interface TimelineScreenView {
   shell: ShellView;
@@ -32,6 +34,8 @@ export interface TimelineScreenView {
   planActions: HeadlineAction[];
   /** The site's manual looks of the last 24 hours, for "Check now" to find its own in. */
   manualLooks: ManualLookSeen[];
+  /** The day of the change the address names, and the anchor its row carries; null when it names none. */
+  opened: { day: string; anchor: string } | null;
 }
 
 /** A manual look as the page last read it. */
@@ -102,6 +106,7 @@ export const noSiteTimeline = (viewer: Reader): TimelineScreenView => ({
   view: null,
   planActions: [],
   manualLooks: [],
+  opened: null,
 });
 
 export function timelineScreenView(
@@ -112,8 +117,10 @@ export function timelineScreenView(
     input: TimelineInput;
     incidents: readonly OpenIncident[];
   },
+  change?: string,
 ): TimelineScreenView {
   const { sites, site, input, incidents } = read;
+  const named = input.events.find((e) => e.id === change);
   return {
     shell: sitesFrame(viewer, sites, 'Changes'),
     site: {
@@ -126,5 +133,8 @@ export function timelineScreenView(
     view: timelineView(input),
     planActions: input.plan === 'free' ? freePlanActions(viewer) : [],
     manualLooks: manualLooks(input.looks, input.now),
+    opened: named
+      ? { day: dayDate(named.detected_at, input.zone), anchor: changeAnchor(named.id) }
+      : null,
   };
 }

@@ -441,7 +441,7 @@ const INVENTORY: [entry: string, why: string][] = [
     'array slice — selects whole Timeline day rows after the newest 14, shown under "Show earlier days"; no string is cut',
   ],
   [
-    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: <TimelineTable days={view.rows.slice(0, NEWEST_DAYS)} label={COPY.daysTitle} />',
+    'apps/web/components/v2/screens/timeline/TimelineScreen.tsx :: days={view.rows.slice(0, NEWEST_DAYS)}',
     'array slice — selects the newest 14 whole Timeline day rows for display; the remaining rows are shown under "Show earlier days" and no string is cut',
   ],
   [

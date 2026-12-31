@@ -35,6 +35,7 @@ export function TimelineScreen({
 }) {
   const { site, view } = data;
   const earlier = view?.rows.slice(NEWEST_DAYS) ?? [];
+  const { opened } = data;
   const picker = site !== null && site.options.length > 1;
   const check = view && view.state !== 'free' ? checkNow : null;
   const watched = site && view && view.state !== 'free' ? watchedPagesHref(site.id) : null;
@@ -73,12 +74,19 @@ export function TimelineScreen({
           {view.robots ? <RobotsDiffCard change={view.robots} host={site.host} /> : null}
           <Card as="section" className={shared.panel}>
             <CardHead title={COPY.daysTitle} />
-            <TimelineTable days={view.rows.slice(0, NEWEST_DAYS)} label={COPY.daysTitle} />
+            <TimelineTable
+              days={view.rows.slice(0, NEWEST_DAYS)}
+              label={COPY.daysTitle}
+              opened={opened}
+            />
             {earlier.length > 0 ? (
-              <details className={styles.earlier}>
+              <details
+                className={styles.earlier}
+                open={earlier.some((d) => d.day === opened?.day) || undefined}
+              >
                 <summary>{COPY.earlier(earlier.length)}</summary>
                 <div>
-                  <TimelineTable days={earlier} label={COPY.earlierTitle} />
+                  <TimelineTable days={earlier} label={COPY.earlierTitle} opened={opened} />
                 </div>
               </details>
             ) : null}

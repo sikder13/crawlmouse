@@ -29,7 +29,7 @@ import { signedHeaders } from './webhook-sign';
 export interface IncidentWebhookDeps {
   /** Whether V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the account. */
   on(accountId: string): Promise<boolean>;
-  sb: Pick<SupabaseClient, 'rpc'>;
+  sb: Pick<SupabaseClient, 'rpc' | 'from'>;
   /** Keys the destination hash; null when unset, and then nothing is sent. */
   pepper: string | null;
   post: PostWebhook;
@@ -113,6 +113,23 @@ export function incidentWebhook(
     return same ? { url: row.webhook_url, secret: row.signing_secret } : 'wrong_destination';
   }
 
+  /** What the settings page says of the webhook's last message, as a test send writes it too. */
+  async function noteDelivered(to: WebhookTarget, httpStatus: number | null): Promise<void> {
+    try {
+      await deps.sb
+        .from('webhook_destinations')
+        .update({
+          last_http_status: httpStatus,
+          consecutive_failures: 0,
+          last_delivered_at: deps.now().toISOString(),
+        })
+        .eq('id', to.webhookId)
+        .eq('account_id', to.account_id);
+    } catch {
+      // The message is delivered, and its own row is the record; this only summarises it.
+    }
+  }
+
   return {
     webhooksOn: deps.on,
     async sendWebhook(to, payload) {
@@ -123,7 +140,10 @@ export function incidentWebhook(
       const body = Buffer.from(JSON.stringify(incidentWebhookBody(payload)));
       const headers = signedHeaders(found.secret, body, to.deliveryId, deps.now());
       const result = await deps.post(found.url, body, headers);
-      if (result.ok) return { ok: true, httpStatus: result.httpStatus };
+      if (result.ok) {
+        await noteDelivered(to, result.httpStatus);
+        return { ok: true, httpStatus: result.httpStatus };
+      }
       const { reason, errorCode, httpStatus } = result;
       return { ok: false, reason, errorCode, retry: worthRetrying(httpStatus) };
     },

@@ -17,7 +17,7 @@ vi.mock('../account/AccountFrame', () => ({
   AccountFrame: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }));
 
-import { LOOK_REFRESH_MS } from './LookButton';
+import { LOOK_REFRESHES_MS } from './LookButton';
 import { TodayBoard } from './TodayBoard';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -110,10 +110,12 @@ describe('a press', () => {
     );
     expect(button()).toBeNull();
     expect(document.activeElement).toBe(status());
-    await act(async () => vi.advanceTimersByTime(LOOK_REFRESH_MS - 1));
+    await act(async () => vi.advanceTimersByTime(LOOK_REFRESHES_MS[0]! - 1));
     expect(refresh).not.toHaveBeenCalled();
-    await act(async () => vi.advanceTimersByTime(60_000));
+    await act(async () => vi.advanceTimersByTime(1));
     expect(refresh).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTime(600_000));
+    expect(refresh).toHaveBeenCalledTimes(LOOK_REFRESHES_MS.length);
   });
 
   it('leaves focus where the reader has moved it', async () => {

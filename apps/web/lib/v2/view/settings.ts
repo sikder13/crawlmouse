@@ -34,6 +34,7 @@ import { FREE_SCHEDULE, accountShellView, type ShellView } from './account-shell
 import { FREE_FIXES } from './free-fixes';
 import { ACCOUNT_COPY } from '../copy/account';
 import { DELETE_COPY, deletionMoney } from '../copy/deletion';
+import { BUY_COPY } from '../copy/pricing';
 import {
   DELETE_BLOCKED_SENTENCES,
   OWN_ACCOUNT_COPY as OWN,
@@ -49,6 +50,7 @@ import { BILLING_NOTICES, KEPT, PLAN_STATE_COPY as STATE } from '../copy/billing
 import { UPGRADE_COPY } from '../copy/upgrade';
 import { upgradeRefusal } from '../../billing/upgrade-refusal';
 import { supportMailto } from '../support/mailto';
+import { REFUNDS_HREF } from './pricing';
 import { ZONE_OPTIONS, listedZone, type ZoneOption } from './zone-field';
 
 export const CC27B_ROUTES = {
@@ -376,6 +378,8 @@ export interface SettingsView {
      * first click (`cancelStep: 'confirm'`) where the Cancel row offers one; null otherwise.
      */
     confirm: { text: string; action: ActionView } | null;
+    /** The page of the refund and cancelling terms; null on Free, which has nothing to cancel. */
+    refunds: { label: string; href: string } | null;
   };
   columns: typeof COPY.columns;
   /** "Email support": the support link with the account's id and this page's path (CC-33 D5). */
@@ -922,6 +926,7 @@ export function settingsView(
             ),
           }
         : null,
+      refunds: v.tier === 'free' ? null : { label: BUY_COPY.cancel.link, href: REFUNDS_HREF },
     },
     columns: COPY.columns,
     support: {

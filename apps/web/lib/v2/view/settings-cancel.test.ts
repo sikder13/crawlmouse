@@ -35,6 +35,45 @@ describe('the cancel parameter', () => {
   });
 });
 
+describe('the link to the refund and cancelling terms', () => {
+  const TERMS = { label: 'How refunds and cancelling work', href: '/refunds' };
+  type Account = (typeof trial.accounts)[number];
+  const onPlan = (over: Partial<Account>) =>
+    settingsView(
+      {
+        ...trial,
+        accounts: trial.accounts.map((a) =>
+          a.id === onTrial.accountId
+            ? {
+                ...a,
+                ...over,
+                state_history: [
+                  ...a.state_history,
+                  { state: over.state!, since: '2026-10-28T10:00:00Z' },
+                ],
+              }
+            : a,
+        ),
+      },
+      onTrial,
+      { role: 'owner' },
+    ).plan;
+  const pro = (months: 1 | 12) =>
+    onPlan({ state: 'pro', billing_period_months: months, renews_at: '2026-11-28T10:00:00Z' });
+
+  it('is there on a trial and on each paid plan', () => {
+    expect(settingsView(trial, onTrial).plan.refunds).toEqual(TERMS);
+    expect(settingsView(agency, onAgency).plan.refunds).toEqual(TERMS);
+    expect([pro(1).name, pro(1).refunds]).toEqual(['Pro', TERMS]);
+    expect([pro(12).name, pro(12).refunds]).toEqual(['Pro', TERMS]);
+  });
+
+  it('is not there on Free, which has paid nothing', () => {
+    const free = onPlan({ state: 'free', billing_period_months: null, trial_ends_at: null });
+    expect([free.name, free.refunds]).toEqual(['Free', null]);
+  });
+});
+
 describe('Cancel, the second click (D1)', () => {
   it('is not offered before the first click', () => {
     expect(settingsView(agency, onAgency, { role: 'owner' }).plan.confirm).toBeNull();

@@ -35,6 +35,7 @@ import {
   ACCOUNT_NAV,
   AGENCY_NAV,
   TIMELINE_LABEL,
+  TIMELINE_PATH,
   TODAY_PATH,
   action,
   type ActionView,
@@ -449,13 +450,13 @@ export interface RailFacts {
 }
 
 /**
- * An entry as the reader's switches have it: Changes reads Timeline with V2_MONITORING_UI on, and
+ * An entry as the reader's switches have it: with V2_MONITORING_UI on Changes is the Timeline, and
  * with V2_AGENCY_TODAY on Today opens the board at /agency and Clients the matrix beside it. With both
  * off, the entry as listed.
  */
 function switched(n: RailEntry, userId: string | null): Pick<RailEntry, 'label' | 'href'> {
   if (n.label === 'Changes' && monitoringUiOn(userId))
-    return { label: TIMELINE_LABEL, href: n.href };
+    return { label: TIMELINE_LABEL, href: TIMELINE_PATH };
   if (n.label === 'Today' && agencyTodayOn(userId)) return { label: n.label, href: TODAY_PATH };
   if (n.label === 'Clients') return { label: n.label, href: clientListHref(userId) };
   return { label: n.label, href: n.href };

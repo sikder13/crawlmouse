@@ -8,15 +8,16 @@
  * is page.test.tsx's, and the status address's own answers are its route test's.
  */
 import type { Check } from '@crawlmouse/types/v2';
-import { act, type ReactNode } from 'react';
+import { act, startTransition, use, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { REDRAW_MS } from '@/lib/use-refresh';
 import { FirstCheckHead, SiteHead } from '@/components/v2/screens/site/SiteHeads';
 import { fixture } from '@/lib/v2/fixtures';
 import type { CheckStanding } from '@/lib/v2/view/first-check';
 import { sitePage, type SitePageView } from '@/lib/v2/view/site';
-import { CHECK_POLL_MS, CheckWatch } from './CheckWatch';
+import { CHECK_LOADS, CHECK_POLL_MS, CheckWatch } from './CheckWatch';
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
@@ -172,13 +173,46 @@ describe('CheckWatch, asking', () => {
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it('the page load slow to come: neither asks nor loads again while it waits', async () => {
+  it('the page load that does not come: asks no more, and loads CHECK_LOADS times at an interval', async () => {
     status = null;
     await draw(FIRST, standing(FIRST, 'running'));
-    await pass(CHECK_POLL_MS * 5);
+    await pass(CHECK_POLL_MS * 2 - 1);
     await show('hidden');
     await show('visible');
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    await pass(1);
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    await pass(CHECK_POLL_MS * 10);
     expect(asked).toHaveLength(1);
+    expect(router.refresh).toHaveBeenCalledTimes(CHECK_LOADS);
+  });
+
+  it('a page that has come without React being told is drawn, from one load', async () => {
+    type Page = Promise<ReactNode> & { status?: string; value?: ReactNode };
+    const page = (c: CheckStanding | null): Page => {
+      const value = (
+        <CheckWatch siteId={FIRST.site} check={c && { id: c.id, until: null }} readAt={iso()}>
+          {c ? 'check running' : 'Technical SEO B 79'}
+        </CheckWatch>
+      );
+      return Object.assign(Promise.resolve(value), { status: 'fulfilled', value });
+    };
+    const next: Page = Object.assign(new Promise<ReactNode>(() => {}), { status: 'pending' });
+    const first = page(standing(FIRST, 'running'));
+    function Route() {
+      const [shown, setShown] = useState(first);
+      router.refresh.mockImplementation(() => startTransition(() => setShown(next)));
+      return use(shown as Promise<ReactNode>);
+    }
+    status = null;
+    await act(() => root.render(<Route />));
+    await pass(CHECK_POLL_MS);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    Object.assign(next, page(null));
+    expect(host.textContent).toBe('check running');
+    await pass(REDRAW_MS);
+    expect(host.textContent).toBe('Technical SEO B 79');
+    await pass(CHECK_POLL_MS * 10);
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 

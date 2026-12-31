@@ -171,8 +171,13 @@ describe('decideEdit', () => {
       ),
     ).toEqual({ ok: true, patch: { competitor_hosts: ['a.example'] } });
     expect(
-      await decideEdit({ competitorHosts: ['Shop.example'] }, SITE, entitlement('pro'), PUBLIC),
-    ).toEqual({ ok: false, status: 400, code: 'invalid_host', field: 'competitorHosts' });
+      await decideEdit(
+        { competitorHosts: ['a.example', 'Shop.example'] },
+        SITE,
+        entitlement('pro'),
+        PUBLIC,
+      ),
+    ).toEqual({ ok: false, status: 400, code: 'own_host', field: 'competitorHosts' });
     expect(
       await decideEdit({ competitorHosts: ['not a host'] }, SITE, entitlement('pro'), PUBLIC),
     ).toEqual({ ok: false, status: 400, code: 'invalid_host', field: 'competitorHosts' });
