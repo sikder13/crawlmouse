@@ -4,7 +4,7 @@
  * adds, and Free's limits. Each case reads the vector that tells its screen from its neighbours: the
  * plan by its effective tier, never trialled against back from a trial.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   freeBackDataset,
   freeBackViewer,
@@ -384,5 +384,43 @@ describe('A change the scheduled check found (screen 9)', () => {
     // Back on Free on 8 Nov, the latest check is still Fri 30 Oct's, run while on the trial.
     const v = dashboardView(freeBackDataset(), freeBackViewer()).free!;
     expect(v.head.screen).toBe('back');
+  });
+});
+
+describe('What Pro adds, by the reader’s switches', () => {
+  const LAB = 'b0000000-0000-4000-8000-000000000001';
+  const CUSTOMER = 'b0000000-0000-4000-8000-000000000002';
+  const WEEKLY = 'Weekly, not monthly: a change is found within a week';
+  const DAILY = 'Watched every day, robots.txt every hour: a change is found the day it happens';
+  const SLACK = '5 sites, 2 seats, Slack alerts';
+  const ALERTS = '5 sites, 2 seats, alerts by email, Slack or webhook';
+  const rows = (userId: string | null = CUSTOMER) => {
+    const { rows } = dashboardView(freeBackDataset(), { ...freeBackViewer(), userId }).free!.pro;
+    const value = (key: string) => rows.find((r) => r.key === key)!.value;
+    return [value('checks'), value('sites')];
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    ['', '', '', [WEEKLY, SLACK]],
+    ['1', '', '', [DAILY, SLACK]],
+    ['', '1', '1', [WEEKLY, ALERTS]],
+    ['1', '1', '1', [DAILY, ALERTS]],
+    // Incidents send nothing without the engine, so they are not on.
+    ['1', '', '1', [DAILY, SLACK]],
+  ])('screens %j, engine %j, incident alerts %j', (ui, engine, incidents, said) => {
+    vi.stubEnv('V2_MONITORING_UI', ui);
+    vi.stubEnv('V2_MONITORING_ENGINE', engine);
+    vi.stubEnv('V2_INCIDENT_ALERTS', incidents);
+    expect(rows()).toEqual(said);
+  });
+
+  it('at preview, for a listed reader only', () => {
+    for (const name of ['V2_MONITORING_UI', 'V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'])
+      vi.stubEnv(name, 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
+    expect(rows(LAB)).toEqual([DAILY, ALERTS]);
+    expect(rows(CUSTOMER)).toEqual([WEEKLY, SLACK]);
+    expect(rows(null)).toEqual([WEEKLY, SLACK]);
   });
 });
