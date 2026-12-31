@@ -53,6 +53,9 @@ none creates it: 201, with `signing_secret`. A `PUT` where there is one changes 
 id. A field left out keeps its stored value. The signing secret changes, and is shown, with
 `rotateSecret: true`. A rotation sent with other changes is saved with them in one call.
 
+On Free, `GET`, `PUT` and `POST` answer 402 `upgrade_required`. `DELETE` still works there, so a webhook
+kept after a downgrade can be removed.
+
 The database function has no way to create without replacing, so two first saves at the same moment can
 both bring a secret, and the later one is stored. The answer to a first save therefore reads the secret
 back, and leaves out one that is no longer stored. A replacement can still land after that read, or on a

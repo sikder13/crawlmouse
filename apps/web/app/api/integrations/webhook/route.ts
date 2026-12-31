@@ -39,10 +39,10 @@ interface Caller {
 /**
  * The caller, or the answer that refuses them. In order: 404 with the switch off, or in preview for
  * anyone it does not list; 401 with no session; 403 `role_refused` for a role `seat_may` does not let
- * edit the account's alerts; 402 on Free. The account is the one the caller acts in, from their
- * session: no field of the request names one.
+ * edit the account's alerts; 402 on Free, unless `free` lets it through. The account is the one the
+ * caller acts in, from their session: no field of the request names one.
  */
-async function authorise(): Promise<Response | Caller> {
+async function authorise(free: 'refused' | 'allowed' = 'refused'): Promise<Response | Caller> {
   const state = webhooksAndDeployHooks();
   if (state === 'off') return notFound();
   const sb: SupabaseClient = await supabaseServer();
@@ -63,7 +63,7 @@ async function authorise(): Promise<Response | Caller> {
   });
   if (error) throw new Error(`seat_may failed: ${error.message}`);
   if (allowed !== true) return refuse(403, 'role_refused');
-  if (tier === 'free') return upgradeRequired();
+  if (tier === 'free' && free === 'refused') return upgradeRequired();
 
   const scope = await sb.from('seats').select('client_scope_all').eq('id', seat.id).maybeSingle();
   if (scope.error) throw new Error(`seats read failed: ${scope.error.message}`);
@@ -218,10 +218,13 @@ export async function PUT(req: Request) {
   });
 }
 
-/** Removes a webhook. The database deletes its URL and signing secret with the row. */
+/**
+ * Removes a webhook. The database deletes its URL and signing secret with the row. Open on Free too, so
+ * a webhook kept after a downgrade can still be removed.
+ */
 export async function DELETE(req: Request) {
   if (!checksPublicEnabled()) return notFound();
-  const caller = await authorise();
+  const caller = await authorise('allowed');
   if (caller instanceof Response) return caller;
   const target = TargetSchema.safeParse(await jsonOf(req));
   if (!target.success) return refuse(400, 'invalid');

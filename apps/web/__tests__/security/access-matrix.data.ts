@@ -1425,7 +1425,7 @@ const ROUTES: readonly Spec[] = [
     gate: 'seat_may',
     action: 'edit_account_alerts',
     detail:
-      'Reads, sets, tests and removes the account’s outgoing webhooks after `seat_may(edit_account_alerts)`, on a paid tier. A site’s own needs `is_member_for_site` as well, and a seat scoped to some sites is refused the account-wide one.',
+      'Reads, sets, tests and removes the account’s outgoing webhooks after `seat_may(edit_account_alerts)`, on a paid tier; removing one is open on Free too. A site’s own needs `is_member_for_site` as well, and a seat scoped to some sites is refused the account-wide one.',
     check: at('app/api/integrations/webhook/route.ts', 'seat_may'),
     proof: by(
       'app/api/integrations/webhook/route.test.ts',

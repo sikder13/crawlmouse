@@ -249,6 +249,16 @@ const stored = async (accountId: string) =>
       [accountId],
     )
   ).rows;
+/** The account's paid plan ends; what it stored stays. */
+const toFree = (accountId: string) =>
+  h.db.query(
+    `update public.accounts set state = 'free', tier = 'free', current_subscription_id = null,
+       site_limit = 1, seat_limit = 1, competitor_limit = 0,
+       state_history = state_history || jsonb_build_array(jsonb_build_object('state', 'free', 'since',
+         greatest(now(), (state_history -> -1 ->> 'since')::timestamptz + interval '1 millisecond')::text))
+     where id = $1`,
+    [accountId],
+  );
 const activeHooks = async (siteId: string) =>
   (
     await h.db.query<{ token_hash: string }>(
@@ -625,14 +635,7 @@ describe('who sees what', () => {
     const { owner, site } = await account();
     await refreshed();
     await press(row(site.host), 'Create an address');
-    await h.db.query(
-      `update public.accounts set state = 'free', tier = 'free', current_subscription_id = null,
-         site_limit = 1, seat_limit = 1, competitor_limit = 0,
-         state_history = state_history || jsonb_build_array(jsonb_build_object('state', 'free', 'since',
-           greatest(now(), (state_history -> -1 ->> 'since')::timestamptz + interval '1 millisecond')::text))
-       where id = $1`,
-      [owner.accountId],
-    );
+    await toFree(owner.accountId);
     await reload();
     expect(webhook()).toBeNull();
     expect(labels(row(site.host))).toEqual([`Delete the deploy hook of ${site.host}`]);
@@ -640,6 +643,37 @@ describe('who sees what', () => {
     await press(row(site.host), 'Delete it');
     expect(await activeHooks(site.id)).toEqual([]);
     expect(hooks()).toBeNull();
+  });
+
+  it('the database lets Free delete a webhook kept from a paid plan, and its two secrets go with it', async () => {
+    const { owner } = await savedWebhook();
+    const { rows } = await h.db.query<{ url: string; signing: string }>(
+      `select url_vault_secret_id as url, signing_vault_secret_id as signing
+         from public.webhook_destinations where account_id = $1`,
+      [owner.accountId],
+    );
+    const secrets = async () =>
+      (
+        await h.db.query(`select id from vault.secrets where id in ($1, $2)`, [
+          rows[0]!.url,
+          rows[0]!.signing,
+        ])
+      ).rows.length;
+    expect(await secrets()).toBe(2);
+    await toFree(owner.accountId);
+    const ask = async (method: string) => {
+      const res = await toRoute('/api/integrations/webhook', {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: method === 'PUT' ? '{"enabled":false}' : '{}',
+      });
+      return [res.status, await res.json()];
+    };
+    expect(await ask('PUT')).toEqual([402, { code: 'upgrade_required', gate: 'webhook' }]);
+    expect(await secrets()).toBe(2);
+    expect(await ask('DELETE')).toEqual([200, { webhook: null }]);
+    expect(await stored(owner.accountId)).toEqual([]);
+    expect(await secrets()).toBe(0);
   });
 
   it('in preview, a listed user id sees them and another person does not', async () => {
