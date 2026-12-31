@@ -5,12 +5,12 @@
  * arrived: a row stores that a message was sent, and no more.
  */
 import { INCIDENTS_COPY as COPY } from '../copy/incidents';
+import { dayDateTime } from '../format';
 import type { DeliveryChannel, DeliveryStatus, MessageKind } from '../record/read-deliveries';
 import { readerRole, viewAt, type AccountDataset, type Viewer } from './account';
 import { accountShellView } from './account-shell';
 import {
   ALERTS_LINKS,
-  stamp,
   tabLinks,
   WINDOW_DAYS,
   type AlertsLinks,
@@ -75,7 +75,7 @@ export function storedSentView(
     head: {
       meta: COPY.storedList.sites(sites),
       title: rows.length ? S.title(failed.length, rows.length, cut.messages) : S.none(WINDOW_DAYS),
-      lead: last ? S.lastFailed(stamp(last.recordedAt, zone)) : COPY.sentLead,
+      lead: last ? S.lastFailed(dayDateTime(last.recordedAt, zone)) : COPY.sentLead,
       primary: last?.incident
         ? { label: COPY.openIncident, href: links.incident(last.incident.id) }
         : null,
@@ -84,7 +84,10 @@ export function storedSentView(
     rows: rows.map((r) => ({
       key: r.id,
       // The column is headed "Sent", so any other time says what it is.
-      at: r.sentAt === null ? S.recorded(stamp(r.recordedAt, zone)) : stamp(r.sentAt, zone),
+      at:
+        r.sentAt === null
+          ? S.recorded(dayDateTime(r.recordedAt, zone))
+          : dayDateTime(r.sentAt, zone),
       message: messageOf(r),
       to: r.to ?? COPY.history.unnamed[r.channel],
       by: S.channels[r.channel],

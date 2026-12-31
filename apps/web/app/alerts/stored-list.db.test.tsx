@@ -213,7 +213,7 @@ describe('the stored incidents', () => {
     const changed = FIVE_PART.what_changed;
     expect(rows(main)).toEqual([
       [
-        'Tue 29 Dec, 08:00',
+        'Tue 29 Dec, 08:00 UTC',
         'Problem: Urgent',
         open(HOST, changed),
         `Warning: Open${COPY.unanswered}`,
@@ -221,23 +221,23 @@ describe('the stored incidents', () => {
         '1 day',
       ],
       [
-        'Mon 28 Dec, 08:00',
+        'Mon 28 Dec, 08:00 UTC',
         'Warning: Worth knowing',
         open('blog.lab.crawlmouse.com', 'The pricing page lost its text.'),
-        'Warning: OpenSomeone is on it since Tue 29 Dec, 09:00',
+        'Warning: OpenSomeone is on it since Tue 29 Dec, 09:00 UTC',
         COPY.nobodyYet,
         '2 days',
       ],
       [
-        'Sun 27 Dec, 08:00',
+        'Sun 27 Dec, 08:00 UTC',
         'Problem: Urgent',
         open(HOST, changed),
-        'OK: RecoveredProven Sun 27 Dec, 10:20',
+        'OK: RecoveredProven Sun 27 Dec, 10:20 UTC',
         COPY.nobody,
         '2 h 20 min',
       ],
       [
-        'Sat 26 Dec, 08:00',
+        'Sat 26 Dec, 08:00 UTC',
         'For the record',
         open(HOST, COPY.noParts),
         'ClosedIntended',
@@ -256,6 +256,20 @@ describe('the stored incidents', () => {
       );
       expect(opened).toContain(i === 1 ? 'blog.lab.crawlmouse.com' : HOST);
       expect(opened).not.toContain(COPY.sample);
+    }
+  });
+
+  it('names the account’s time zone with each time', async () => {
+    await w.rows(`update public.accounts set timezone = 'America/New_York' where id = $1`, [
+      w.accountId,
+    ]);
+    try {
+      await w.open({ closed_at: '2026-12-29T09:00:00.000Z', close_reason: 'recovered' });
+      const [opened, , , state] = rows((await drawn()).main)[0]!;
+      expect(opened).toBe('Tue 29 Dec, 03:00 EST');
+      expect(state).toBe('OK: RecoveredProven Tue 29 Dec, 04:00 EST');
+    } finally {
+      await w.rows(`update public.accounts set timezone = 'UTC' where id = $1`, [w.accountId]);
     }
   });
 
