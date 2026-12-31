@@ -27,7 +27,11 @@ const row: AgencyAccountRow = {
   firstSite: 'clientsite.com',
 };
 
-const render = (interval: 'month' | 'year', open: AgencyAccountRow | null) =>
+const render = (
+  interval: 'month' | 'year',
+  open: AgencyAccountRow | null,
+  renewalEmail?: boolean,
+) =>
   renderToStaticMarkup(
     <AgencyTrialScreen
       view={agencyTrialView(
@@ -38,6 +42,7 @@ const render = (interval: 'month' | 'year', open: AgencyAccountRow | null) =>
           standing: { held: false, billing: [], used: null, open },
           customers: new Map(),
           cancelAsked: null,
+          renewalEmail,
         },
         NOW,
       )}
@@ -93,6 +98,36 @@ describe('the Agency trial page names only capabilities it can account for', () 
       expect(values.filter(([coming, value]) => !coming && value === 'coming')).toEqual([]);
       expect(values.some(([, value]) => value === 'coming')).toBe(true);
     }
+  });
+
+  // Issue #802: the email sentence carries no "coming" mark with the yearly reminder off or on, and the
+  // page's other marks do not move with it.
+  it.each([
+    ['month', false],
+    ['month', true],
+    ['year', false],
+    ['year', true],
+  ] as const)('%s, renewal email %s: no mark on the email sentence', (interval, on) => {
+    const marks = (html: string) =>
+      new JSDOM(html).window.document.querySelectorAll('[data-v2-coming]').length;
+    const html = render(interval, null, on);
+    const fine = [...new JSDOM(html).window.document.querySelectorAll('form p')].find((p) =>
+      p.textContent!.includes('Stripe sends the receipts.'),
+    )!;
+    expect(fine.textContent).toContain(on ? 'Only these, and no others:' : 'Three kinds of email');
+    expect(fine.textContent!.includes('renewal reminder')).toBe(on);
+    expect(fine.querySelector('[data-capability]')!.getAttribute('data-capability')).toBe(
+      'change_emails trial_reminder',
+    );
+    expect(fine.querySelector('[data-v2-coming]')).toBeNull();
+    expect(
+      [...fine.querySelectorAll('a')].map((a) => [a.getAttribute('href'), a.textContent]),
+    ).toEqual([
+      ['/terms', 'Terms'],
+      ['/privacy', 'Privacy'],
+    ]);
+    expect(marks(html)).toBeGreaterThan(3);
+    expect(marks(html)).toBe(marks(render(interval, null)));
   });
 
   it('does not say a domain and logo can be set under Branding', () => {

@@ -86,6 +86,8 @@ export interface AgencyTrialInput {
   customers: ReadonlyMap<string, string | null>;
   /** The account whose Cancel was asked (`?cancel=<id>`): its confirmation is shown. */
   cancelAsked: string | null;
+  /** Whether the yearly renewal reminder is on for everyone (`sprintPublic`); off when left out. */
+  renewalEmail?: boolean;
 }
 
 /** A form on the page: its route, method and hidden fields. */
@@ -241,7 +243,7 @@ export function agencyTrialView(input: AgencyTrialInput, now: Date): AgencyTrial
     },
     consent: COPY.consent(interval),
     hints: { agencyName: tagged(COPY.agencyNameHint), site: tagged(COPY.siteHint) },
-    fine: tagged(COPY.fine()),
+    fine: tagged(COPY.fine(input.renewalEmail)),
     aside: {
       kicker: COPY.aside.kicker(interval),
       title: tagged(COPY.aside.title),

@@ -9,6 +9,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { readAgencyAccounts } from '@/lib/v2/pricing/read';
 import { readUsedAgencyTrial } from '@/lib/v2/pricing/used-trial';
+import { sprintPublic } from '@/lib/v2/sprint-flags';
 import { agencyStanding, agencyTrialPath, agencyTrialView } from '@/lib/v2/view/agency-trial';
 import { intervalFrom } from '@/lib/v2/view/pricing';
 
@@ -69,6 +70,7 @@ export default async function AgencyTrialPage({
       standing,
       customers,
       cancelAsked: typeof params.cancel === 'string' ? params.cancel : null,
+      renewalEmail: sprintPublic().renewalEmail,
     },
     now,
   );
