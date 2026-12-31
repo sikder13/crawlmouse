@@ -19,10 +19,10 @@
  */
 import type { safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import type { LookEvent } from '../record/record-event';
-import type { LookStore } from './look-store';
+import type { LookResult, LookStore } from './look-store';
 import { lookable, recordRobots, type LookGate } from './robots-functions';
 import { fetchRobots } from './robots-hourly';
-import type { SentinelStore, WatchableSite } from './sentinel-work';
+import { declaredRead, type SentinelStore, type WatchableSite } from './sentinel-work';
 import { postable, type WatchedPagesStore } from './watched-pages-look';
 
 export const MANUAL_LOOKS_PER_DAY = 6;
@@ -40,7 +40,7 @@ export const pagesRequested = (siteId: string, lookId: string): PagesRequested =
 });
 
 export interface ReadNowDeps extends LookGate {
-  looks: Pick<LookStore, 'robotsLast' | 'settle'>;
+  looks: Pick<LookStore, 'robotsLast' | 'settle' | 'storeAccess'>;
   pages: Pick<WatchedPagesStore, 'enabled'>;
   record(event: LookEvent): Promise<boolean>;
   fetch: typeof safeFetch;
@@ -49,7 +49,8 @@ export interface ReadNowDeps extends LookGate {
 
 /**
  * What a manual look and a deploy look read, into the row `look` names: robots.txt, and then the site's
- * watched pages, which settle the row. A site with none is settled here, from robots.txt alone.
+ * watched pages, which settle the row. A site with none is settled here, from robots.txt alone. What
+ * robots.txt says to each crawler is stored on the row either way, and the pages add to it.
  */
 export async function readNow(
   deps: ReadNowDeps,
@@ -66,19 +67,22 @@ export async function readNow(
     detectedAt: at,
     where: 'robots.txt',
   });
+  const access = answer.read ? declaredRead(answer.body, at) : null;
   // Before the pages are asked for: what they say does not take `changed` back.
-  if (changes > 0) await deps.looks.settle(lookId, { outcome: 'changed' }, at);
+  if (changes > 0) await deps.looks.settle(lookId, { outcome: 'changed' }, at, access);
 
   if (postable(await deps.pages.enabled(siteId), site.host).length > 0) {
+    if (changes === 0 && access) await deps.looks.storeAccess(lookId, access);
     await deps.send(pagesRequested(siteId, lookId));
   } else if (changes === 0) {
-    await deps.looks.settle(lookId, answer.read ? { outcome: 'unchanged' } : answer.result, at);
+    const result: LookResult = answer.read ? { outcome: 'unchanged' } : answer.result;
+    await deps.looks.settle(lookId, result, at, access);
   }
 }
 
 export interface ManualLookDeps extends ReadNowDeps {
   sites: Pick<SentinelStore, 'watchableSite'>;
-  looks: Pick<LookStore, 'openManual' | 'dropManual' | 'countManual' | 'robotsLast' | 'settle'>;
+  looks: ReadNowDeps['looks'] & Pick<LookStore, 'openManual' | 'dropManual' | 'countManual'>;
   global(): Promise<boolean>;
 }
 

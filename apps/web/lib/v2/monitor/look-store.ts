@@ -27,6 +27,15 @@ export type LookResult =
 /** `looks.crawler_access`: what a look found of each crawler, by its registry token. */
 export type CrawlerAccess = Record<string, Exclude<VerdictClass, 'unknown'>>;
 
+/**
+ * What the robots.txt a look read said to one crawler: for each answer, when it was first and last read
+ * so. The hourly reads share one row a day, and a crawler may be let in and shut out in it.
+ */
+export type DeclaredReads = { [met in 'allowed' | 'blocked']?: [first: string, last: string] };
+
+/** `looks.crawler_access` as stored: a crawler's class, or what robots.txt alone declared of it. */
+export type StoredAccess = Record<string, CrawlerAccess[string] | DeclaredReads>;
+
 /** What a daily, manual or deploy look is stored as until it is settled. */
 export const NOT_FINISHED = { outcome: 'failed', reason: 'not_finished' } as const;
 
@@ -42,6 +51,8 @@ export interface RobotsDay {
   finishedAt: string;
   contentHash: string | null;
   body: string | null;
+  /** What each crawler was told, over the day's reads; null when none succeeded. */
+  access: StoredAccess | null;
 }
 
 /** The last robots.txt that was read: its hash and its text. */
@@ -77,17 +88,23 @@ export interface LookStore {
   dropManual(lookId: string): Promise<void>;
   /** The site's manual looks started after `since`. */
   countManual(siteId: string, since: string): Promise<number>;
-  look(lookId: string): Promise<{ siteId: string; kind: LookKind } | null>;
+  look(
+    lookId: string,
+  ): Promise<{ siteId: string; kind: LookKind; access: StoredAccess | null } | null>;
   /**
    * Ends a look. A look already `changed` stays so. `access` is stored with the outcome; without it the
-   * row keeps the crawler access it has.
+   * row keeps the crawler access it has. A row already `changed` keeps the access it has too, unless
+   * `merged` says that `access` holds it.
    */
   settle(
     lookId: string,
     result: LookResult,
     at: string,
-    access?: CrawlerAccess | null,
+    access?: StoredAccess | null,
+    merged?: boolean,
   ): Promise<void>;
+  /** Stores a look's crawler access, and does not end the look. */
+  storeAccess(lookId: string, access: StoredAccess): Promise<void>;
   robotsDay(siteId: string, day: string): Promise<RobotsDay | null>;
   /** The last robots.txt the hourly reads read, on a day before `day` when given; null for none. */
   robotsLast(siteId: string, day?: string): Promise<RobotsBaseline | null>;
@@ -199,14 +216,20 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
     async look(lookId) {
       const { data, error } = await sb
         .from('looks')
-        .select('site_id, kind')
+        .select('site_id, kind, crawler_access')
         .eq('id', lookId)
         .maybeSingle();
       check('reading a look', error);
-      return data ? { siteId: data.site_id as string, kind: data.kind as LookKind } : null;
+      return data
+        ? {
+            siteId: data.site_id as string,
+            kind: data.kind as LookKind,
+            access: data.crawler_access as StoredAccess | null,
+          }
+        : null;
     },
 
-    async settle(lookId, result, at, access) {
+    async settle(lookId, result, at, access, merged = false) {
       const said = access ? { crawler_access: access } : {};
       const row = { ...resultColumns(result), finished_at: at, ...said };
       const update = sb.from('looks').update(row).eq('id', lookId);
@@ -216,12 +239,14 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
       check('settling a look', error);
       if (!access || (data as unknown[]).length > 0) return;
       // The row is `changed` already and stays so; what the crawlers met is still to be stored.
-      const { error: unsaid } = await sb
-        .from('looks')
-        .update(said)
-        .eq('id', lookId)
-        .is('crawler_access', null);
+      const store = sb.from('looks').update(said).eq('id', lookId);
+      const { error: unsaid } = await (merged ? store : store.is('crawler_access', null));
       check("storing a look's crawler access", unsaid);
+    },
+
+    async storeAccess(lookId, access) {
+      const { error } = await sb.from('looks').update({ crawler_access: access }).eq('id', lookId);
+      check("storing a look's crawler access", error);
     },
 
     async robotsDay(siteId, day) {
@@ -229,7 +254,7 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
         'hourly_robots_day',
         siteId,
         day,
-        'id, outcome, reason, read_count, failed_count, finished_at, content_hash, body',
+        'id, outcome, reason, read_count, failed_count, finished_at, content_hash, body, crawler_access',
       );
       return r
         ? {
@@ -241,6 +266,7 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
             finishedAt: r.finished_at as string,
             contentHash: r.content_hash as string | null,
             body: r.body as string | null,
+            access: r.crawler_access as StoredAccess | null,
           }
         : null;
     },
@@ -296,6 +322,7 @@ export function supabaseLookStore(sb: SupabaseClient): LookStore {
           finished_at: next.finishedAt,
           content_hash: next.contentHash,
           body: next.body,
+          crawler_access: next.access,
         })
         .eq('id', lookId)
         .eq('read_count', readCount)

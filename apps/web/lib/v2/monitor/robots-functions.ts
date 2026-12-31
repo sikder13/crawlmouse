@@ -12,7 +12,8 @@
  * two finds the same difference again and records the same events, once.
  *
  * A day's outcome is `changed` from its first change on. Otherwise it is its latest read's, and
- * `failed_count` keeps how many reads failed or were refused.
+ * `failed_count` keeps how many reads failed or were refused. `crawler_access` keeps what each read
+ * that succeeded said to each crawler, for the Timeline's grid.
  */
 import type { safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import { effectiveTier } from '../../entitlement-v2';
@@ -21,7 +22,12 @@ import type { LookEvent } from '../record/record-event';
 import { lastReadAt, utcDay, type LookStore, type RobotsBaseline } from './look-store';
 import { inLists } from './paged';
 import { diffRobots, fetchRobots, robotsChanges, type RobotsAnswer } from './robots-hourly';
-import { SENTINEL_PAGE, type SentinelStore, type WatchableSite } from './sentinel-work';
+import {
+  declaredRead,
+  SENTINEL_PAGE,
+  type SentinelStore,
+  type WatchableSite,
+} from './sentinel-work';
 
 export interface RobotsRequested {
   id: string;
@@ -135,6 +141,7 @@ export function robotsWork(deps: RobotsDeps) {
         finishedAt: at,
         contentHash: kept?.contentHash ?? null,
         body: kept?.body ?? null,
+        access: answer.read ? declaredRead(answer.body, at, had?.access) : (had?.access ?? null),
       });
       return {
         outcome: changes > 0 ? 'changed' : result.outcome,

@@ -31,7 +31,7 @@ export const writeDeployLook = (
 
 export interface DeployLookDeps extends ReadNowDeps {
   sites: Pick<SentinelStore, 'watchableSite'>;
-  looks: Pick<LookStore, 'deployLooks' | 'insertDeploy' | 'robotsLast' | 'settle'>;
+  looks: ReadNowDeps['looks'] & Pick<LookStore, 'deployLooks' | 'insertDeploy'>;
   /** The hour's ceiling on looks across all sites; false when reached or not counted. */
   global(): Promise<boolean>;
 }
