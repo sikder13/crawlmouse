@@ -19,3 +19,9 @@ export const changeHref = (userId: string | null, change: { id: string; site_id:
   monitoringUiOn(userId)
     ? timelineHref(change.site_id, change.id)
     : `/changes?site=${change.site_id}&change=${change.id}`;
+
+/** The changes of a site: its Timeline, or the Changes log of it, by the same switch. */
+export const siteChangesHref = (userId: string | null, siteId: string) =>
+  monitoringUiOn(userId)
+    ? timelineHref(siteId, undefined)
+    : `/changes?site=${encodeURIComponent(siteId)}`;

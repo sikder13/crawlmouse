@@ -1,6 +1,6 @@
 /** Issue #647: what the Today board says of each client site, from the stored records. */
 import type { Change, Site } from '@crawlmouse/types/v2';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixture } from '../fixtures';
 import { todayGroup } from '../view/agency-today';
 import {
@@ -18,6 +18,7 @@ const options: TodayOptions = {
   looksRun: true,
   incidents: true,
   incidentPages: true,
+  userId: null,
   manualLooks: true,
 };
 
@@ -315,7 +316,23 @@ describe('changed', () => {
       'robots.txt rules for GPTBot changed: 1 rule added, 0 removed. And 1 more in the last day.',
     );
     expect(r.told).toBe('By email and Slack (#alerts).');
-    expect(r.action).toEqual({ label: 'Open the change', href: `/changes?site=${site.id}` });
+    expect(r.action).toEqual({
+      label: 'Open the change',
+      href: `/changes?site=${site.id}&change=${change(3).id}`,
+    });
+  });
+
+  it('opens a change at its day on the Timeline where the reader has it, a look’s own too', () => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    const own = change(3);
+    const opened = row({ changes: [own] }).action;
+    const quiet = row({ changes: [change(24 * 6)] }).action;
+    vi.unstubAllEnvs();
+    expect(opened).toEqual({
+      label: 'Open the change',
+      href: `/timeline?site=${site.id}&change=${own.id}#change-${own.id}`,
+    });
+    expect(quiet).toEqual({ label: 'Open the timeline', href: `/timeline?site=${site.id}` });
   });
 
   it('an open incident gives its level, its own words and its page', () => {

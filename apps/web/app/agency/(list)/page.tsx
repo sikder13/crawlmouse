@@ -101,6 +101,7 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
       looksRun: looksRunFor(r.viewer.userId),
       incidents: incidentsOnFor(r.viewer.userId),
       incidentPages: monitoringUiOn(r.viewer.userId),
+      userId: r.viewer.userId,
       manualLooks: manualLooksFor(r.viewer),
     });
     return (
