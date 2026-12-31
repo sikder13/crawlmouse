@@ -70,6 +70,7 @@ describe('Product with every sprint switch off', () => {
       'V2_AGENCY_TODAY',
       'V2_PROOF_REPORTS_V1',
       'V2_DIRECT_BUY',
+      'V2_YEARLY_RENEWAL_EMAIL',
     ])
       vi.stubEnv(name, value);
     for (const features of [ALL_SHOWN, MARKED])
@@ -109,7 +110,9 @@ describe('Product with every sprint feature on for everyone', () => {
   it('words the same example alert in five parts', () => {
     const off = view(NO_SPRINT).watch.email;
     const { parts, ...rest } = v.watch.email;
-    expect(rest).toEqual(off);
+    // The hourly read after the change on Thu at 19:40, and the confirming read two minutes later.
+    expect(rest).toEqual({ ...off, from: 'Thu 20:39 EDT' });
+    expect(off.from).toBe('Fri 06:03 EDT');
     expect(parts!.map((p) => p.label)).toEqual(Object.values(FIVE_PARTS_COPY.labels));
     expect(parts!.map((p) => p.text)).toEqual([
       'Claude-SearchBot is blocked by robots.txt, which gained three lines on Thu 29 Oct',
@@ -143,14 +146,30 @@ describe('Product with every sprint feature on for everyone', () => {
         .map((r) => r.label.text);
     const before = new Set(labels(NO_SPRINT));
     expect(Object.keys(added(v))).toEqual(labels(ALL_ON).filter((l) => !before.has(l)));
-    // The rows that were there are as they were.
-    expect(table(v)).toMatchObject(table(view(NO_SPRINT)));
+    // The rows that were there are as they were, but for the alerts' channels.
+    expect(table(v)).toMatchObject({
+      ...table(view(NO_SPRINT)),
+      Alerts: ['email, first site', 'email · Slack · webhook', 'email · Slack · webhook'],
+    });
+  });
+
+  it('the comparison says one message per problem and one when it is fixed', () => {
+    const row = (d: Document) =>
+      [...d.querySelectorAll('#how tbody tr')]
+        .map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent))
+        .find(([label]) => label === 'Watching')!;
+    const before = row(page(view(NO_SPRINT)));
+    expect(before[3]).toBe('On a schedule; one alert per site per change');
+    expect(row(doc)).toEqual([
+      ...before.slice(0, 3),
+      'On a schedule; one message per problem, however many pages it touches, and one more when it is fixed',
+    ]);
   });
 
   it('the agency strip, whose own-domain line keeps its mark', () => {
     const { sites, seats } = GATES.agency;
     expect(v.agency!.lead).toBe(
-      `${sites} client sites and ${numberWord(seats)} seats for ${usd(AGENCY_MONTHLY)} a month. See which client needs you this morning, and show each one a proof report.`,
+      `${sites} client sites and ${numberWord(seats)} seats for ${usd(AGENCY_MONTHLY)} a month. See which client needs you this morning, with a weekly report and a proof report for each client.`,
     );
     expect(v.agency!.brandMark).toBe('Coming soon');
   });
@@ -159,6 +178,7 @@ describe('Product with every sprint feature on for everyone', () => {
     const off = view(NO_SPRINT);
     expect({
       ...v,
+      watching: undefined,
       watch: off.watch,
       promises: off.promises,
       agency: { ...v.agency, lead: off.agency!.lead },
@@ -185,6 +205,7 @@ describe('Product with some of the sprint on', () => {
     const off = view(NO_SPRINT);
     const v = view(sprintPublic());
     expect(v.watch).toEqual(off.watch);
+    expect(v).not.toHaveProperty('watching');
     expect(v.promises.map((p, i) => p.head === off.promises[i]!.head)).toEqual([
       true,
       true,
@@ -198,6 +219,31 @@ describe('Product with some of the sprint on', () => {
       'Watched pages',
       'Timeline history',
     ]);
+  });
+
+  it('the webhook is named in the alerts row with incidents, and while neither it nor Slack is coming', () => {
+    const alerts = (on: Partial<SprintPublic>, features: Features = ALL_SHOWN) =>
+      view({ ...NO_SPRINT, ...on }, features).plans.rows.find((r) => r.label === 'Alerts')!.cells;
+    const both = { incidents: true, webhooks: true };
+    const named = (cells: { text: string }[]) => cells.map((c) => c.text.includes('webhook'));
+    expect(named(alerts(both))).toEqual([false, true, true]);
+    expect(alerts({ incidents: true })).toEqual(alerts({}));
+    expect(alerts({ webhooks: true })).toEqual(alerts({}));
+    const slackComing = { ...ALL_SHOWN, coming: ['slack'] } as Features;
+    expect(alerts(both, slackComing)).toEqual(alerts({}, slackComing));
+    // Pricing's own row says which plans have it.
+    const pricing = pricingView({ kind: 'signed_out' }, 'month', new Date(), FLAGS, MARKED, ALL_ON)
+      .compare.groups.flatMap((g) => g.rows)
+      .find((r) => r.label.text === 'Outgoing webhook')!;
+    expect(named(alerts(both))).toEqual(
+      (['free', 'pro', 'agency'] as const).map((tier) => pricing.cells[tier] !== null),
+    );
+  });
+
+  it('incidents without the daily watch: the example keeps its time', () => {
+    const { from, parts } = view({ ...NO_SPRINT, incidents: true }).watch.email;
+    expect(from).toBe('Fri 06:03 EDT');
+    expect(parts).toHaveLength(5);
   });
 
   it('the agency strip waits for both the Today board and the proof report', () => {

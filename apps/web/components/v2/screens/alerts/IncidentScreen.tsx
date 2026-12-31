@@ -19,19 +19,22 @@ import styles from './Incidents.module.css';
  * one; the five parts and how it was seen; robots.txt before and after; who was told, and when.
  *
  * `confirm` is the answer the address asks to confirm (`IncidentConfirm`), under the headline. While
- * it is shown, the links to the confirmations are not.
+ * it is `asking`, the links to the confirmations are not shown. Once answered it asks nothing, and
+ * stays in its place to say what was saved.
  */
 export function IncidentScreen({
   data,
   notice = null,
   confirm = null,
+  asking = Boolean(confirm),
 }: {
   data: IncidentView;
   notice?: Notice | null;
   confirm?: ReactNode;
+  asking?: boolean;
 }) {
   const T = INCIDENTS_TABLES.steps;
-  const answers = confirm ? [] : (data.answers ?? []);
+  const answers = asking ? [] : (data.answers ?? []);
   // The incident's verdicts vouch each "blocked" on the page (FACTS I2).
   const verdicts = data.head.verdicts.join(' ') || undefined;
   return (

@@ -222,6 +222,36 @@ describe('the skeleton’s shapes', () => {
     expect(framePhone).toMatch(/\.title \{\s*flex: 1 1 0;/);
   });
 
+  it('insets its rows as the dashboard’s table rows are inset, so nothing moves sideways', () => {
+    const v2 = join(__dirname, '..', '..', 'components', 'v2');
+    const PHONE = '@media (max-width: 760px)';
+    /** A stylesheet's rules outside its phone block, and the ones from it on. */
+    const parts = (file: string) => {
+      const css = readFileSync(file, 'utf8');
+      const at = css.indexOf(PHONE);
+      expect(at, `${file} has a phone block`).toBeGreaterThan(0);
+      return { wide: css.slice(0, at), phone: css.slice(at) };
+    };
+    /** The left and right padding of the rule whose selector ends in `selector`. */
+    const inset = (css: string, selector: string) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const found = new RegExp(`${escaped} \\{[^}]*?padding: \\S+ (\\S+);`).exec(css);
+      expect(found, `${selector} sets a padding`).not.toBeNull();
+      return found![1];
+    };
+    const skeleton = parts(CSS);
+    const account = parts(join(v2, 'AccountShell.module.css'));
+    const dashboard = parts(join(v2, 'screens', 'dashboard', 'DashboardScreen.module.css'));
+
+    // The cells hold the inset on a wide screen; on a phone each row is a block that holds it.
+    expect(inset(skeleton.wide, '.card .row')).toBe(inset(account.wide, '.main table th'));
+    for (const table of ['.changedTable', '.sitesTable'])
+      expect(inset(skeleton.phone, '.card .row')).toBe(
+        inset(dashboard.phone, `${table} table tbody tr`),
+      );
+    // tests/visual/loading-error-controls.spec.ts measures both in a browser.
+  });
+
   it('has no motion and no shadow of its own (rules 2, 10 and 13)', () => {
     const css = readFileSync(CSS, 'utf8');
     expect(css).not.toMatch(/animation|transition|box-shadow|gradient/);

@@ -115,6 +115,7 @@ export function sprintPublic(env: Env = process.env): SprintPublic {
     clientRouting: incidents && today,
     proofReports: read(env.V2_PROOF_REPORTS_V1) === 'on',
     directBuy: directBuyPublic(env),
+    renewalEmail: read(env.V2_YEARLY_RENEWAL_EMAIL) === 'on',
   };
 }
 

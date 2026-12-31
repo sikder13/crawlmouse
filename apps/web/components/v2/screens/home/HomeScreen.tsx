@@ -16,6 +16,7 @@ import { count } from '../../../../lib/v2/words';
 import { ClosingGrades } from '../closing/ClosingGrades';
 import { CLOSING_COPY } from '../../../../lib/v2/copy/closing';
 import { AuditForm, START_THE_AUDIT } from './AuditForm';
+import type { Watching } from './home-page';
 import { HomeMotion } from './HomeMotion';
 import s from './Home.module.css';
 
@@ -214,6 +215,8 @@ export interface HomeScreenProps {
   signupHref: string | null;
   /** Step five's sentence, in place of the copy's own. */
   watched?: string;
+  /** Step five's example alert and watching card, in place of the story's own. */
+  watching?: Watching;
 }
 
 /** The approved Home (note 057): the example audit as a demo, its story in steps, the plans. */
@@ -224,6 +227,7 @@ export function HomeScreen({
   start = false,
   signupHref,
   watched,
+  watching,
 }: HomeScreenProps) {
   /** The site's mark: "Coming soon" while the switch marks a feature so, else "coming". */
   const mark = comingLabel(story.features);
@@ -805,14 +809,25 @@ export function HomeScreen({
                 <div className={c('split2')}>
                   <div className={c('alert')} style={{ maxWidth: 'none', margin: '0' }}>
                     <div className={c('hd')}>
-                      <span>From alerts@crawlmouse.com · {story.alert.from}</span>
+                      <span>From alerts@crawlmouse.com · {watching?.from ?? story.alert.from}</span>
                       <span>Example</span>
                     </div>
                     <div className={c('bd')}>
                       <p className={c('h4')}>{story.alert.title}</p>
-                      <p className={c('micro mut')} style={{ marginTop: '6px' }}>
-                        {story.alert.cause}
-                      </p>
+                      {watching ? (
+                        <dl className={c('alertParts')}>
+                          {watching.parts.map((p) => (
+                            <div key={p.label}>
+                              <dt>{p.label}</dt>
+                              <dd>{p.text}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : (
+                        <p className={c('micro mut')} style={{ marginTop: '6px' }}>
+                          {story.alert.cause}
+                        </p>
+                      )}
                       <div className={c('diff')}>
                         {story.alert.diff.removed.map((l) => (
                           <div className={c('del')} key={`-${l}`}>
@@ -841,9 +856,15 @@ export function HomeScreen({
                     </div>
                     <div className={c('fbd mon')} style={{ gridTemplateColumns: '1fr' }}>
                       <div className={c('card')}>
-                        <div className={c('k')}>Next check</div>
+                        <div className={c('k')}>{watching?.card.label ?? 'Next check'}</div>
                         <div className={c('v')}>
-                          {story.watch.next} · {story.watch.cadence}
+                          {watching ? (
+                            watching.card.looks
+                          ) : (
+                            <>
+                              {story.watch.next} · {story.watch.cadence}
+                            </>
+                          )}
                         </div>
                         {story.watch.rules.map((r, i) => (
                           <div

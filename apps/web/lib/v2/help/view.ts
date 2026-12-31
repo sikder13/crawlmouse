@@ -4,6 +4,7 @@
  * "coming" label.
  */
 import { AGENCIES_COPY } from '../copy/agencies';
+import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { supportMailto } from '../support/mailto';
 import { footerComing } from '../view/agencies';
 import { HELP_COPY } from './copy';
@@ -80,8 +81,9 @@ function blockView(block: HelpBlock, all: readonly HelpArticle[]): HelpBlockView
   };
 }
 
-export function helpArticleView(slug: HelpSlug): HelpArticleView {
-  const all = helpArticles();
+/** `on`: the sprint features on for everyone, read by the page (`sprintPublic()`); none by default. */
+export function helpArticleView(slug: HelpSlug, on: SprintPublic = NO_SPRINT): HelpArticleView {
+  const all = helpArticles({ on });
   const article = all.find((a) => a.slug === slug)!;
   const path = helpPath(slug);
   return {

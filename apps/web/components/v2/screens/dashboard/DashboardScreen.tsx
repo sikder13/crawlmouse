@@ -82,7 +82,7 @@ function Breaks({ parts }: { parts: readonly string[] }) {
   );
 }
 
-function Header({ data }: Props) {
+function Header({ data }: { data: Pick<DashboardView, 'header'> }) {
   const { header } = data;
   return (
     <header className={shared.header}>
@@ -370,7 +370,7 @@ function BlockedElsewhere({ data }: Props) {
   );
 }
 
-function Sites({ data }: Props) {
+function Sites({ data, earlier }: Props & { earlier?: ReactNode }) {
   const { sites } = data;
   return (
     <Card as="section" className={shared.panel}>
@@ -434,13 +434,13 @@ function Sites({ data }: Props) {
       ) : sites.foot ? (
         <div className={shared.foot}>{sites.foot}</div>
       ) : null}
-      {data.earlier ? <Earlier earlier={data.earlier} /> : null}
+      {earlier ?? (data.earlier ? <Earlier earlier={data.earlier} /> : null)}
     </Card>
   );
 }
 
 /** The viewer's own v1 audits (CC-36 D5): one quiet line that opens their list. */
-function Earlier({ earlier }: { earlier: NonNullable<DashboardView['earlier']> }) {
+export function Earlier({ earlier }: { earlier: NonNullable<DashboardView['earlier']> }) {
   return (
     <details className={styles.earlier} data-v2-addition="" data-v2-earlier-audits="">
       <summary className={styles.earlierLine}>{earlier.line}</summary>
@@ -590,6 +590,51 @@ function PaidBody({
 }) {
   return (
     <>
+      <FirstSections data={data} notice={notice} monitoring={monitoring} />
+      <LowerSections data={data} />
+    </>
+  );
+}
+
+/**
+ * The paid dashboard as the live page sends it (issue #773): the frame and the first screen from
+ * `data`, then `children`, the page's own `LowerSections` once their records have been read. Drawn
+ * with the same `LowerSections`, it is `DashboardScreen`'s markup.
+ */
+export function DashboardFirstScreen({
+  data,
+  notice,
+  monitoring,
+  children,
+}: {
+  data: FirstSectionsView & Pick<DashboardView, 'shell'>;
+  notice?: NoticeView | null;
+  monitoring?: readonly MonitoringStatusView[] | null;
+  children: ReactNode;
+}) {
+  return (
+    <AccountFrame shell={data.shell}>
+      <FirstSections data={data} notice={notice} monitoring={monitoring} />
+      {children}
+    </AccountFrame>
+  );
+}
+
+/** What the first screen of a paid dashboard draws. */
+type FirstSectionsView = Pick<DashboardView, 'header' | 'startPro' | 'strip'>;
+
+/** The first screen: the header, the notice, today's monitoring, the trial's offer and the strip. */
+function FirstSections({
+  data,
+  notice,
+  monitoring,
+}: {
+  data: FirstSectionsView;
+  notice?: NoticeView | null;
+  monitoring?: readonly MonitoringStatusView[] | null;
+}) {
+  return (
+    <>
       <Header data={data} />
       <Notice notice={notice} />
       {monitoring ? <MonitoringStatuses statuses={monitoring} /> : null}
@@ -605,10 +650,22 @@ function PaidBody({
           </div>
         </Card>
       ) : null}
+      {data.strip ? <Strip strip={data.strip} /> : null}
+    </>
+  );
+}
+
+/**
+ * Everything under the first screen. `earlier` takes the place of the sites card's earlier-audits
+ * line where that is still being read.
+ */
+export function LowerSections({ data, earlier }: Props & { earlier?: ReactNode }) {
+  return (
+    <>
       {data.firstRun ? (
         <>
           {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
-          <Sites data={data} />
+          <Sites data={data} earlier={earlier} />
           {data.topFixes || data.setup ? (
             <section className={shared.two}>
               {data.topFixes ? <TopFixes top={data.topFixes} /> : null}
@@ -626,7 +683,6 @@ function PaidBody({
         </>
       ) : (
         <>
-          {data.strip ? <Strip strip={data.strip} /> : null}
           {data.changed.length ? <Changed data={data} /> : null}
           {data.history ? (
             <section className={shared.twoOne}>
@@ -635,7 +691,7 @@ function PaidBody({
             </section>
           ) : null}
           {data.blockedElsewhere.length ? <BlockedElsewhere data={data} /> : null}
-          <Sites data={data} />
+          <Sites data={data} earlier={earlier} />
           {data.setup ? (
             <section className={shared.two}>
               <Setup setup={data.setup} />

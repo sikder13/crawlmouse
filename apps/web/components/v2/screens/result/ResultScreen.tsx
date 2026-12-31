@@ -377,7 +377,7 @@ export function ResultScreen({
               <StatusPill state="warn">{first.confirm.badge}</StatusPill>
             </div>
             <Heading level={2} size="s" className={styles.fixTitle}>
-              {first.title}
+              {first.cardTitle}
             </Heading>
             <p className={styles.why}>{first.body}</p>
             <CheckFold evidence={first.evidence} steps={first.steps} />
@@ -412,7 +412,7 @@ export function ResultScreen({
             <span className={styles.tag}>If you fix one thing today</span>
           </div>
           <Heading level={2} size="s" className={styles.fixTitle}>
-            <FixText text={first.title} />
+            <FixText text={first.cardTitle} />
           </Heading>
           <p className={styles.why}>
             <FixText text={first.body} />

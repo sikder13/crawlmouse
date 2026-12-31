@@ -597,6 +597,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Crawl, expired                                      | `/v2-preview/screens/crawl/expired`                        | screen    |                                       |
 | Final-Result                                        | `/v2-preview/screens/result`                               | screen    |                                       |
 | Result, no fix moves a grade                        | `/v2-preview/screens/result/no-gain`                       | screen    |                                       |
+| Result, two fixes share a title                     | `/v2-preview/screens/result/shared-title`                  | screen    |                                       |
 | Result, clean bill                                  | `/v2-preview/screens/result/clean`                         | screen    |                                       |
 | Result, withheld                                    | `/v2-preview/screens/result/challenged`                    | screen    |                                       |
 | Result, loading                                     | `/v2-preview/screens/result/loading`                       | screen    |                                       |
@@ -647,6 +648,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                    | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                      | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                   | screen    |                                       |
+| Dashboard, the rest loading                         | `/v2-preview/screens/dashboard/rest-loading`               | screen    |                                       |
 | Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                       | screen    |                                       |
 | Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`                 | screen    |                                       |
 | Dashboard, Free, a fix proven                       | `/v2-preview/screens/dashboard/free-proven`                | screen    |                                       |
@@ -692,6 +694,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Timeline, an incident open                          | `/v2-preview/screens/timeline`                             | screen    |                                       |
 | Timeline, nothing changed                           | `/v2-preview/screens/timeline/unchanged`                   | screen    |                                       |
 | Timeline, the first day                             | `/v2-preview/screens/timeline/first`                       | screen    |                                       |
+| Timeline, results just started                      | `/v2-preview/screens/timeline/started`                     | screen    |                                       |
 | Timeline, not checked today                         | `/v2-preview/screens/timeline/unchecked`                   | screen    |                                       |
 | Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
 | Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |

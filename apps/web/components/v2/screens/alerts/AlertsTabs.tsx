@@ -25,6 +25,22 @@ export const headCard = (h: HeadView, situation: string) => ({
   evidence: null,
 });
 
+/** A masked address, without the comma or full stop after it. */
+const MASKED_ADDRESS = /([^\s@/…]?…@[^\s@/…]*[^\s@/….,])/u;
+
+/** The Rules tab's title with each masked address kept on one line; its text is unchanged. */
+const wholeAddresses = (title: string) =>
+  title.split(MASKED_ADDRESS).map((part, i) =>
+    // `split` puts what the pattern matched at the odd places.
+    i % 2 ? (
+      <span key={i} className={styles.address}>
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 function IncidentsTab({ data }: { data: Extract<AlertsTabView, { tab: 'incidents' }> }) {
   const T = INCIDENTS_TABLES.incidents;
   return (
@@ -91,7 +107,10 @@ export function AlertsTabs({
       <NoticeLine notice={notice} />
       {/* The head's verdicts vouch a "blocked" in its lead (FACTS I2). */}
       <div data-v2-verdicts={data.head.verdicts.join(' ') || undefined}>
-        <HeadlineCard h={headCard(data.head, `alerts-${data.tab}`)}>
+        <HeadlineCard
+          h={headCard(data.head, `alerts-${data.tab}`)}
+          title={data.tab === 'rules' ? wholeAddresses(data.head.title) : undefined}
+        >
           {data.tab === 'incidents' && data.take ? (
             <UnsavedControls controls={[data.take]} />
           ) : data.tab === 'incidents' && data.answer ? (

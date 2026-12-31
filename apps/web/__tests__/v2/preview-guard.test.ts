@@ -357,6 +357,7 @@ describe('v2 stays out of live pages', () => {
       'app/(account)/layout.tsx',
       'app/(account)/login/verify/continue/page.tsx',
       'app/(account)/settings/delete/page.tsx',
+      'app/(account)/settings/integrations/page.test.tsx',
       'app/(account)/settings/integrations/page.tsx',
       'app/(account)/settings/loading.tsx',
       'app/(account)/settings/page.tsx',

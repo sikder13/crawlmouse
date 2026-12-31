@@ -1,15 +1,16 @@
 /**
  * Pricing's written sentences (Final-Pricing, with FACTS-proposed Part 2's revisions A2, A3, A6, A8,
  * A9, B2, D5, K9, K10 and L6). Prices come from `prices.ts`, limits from `GATES`, the trial's length
- * from `TRIAL_DAYS`. Three figures are declared here: the Agency Plus row's (owner ruling Q7: nothing
- * is built behind that row), Free's price, and the annual renewal reminder days (L6).
+ * from `TRIAL_DAYS`. Two figures are declared here: the Agency Plus row's (owner ruling Q7: nothing
+ * is built behind that row) and Free's price.
  * components/v2/screens/pricing/pricing-numbers.test.tsx holds the rendered page to these sources.
  *
  * Every sentence that names a capability carries it (`capabilities`, keys of For agencies'
  * `CAPABILITIES`), and the page marks "coming" each one that is not built (SEO review 1–3, Q27);
  * components/v2/screens/pricing/pricing-capabilities.test.tsx sweeps the rendered page for it.
  */
-import { TRIAL_REMINDER_DAYS_BEFORE_END, EMAIL_KINDS } from '../../auth/constants';
+import { TRIAL_REMINDER_DAYS_BEFORE_END, EMAIL_KINDS, type EmailKind } from '../../auth/constants';
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
 import type { Interval } from '../../billing/catalog';
 import {
   AGENCY_MONTHLY,
@@ -42,9 +43,6 @@ export const AGENCY_PLUS = Object.freeze({
   fromMonthly: AGENCY_PLUS_FROM_MONTHLY,
 });
 
-/** FACTS L6: an annual subscriber is emailed this many days before the renewal. */
-export const ANNUAL_RENEWAL_REMINDER_DAYS = [45, 20] as const;
-
 /** Free costs nothing on either interval. */
 export const FREE_PRICE = 0;
 
@@ -69,8 +67,6 @@ export const pricingHref = (interval: Interval) =>
  * price is `priceOf`'s and every limit `GATES`'s.
  */
 export const BUY_COPY = {
-  /** Pricing's h1 while the buy buttons are on. */
-  h1: 'Free to check. Paid when you want it watched.',
   /** "Buy Pro, $19 a month". */
   label: (tier: PaidTier, interval: Interval) =>
     `Buy ${PLAN_NAME[tier]}, ${usd(priceOf(tier, interval))} ${per(interval)}`,
@@ -412,6 +408,41 @@ export function planCopy(
           : [...brandRows, agencyCompetitors, scheduled, renders('agency'), everything]),
       ],
     },
+  };
+}
+
+const EMAIL_KIND_TEXT: Record<EmailKind, string> = {
+  sign_in_link: 'a sign-in link',
+  change_note: 'a note when a check finds a change',
+  trial_reminder: `one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end`,
+};
+
+/**
+ * "Which emails will I get?" where the plans are on sale. FACTS has three kinds, and the 45- and
+ * 20-day renewal reminders (L6) are not among them (owner, 9 Dec). Incidents and the yearly reminder
+ * each add theirs while on for everyone. With either, the answer also names the weekly summaries paid
+ * plans get and leaves out mail a person asks for (a finished audit, a new address to confirm), so
+ * "no others" holds.
+ */
+function emailsAnswer(on: SprintPublic): Tagged {
+  const more = on.incidents || on.renewalEmail;
+  const kinds = [
+    ...EMAIL_KINDS.map((k) => EMAIL_KIND_TEXT[k]),
+    ...(on.incidents ? ['a message when a problem starts', 'a message when it is fixed'] : []),
+    ...(more ? ['weekly summaries'] : []),
+    ...(on.renewalEmail
+      ? [`one reminder ${count(RENEWAL_REMINDER_DAYS)} days before a yearly plan renews`]
+      : []),
+  ];
+  const list = kinds.map((kind, i) => (i === kinds.length - 1 ? `and ${kind}` : kind)).join(', ');
+  return {
+    // The count is said only for the original three: with more on, the list is the whole answer.
+    text: `${more ? 'Only these, and no others unless you ask for one' : `${capitalise(numberWord(kinds.length))} kinds and no others`}: ${list}. If you pay, Stripe sends the receipts.`,
+    capabilities: [
+      'change_emails',
+      'trial_reminder',
+      ...(on.incidents ? (['incidents'] as const) : []),
+    ],
   };
 }
 
@@ -935,6 +966,7 @@ export const PRICING_COPY = {
       proTrial: boolean,
       billing: boolean,
       agencyOnSale: boolean,
+      on: SprintPublic = NO_SPRINT,
     ): { q: string; a: Tagged }[] => {
       if (!billing) {
         return [
@@ -978,11 +1010,7 @@ export const PRICING_COPY = {
         },
         {
           q: 'Which emails will I get?',
-          // FACTS: three kinds. The annual renewal reminders (L6) are not built, so the page does not promise them (owner, 9 Dec).
-          a: {
-            text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds and no others: a sign-in link, a note when a check finds a change, and one reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the ${trialDays} end. If you pay, Stripe sends the receipts.`,
-            capabilities: ['change_emails', 'trial_reminder'],
-          },
+          a: emailsAnswer(on),
         },
         {
           q: 'Can I cancel?',

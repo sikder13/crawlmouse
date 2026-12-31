@@ -142,6 +142,8 @@ describe('/agency-trial', () => {
     expect(html).toContain('action="/api/agency-trial"');
     expect(html).not.toContain('did not finish');
     expect(html.match(/data-v2-primary/g)).toHaveLength(1);
+    expect(html).toContain('one renewal reminder 30 days before it renews');
+    expect(html).not.toContain('45 and 20 days');
   });
 
   it('a Checkout that did not finish: the note, and what was typed', async () => {

@@ -1645,7 +1645,7 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned). With V2_MONITORING_UI and the incident switches on for the caller (issue #740), the stored incidents of those sites and their messages, and the sent log of the messages stored for those sites (issue #747), its addresses masked on the server, and the stored alert rules with the seats they reach on those sites (issue #757), every address masked, read through the session; the service role is asked for the switches’ preview seat alone.',
+      'Alerts of the sites the seat covers; the Slack destination only as a boolean, and the last alert to it as a failure code (`slackFailure`: the URL is read and hashed on the server, never returned). With V2_MONITORING_UI and the incident switches on for the caller (issue #740), the stored incidents of those sites and their messages, and the sent log of the messages stored for those sites (issue #747), its addresses masked on the server, and the stored alert rules with the seats they reach on those sites (issue #757), every address masked, and with V2_WEBHOOKS_AND_DEPLOY_HOOKS on for the caller the host of the webhook each site’s alert goes to, an account-wide one unnamed for a seat scoped to some sites, read through the session; the service role is asked for the switches’ preview seat alone.',
     check: at('lib/v2/account/dataset.ts', 'sitesInScope'),
     proof: by(
       PAGES_TEST,
@@ -2151,11 +2151,12 @@ const LIBS: readonly Spec[] = [
       '__tests__/v2-031-scope.test.ts',
       'the developer’s dataset holds no string of site2 at any depth, and names site1',
     ),
-    // The dataset; `withSitePackets`: the packets of fixes that dataset already holds (#567);
+    // The dataset, by `readAccount` and by `startAccount`, which hands the same reads over while they
+    // run (#773); `withSitePackets`: the packets of fixes that dataset already holds (#567);
     // `sitePacketed`: which of those fixes have one, by id (#683); and `withComparedFixes`: the
     // verified fixes of a site that dataset holds, and its counts (#541), with one page of that site's
     // open fixes for the page's filter (S-653).
-    calls: 4,
+    calls: 5,
   },
   {
     path: 'apps/web/lib/v2/monitor/incident-page.ts',
