@@ -152,6 +152,10 @@ export function lookFunctions(env: Env = process.env): InngestFunction.Like[] {
       pagesPost: (siteId, lookId) => pages().pagesPost(siteId, lookId),
       pagesResult: (siteId, lookId, batchId, last) =>
         pages().pagesResult(siteId, lookId, batchId, last),
+      pagesSpellings: (siteId, ids) => pages().pagesSpellings(siteId, ids),
+      pagesPostAgain: (siteId, lookId, found) => pages().pagesPostAgain(siteId, lookId, found),
+      pagesFinish: (siteId, lookId, waiting, found, batchId, last) =>
+        pages().pagesFinish(siteId, lookId, waiting, found, batchId, last),
     }),
     ...(webhooksAndDeployHooks(env) === 'off'
       ? []

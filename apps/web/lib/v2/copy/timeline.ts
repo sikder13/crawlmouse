@@ -102,6 +102,7 @@ export const TIMELINE_COPY = {
     starts: (day: string) => `Day-by-day results start on ${day}.`,
     notStarted:
       'There are no day-by-day results yet. They start with the first look that records crawler access.',
+    fromAudits: 'Results from full audits; daily results start with the next daily look',
     columns: ['Crawler', 'Day by day', 'Latest'],
     access: {
       allowed: 'Allowed',

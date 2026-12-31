@@ -117,7 +117,10 @@ export interface TimelineView {
   head: { title: string; body: string };
   rows: TimelineRow[];
   strip: CrawlerStrip[];
-  /** When the looks' results start, or that none is recorded; null when they fill the strip. */
+  /**
+   * When the looks' results start, that the strip's are full audits' alone, or that there is none; null
+   * when the looks' fill the strip.
+   */
   stripStart: string | null;
   robots: RobotsBeforeAfter | null;
   /** What the plan keeps; null on Free, which keeps none. */
@@ -339,14 +342,22 @@ function saidByCheck(c: TimelineCheck): CrawlersSaid | null {
 
 /**
  * The day the looks' crawler results start: the first of `days` with a look that says. A full check
- * is not one of them. Null when the results go back to the strip's first day or further.
+ * is not one of them: where no look says, a day the drawn `strip` has checked is a full check's, and
+ * that is said instead. Null when the results go back to the strip's first day or further.
  */
-function stripStartOf(days: readonly Day[], name: (ago: number) => string): string | null {
+function stripStartOf(
+  days: readonly Day[],
+  strip: readonly CrawlerStrip[],
+  name: (ago: number) => string,
+): string | null {
   const recorded = days.flatMap((d, ago) =>
     d.said.some((s) => s.crawlers.some(([, access]) => access !== 'not_checked')) ? [ago] : [],
   );
   const first = recorded.at(-1);
-  if (first === undefined) return COPY.strip.notStarted;
+  if (first === undefined) {
+    const audited = strip.some((c) => c.days.some((d) => d.access !== 'not_checked'));
+    return audited ? COPY.strip.fromAudits : COPY.strip.notStarted;
+  }
   return first < STRIP_DAYS - 1 ? COPY.strip.starts(name(first)) : null;
 }
 
@@ -565,11 +576,12 @@ export function timelineView(input: TimelineInput): TimelineView {
     };
   });
 
+  const strip = stripOf(days, input, name);
   return {
     ...headOf(days, name),
     rows,
-    strip: stripOf(days, input, name),
-    stripStart: stripStartOf(days, name),
+    strip,
+    stripStart: stripStartOf(days, strip, name),
     robots: robotsOf(days, name, clock, sent),
     history: historyOf(plan, rows.length),
   };

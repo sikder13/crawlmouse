@@ -77,7 +77,8 @@ export function watchedPagesPreview(state: WatchedPagesPreview): WatchedPagesVie
       limits: { sites: 5 },
       accounts: [],
     },
-    { sites: [SITE], site: SITE, pages: state === 'empty' ? [] : PAGES },
+    // The page that answers 404 answered 200 before, so its address is not in doubt.
+    { sites: [SITE], site: SITE, pages: state === 'empty' ? [] : PAGES, never: new Set() },
     25,
   );
   // The menu as a reader with the switch on has it, whatever the deployment's switch.

@@ -432,6 +432,11 @@ describe('/timeline’s crawler strip, from full checks (issue #782)', () => {
     const other = (await open(pro, { site: second.id })).text;
     expect(other).toContain('SecondBot');
     expect(other).not.toMatch(/MineBot|AgencyBot|has not been checked in the last/);
+    // The second site has no look, so the grid's results are its audit's; the first has one.
+    const fromAudits = 'Results from full audits; daily results start with the next daily look';
+    expect(other).toContain(fromAudits);
+    expect(other).not.toContain('There are no day-by-day results yet.');
+    expect(text).not.toContain(fromAudits);
   });
 
   it('reads them with one select of five columns, newest first', async () => {

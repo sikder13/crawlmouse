@@ -362,7 +362,8 @@ export function postgrestOver(pg: PGlite, options: PostgrestOptions = {}): Supab
         calls.push(['in', column, values]);
         const [child, own] = column.includes('.') ? column.split('.', 2) : [null, column];
         const into = child ? embedOf(child).where : where;
-        into.push(`${ident(own!)} = any(${param([...values])})`);
+        // Quoted, as in `like`.
+        into.push(`"${ident(own!)}" = any(${param([...values])})`);
         return filters;
       },
       order(column: string, opts: { ascending?: boolean; referencedTable?: string } = {}) {

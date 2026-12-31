@@ -17,6 +17,8 @@ export interface WatchedPageView {
   path: string;
   label: string | null;
   state: { pill: 'ok' | 'warn' | 'bad' | 'unverified'; text: string; crawlers: string | null };
+  /** For a page whose address has never answered, that it may be mistyped. */
+  warning: string | null;
   checked: string;
   changed: string;
 }
@@ -61,7 +63,13 @@ export function watchedPagesView(
     limits: { sites: number };
     account: { timezone: string };
   },
-  read: { sites: readonly TimelineSite[]; site: TimelineSite; pages: readonly WatchedPageRow[] },
+  read: {
+    sites: readonly TimelineSite[];
+    site: TimelineSite;
+    pages: readonly WatchedPageRow[];
+    /** `neverAnswered` of the pages (../account/watched-pages.ts). */
+    never: ReadonlySet<string>;
+  },
   max: number,
 ): WatchedPagesView {
   const zone = viewer.account.timezone;
@@ -81,6 +89,10 @@ export function watchedPagesView(
       path: p.path,
       label: p.label,
       state: pageState(p),
+      warning:
+        read.never.has(p.id) && p.last_state?.status
+          ? COPY.checkAddress(p.last_state.status)
+          : null,
       checked: p.last_checked_at === null ? COPY.notChecked : at(p.last_checked_at),
       changed:
         p.last_changed_at !== null

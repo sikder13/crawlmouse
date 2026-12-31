@@ -5,6 +5,8 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
+import { answeredBefore, isGone } from '../monitor/page-spelling';
+import type { PageState } from '../monitor/watched-pages-look';
 import { instantFromDb } from '../pipeline/rows';
 
 export { WATCHED_PAGES_MAX } from '../watch-limits';
@@ -53,6 +55,25 @@ export async function readWatchedPages(
   return z.array(RowSchema).parse(data);
 }
 
+/**
+ * The pages that answer 404 or 410 at an address that has never answered 2xx for us, by id. It asks
+ * the database nothing where no page answers so.
+ */
+export async function neverAnswered(
+  session: SupabaseClient,
+  siteId: string,
+  pages: readonly WatchedPageRow[],
+): Promise<Set<string>> {
+  const gone = pages.flatMap(({ id, url, path, last_state }) =>
+    last_state !== null && isGone(last_state.status)
+      ? [{ id, url, path, status: last_state.status }]
+      : [],
+  );
+  if (gone.length === 0) return new Set();
+  const answered = await answeredBefore(session, siteId, gone);
+  return new Set(gone.filter((p) => !answered.has(p.id)).map((p) => p.id));
+}
+
 export type AddedPage =
   | { outcome: 'added'; page: WatchedPageRow }
   /** Another request stored the same page first. */
@@ -69,6 +90,10 @@ export async function addWatchedPage(
     url: string;
     path: string;
     label: string | null;
+    /** What the page answered as it was added, when it was asked and that is known. */
+    last_state?: PageState;
+    last_status?: number | null;
+    last_checked_at?: string;
   },
 ): Promise<AddedPage> {
   const { data, error } = await admin
