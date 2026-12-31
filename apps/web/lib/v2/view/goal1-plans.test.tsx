@@ -110,7 +110,7 @@ const foot = (html: string) =>
   squish(dom(html).querySelector(`.${signupStyles.foot}`)?.textContent);
 
 const BILLING_OFF_FOOT =
-  'After 14 days the account is Free. Paid plans open shortly. Agencies: 25 sites under your brand (coming soon), $99 a month. The Agency plan opens shortly.';
+  'After 14 days the account is Free. Paid plans open shortly. Agencies: 25 sites under your brand (coming), $99 a month. The Agency plan opens shortly.';
 
 // ── The words at 735ac453 ──────────────────────────────────────────────────────────────────────
 
@@ -160,7 +160,7 @@ const LOCKED_SIGNUP_ROWS = [
   'One competitor, PDF, CSV and JSON export, staging audits',
 ];
 const LOCKED_SIGNUP_FOOT =
-  'After 14 days the account is Free. Pro is $19 a month only if you choose it. Agencies: 25 sites under your brand (coming soon), $99 a month, 14-day trial with a card.';
+  'After 14 days the account is Free. Pro is $19 a month only if you choose it. Agencies: 25 sites under your brand (coming), $99 a month, 14-day trial with a card.';
 /** sha256 of `signupAside` of SignupScreen (checks not public) at 735ac453. */
 const LOCKED_SIGNUP_ASIDE_SHA = 'f475a71221259c84fc9d7df0e3b9305188f586d7b2e95ccbd40cd39e7e030ec3';
 
@@ -187,8 +187,8 @@ describe('nothing hidden, Agency on sale', () => {
     expect(tableRows(signupHtml(hide('pages_2000')))).toEqual(LOCKED_SIGNUP_ROWS);
     expect(foot(signupHtml(hide('pages_2000')))).toBe(LOCKED_SIGNUP_FOOT);
     const aside = signupAside(signupHtml(hide('pages_2000')));
-    expect(aside.split(' (coming soon)')).toHaveLength(2);
-    expect(sha(aside.replace(' (coming soon)', ''))).toBe(LOCKED_SIGNUP_ASIDE_SHA);
+    expect(aside.split(' (coming)')).toHaveLength(2);
+    expect(sha(aside.replace(' (coming)', ''))).toBe(LOCKED_SIGNUP_ASIDE_SHA);
   });
 });
 
@@ -359,7 +359,7 @@ describe('Agency not on sale', () => {
   it('Sign-up: the footer names no trial and no card for Agency, and says the plan opens', () => {
     const f = foot(signupHtml(EVERY, false));
     expect(f).toBe(
-      'After 14 days the account is Free. Pro is $19 a month only if you choose it. Agencies: 25 sites under your brand (coming soon), $99 a month. The Agency plan opens shortly.',
+      'After 14 days the account is Free. Pro is $19 a month only if you choose it. Agencies: 25 sites under your brand (coming), $99 a month. The Agency plan opens shortly.',
     );
     expect(f.slice(f.indexOf('Agencies:'))).not.toMatch(/trial|card|charged/i);
     expect(tableRows(signupHtml(EVERY, false))).toEqual(SHOWN_SIGNUP_ROWS);

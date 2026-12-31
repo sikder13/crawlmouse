@@ -90,7 +90,7 @@ export const ACCOUNT_DOOR_CHANGES: CopyChange[] = [
     screen: 'signup',
     kind: 'facts',
     locked: '25 sites under your brand,',
-    rendered: '25 sites under your brand (coming soon),',
+    rendered: '25 sites under your brand (coming),',
     source:
       'FACTS correction: no report carries an agency’s brand yet (`client_report_page`, lib/v2/view/capabilities.ts), so the phrase has the coming mark until one does',
   },

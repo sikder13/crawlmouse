@@ -103,7 +103,7 @@ describe('every number on the door comes from a constant', () => {
 
   it('the Agency price is the 2026-11-03 decision, not the artboard', () => {
     expect(signup()).toContain(
-      `Agencies: ${GATES.agency.sites} sites under your brand (coming soon), $99 a month`,
+      `Agencies: ${GATES.agency.sites} sites under your brand (coming), $99 a month`,
     );
     expect(signup()).not.toContain('$69');
   });
