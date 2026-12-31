@@ -818,6 +818,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Settings, Integrations, no webhook yet              | `/v2-preview/screens/settings/integrations/tools`          | screen    |                                       |
 | Settings, Integrations, a webhook and a hook        | `/v2-preview/screens/settings/integrations/tools/saved`    | screen    |                                       |
 | Settings, Integrations, just created                | `/v2-preview/screens/settings/integrations/tools/created`  | screen    |                                       |
+| Settings, Integrations, a webhook kept on Free      | `/v2-preview/screens/settings/integrations/tools/free`     | screen    |                                       |
 | Settings, an agency (Northwind)                     | `/v2-preview/screens/settings/agency`                      | screen    |                                       |
 | Change of sign-in address, ready                    | `/v2-preview/screens/account/email`                        | screen    |                                       |
 | Delete link, ready                                  | `/v2-preview/screens/account/delete`                       | screen    |                                       |

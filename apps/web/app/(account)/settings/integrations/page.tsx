@@ -25,6 +25,7 @@ import {
 import {
   deployHooksView,
   integrationsView,
+  keptWebhookView,
   toolsScope,
   webhookView,
   type StoredHook,
@@ -124,8 +125,9 @@ const HookRow = z.object({
 
 /**
  * The webhook and the deploy hooks as the two settings routes allow them. The account-wide webhook
- * is for a paid plan and a seat that covers every site. A hook is created on a paid plan, and one kept
- * from a paid plan can still be deleted on Free. Row security decides each read, and its column grants
+ * is for a paid plan and a seat that covers every site; one kept from a paid plan is read for a Free
+ * account's owner too, who can remove it. A hook is created on a paid plan, and one kept from a paid
+ * plan can still be deleted on Free. Row security decides each read, and its column grants
  * leave out the Vault ids and `token_hash`; the two reads go together.
  */
 async function toolsOf(
@@ -134,12 +136,14 @@ async function toolsOf(
   const session = await supabaseServer();
   const paid = page.tier !== 'free';
   const { sites, wholeAccount, zone } = toolsScope(page.d, page.viewer);
+  const reads = wholeAccount && (paid || page.role === 'owner');
   const [webhook, hooks] = await Promise.all([
-    paid && wholeAccount ? storedWebhook(session, page.viewer.accountId) : undefined,
+    reads ? storedWebhook(session, page.viewer.accountId) : undefined,
     sites.length ? storedHooks(session, sites) : [],
   ]);
   return {
-    webhook: webhook === undefined ? null : webhookView(webhook, zone),
+    webhook: paid && webhook !== undefined ? webhookView(webhook, zone) : null,
+    kept: !paid && webhook ? keptWebhookView(webhook) : null,
     hooks: deployHooksView(sites, hooks, zone, paid),
   };
 }

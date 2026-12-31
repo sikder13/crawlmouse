@@ -1010,7 +1010,8 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 0,
   },
   // Issue #767, V2_WEBHOOKS_AND_DEPLOY_HOOKS: nothing stored, a webhook and one site's hook, and both
-  // just created, with the values shown once made up. None has a primary action.
+  // just created, with the values shown once made up; then Free with a webhook kept from a paid plan.
+  // None has a primary action.
   {
     path: '/v2-preview/screens/settings/integrations/tools',
     name: 'Settings, Integrations, no webhook yet',
@@ -1026,6 +1027,12 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/settings/integrations/tools/created',
     name: 'Settings, Integrations, just created',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/integrations/tools/free',
+    name: 'Settings, Integrations, a webhook kept on Free',
     kind: 'screen',
     orange: 0,
   },
