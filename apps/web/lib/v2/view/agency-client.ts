@@ -97,7 +97,7 @@ export interface ClientReader {
   alerts?: { enabled: boolean; contacts: readonly string[] } | null;
 }
 
-/** The client reports screen, where a client's contact, schedule and owning seat are changed. */
+/** The client reports screen, where a client's report contact and schedule are changed. */
 const CLIENT_REPORTS = '/agency/reports';
 
 /** Where a client's alert route is changed. */
@@ -234,9 +234,9 @@ export function agencyClientView(
           label: COPY.seatLabel,
           value: seatOf(v, site),
           mono: false,
-          // The client's owning seat is `set_client`'s, on the same card; `/seats` changes a
-          // seat's role and scope, not which seat owns a client.
-          change: mayReport ? changeLink(site.id, COPY.seatLabel) : null,
+          // `/seats` changes a seat's role and the clients it covers. Which seat owns the client is
+          // `set_client`'s, on the client's card on the client reports screen.
+          change: mayReport ? changeTo('/seats', '/seats', COPY.seatLabel) : null,
         },
       ],
     },

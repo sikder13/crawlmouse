@@ -187,11 +187,11 @@ describe('the client page', () => {
       client(d, { ...northwind, seatId }, GRANITEPEAK_SITE).client.rows.map(
         (r) => r.change?.href ?? null,
       );
-    // The contact, the report and the owning seat are each changed on the client's card on the
-    // client reports screen, by a seat that may schedule reports (`set_client`, `set_schedule`).
+    // The report contact and the report are each changed on the client's card on the client reports
+    // screen (`set_client`, `set_schedule`), and a seat on Seats, by a seat that may schedule reports.
     const card = `/agency/reports?client=${GRANITEPEAK_SITE}#change`;
-    expect(changes(ALEX)).toEqual([card, card, card]);
-    expect(changes(PRIYA_SEAT)).toEqual([card, card, card]);
+    expect(changes(ALEX)).toEqual([card, card, '/seats']);
+    expect(changes(PRIYA_SEAT)).toEqual([card, card, '/seats']);
     expect(changes(LEE)).toEqual([null, null, null]);
     // The route each link names is the page's, without the client.
     expect(
@@ -203,7 +203,7 @@ describe('the client page', () => {
     ).toEqual([
       ['/agency/reports', 'get', 'Report contact'],
       ['/agency/reports', 'get', 'Report'],
-      ['/agency/reports', 'get', 'Seat'],
+      ['/seats', 'get', 'Seat'],
     ]);
   });
 

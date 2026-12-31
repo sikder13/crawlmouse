@@ -218,8 +218,8 @@ describe('the client page against Final-Ag-Client', () => {
       hrefs.filter(
         (h) => h === '/agency/reports?client=50000000-0000-4000-8000-0000000000c9#change',
       ),
-    ).toHaveLength(3);
-    expect(hrefs).not.toContain('/seats');
+    ).toHaveLength(2);
+    expect(hrefs).toContain('/seats');
     expect(hrefs).toContain('/sites/50000000-0000-4000-8000-0000000000c9');
   });
 
