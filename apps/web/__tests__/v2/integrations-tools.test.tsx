@@ -510,6 +510,35 @@ describe('the deploy hooks', () => {
     expect(text(hooks())).toContain('1 of 1 site');
   });
 
+  it('says an address is ready only while that address is shown', async () => {
+    const { owner, site } = await account('agency');
+    const second = await keptSite(h.db, owner.accountId);
+    await refreshed();
+    const ready = (name: string) => `The address for ${name} is ready.`;
+    await press(row(site.host), 'Create an address');
+    expect(said(hooks())).toBe(ready(site.host));
+    await press(row(site.host), 'I have copied it');
+    expect(once(hooks())).toBeUndefined();
+    expect(said(hooks())).toBe('');
+
+    // Hiding one site's address leaves what is said of another's.
+    await press(row(site.host), 'Replace');
+    await press(row(site.host), 'Replace it');
+    expect(said(hooks())).toBe(`The address for ${site.host} is replaced.`);
+    await press(row(second.host), 'Create an address');
+    await press(row(site.host), 'I have copied it');
+    expect(said(hooks())).toBe(ready(second.host));
+
+    // Deleted while it is shown, and left by Back: neither leaves it said to be ready.
+    await press(row(second.host), 'Delete');
+    await press(row(second.host), 'Delete it');
+    expect(text(hooks())).not.toContain(ready(second.host));
+    expect(said(hooks())).toBe(`The address for ${second.host} is deleted.`);
+    await press(row(second.host), 'Create an address');
+    await act(async () => void window.dispatchEvent(new window.Event('pagehide')));
+    expect(said(hooks())).toBe('');
+  });
+
   it('replaces an address after a second press, then deletes it', async () => {
     const { site } = await account();
     await refreshed();
