@@ -5,8 +5,15 @@
 import { count, plural } from '../words';
 import { INCIDENTS_COPY } from './incidents';
 
+const fixesFound = (n: number) => `${count(n)} ${plural(n, 'fix', 'fixes')}`;
+
 export const TIMELINE_COPY = {
-  results: { changed: 'Changed', unchanged: 'Unchanged', unchecked: 'Not checked' },
+  results: {
+    changed: 'Changed',
+    unchanged: 'Unchanged',
+    unchecked: 'Not checked',
+    firstCheck: 'First check',
+  },
 
   // What changed
   noChange: 'Nothing changed',
@@ -45,6 +52,11 @@ export const TIMELINE_COPY = {
       title: 'This is the first day of the timeline.',
       checked: 'There is no earlier day to compare with yet.',
       unchecked: 'Not checked yet today, and there is no earlier day to compare with.',
+    },
+    /** The day of the site's first full audit. On the first day its body is `first.checked`. */
+    firstCheck: {
+      title: (n: number) => `First check: ${fixesFound(n)} found`,
+      body: 'These are what the first check found, not changes.',
     },
     unchecked: { title: 'Not checked today.' },
     free: {
@@ -131,6 +143,8 @@ export const TIMELINE_COPY = {
     unchanged: (at: string) => `Checked today at ${at}, and nothing has changed today.`,
     changedQuietly: (at: string) =>
       `Checked today at ${at}: something changed today, and no incident is open.`,
+    firstCheck: (at: string, n: number) =>
+      `Checked today at ${at}: the first check found ${fixesFound(n)}, and nothing has changed today.`,
     incident: INCIDENTS_COPY.openCount,
     unchecked: 'Not checked today, so we cannot say whether anything changed.',
     openTimeline: 'Open the timeline',

@@ -177,6 +177,37 @@ describe('the days', () => {
     expect(rows(el)[0]).toContain('You pressed Check now');
   });
 
+  it.each([
+    [1, 'First check: 1 fix found'],
+    [2, 'First check: 2 fixes found'],
+  ])('call a site’s first full audit a first check, with %i found', (n, title) => {
+    const events = Array.from({ length: n }, (_, i) =>
+      event({
+        id: id(i + 1),
+        check_id: id(600),
+        kind: 'opened',
+        summary: `/found-${i + 1}`,
+        source: null,
+        look_id: null,
+      }),
+    );
+    const el = screen({ events });
+    expect(text(el.querySelector('h1'))).toBe(title);
+    expect(el.querySelector('[data-v2-situation]')!.getAttribute('data-v2-situation')).toBe(
+      'first',
+    );
+    const [today, ...more] = rows(el);
+    expect(more).toEqual([]);
+    for (const said of ['First check', 'Full audit', ...events.map((e) => e.summary)])
+      expect(today).toContain(said);
+    // The column "What changed" keeps its name; the day's result is not "Changed".
+    expect(text(el)).not.toMatch(/Changed|found today/);
+
+    const later = screen({ events: [{ ...events[0]!, previous_check_id: id(599) }] });
+    expect(text(later.querySelector('h1'))).toBe('1 change was found today.');
+    expect(rows(later)[0]).toContain('Changed');
+  });
+
   it('are the newest first, with every earlier day one press away', () => {
     const data = timelinePreview('unchanged');
     const el = draw(data);

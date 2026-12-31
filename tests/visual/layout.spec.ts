@@ -8,7 +8,8 @@ import { HEIGHT, LAYOUT_WIDTHS, ORANGES, PREVIEWS, openPreview, ownsPath } from 
  * exempt (that region is meant to scroll), as is screen-reader-only text, and text under
  * `clip-path: inset(50%)`, which clips all of it away: out of sight on purpose, not cut short (the
  * crawl screen's step list over the map while grades are computed, kept for a screen reader). The
- * account rail's email may be wider than its box (`cutOnPurpose`); its other checks still apply.
+ * account rail's email, and on a phone the top bar's site address, may be wider than their boxes
+ * (`cutOnPurpose`); their other checks still apply.
  */
 async function textThatDoesNotFit(page: Page) {
   return page.evaluate(() => {
@@ -16,14 +17,21 @@ async function textThatDoesNotFit(page: Page) {
     const describe = (el: Element) =>
       `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
     const hides = (v: string) => v === 'hidden' || v === 'clip';
-    // The account rail's email alone (issue #764), and only while the whole address can still be
-    // read: an address as its text, the same one as its title, and nothing hiding or renaming it.
+    // The account rail's email (issue #764), and up to 760px the site's address as the top bar's title
+    // (issue #807), and only while the whole address can still be read: an address as its text, the
+    // same one as its title, and nothing hiding or renaming it.
     const cutOnPurpose = (el: Element, style: CSSStyleDeclaration) => {
       const text = (el.textContent ?? '').trim();
-      return (
+      const email =
         el.matches('aside[aria-label="Account"] [data-v2-rail-email]') &&
+        /^[^\s@…]+@[^\s@…]+$/.test(text);
+      const site =
+        window.innerWidth <= 760 &&
+        el.matches('[data-v2-top-bar] > [data-v2-page-title]') &&
+        /^[^\s@….]+(\.[^\s@….]+)+$/.test(text);
+      return (
+        (email || site) &&
         style.textOverflow === 'ellipsis' &&
-        /^[^\s@…]+@[^\s@…]+$/.test(text) &&
         el.getAttribute('title') === text &&
         !el.hasAttribute('aria-label') &&
         !el.closest('[aria-hidden="true"]')

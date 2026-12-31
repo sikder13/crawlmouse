@@ -126,6 +126,50 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+// The site page's title is the site's address, longer than a phone's bar has room for (issue #807).
+test.describe('the site page’s top bar at 390', () => {
+  test.use({ viewport: { width: 390, height: HEIGHT[390] } });
+
+  for (const path of [
+    '/v2-preview/screens/site',
+    '/v2-preview/screens/site/clean',
+    '/v2-preview/screens/site/withheld',
+    '/v2-preview/screens/site/running',
+    '/v2-preview/screens/site/share-link',
+    '/v2-preview/screens/site/status',
+    '/v2-preview/screens/site/status-unchecked',
+    '/v2-preview/screens/site/first-check',
+  ])
+    test(`the title is one line, cut with an ellipsis, beside the menu: ${path}`, async ({
+      page,
+    }) => {
+      await openPreview(page, path);
+      const title = page.locator('[data-v2-page-title]');
+      const drawn = () =>
+        title.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          return {
+            lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size,
+            ellipsis: getComputedStyle(el).textOverflow,
+            cut: el.scrollWidth > el.clientWidth,
+          };
+        });
+      expect(await drawn()).toMatchObject({ lines: 1, ellipsis: 'ellipsis' });
+      // An address longer than any phone's bar.
+      await title.evaluate((el) => (el.textContent = `${'long-name.'.repeat(8)}example.com`));
+      expect(await drawn()).toEqual({ lines: 1, ellipsis: 'ellipsis', cut: true });
+      const [b, t, m] = await Promise.all(
+        [bar(page), title, menu(page)].map(async (l) => (await l.boundingBox())!),
+      );
+      const middle = (box: { y: number; height: number }) => box.y + box.height / 2;
+      expect(Math.abs(middle(t!) - middle(m!))).toBeLessThanOrEqual(1);
+      expect(t!.x + t!.width).toBeLessThanOrEqual(m!.x);
+      expect(m!.x + m!.width).toBeLessThanOrEqual(b!.x + b!.width);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+    });
+});
+
 // The menu is a rail on 1024px and up and the phone's menu below it (issue #642).
 for (const [width, open_] of [
   [1024, true],

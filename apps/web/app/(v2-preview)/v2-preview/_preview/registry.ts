@@ -625,7 +625,8 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   // Issue #647, from the boards' fixtures: the Today board and per-client routing (V2_AGENCY_TODAY),
-  // the reports list and a proof report (V2_PROOF_REPORTS_V1). A proof report asks nothing.
+  // the reports list and a proof report (V2_PROOF_REPORTS_V1). A proof report asks nothing, nor
+  // does the list before the first one.
   { path: '/v2-preview/screens/agency/today', name: 'Agency, Today', kind: 'screen' },
   {
     path: '/v2-preview/screens/agency/today/none',
@@ -648,6 +649,7 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/reports/proof-list/none',
     name: 'Proof reports, none yet',
     kind: 'screen',
+    orange: 0,
   },
   {
     path: '/v2-preview/screens/reports/proof-report',
