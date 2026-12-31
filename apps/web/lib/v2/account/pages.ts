@@ -40,18 +40,11 @@ export interface AccountRead {
 }
 
 /**
- * Who reads `accountId`'s records: the caller's client and the service role, and with
- * V2_ACCOUNT_FRAME_FN on the request's one read of the account's own rows (frame.ts).
+ * With V2_ACCOUNT_FRAME_FN on, the request's one read of `accountId`'s own rows (frame.ts), for the
+ * loader to take them from; off, nothing, and the loader asks for each.
  */
-function readersOf(session: SupabaseClient, accountId: string): DatasetDeps {
-  const admin = supabaseAdmin();
-  return {
-    session,
-    admin,
-    records: supabaseCheckReader(admin, { counted: true }),
-    ...(accountFrameFn() ? { frame: readHeldAccount(session, accountId) } : {}),
-  };
-}
+const framed = (session: SupabaseClient, accountId: string): Pick<DatasetDeps, 'frame'> =>
+  accountFrameFn() ? { frame: readHeldAccount(session, accountId) } : {};
 
 /**
  * `accountId`'s records, read at `now` for the caller sitting on it as `seatId`. Of each site's fixes
@@ -66,7 +59,18 @@ export async function readAccount(
   now: Date,
   { userId, ...asked }: Pick<FixesAsked, 'page' | 'everyChange'> & { userId: string },
 ): Promise<AccountRead> {
-  const d = await loadAccountDataset(readersOf(session, accountId), accountId, now, asked);
+  const admin = supabaseAdmin();
+  const d = await loadAccountDataset(
+    {
+      session,
+      admin,
+      records: supabaseCheckReader(admin, { counted: true }),
+      ...framed(session, accountId),
+    },
+    accountId,
+    now,
+    asked,
+  );
   return { d, viewer: { accountId, seatId, userId, now: now.toISOString() } };
 }
 
@@ -82,8 +86,18 @@ export function startAccount(
   now: Date,
   { userId }: { userId: string },
 ): { load: AccountLoad; viewer: Viewer } {
+  const admin = supabaseAdmin();
   return {
-    load: startAccountDataset(readersOf(session, accountId), accountId, now),
+    load: startAccountDataset(
+      {
+        session,
+        admin,
+        records: supabaseCheckReader(admin, { counted: true }),
+        ...framed(session, accountId),
+      },
+      accountId,
+      now,
+    ),
     viewer: { accountId, seatId, userId, now: now.toISOString() },
   };
 }
