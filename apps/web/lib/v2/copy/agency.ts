@@ -122,7 +122,10 @@ export const CLIENT_COPY = {
   clientTitle: 'This client',
   clientLabel: 'Client settings',
   clientColumns: { setting: 'Setting', value: 'Value', change: 'Change' },
-  contact: 'Contact',
+  contact: 'Report contact',
+  alertContact: 'Alert contact',
+  /** After the alert contacts, where the client's alerts are off and they are told nothing. */
+  alertsOff: 'client alerts are off',
   report: 'Report',
   seatLabel: 'Seat',
   change: 'Change',
@@ -414,8 +417,9 @@ export const CLIENT_CHANGES: CopyChange[] = [
     screen: 'agency-client',
     kind: 'fixture',
     locked: 'Contact maya@example-outfitter.com',
-    rendered: 'Contact Jordan · ops@granitepeak.example',
-    source: 'The fixture’s client_contact_name and client_contact_email of granitepeak.example',
+    rendered: 'Report contact Jordan · ops@granitepeak.example',
+    source:
+      'The fixture’s client_contact_name and client_contact_email of granitepeak.example. Named for what it is used for: the contact a report is sent to, not the one an alert is (issue #647)',
   },
   {
     screen: 'agency-client',

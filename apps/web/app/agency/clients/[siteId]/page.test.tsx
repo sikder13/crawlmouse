@@ -10,6 +10,7 @@ import type { ReactElement } from 'react';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '../../../../__tests__/helpers/pglite-migrations';
 import type { Call } from '../../../../__tests__/helpers/postgrest-pglite';
+import { meteredClient, RoundMeter } from '../../../../__tests__/helpers/round-meter';
 import {
   adminOver,
   keptSite,
@@ -20,7 +21,9 @@ import {
   type Person,
   type ScopeWorld,
 } from '../../../../lib/v2/account/sites-test-support';
+import { ROUTING_TABLES } from '../../../../lib/v2/agency/test-support/routing-schema';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
+import type { ClientView } from '../../../../lib/v2/view/agency-client';
 
 const h = vi.hoisted(() => ({
   db: null as unknown as PGlite,
@@ -28,6 +31,8 @@ const h = vi.hoisted(() => ({
   chosen: null as string | null,
   /** Each request the caller's client sent, as its chain of calls. */
   calls: [] as Call[][],
+  /** The rounds those requests take. */
+  meter: null as unknown as RoundMeter,
 }));
 
 vi.mock('server-only', () => ({}));
@@ -38,7 +43,10 @@ vi.mock('next/headers', () => ({
   }),
 }));
 vi.mock('@/lib/supabase/server', () => ({
-  supabaseServer: async () => sessionOver(h.db, h.user, h.calls),
+  supabaseServer: async () => {
+    const session = sessionOver(h.db, h.user, h.calls);
+    return { ...meteredClient(session, '', () => h.meter), auth: session.auth };
+  },
 }));
 vi.mock('@/lib/supabase/admin', () => ({ supabaseAdmin: () => adminOver(h.db) }));
 
@@ -52,6 +60,7 @@ let w: ScopeWorld;
 beforeAll(async () => {
   h.db = await freshDb();
   await applyAllMigrations(h.db);
+  await h.db.exec(ROUTING_TABLES);
   w = await scopeWorld(h.db);
 }, 300_000);
 afterAll(async () => {
@@ -72,6 +81,7 @@ async function open(siteId: string, p: Person | null, chosen: string | null = nu
   h.user = p && { id: p.id, email: p.email };
   h.chosen = chosen;
   h.calls.length = 0;
+  h.meter = new RoundMeter();
   const el = (await ClientPage({
     params: Promise.resolve({ siteId }),
     searchParams: Promise.resolve({}),
@@ -141,6 +151,41 @@ describe('/agency/clients/[siteId]', () => {
         await expect(open(site.id, p, w.accountId)).rejects.toMatchObject(notFound);
       }
     }
+  });
+
+  describe('its alert contact (V2_AGENCY_TODAY)', () => {
+    const rows = async () => {
+      const screen = await open(w.site1.id, w.owner);
+      const { client } = screen.props.data as unknown as ClientView;
+      return {
+        labels: client.rows.map((r) => r.label),
+        alert: client.rows.find((r) => r.label === 'Alert contact')?.value,
+        asked: h.calls.length,
+        rounds: h.meter.rounds,
+        routes: h.calls.filter((c) => c[0]![1] === 'client_alert_routes').length,
+      };
+    };
+
+    it('is the client’s stored route’s, for one request more; off, no row and no request', async () => {
+      const off = await rows();
+      expect(off).toMatchObject({ labels: ['Report contact', 'Report', 'Seat'], routes: 0 });
+      vi.stubEnv('V2_AGENCY_TODAY', '1');
+      const none = await rows();
+      expect(none).toMatchObject({ alert: 'none', routes: 1, asked: off.asked + 1 });
+      // It is read beside the account's own records, so the page waits no longer.
+      expect([off.rounds > 1, none.rounds]).toEqual([true, off.rounds]);
+      expect(none.labels).toEqual(['Report contact', 'Alert contact', 'Report', 'Seat']);
+      await h.db.query(
+        `insert into public.client_alert_routes (account_id, site_id, enabled, email_recipients)
+         values ($1, $2, true, array['ops@client.example']), ($1, $3, true, array['b@other.example'])`,
+        [w.accountId, w.site1.id, w.site2.id],
+      );
+      try {
+        expect(await rows()).toMatchObject({ alert: 'ops@client.example', routes: 1 });
+      } finally {
+        await h.db.query(`delete from public.client_alert_routes`);
+      }
+    });
   });
 
   it('a staging copy, a removed site and a malformed id are each a 404', async () => {

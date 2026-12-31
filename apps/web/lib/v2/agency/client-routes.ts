@@ -217,6 +217,24 @@ export async function readClientRoute(
   return (await routesOf(session, accountId, [site]))[0]!;
 }
 
+/** Who at one client is told of an alert, and whether its client alerts are on; null with no route. */
+export async function readAlertContacts(
+  session: SupabaseClient,
+  accountId: string,
+  siteId: string,
+): Promise<{ enabled: boolean; contacts: string[] } | null> {
+  const { data, error } = await session
+    .from('client_alert_routes')
+    .select('enabled, email_recipients')
+    .eq('account_id', accountId)
+    .eq('site_id', siteId)
+    .maybeSingle();
+  if (error) failed('contacts read', error);
+  if (data === null) return null;
+  const row = RouteRow.pick({ enabled: true, email_recipients: true }).parse(data);
+  return { enabled: row.enabled, contacts: row.email_recipients };
+}
+
 // ── The save, as the service role ────────────────────────────────────────────────────────────────
 
 export type SaveRefusal =

@@ -72,6 +72,10 @@ export const ROUTE_FORM_ANCHOR = 'client-route';
 
 const PAGE = '/settings/integrations';
 
+/** Integrations with one client's form open. */
+export const clientRouteHref = (siteId: string): string =>
+  `${PAGE}?client=${encodeURIComponent(siteId)}#${ROUTE_FORM_ANCHOR}`;
+
 /** A stored route as its row. */
 export function clientRouteOf({ siteId, host, route }: ClientRouteRecord): ClientRoute {
   const contacts = route?.contacts ?? [];
@@ -169,7 +173,7 @@ export function clientRoutingView(
         webhook: cell(r.webhook, COPY.noWebhook, r.off),
         contact: cell(r.contact, COPY.notTold, r.off),
         action: saved(r) ? COPY.change : COPY.setUp,
-        href: `${PAGE}?client=${encodeURIComponent(r.id)}#${ROUTE_FORM_ANCHOR}`,
+        href: clientRouteHref(r.id),
         first: r === left[0],
       })),
     },
