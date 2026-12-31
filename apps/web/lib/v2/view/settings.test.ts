@@ -10,7 +10,7 @@ import {
   freeBackViewer,
 } from '../../../app/(v2-preview)/v2-preview/_preview/accounts';
 import { fixture } from '../fixtures';
-import type { AccountDataset, Viewer } from './account';
+import type { Viewer } from './account';
 import { settingsNotice } from '../copy/settings-notices';
 import { noticeHead, settingsView } from './settings';
 
@@ -171,7 +171,7 @@ describe('Settings, the Agency line under the plan’s price', () => {
   const SWITCHES = ['V2_AGENCY_TODAY', 'V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'];
   const ALL = '25 client sites, 5 seats, the Today board and alert routing per client.';
   const NONE = '25 client sites and 5 seats.';
-  const line = (d: AccountDataset, viewer: Viewer, userId = CUSTOMER) =>
+  const line = (d: ReturnType<typeof fixture>, viewer: Viewer, userId = CUSTOMER) =>
     settingsView(d, { ...viewer, userId }).plan.other;
   afterEach(() => vi.unstubAllEnvs());
 
