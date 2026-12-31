@@ -600,12 +600,12 @@ describe('a detail page, its layout and the mount share one request’s reads', 
     vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.owner.id);
     expect(await counted()).toEqual(on);
     // The sample's pages, with the incident switches off.
-    expect(on).toEqual([34, 34]);
+    expect(on).toEqual([27, 27]);
     // For a user who is not listed /alerts is the page it was, which asks what that page asks.
     vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.stranger.id);
     const unlisted = (await request(w.owner, alerts)).sent.length;
     vi.stubEnv('V2_MONITORING_UI', '');
-    expect([unlisted, (await request(w.owner, alerts)).sent.length]).toEqual([36, 36]);
+    expect([unlisted, (await request(w.owner, alerts)).sent.length]).toEqual([29, 29]);
   });
 
   it('at preview, an incident page refused to an unlisted or signed-out caller reads no table', async () => {

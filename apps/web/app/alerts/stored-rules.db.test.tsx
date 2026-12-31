@@ -786,9 +786,9 @@ describe('webhooks', () => {
     };
     const one = await asked();
     expect(one).toEqual({
-      agency: { off: 30, on: 32, added: ['client_alert_routes', 'webhook_destinations'] },
-      pro: { off: 30, on: 31, added: ['webhook_destinations'] },
-      free: { off: 29, on: 29, added: [] },
+      agency: { off: 28, on: 30, added: ['client_alert_routes', 'webhook_destinations'] },
+      pro: { off: 28, on: 29, added: ['webhook_destinations'] },
+      free: { off: 27, on: 27, added: [] },
     });
     for (const host of ['a.lab.crawlmouse.com', 'b.lab.crawlmouse.com']) await w.addSite(host);
     for (const [tier, { added }] of Object.entries(await asked()))

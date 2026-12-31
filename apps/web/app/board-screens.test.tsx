@@ -437,7 +437,7 @@ describe('the Today board of a signed-in agency (issue #647)', () => {
     const asked = [];
     for (const ui of ['preview', '1', undefined]) asked.push((await board(w.owner, ui)).asked);
     // Off, the page does not read the monitoring status either (issue #696), which is five of these.
-    expect(asked).toEqual([24, 24, 19]);
+    expect(asked).toEqual([23, 23, 18]);
 
     vi.stubEnv('V2_MONITORING_UI', 'preview');
     h.user = null;
