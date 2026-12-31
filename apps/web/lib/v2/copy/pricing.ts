@@ -69,8 +69,6 @@ export const pricingHref = (interval: Interval) =>
  * price is `priceOf`'s and every limit `GATES`'s.
  */
 export const BUY_COPY = {
-  /** Pricing's h1 while the buy buttons are on. */
-  h1: 'Free to check. Paid when you want it watched.',
   /** "Buy Pro, $19 a month". */
   label: (tier: PaidTier, interval: Interval) =>
     `Buy ${PLAN_NAME[tier]}, ${usd(priceOf(tier, interval))} ${per(interval)}`,
