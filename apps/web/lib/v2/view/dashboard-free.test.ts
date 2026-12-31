@@ -393,7 +393,8 @@ describe('What Pro adds, by the reader’s switches', () => {
   const WEEKLY = 'Weekly, not monthly: a change is found within a week';
   const DAILY = 'Watched every day, robots.txt every hour: a change is found the day it happens';
   const SLACK = '5 sites, 2 seats, Slack alerts';
-  const ALERTS = '5 sites, 2 seats, alerts by email, Slack or webhook';
+  const ALERTS = '5 sites, 2 seats, alerts by email or Slack';
+  const WEBHOOKS = '5 sites, 2 seats, alerts by email, Slack or webhook';
   const rows = (userId: string | null = CUSTOMER) => {
     const { rows } = dashboardView(freeBackDataset(), { ...freeBackViewer(), userId }).free!.pro;
     const value = (key: string) => rows.find((r) => r.key === key)!.value;
@@ -402,25 +403,45 @@ describe('What Pro adds, by the reader’s switches', () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it.each([
-    ['', '', '', [WEEKLY, SLACK]],
-    ['1', '', '', [DAILY, SLACK]],
-    ['', '1', '1', [WEEKLY, ALERTS]],
-    ['1', '1', '1', [DAILY, ALERTS]],
-    // Incidents send nothing without the engine, so they are not on.
-    ['1', '', '1', [DAILY, SLACK]],
-  ])('screens %j, engine %j, incident alerts %j', (ui, engine, incidents, said) => {
-    vi.stubEnv('V2_MONITORING_UI', ui);
-    vi.stubEnv('V2_MONITORING_ENGINE', engine);
-    vi.stubEnv('V2_INCIDENT_ALERTS', incidents);
-    expect(rows()).toEqual(said);
-  });
+    ['', '', '', '', [WEEKLY, SLACK]],
+    ['1', '', '', '', [DAILY, SLACK]],
+    ['', '1', '1', '', [WEEKLY, ALERTS]],
+    ['1', '1', '1', '', [DAILY, ALERTS]],
+    ['', '1', '1', '1', [WEEKLY, WEBHOOKS]],
+    ['1', '1', '1', '1', [DAILY, WEBHOOKS]],
+    // Incidents send nothing without the engine, so they are not on, whatever webhooks are.
+    ['1', '', '1', '', [DAILY, SLACK]],
+    ['1', '', '1', '1', [DAILY, SLACK]],
+    ['1', '1', '', '1', [DAILY, SLACK]],
+  ])(
+    'screens %j, engine %j, incident alerts %j, webhooks %j',
+    (ui, engine, incidents, webhooks, said) => {
+      vi.stubEnv('V2_MONITORING_UI', ui);
+      vi.stubEnv('V2_MONITORING_ENGINE', engine);
+      vi.stubEnv('V2_INCIDENT_ALERTS', incidents);
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', webhooks);
+      expect(rows()).toEqual(said);
+    },
+  );
 
   it('at preview, for a listed reader only', () => {
     for (const name of ['V2_MONITORING_UI', 'V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'])
       vi.stubEnv(name, 'preview');
+    vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
     vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
     expect(rows(LAB)).toEqual([DAILY, ALERTS]);
     expect(rows(CUSTOMER)).toEqual([WEEKLY, SLACK]);
     expect(rows(null)).toEqual([WEEKLY, SLACK]);
+  });
+
+  it('names the webhook to a listed reader alone while webhooks are at preview', () => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    vi.stubEnv('V2_MONITORING_ENGINE', '1');
+    vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+    vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
+    expect(rows(LAB)).toEqual([DAILY, WEBHOOKS]);
+    expect(rows(CUSTOMER)).toEqual([DAILY, ALERTS]);
+    expect(rows(null)).toEqual([DAILY, ALERTS]);
   });
 });

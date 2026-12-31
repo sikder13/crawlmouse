@@ -38,6 +38,13 @@ export const monitoringUiPerUser = (env: Env = process.env): boolean =>
 export const incidentAlertsOn = (userId: string | null, env: Env = process.env): boolean =>
   onFor(env.V2_MONITORING_ENGINE, userId, env) && onFor(env.V2_INCIDENT_ALERTS, userId, env);
 
+/**
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS: outgoing webhooks. What `onForUser(webhooksAndDeployHooks(), userId)`
+ * (sprint-flags.ts) answers the webhook routes, for a view that may not import that server-only file.
+ */
+export const webhooksOn = (userId: string | null, env: Env = process.env): boolean =>
+  onFor(env.V2_WEBHOOKS_AND_DEPLOY_HOOKS, userId, env);
+
 /** V2_AGENCY_TODAY: Today in the Agency menu is a link rather than marked coming. */
 export const agencyTodayOn = (userId: string | null, env: Env = process.env): boolean =>
   onFor(env.V2_AGENCY_TODAY, userId, env);

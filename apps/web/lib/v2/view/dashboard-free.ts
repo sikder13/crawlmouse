@@ -20,7 +20,7 @@ import { checkoutOpen } from './account-shell';
 import { titleAmong } from './fix-title';
 import { effortText } from './segment/fixes';
 import { FREE_FIXES } from './free-fixes';
-import { incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
+import { incidentAlertsOn, monitoringUiOn, webhooksOn } from '../sprint-switch';
 import { proofHref, standingProof } from './fix-proof-link';
 import { nextCheckLine, type NextChecks } from './site';
 import type { SiteRowView } from './dashboard';
@@ -554,6 +554,7 @@ export function freeView(
       rows: COPY.proRows(GATES.pro.sites, GATES.pro.seats, GATES.pro.slack, {
         watched: monitoringUiOn(v.userId),
         incidents: incidentAlertsOn(v.userId),
+        webhooks: webhooksOn(v.userId),
       }),
     },
     limits: [
