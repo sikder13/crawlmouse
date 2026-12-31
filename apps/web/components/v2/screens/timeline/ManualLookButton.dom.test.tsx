@@ -4,7 +4,7 @@
  * a press; what the route answers is said; and the page is read again until the look has ended, a
  * bounded number of times.
  */
-import { act } from 'react';
+import { act, startTransition, use, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ManualLookSeen } from '../../../../lib/v2/view/timeline-screen';
@@ -13,7 +13,8 @@ import { LiveActions } from '../account/LiveActions';
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
-const { ManualLookButton, REFRESH_AFTER_S } = await import('./ManualLookButton');
+const { FOLLOW_MAX_MS, ManualLookButton, REFRESH_AFTER_S } = await import('./ManualLookButton');
+const { REDRAW_MS } = await import('../../use-refresh');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -220,6 +221,56 @@ describe('while the watched pages are being read', () => {
     act(() => root.render(null));
     await pass(MANY_S);
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a page that React is not told has come', () => {
+  type Read = Promise<ManualLookSeen[]> & { status?: string; value?: ManualLookSeen[] };
+  const read = (state: ManualLookSeen['state']): Read => {
+    const value = [{ id: LOOK, state }];
+    return Object.assign(Promise.resolve(value), { status: 'fulfilled', value });
+  };
+  /** The page, each read of which is a promise it waits for, as Next draws it. */
+  function Page() {
+    const [looks, setLooks] = useState(() => read('reading'));
+    refresh.mockImplementation(() => startTransition(() => setLooks(next)));
+    return <ManualLookButton siteId={SITE} looks={use(looks)} />;
+  }
+  let next: Read;
+  /** Presses, and leaves the page's second read on its way. */
+  const pressed = async () => {
+    server(started);
+    act(() =>
+      root.render(
+        <LiveActions>
+          <Page />
+        </LiveActions>,
+      ),
+    );
+    next = read('reading');
+    await press();
+    expect(said()).toContain('Your watched pages are still being read.');
+    next = Object.assign(new Promise<ManualLookSeen[]>(() => {}), { status: 'pending' });
+    await pass(REFRESH_AFTER_S[0]!);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  };
+
+  it('is drawn, and says that a look that found no change has ended', async () => {
+    await pressed();
+    expect(button().disabled).toBe(true);
+    Object.assign(next, read('unchanged'));
+    await pass(REDRAW_MS / 1000);
+    expect(said()).toBe('The check found no change.');
+    expect(button().disabled).toBe(false);
+  });
+
+  it('and that never comes ends the wait, and says to reload', async () => {
+    await pressed();
+    await pass(FOLLOW_MAX_MS / 1000 - REFRESH_AFTER_S[0]! - 1);
+    expect(button().disabled).toBe(true);
+    await pass(1);
+    expect(button().disabled).toBe(false);
+    expect(said()).toContain('Reload this page in a few minutes');
   });
 });
 
