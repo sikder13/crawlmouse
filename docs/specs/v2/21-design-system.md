@@ -580,6 +580,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | IncidentConfirm                                     | `/v2-preview/incident-confirm`                             | primitive |                                       |
 | PageShell                                           | `/v2-preview/page-shell`                                   | primitive |                                       |
 | AccountShell                                        | `/v2-preview/account-shell`                                | primitive |                                       |
+| AccountShell, a long email                          | `/v2-preview/account-shell/long-email`                     | primitive |                                       |
 | AccountSwitcher, two accounts                       | `/v2-preview/account-shell/switcher`                       | primitive |                                       |
 | AccountSwitcher, three accounts, open               | `/v2-preview/account-shell/switcher/open`                  | primitive |                                       |
 | AccountSwitcher, a long name on the agency rail     | `/v2-preview/account-shell/switcher/long`                  | primitive |                                       |
@@ -662,6 +663,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Site, clean (stand-in Free account)                 | `/v2-preview/screens/site/clean`                           | screen    |                                       |
 | Site, withheld                                      | `/v2-preview/screens/site/withheld`                        | screen    |                                       |
 | Site, a re-check running                            | `/v2-preview/screens/site/running`                         | screen    |                                       |
+| Site, public link expiry                            | `/v2-preview/screens/site/share-link`                      | screen    |                                       |
 | Site, monitoring status                             | `/v2-preview/screens/site/status`                          | screen    |                                       |
 | Site, monitoring status, not checked today          | `/v2-preview/screens/site/status-unchecked`                | screen    |                                       |
 | Dashboard, no site                                  | `/v2-preview/screens/dashboard/no-site`                    | screen    |                                       |
@@ -779,6 +781,10 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Pricing, signed in                                  | `/v2-preview/screens/pricing/signed-in`                    | screen    |                                       |
 | Pricing, with the buy buttons                       | `/v2-preview/screens/pricing/buy`                          | screen    |                                       |
 | Home, with the buy buttons                          | `/v2-preview/screens/home/buy`                             | screen    |                                       |
+| Pricing, the sprint on                              | `/v2-preview/screens/pricing/sprint`                       | screen    |                                       |
+| Agencies, the sprint on                             | `/v2-preview/screens/agencies/sprint`                      | screen    |                                       |
+| Product, the sprint on                              | `/v2-preview/screens/product/sprint`                       | screen    |                                       |
+| Home, the sprint on                                 | `/v2-preview/screens/home/sprint`                          | screen    |                                       |
 | Refunds and cancelling                              | `/v2-preview/screens/refunds`                              | screen    |                                       |
 | Final-AgencyTrial                                   | `/v2-preview/screens/agency-trial`                         | screen    |                                       |
 | Agency trial, Checkout did not finish               | `/v2-preview/screens/agency-trial/returning`               | screen    |                                       |

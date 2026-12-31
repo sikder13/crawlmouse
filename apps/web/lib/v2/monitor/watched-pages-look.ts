@@ -1,6 +1,6 @@
 /**
  * The watched pages' look (issue #641), which `crawlmouse.look.pages` (inngest/looks.ts) runs for a daily
- * look and for a manual one: the site's enabled `watched_pages`, read as the browser control and as
+ * look, a manual one and a deploy one: the site's enabled `watched_pages`, read as the browser control and as
  * each crawler in one worker access batch, and compared with each page's `last_state`.
  *
  * A page is compared on its status code, its word count and each crawler's outcome. A side that was not
@@ -182,7 +182,8 @@ export function pagesWork(deps: PagesDeps) {
    */
   const settle = async (lookId: string, result: LookResult): Promise<void> => {
     const look = await deps.looks.look(lookId);
-    if (look?.kind !== 'manual_look' && result.outcome !== 'changed') return;
+    const own = look?.kind === 'manual_look' || look?.kind === 'deploy_look';
+    if (!own && result.outcome !== 'changed') return;
     await deps.looks.settle(lookId, result, new Date(deps.now()).toISOString());
   };
 
@@ -270,7 +271,12 @@ export function pagesWork(deps: PagesDeps) {
             siteId,
             lookId,
             // `changes.source` names no manual look; the row's look_id does.
-            source: look.kind === 'manual_look' ? null : 'daily_look',
+            source:
+              look.kind === 'manual_look'
+                ? null
+                : look.kind === 'deploy_look'
+                  ? 'deploy_look'
+                  : 'daily_look',
             detectedAt: at,
             subject: 'page_state',
             summary: `${page.path}: ${moved.map((m) => `${m.field} ${m.was} → ${m.now}`).join('; ')}`,

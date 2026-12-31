@@ -15,7 +15,7 @@ import { readPricingVisit } from '@/lib/v2/pricing/read';
 import { reachedByRewrite } from '@/lib/v2/rewrite-target';
 import { socialCardPath } from '@/lib/v2/social-card';
 import { socialMetadata } from '@/lib/v2/social-metadata';
-import { directBuyFor } from '@/lib/v2/sprint-flags';
+import { directBuyFor, sprintPublic } from '@/lib/v2/sprint-flags';
 import { intervalFrom, pricingView } from '@/lib/v2/view/pricing';
 
 // Rendered per request: the plan buttons read the session.
@@ -80,12 +80,21 @@ export default async function V2PricingPage({
   };
   // The Goal 1 switch (V2_HIDE_FEATURES), read per request like the rest of this page.
   const features = shownFeatures();
+  // The sprint features the page may name: only those on for everyone, whoever is reading.
+  const on = sprintPublic();
   // Both intervals, so Monthly / Yearly swaps in place (IntervalSwap); the URL names the first.
   return (
     <MarketingFonts>
       <PricingScreen
-        view={pricingView(viewer, interval, now, flags, features)}
-        other={pricingView(viewer, interval === 'month' ? 'year' : 'month', now, flags, features)}
+        view={pricingView(viewer, interval, now, flags, features, on)}
+        other={pricingView(
+          viewer,
+          interval === 'month' ? 'year' : 'month',
+          now,
+          flags,
+          features,
+          on,
+        )}
       />
     </MarketingFonts>
   );

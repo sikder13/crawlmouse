@@ -135,7 +135,14 @@ function Inputs({ inputs, prefix }: { inputs: readonly ActionInput[]; prefix: st
           );
         return (
           <label key={i.name} htmlFor={id}>
-            <input id={id} type="checkbox" name={i.name} value={i.value} required={i.required} />{' '}
+            <input
+              id={id}
+              type="checkbox"
+              className={styles.actionCheckbox}
+              name={i.name}
+              value={i.value}
+              required={i.required}
+            />{' '}
             {i.label}
           </label>
         );

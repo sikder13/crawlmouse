@@ -7,7 +7,8 @@ import { HEIGHT, LAYOUT_WIDTHS, ORANGES, PREVIEWS, openPreview, ownsPath } from 
  * that hides overflow, or sits under a clip-path or clip. Text inside a horizontal scroll region is
  * exempt (that region is meant to scroll), as is screen-reader-only text, and text under
  * `clip-path: inset(50%)`, which clips all of it away: out of sight on purpose, not cut short (the
- * crawl screen's step list over the map while grades are computed, kept for a screen reader).
+ * crawl screen's step list over the map while grades are computed, kept for a screen reader). The
+ * account rail's email may be wider than its box (`cutOnPurpose`); its other checks still apply.
  */
 async function textThatDoesNotFit(page: Page) {
   return page.evaluate(() => {
@@ -15,6 +16,19 @@ async function textThatDoesNotFit(page: Page) {
     const describe = (el: Element) =>
       `${el.tagName.toLowerCase()} "${(el.textContent ?? '').trim().slice(0, 40)}"`;
     const hides = (v: string) => v === 'hidden' || v === 'clip';
+    // The account rail's email alone (issue #764), and only while the whole address can still be
+    // read: an address as its text, the same one as its title, and nothing hiding or renaming it.
+    const cutOnPurpose = (el: Element, style: CSSStyleDeclaration) => {
+      const text = (el.textContent ?? '').trim();
+      return (
+        el.matches('aside[aria-label="Account"] [data-v2-rail-email]') &&
+        style.textOverflow === 'ellipsis' &&
+        /^[^\s@…]+@[^\s@…]+$/.test(text) &&
+        el.getAttribute('title') === text &&
+        !el.hasAttribute('aria-label') &&
+        !el.closest('[aria-hidden="true"]')
+      );
+    };
     for (const el of Array.from(document.querySelectorAll('body *'))) {
       if (
         el.closest('svg, [data-v2-scroll-region], [data-v2-sr-only], nextjs-portal, script, style')
@@ -47,7 +61,8 @@ async function textThatDoesNotFit(page: Page) {
         if (
           el.scrollWidth > el.clientWidth + 1 &&
           style.overflowX !== 'auto' &&
-          style.overflowX !== 'scroll'
+          style.overflowX !== 'scroll' &&
+          !cutOnPurpose(el, style)
         ) {
           out.push(`${describe(el)} is wider than its box: ${el.scrollWidth} > ${el.clientWidth}`);
         }

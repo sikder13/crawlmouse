@@ -27,7 +27,7 @@ const button = (name: string) =>
   [...host.querySelectorAll('button')].find((b) => b.textContent === name) ?? null;
 
 async function draw(mintCheckId: string | null, url: string | null = null, live = true) {
-  const control = <PublicLinkControl link={{ url, mintCheckId }} open={null} />;
+  const control = <PublicLinkControl link={{ url, mintCheckId }} open={null} timeZone="UTC" />;
   await act(async () => root.render(live ? <LiveActions>{control}</LiveActions> : control));
 }
 

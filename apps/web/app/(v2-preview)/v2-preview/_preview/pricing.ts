@@ -8,8 +8,10 @@ import {
   agencyTrialView,
   type AgencyAccountRow,
 } from '../../../../lib/v2/view/agency-trial';
+import { ALL_SHOWN } from '../../../../lib/v2/features';
 import type { UsedTrial } from '../../../../lib/v2/pricing/used-trial';
 import { pricingView } from '../../../../lib/v2/view/pricing';
+import { SPRINT_ON } from './sprint';
 
 /** The fixture's dashboard sample day (FACTS: the trial ends Sun 8 Nov). */
 const AT = new Date('2026-10-25T15:00:00Z');
@@ -32,6 +34,12 @@ export const pricingAgencyClosedYear = () =>
 const BUY = { ...FLAGS, directBuy: true };
 export const pricingBuy = () => pricingView({ kind: 'signed_out' }, 'month', AT, BUY);
 export const pricingBuyYear = () => pricingView({ kind: 'signed_out' }, 'year', AT, BUY);
+
+/** The same with every sprint feature on for everyone, monthly and yearly. */
+export const pricingSprint = () =>
+  pricingView({ kind: 'signed_out' }, 'month', AT, BUY, ALL_SHOWN, SPRINT_ON);
+export const pricingSprintYear = () =>
+  pricingView({ kind: 'signed_out' }, 'year', AT, BUY, ALL_SHOWN, SPRINT_ON);
 
 /** Signed in on a Free account whose Pro trial was used: Pro is the paid checkout. */
 export const pricingSignedIn = () =>

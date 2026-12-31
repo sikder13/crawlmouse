@@ -108,6 +108,16 @@ describe('/v2-pricing', () => {
     expect(html).toContain('Every audit is free. Pay when you want it watched.');
   });
 
+  it.each([
+    ['1', true],
+    ['preview', false],
+    ['', false],
+  ])('names the Timeline with V2_MONITORING_UI at %j: %j', async (value, named) => {
+    vi.stubEnv('V2_MONITORING_UI', value);
+    const html = renderToStaticMarkup(await render());
+    expect(html.includes('Every change on a Timeline')).toBe(named);
+  });
+
   // Q24/Q31: the buttons follow the flags of the routes they reach, read per request. The header's
   // "Log in" is one /login link either way; with the door off Free is another, and Pro's carries `next`.
   // The feature table repeats each plan's button under its column (the approved design, note 057), so

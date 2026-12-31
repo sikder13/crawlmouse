@@ -11,7 +11,7 @@ import styles from './SettingsScreen.module.css';
  */
 export function PlanScreen({ data }: { data: SettingsView }) {
   return (
-    <AccountFrame shell={data.shell} currentIs="page">
+    <AccountFrame shell={data.shell} currentIs="page" planOnPage>
       <div className={styles.head}>
         <header className={shared.header}>
           <div>

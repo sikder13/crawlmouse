@@ -152,7 +152,7 @@ declared(rel, role, privilege, columns) as (
     ('public.incidents', 'authenticated', 'SELECT', array[
       'accepted_at', 'accepted_by', 'accepted_note', 'acknowledged_at', 'acknowledged_by',
       'acknowledged_note', 'cause_key', 'close_reason', 'closed_at', 'five_part', 'id',
-      'last_seen_at', 'level', 'opened_at', 'site_id']),
+      'last_seen_at', 'level', 'opened_at', 'seen_source', 'site_id']),
     -- Not body: raw fetched response body stays service_role-only.
     ('public.looks', 'authenticated', 'SELECT', array[
       'about_host', 'check_id', 'content_hash', 'crawler_access', 'created_at', 'day',

@@ -18,9 +18,12 @@ export function AccountFrame({
   title,
   actions,
   known = true,
+  planOnPage = false,
   children,
 }: {
   shell: ShellView;
+  /** True on a page that draws the plan card itself: the rail then leaves its own card out. */
+  planOnPage?: boolean;
   /** False while the reader's account is not read (the error page): the menu alone is drawn. */
   known?: boolean;
   /** The top bar's title where no rail item is this page's (an agency page shown to a non-agency). */
@@ -50,7 +53,7 @@ export function AccountFrame({
       planLine={shell.planLine}
       actions={actions}
       card={
-        p ? (
+        planOnPage ? null : p ? (
           <TrialCard
             title={p.title}
             left={p.counts}

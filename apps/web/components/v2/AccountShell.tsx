@@ -211,7 +211,13 @@ export function AccountShell({
               clears its cookies and sends the browser to the home page. */}
           <div className={styles.me} data-v2-rail-me="">
             {email ? (
-              <span className={styles.email} data-v2-rail-email="" data-v2-addition="">
+              // Cut with an ellipsis where it is too long: the whole address is its text and title.
+              <span
+                className={styles.email}
+                title={email}
+                data-v2-rail-email=""
+                data-v2-addition=""
+              >
                 {email}
               </span>
             ) : null}

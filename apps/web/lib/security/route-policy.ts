@@ -394,7 +394,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     methods: ['POST'],
     class: 'public',
     reason:
-      "a deploy pipeline calls it with no session; the address's HMAC, which covers the staging site's id and created_at and so is checked after that row is read, is the credential, and no such site, a wrong signature and a site that is not a live staging site all get the same 404 (Goal 1 row 20)",
+      "a deploy pipeline calls it with no session; the address's HMAC, which covers the staging site's id and created_at and so is checked after that row is read, is the credential, and no such site, a wrong signature and a site that is not a live staging site all get the same 404 (Goal 1 row 20). A kept site's address holds a random token instead, found by its stored hash, and the site is that hook's own (issue #763)",
     origin: 'any',
   },
   // Outside /api. The middleware's origin guard reads API rows only; /login/verify checks its own.
@@ -508,6 +508,14 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
     methods: ['POST', 'PUT'],
     class: 'member',
     origin: 'strict',
+  },
+  // Issue #763: a kept site's deploy hook, for the owner or an account manager.
+  {
+    route: 'api/sites/[id]/deploy-hook',
+    methods: ['DELETE', 'GET', 'POST', 'PUT'],
+    class: 'member',
+    origin: 'strict',
+    bodyAfterMembership: true,
   },
   // CC-31 workstream B2: share links (D7). Making and revoking one is a member's, for a report their
   // seat covers; opening one needs no account.

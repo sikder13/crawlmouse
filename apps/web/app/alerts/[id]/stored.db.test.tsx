@@ -611,7 +611,7 @@ describe('the switches', () => {
     },
   );
 
-  it('the page is not marked ready for the mails', () => expect(INCIDENT_PAGE_READY).toBe(false));
+  it('the page is marked ready for the mails', () => expect(INCIDENT_PAGE_READY).toBe(true));
 });
 
 describe('what one request asks of the database', () => {

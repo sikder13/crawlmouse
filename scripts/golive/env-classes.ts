@@ -88,7 +88,7 @@ export const OPTIONAL_ENV: Why = {
   V2_INCIDENT_ALERTS:
     'unset stores no incident and no delivery, and the Today board reads no incident; `preview` or `1` does both only where V2_MONITORING_ENGINE is on too (issues #662 and #647, docs/ops/incident-storage-switch.md, lib/v2/sprint-flags.ts)',
   V2_WEBHOOKS_AND_DEPLOY_HOOKS:
-    'unset, /api/integrations/webhook answers 404 and no outgoing webhook is sent or retried; `preview` opens them to the lab users only, `1` to every Pro and Agency account (issue #659, lib/v2/sprint-flags.ts)',
+    'unset, /api/integrations/webhook and /api/sites/[id]/deploy-hook answer 404, no outgoing webhook is sent or retried and no deploy of a kept site is looked at; `preview` opens them to the lab users only, `1` to every Pro and Agency account (issues #659 and #763, lib/v2/sprint-flags.ts)',
   V2_SPRINT_PREVIEW_USERS:
     'unset, a switch at `preview` is on for nobody; else the lab user ids, comma-separated, whose accounts it is on for (issue #641, lib/v2/sprint-flags.ts)',
   V2_ACCOUNT_FRAME_FN:

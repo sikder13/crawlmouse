@@ -48,6 +48,12 @@ export const PREVIEWS: PreviewEntry[] = [
   { path: '/v2-preview/incident-confirm', name: 'IncidentConfirm', kind: 'primitive' },
   { path: '/v2-preview/page-shell', name: 'PageShell', kind: 'primitive' },
   { path: '/v2-preview/account-shell', name: 'AccountShell', kind: 'primitive' },
+  // Issue #764. tests/visual/app-shell.spec.ts opens its phone menu and draws the address there.
+  {
+    path: '/v2-preview/account-shell/long-email',
+    name: 'AccountShell, a long email',
+    kind: 'primitive',
+  },
   // CC-31: the rail of a person with seats on several accounts.
   {
     path: '/v2-preview/account-shell/switcher',
@@ -347,6 +353,12 @@ export const PREVIEWS: PreviewEntry[] = [
   },
   { path: '/v2-preview/screens/site/withheld', name: 'Site, withheld', kind: 'screen' },
   { path: '/v2-preview/screens/site/running', name: 'Site, a re-check running', kind: 'screen' },
+  // Issue #770: signed in, the public link's expiry in the account's zone.
+  {
+    path: '/v2-preview/screens/site/share-link',
+    name: 'Site, public link expiry',
+    kind: 'screen',
+  },
   // Issue #696, behind V2_MONITORING_UI: an open incident, and a day not checked.
   { path: '/v2-preview/screens/site/status', name: 'Site, monitoring status', kind: 'screen' },
   {
@@ -839,6 +851,28 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/home/buy',
     name: 'Home, with the buy buttons',
+    kind: 'screen',
+    orange: 4,
+    capture: 'screen',
+  },
+  // The four public pages with every sprint feature on for everyone (`sprintPublic`, all true). What
+  // it adds has no button of its own, so the orange elements are the ones each page has without it.
+  {
+    path: '/v2-preview/screens/pricing/sprint',
+    name: 'Pricing, the sprint on',
+    kind: 'screen',
+    accents: ['Start with 14 days of Pro', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  { path: '/v2-preview/screens/agencies/sprint', name: 'Agencies, the sprint on', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/product/sprint',
+    name: 'Product, the sprint on',
+    kind: 'screen',
+    accents: ['Start the audit', 'Start with 14 days of Pro', 'Start the audit'],
+  },
+  {
+    path: '/v2-preview/screens/home/sprint',
+    name: 'Home, the sprint on',
     kind: 'screen',
     orange: 4,
     capture: 'screen',
