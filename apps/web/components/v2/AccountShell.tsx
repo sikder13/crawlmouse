@@ -151,6 +151,7 @@ export function AccountShell({
   const links = nav.filter((l) => l.label !== PLAN_LINK);
   const plan = nav.find((l) => l.label === PLAN_LINK) ?? null;
   const here = nav.find((l) => l.current);
+  const pageTitle = title ?? here?.label ?? '';
   return (
     <div className={`${shell.shell} ${styles.frame}`} data-v2-shell="" data-v2-account-shell="">
       <a href="#account-main" className={styles.skip} data-v2-sr-only="">
@@ -236,8 +237,9 @@ export function AccountShell({
           <span className={styles.barBrand}>
             <BrandLink app repeat />
           </span>
-          <p className={styles.title} data-v2-page-title="">
-            {title ?? here?.label ?? ''}
+          {/* Cut with an ellipsis where it is too long, as the email is: its title holds all of it. */}
+          <p className={styles.title} title={pageTitle} data-v2-page-title="">
+            {pageTitle}
           </p>
           {actions ? (
             <div className={styles.actions} data-v2-bar-actions="">
