@@ -555,7 +555,9 @@ describe('answering it', () => {
       await vi.waitFor(() => act(async () => expect(refreshed).not.toBeNull()));
       await act(async () => refreshed!);
 
-      expect(host.textContent).toMatch(/Someone has been on it since \w{3} \d+ \w{3}, \d\d:\d\d \S+\./);
+      expect(host.textContent).toMatch(
+        /Someone has been on it since \w{3} \d+ \w{3}, \d\d:\d\d \S+\./,
+      );
       expect(host.textContent).not.toContain(INCIDENTS_COPY.unansweredYet);
       const status = host.querySelector('main [role="status"]')!;
       expect(status.textContent).toBe(words);
