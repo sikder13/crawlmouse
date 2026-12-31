@@ -319,6 +319,26 @@ describe('Revoke and Restore', () => {
     expect(statuses()).toContain('Link revoked');
   });
 
+  it('a revoked link offers no Copy and no Open, and a restored one offers both again', async () => {
+    const s = server();
+    vi.stubGlobal('fetch', s.fetcher);
+    await draw();
+    const offered = () => [button(COPY.copy) !== null, host.textContent!.includes('Open')];
+    expect(offered()).toEqual([true, true]);
+    await click('Revoke link');
+    await click('Confirm revoke');
+    expect(offered()).toEqual([false, false]);
+    await click('Restore link');
+    expect(offered()).toEqual([true, true]);
+  });
+
+  it('a link that loads revoked offers neither', async () => {
+    vi.stubGlobal('fetch', server({ ...OPEN, revokedAt: inDays(-1) }).fetcher);
+    await draw();
+    expect(button('Restore link')).not.toBeNull();
+    expect([button(COPY.copy), host.textContent!.includes('Open')]).toEqual([null, false]);
+  });
+
   it('Restore posts revoked false, swaps back to Revoke, enables the select and says Link restored', async () => {
     const s = server({ expiresAt: inDays(7), revokedAt: inDays(-1) });
     vi.stubGlobal('fetch', s.fetcher);

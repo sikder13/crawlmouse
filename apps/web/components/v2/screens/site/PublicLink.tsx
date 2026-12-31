@@ -22,7 +22,7 @@ export function mintRefusal(code: unknown): string {
 }
 
 /**
- * The site's public link: Copy and Open once there is one, and Create for a seat that may publish
+ * The site's public link: Copy and Open once there is one that is not revoked, and Create for a seat that may publish
  * (F-123). Creating posts to the guarded mint route, which decides, and the page is then read again.
  */
 export function PublicLinkControl({
@@ -38,6 +38,7 @@ export function PublicLinkControl({
   const live = useLive();
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState('');
+  const [revoked, setRevoked] = useState(false);
 
   const create = async (checkId: string) => {
     setBusy(true);
@@ -78,12 +79,12 @@ export function PublicLinkControl({
 
   return (
     <>
-      {link.url ? (
+      {link.url && !revoked ? (
         <CopyText text={link.url} onCopied={() => void copied(link.url!)}>
           {COPY.copy}
         </CopyText>
       ) : null}
-      {open ? <ActionControl action={open} variant="quiet" /> : null}
+      {open && !revoked ? <ActionControl action={open} variant="quiet" /> : null}
       {link.mintCheckId ? (
         <Button
           variant="quiet"
@@ -95,7 +96,9 @@ export function PublicLinkControl({
         </Button>
       ) : null}
       {said ? <span role="status">{said}</span> : null}
-      {slug && live ? <ShareLinkControls slug={slug} timeZone={timeZone} /> : null}
+      {slug && live ? (
+        <ShareLinkControls slug={slug} timeZone={timeZone} onRevoked={setRevoked} />
+      ) : null}
     </>
   );
 }
