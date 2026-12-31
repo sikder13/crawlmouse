@@ -390,6 +390,60 @@ describe('the Today board of a signed-in agency (issue #647)', () => {
     expect(await offered()).toEqual([true, null]);
   });
 
+  // Issue #786: both are decided for the signed-in user, by the one reader of V2_MONITORING_UI.
+  it('at preview, links incidents and offers Check now to a listed user alone, and asks no more', async () => {
+    await look(1, w.site1.id, { outcome: 'failed', reason: 'http_503', failed_count: 1 });
+    await insertRow(h.db, 'incidents', {
+      id: uuid(4),
+      site_id: w.site2.id,
+      opened_at: ago(60),
+      last_seen_at: ago(20),
+      level: 'urgent',
+      cause_key: 'robots:OAI-SearchBot',
+      five_part: {
+        what_changed: 'robots.txt now blocks OAI-SearchBot',
+        where: 'robots.txt',
+        likely_cause: 'An edit',
+        next_step: 'Remove the rule',
+        what_tested: 'robots.txt',
+      },
+    });
+    vi.stubEnv('V2_MONITORING_ENGINE', '1');
+    vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.owner.id);
+    const board = async (p: Person, ui: string | undefined) => {
+      vi.stubEnv('V2_MONITORING_UI', ui);
+      as(p);
+      h.asked.length = 0;
+      const page = await html(AgencyPage);
+      expect(page).toContain('robots.txt now blocks OAI-SearchBot');
+      return {
+        link: page.includes(`href="/alerts/${uuid(4)}"`),
+        checkNow: rowOf(page, w.site1.host)!.includes('Check now'),
+        asked: h.asked.length,
+      };
+    };
+    const on = { link: true, checkNow: true };
+    const off = { link: false, checkNow: false };
+    // The manager covers every client too, and is not listed.
+    for (const [ui, owner, manager] of [
+      ['preview', on, off],
+      ['1', on, on],
+      [undefined, off, off],
+    ] as const) {
+      expect(await board(w.owner, ui), `owner at ${ui}`).toMatchObject(owner);
+      expect(await board(w.manager, ui), `manager at ${ui}`).toMatchObject(manager);
+    }
+    const asked = [];
+    for (const ui of ['preview', '1', undefined]) asked.push((await board(w.owner, ui)).asked);
+    // Off, the page does not read the monitoring status either (issue #696), which is five of these.
+    expect(asked).toEqual([24, 24, 19]);
+
+    vi.stubEnv('V2_MONITORING_UI', 'preview');
+    h.user = null;
+    await expect(html(AgencyPage)).rejects.toThrow('redirect /login?next=%2Fagency');
+  });
+
   it('a look asked for clears not checked when it read the site, and not when it failed', async () => {
     await look(1, w.site2.id, { outcome: 'failed', reason: 'http_503', failed_count: 1 });
     // More failed presses than a day allows: none hides the scheduled look.

@@ -648,6 +648,36 @@ describe('the switches', () => {
     expect((await drawn(id)).text).toContain(HOST);
   });
 
+  it('V2_MONITORING_UI at preview serves the page and its layout to a listed user alone', async () => {
+    const id = await w.open();
+    const mine = w.userId;
+    vi.stubEnv('V2_MONITORING_UI', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', `${randomUUID()}, ${mine}`);
+    await expect(layout(id)).resolves.toBe('the page');
+    expect((await drawn(id)).text).toContain(HOST);
+
+    // Another member of the same account, who may open the incident once the switch is on for them.
+    h.chosen = w.accountId;
+    const colleague = (await w.seat('developer', [w.siteId])).userId;
+    for (const userId of [colleague, null]) {
+      h.userId = userId;
+      await refused(id);
+      expect(h.log).toEqual([]);
+    }
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    h.userId = colleague;
+    expect((await drawn(id)).text).toContain(HOST);
+
+    // Being listed opens no incident of another account.
+    vi.stubEnv('V2_MONITORING_UI', 'preview');
+    h.userId = mine;
+    h.chosen = null;
+    await refused(await w.open({ site_id: w.other.siteId }));
+    // With nobody listed, it is on for nobody.
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', '');
+    await refused(id);
+  });
+
   it.each(['V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'])(
     'with %s off, the page is the sample and the layout reads nothing',
     async (name) => {
