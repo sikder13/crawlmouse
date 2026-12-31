@@ -5,7 +5,11 @@ import { AccountStateScreen } from '@/components/v2/screens/account/AccountState
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
 import { IncidentConfirm } from '@/components/v2/screens/alerts/IncidentConfirm';
 import { IncidentScreen } from '@/components/v2/screens/alerts/IncidentScreen';
-import { incidentLoginPath, pendingConfirm } from '@/components/v2/screens/alerts/incident-confirm';
+import {
+  confirmParam,
+  incidentLoginPath,
+  pendingConfirm,
+} from '@/components/v2/screens/alerts/incident-confirm';
 import { checksPublicEnabled, monitoringUiEnabled } from '@/lib/auth/flags';
 import { loginPath } from '@/lib/auth/login-path';
 import { supabaseServer } from '@/lib/supabase/server';
@@ -69,7 +73,8 @@ export default async function IncidentPage({
     stored && readIncidentHistory(session, stored),
   ]);
   if (stored !== undefined) {
-    const action = pendingConfirm(stored.incident, (await searchParams)?.confirm);
+    const word = (await searchParams)?.confirm;
+    const action = pendingConfirm(stored.incident, word);
     return (
       <LiveActions>
         <IncidentScreen
@@ -78,11 +83,14 @@ export default async function IncidentPage({
             accounts,
             account.id,
           )}
+          // On a confirmation link it is there with nothing to ask too, which draws nothing, so that
+          // what it said of a saved answer outlives the refresh that follows (issue #783).
           confirm={
-            action === null ? null : (
+            confirmParam(word) === null ? null : (
               <IncidentConfirm incidentId={stored.incident.id} action={action} />
             )
           }
+          asking={action !== null}
         />
       </LiveActions>
     );
