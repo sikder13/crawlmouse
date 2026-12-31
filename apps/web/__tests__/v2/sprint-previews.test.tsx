@@ -18,7 +18,12 @@ const PAGES = {
   '/v2-preview/screens/pricing/sprint': {
     load: () => import('../../app/(v2-preview)/v2-preview/screens/pricing/sprint/page'),
     without: () => import('../../app/(v2-preview)/v2-preview/screens/pricing/buy/page'),
-    says: ['Watched daily; robots.txt read every hour', 'A Today board', 'Can I get a refund?'],
+    says: [
+      'Watched daily; robots.txt read every hour',
+      'A Today board',
+      'Can I get a refund?',
+      'one reminder 30 days before a yearly plan renews',
+    ],
   },
   '/v2-preview/screens/agencies/sprint': {
     load: () => import('../../app/(v2-preview)/v2-preview/screens/agencies/sprint/page'),
@@ -28,12 +33,23 @@ const PAGES = {
   '/v2-preview/screens/product/sprint': {
     load: () => import('../../app/(v2-preview)/v2-preview/screens/product/sprint/page'),
     without: null,
-    says: ['Every paid site is looked at once a day', 'One next step', 'Outgoing webhook'],
+    says: [
+      'Every paid site is looked at once a day',
+      'One next step',
+      'Outgoing webhook',
+      'one message per problem, however many pages it touches',
+      'email · Slack · webhook',
+    ],
   },
   '/v2-preview/screens/home/sprint': {
     load: () => import('../../app/(v2-preview)/v2-preview/screens/home/sprint/page'),
     without: () => import('../../app/(v2-preview)/v2-preview/screens/home/buy/page'),
-    says: ['Watched every day on Pro', 'a Today board for every client', 'Buy Agency'],
+    says: [
+      'Watched every day on Pro',
+      'a Today board for every client',
+      'Buy Agency',
+      'One next step',
+    ],
   },
 } as const;
 
@@ -70,6 +86,7 @@ it('they show what the switches at 1 show', () => {
     'V2_AGENCY_TODAY',
     'V2_PROOF_REPORTS_V1',
     'V2_DIRECT_BUY',
+    'V2_YEARLY_RENEWAL_EMAIL',
   ])
     vi.stubEnv(name, '1');
   expect(sprintPublic()).toEqual(SPRINT_ON);

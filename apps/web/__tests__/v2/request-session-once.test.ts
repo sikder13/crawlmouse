@@ -630,6 +630,51 @@ describe('a detail page, its layout and the mount share one request’s reads', 
     });
   });
 
+  // Issue #786: who a page is on for at `preview` is answered by the request's one session read.
+  it('at preview, a listed user’s monitoring pages send what they send at 1', async () => {
+    const pages = [alerts, incident(BOARD_INCIDENT_ID)] as (() => Promise<unknown>)[];
+    const counted = async () => {
+      const counts: number[] = [];
+      for (const page of pages) counts.push((await request(w.owner, page)).sent.length);
+      return counts;
+    };
+    const on = await counted();
+    vi.stubEnv('V2_MONITORING_UI', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.owner.id);
+    expect(await counted()).toEqual(on);
+    // The sample's pages, with the incident switches off.
+    expect(on).toEqual([27, 27]);
+    // For a user who is not listed /alerts is the page it was, which asks what that page asks.
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.stranger.id);
+    const unlisted = (await request(w.owner, alerts)).sent.length;
+    vi.stubEnv('V2_MONITORING_UI', '');
+    expect([unlisted, (await request(w.owner, alerts)).sent.length]).toEqual([29, 29]);
+  });
+
+  it('at preview, an incident page refused to an unlisted or signed-out caller reads no table', async () => {
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.owner.id);
+    const params = () => Promise.resolve({ id: BOARD_INCIDENT_ID });
+    for (const [ui, who, asked] of [
+      ['preview', w.stranger, ['getUser']],
+      ['preview', null, ['getUser']],
+      ['', w.owner, []],
+    ] as const) {
+      vi.stubEnv('V2_MONITORING_UI', ui);
+      const { out, sent } = await request(who, () =>
+        Promise.allSettled([
+          IncidentLayout({ children: null, params: params() }),
+          IncidentPage({ params: params(), searchParams: none }),
+        ]),
+      );
+      for (const part of out)
+        expect(part).toMatchObject({ reason: { digest: expect.stringMatching(/404/) } });
+      expect(
+        sent.map((s) => s.name),
+        `${ui} ${who?.id}`,
+      ).toEqual(asked);
+    }
+  });
+
   it('a report is recorded as viewed once a request, for its reader', async () => {
     await request(w.owner, report(proof));
     expect(captured.mock.calls).toEqual([

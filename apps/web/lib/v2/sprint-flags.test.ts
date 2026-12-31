@@ -198,6 +198,7 @@ describe('sprintPublic, what the public pages may name', () => {
     'V2_AGENCY_TODAY',
     'V2_PROOF_REPORTS_V1',
     'V2_DIRECT_BUY',
+    'V2_YEARLY_RENEWAL_EMAIL',
   ];
   const at = (value: string | undefined, names = NAMES) => ({
     V2_SPRINT_PREVIEW_USERS: LAB,
@@ -234,6 +235,7 @@ describe('sprintPublic, what the public pages may name', () => {
     ],
     [['V2_PROOF_REPORTS_V1'], ['proofReports']],
     [['V2_DIRECT_BUY'], ['directBuy']],
+    [['V2_YEARLY_RENEWAL_EMAIL'], ['renewalEmail']],
   ])('%j alone name %j', (names, features) => {
     expect(on(...names)).toEqual(features);
   });

@@ -46,6 +46,7 @@ const SWITCHES = [
   'V2_AGENCY_TODAY',
   'V2_PROOF_REPORTS_V1',
   'V2_DIRECT_BUY',
+  'V2_YEARLY_RENEWAL_EMAIL',
 ];
 
 afterEach(() => vi.unstubAllEnvs());
@@ -195,6 +196,36 @@ describe('Pricing with some of the sprint on', () => {
       expect(pro.weekly).toBe('Re-checked weekly; alerts by email');
     }
   });
+
+  const START = 'a sign-in link, a note when a check finds a change';
+  const TRIAL = 'one reminder three days before the 14 days end';
+  const STRIPE = 'If you pay, Stripe sends the receipts.';
+  it.each([
+    [false, false, `Three kinds and no others: ${START}, and ${TRIAL}. ${STRIPE}`],
+    [
+      true,
+      false,
+      `Only these, and no others unless you ask for one: ${START}, ${TRIAL}, a message when a problem starts, a message when it is fixed, and weekly summaries. ${STRIPE}`,
+    ],
+    [
+      false,
+      true,
+      `Only these, and no others unless you ask for one: ${START}, ${TRIAL}, weekly summaries, and one reminder 30 days before a yearly plan renews. ${STRIPE}`,
+    ],
+    [
+      true,
+      true,
+      `Only these, and no others unless you ask for one: ${START}, ${TRIAL}, a message when a problem starts, a message when it is fixed, weekly summaries, and one reminder 30 days before a yearly plan renews. ${STRIPE}`,
+    ],
+  ])(
+    'the emails answer with incidents %j and the yearly reminder %j',
+    (incidents, renewal, text) => {
+      const v = view({ ...NO_SPRINT, incidents, renewalEmail: renewal });
+      const asked = v.faq.items.find((i) => i.q === 'Which emails will I get?')!;
+      expect(asked.a.text).toBe(text);
+      expect(v.faq.items).toHaveLength(view(NO_SPRINT).faq.items.length);
+    },
+  );
 
   it('the refund answer is not on a page that does not sell', () => {
     const closed = { ...FLAGS, billing: false, directBuy: true };

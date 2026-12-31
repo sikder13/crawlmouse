@@ -29,10 +29,30 @@ export interface ButtonProps {
   children: ReactNode;
 }
 
-/** A button, a link that looks like one, or a picture of one. */
-export function Button({
+/** The class and the data attributes that make an element look like a button (`ButtonLink` too). */
+export function buttonLook({
   variant = 'default',
   size = 'md',
+  className,
+}: Pick<ButtonProps, 'variant' | 'size' | 'className'>) {
+  return {
+    className: [
+      styles.btn,
+      variant === 'default' ? null : styles[variant],
+      size === 'md' ? null : styles[size],
+      className,
+    ]
+      .filter(Boolean)
+      .join(' '),
+    'data-v2-button': variant,
+    ...(variant === 'primary' ? { 'data-v2-primary': '' } : {}),
+  };
+}
+
+/** A button, a link that looks like one, or a picture of one. */
+export function Button({
+  variant,
+  size,
   href,
   presentational = false,
   type = 'button',
@@ -45,18 +65,7 @@ export function Button({
   onClick,
   children,
 }: ButtonProps) {
-  const cls = [
-    styles.btn,
-    variant === 'default' ? null : styles[variant],
-    size === 'md' ? null : styles[size],
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ');
-  const data = {
-    'data-v2-button': variant,
-    ...(variant === 'primary' ? { 'data-v2-primary': '' } : {}),
-  };
+  const { className: cls, ...data } = buttonLook({ variant, size, className });
 
   if (presentational) {
     return (

@@ -506,7 +506,7 @@ export function pricingView(
   const tiers: Tier[] = ['free', 'pro', 'agency'];
   return {
     signedIn: viewer.kind === 'signed_in',
-    h1: direct ? BUY_COPY.h1 : COPY.h1,
+    h1: COPY.h1,
     title: tagged(COPY.title),
     saveTag: COPY.saveTag(),
     lead: shown(COPY.lead(on).map(tagged)),
@@ -585,7 +585,7 @@ export function pricingView(
     faq: {
       title: COPY.faq.title,
       items: [
-        ...COPY.faq.items(pro.trial, flags.billing, agency),
+        ...COPY.faq.items(pro.trial, flags.billing, agency, on),
         // The refund answer only where the page sells, as the cancelling line under the cards.
         ...COPY.faq.added({ ...on, directBuy: on.directBuy && direct }),
       ]

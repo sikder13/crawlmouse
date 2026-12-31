@@ -116,6 +116,12 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  // Issue #791: the recommended fix shares its title with another fix.
+  {
+    path: '/v2-preview/screens/result/shared-title',
+    name: 'Result, two fixes share a title',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/result/clean', name: 'Result, clean bill', kind: 'screen' },
   { path: '/v2-preview/screens/result/challenged', name: 'Result, withheld', kind: 'screen' },
   {
@@ -288,6 +294,12 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  // Issue #773: the first screen of the same account, while the sections under it are read.
+  {
+    path: '/v2-preview/screens/dashboard/rest-loading',
+    name: 'Dashboard, the rest loading',
+    kind: 'screen',
+  },
   // b2: the dashboard on Free (d1 v2-dashboard-free.html), on stand-in accounts built from bad-site.
   { path: '/v2-preview/screens/dashboard/free', name: 'Dashboard, back on Free', kind: 'screen' },
   {
@@ -460,6 +472,12 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/timeline/first',
     name: 'Timeline, the first day',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/timeline/started',
+    name: 'Timeline, results just started',
     kind: 'screen',
     orange: 0,
   },

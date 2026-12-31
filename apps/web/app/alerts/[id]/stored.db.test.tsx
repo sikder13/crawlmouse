@@ -18,6 +18,13 @@ const h = vi.hoisted(() => ({
   chosen: null as string | null,
   log: [] as unknown[][],
   failOn: null as string | null,
+  refresh: vi.fn(),
+}));
+
+// `redirect` and `notFound` are Next's own; the router is the one part a server render has none of.
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: h.refresh }),
 }));
 
 vi.mock('react', async (original) =>
@@ -469,6 +476,7 @@ describe('answering it', () => {
       vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
       host = window.document.querySelector('div')!;
       posts.length = 0;
+      h.refresh.mockReset();
       // The browser's request, answered by the route as it ships.
       vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
         posts.push({ path, body: JSON.parse(String(init.body)) });
@@ -519,6 +527,62 @@ describe('answering it', () => {
         expect(await w.incident(id)).toEqual(saved);
       },
     );
+
+    // Issue #783. The router's refresh is the page read again and drawn over the one on screen.
+    it.each([
+      ['pressed first', false, CONFIRM_COPY.acknowledge.done],
+      ['already saved by someone else', true, CONFIRM_COPY.already],
+    ])('I’m on it, %s: the header says so with no reload', async (_, taken, words) => {
+      const id = await w.open();
+      const { createRoot } = await import('react-dom/client');
+      root = createRoot(host);
+      let refreshed: Promise<void> | null = null;
+      h.refresh.mockImplementation(() => {
+        refreshed = page(id, 'acknowledge').then((screen) => root!.render(screen));
+      });
+      const first = await page(id, 'acknowledge');
+      await act(async () => root!.render(first));
+      expect(host.textContent).toContain(INCIDENTS_COPY.unansweredYet);
+      if (taken)
+        await w.rows(
+          `update public.incidents set acknowledged_at = now(), acknowledged_by = $2 where id = $1`,
+          [id, w.seatId],
+        );
+
+      await act(async () => host.querySelector('main')!.querySelector('button')!.click());
+      await vi.waitFor(() => act(async () => expect(refreshed).not.toBeNull()));
+      await act(async () => refreshed!);
+
+      expect(host.textContent).toMatch(/Someone has been on it since \w{3} \d+ \w{3}, \d\d:\d\d\./);
+      expect(host.textContent).not.toContain(INCIDENTS_COPY.unansweredYet);
+      const status = host.querySelector('main [role="status"]')!;
+      expect(status.textContent).toBe(words);
+      expect(host.ownerDocument.activeElement).toBe(status);
+      // What a reload would offer: the one answer left.
+      expect(asks(host.querySelector('main')!)).toMatchObject({
+        links: [intended(id)],
+        buttons: [],
+      });
+      expect(h.refresh).toHaveBeenCalledTimes(1);
+      expect(posts).toHaveLength(1);
+    });
+
+    it('a refused answer refreshes nothing, and the header stays as it was', async () => {
+      const id = await w.open();
+      const screen = await page(id, 'acknowledge');
+      const { createRoot } = await import('react-dom/client');
+      root = createRoot(host);
+      await act(async () => root!.render(screen));
+      h.userId = null;
+      await act(async () => host.querySelector('main')!.querySelector('button')!.click());
+      await vi.waitFor(() =>
+        act(async () => expect(host.textContent).toContain(CONFIRM_COPY.signedOut)),
+      );
+      expect(host.textContent).toContain(INCIDENTS_COPY.unansweredYet);
+      expect(host.textContent).not.toContain(CONFIRM_COPY.acknowledge.done);
+      expect(h.refresh).not.toHaveBeenCalled();
+      expect(posts).toHaveLength(1);
+    });
   });
 });
 
@@ -582,6 +646,36 @@ describe('the switches', () => {
     expect((await drawn(BOARD_INCIDENT_ID)).html).toContain(INCIDENTS_COPY.sample);
     vi.stubEnv('V2_SPRINT_PREVIEW_USERS', w.userId);
     expect((await drawn(id)).text).toContain(HOST);
+  });
+
+  it('V2_MONITORING_UI at preview serves the page and its layout to a listed user alone', async () => {
+    const id = await w.open();
+    const mine = w.userId;
+    vi.stubEnv('V2_MONITORING_UI', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', `${randomUUID()}, ${mine}`);
+    await expect(layout(id)).resolves.toBe('the page');
+    expect((await drawn(id)).text).toContain(HOST);
+
+    // Another member of the same account, who may open the incident once the switch is on for them.
+    h.chosen = w.accountId;
+    const colleague = (await w.seat('developer', [w.siteId])).userId;
+    for (const userId of [colleague, null]) {
+      h.userId = userId;
+      await refused(id);
+      expect(h.log).toEqual([]);
+    }
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    h.userId = colleague;
+    expect((await drawn(id)).text).toContain(HOST);
+
+    // Being listed opens no incident of another account.
+    vi.stubEnv('V2_MONITORING_UI', 'preview');
+    h.userId = mine;
+    h.chosen = null;
+    await refused(await w.open({ site_id: w.other.siteId }));
+    // With nobody listed, it is on for nobody.
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', '');
+    await refused(id);
   });
 
   it.each(['V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'])(

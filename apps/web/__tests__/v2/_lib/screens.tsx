@@ -8,7 +8,11 @@ import { homePage } from '../../../components/v2/screens/home/home-page';
 import { CrawlScreen } from '../../../components/v2/screens/crawl/CrawlScreen';
 import { ResultScreen } from '../../../components/v2/screens/result/ResultScreen';
 import { ResultState } from '../../../components/v2/screens/result/ResultStates';
-import { DashboardScreen } from '../../../components/v2/screens/dashboard/DashboardScreen';
+import {
+  DashboardFirstScreen,
+  DashboardScreen,
+} from '../../../components/v2/screens/dashboard/DashboardScreen';
+import { SectionsSkeleton } from '../../../components/v2/screens/support/RouteSkeleton';
 import { SiteScreen } from '../../../components/v2/screens/site/SiteScreen';
 import { FirstCheckScreen } from '../../../components/v2/screens/site/FirstCheckScreen';
 import { AccountStateScreen } from '../../../components/v2/screens/account/AccountStateScreen';
@@ -173,6 +177,12 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/dashboard/clean': () => <DashboardScreen data={dashboardPreview('clean')} />,
   '/v2-preview/screens/dashboard/withheld': () => (
     <DashboardScreen data={dashboardPreview('withheld')} />
+  ),
+  // Issue #773: its first screen, while the sections under it are read.
+  '/v2-preview/screens/dashboard/rest-loading': () => (
+    <DashboardFirstScreen data={dashboardPreview('withheld')}>
+      <SectionsSkeleton label="the rest of the dashboard" />
+    </DashboardFirstScreen>
   ),
   '/v2-preview/screens/dashboard/free': () => (
     <DashboardScreen data={dashboardView(freeBackDataset(), freeBackViewer())} />

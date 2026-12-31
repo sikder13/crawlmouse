@@ -14,7 +14,12 @@ import { resultChecks, viewAt, type AccountDataset, type Viewer } from '../view/
 import { checksKnownTo, type KnownFixes } from '../view/client-before-after';
 import { todo } from '../view/site';
 import { accountFrameFn } from '../sprint-flags';
-import { loadAccountDataset } from './dataset';
+import {
+  loadAccountDataset,
+  startAccountDataset,
+  type AccountLoad,
+  type DatasetDeps,
+} from './dataset';
 import {
   countFirstSeenBy,
   countLiveByState,
@@ -35,6 +40,13 @@ export interface AccountRead {
 }
 
 /**
+ * With V2_ACCOUNT_FRAME_FN on, the request's one read of `accountId`'s own rows (frame.ts), for the
+ * loader to take them from; off, nothing, and the loader asks for each.
+ */
+const framed = (session: SupabaseClient, accountId: string): Pick<DatasetDeps, 'frame'> =>
+  accountFrameFn() ? { frame: readHeldAccount(session, accountId) } : {};
+
+/**
  * `accountId`'s records, read at `now` for the caller sitting on it as `seatId`. Of each site's fixes
  * it reads the first page and those the page names (`accountFixes`): `asked` adds a further page, or
  * every fix a change names. `userId` is the caller, whom the menu's switches are read for; it has no
@@ -53,13 +65,41 @@ export async function readAccount(
       session,
       admin,
       records: supabaseCheckReader(admin, { counted: true }),
-      ...(accountFrameFn() ? { frame: await readHeldAccount(session, accountId) } : {}),
+      ...framed(session, accountId),
     },
     accountId,
     now,
     asked,
   );
   return { d, viewer: { accountId, seatId, userId, now: now.toISOString() } };
+}
+
+/**
+ * The records `readAccount` reads, while they are being read, for a page that draws its first screen
+ * before the last of them has answered (the dashboard, issue #773): the same clients, for the same
+ * account and caller.
+ */
+export function startAccount(
+  session: SupabaseClient,
+  accountId: string,
+  seatId: string,
+  now: Date,
+  { userId }: { userId: string },
+): { load: AccountLoad; viewer: Viewer } {
+  const admin = supabaseAdmin();
+  return {
+    load: startAccountDataset(
+      {
+        session,
+        admin,
+        records: supabaseCheckReader(admin, { counted: true }),
+        ...framed(session, accountId),
+      },
+      accountId,
+      now,
+    ),
+    viewer: { accountId, seatId, userId, now: now.toISOString() },
+  };
 }
 
 /**

@@ -39,6 +39,11 @@
   overflow-wrap: anywhere;
 }
 
+/* A masked address in the Rules headline: it does not break at its "…" or "@". */
+.address {
+  white-space: nowrap;
+}
+
 .note {
   color: var(--v2-mut);
 }

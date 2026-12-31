@@ -23,6 +23,8 @@ export interface SprintPublic {
   proofReports: boolean;
   /** The buy buttons, and with them the links to /refunds. */
   directBuy: boolean;
+  /** The reminder before a yearly plan renews. */
+  renewalEmail: boolean;
 }
 
 /** Every switch off: what a view given no record gets. */
@@ -36,4 +38,5 @@ export const NO_SPRINT: SprintPublic = Object.freeze({
   clientRouting: false,
   proofReports: false,
   directBuy: false,
+  renewalEmail: false,
 });

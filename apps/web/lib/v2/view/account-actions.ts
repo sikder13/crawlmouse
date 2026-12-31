@@ -92,6 +92,13 @@ export const ACCOUNT_ACTIONS = {
     owner: 'built',
     guard: 'Member read of an owned check.',
   },
+  /** A check's overview itself, which `openAudit`'s address redirects to. */
+  openOverview: {
+    verb: 'GET',
+    route: '/audit/[checkId]/overview',
+    owner: 'built',
+    guard: 'Member read of an owned check.',
+  },
   sitePage: {
     verb: 'GET',
     route: '/sites/[id]',
@@ -183,6 +190,8 @@ export interface ActionView {
    * opening the JSON.
    */
   copy?: true;
+  /** A link that changes page on the client; its address is a page's own, not one that redirects. */
+  client?: true;
   /** The button's words from the press until the answer, for an action that takes a while. */
   pending?: string;
 }
@@ -221,6 +230,7 @@ export function action(
     context = null,
     inputs,
     copy,
+    client,
   }: {
     primary?: boolean;
     query?: string;
@@ -228,6 +238,7 @@ export function action(
     context?: string | null;
     inputs?: readonly ActionInput[];
     copy?: true;
+    client?: true;
   } = {},
 ): ActionView {
   const spec: RouteSpec = ACCOUNT_ACTIONS[key];
@@ -247,6 +258,7 @@ export function action(
     context,
     ...(inputs ? { inputs } : {}),
     ...(copy ? { copy } : {}),
+    ...(client ? { client } : {}),
   };
 }
 

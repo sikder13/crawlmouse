@@ -225,7 +225,23 @@ describe('the crawler strip', () => {
   it('says access has not been checked where no look says, and draws no marks', () => {
     const el = preview('first');
     expect(text(el)).toContain('Crawler access has not been checked in the last 30 days.');
+    expect(text(el)).toContain('There are no day-by-day results yet.');
+    expect(text(el)).not.toContain('results start on');
     expect(el.querySelectorAll('[data-v2-access]')).toHaveLength(0);
+  });
+
+  it('says when a new site’s results start, and draws its days alone', () => {
+    const el = preview('started');
+    expect(text(el)).toContain('Day-by-day results start on Wed 23 Dec.');
+    expect(text(el)).toContain('The last 6 days, oldest on the left');
+    const marks = [...el.querySelector('ol')!.children].map((li) => text(li));
+    expect(marks).toHaveLength(6);
+    expect(marks[0]).toBe('Tue 22 Dec: Allowed');
+    expect(marks.at(-1)).toBe('Sun 27 Dec: Allowed');
+  });
+
+  it('says nothing of a start where the results fill the strip', () => {
+    expect(text(preview('unchanged'))).not.toMatch(/Day-by-day results|day-by-day results/);
   });
 });
 

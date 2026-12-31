@@ -88,6 +88,36 @@ function noGainDataset(): FixtureDataset {
   };
 }
 
+/**
+ * bad-site where the recommended fix shares its title with a fix to another template, which no contract
+ * fixture holds (issue #791). A stand-in built from the fixture, not a fixture record.
+ */
+function sharedTitleDataset(): FixtureDataset {
+  const d = fixture('bad-site');
+  const title = 'Server-render pages under /shop/';
+  return {
+    ...d,
+    fixes: d.fixes.flatMap((f) => {
+      // The edge fix's effect is set below the template fixes', so a template fix leads.
+      if (f.type === 'edge_rule_blocks_crawler')
+        return [{ ...f, rank: 3, effect: { ...f.effect, ai_readability: 6 } }];
+      if (f.type !== 'client_rendered_template') return [f];
+      return [
+        { ...f, rank: 1, title },
+        {
+          ...f,
+          id: 'f0000000-0000-4000-8000-0000000000f1',
+          number: 16,
+          rank: 2,
+          title,
+          template_key: '/collections/{slug}',
+          effect: { ...f.effect, ai_readability: 9 },
+        },
+      ];
+    }),
+  };
+}
+
 export const RESULT_PREVIEWS = {
   'bad-site': () =>
     resultView(fixture('bad-site'), CHECKS.badFirstAudit, {
@@ -100,6 +130,15 @@ export const RESULT_PREVIEWS = {
   // Fixes to make, and none that moves a grade: the first card and the verdict recommend none.
   'no-gain': () =>
     resultView(noGainDataset(), CHECKS.badFirstAudit, {
+      map: mapDrawing('bad-site'),
+      asFirstSeen: true,
+      segmentHref: segmentHrefs('bad-site').segment,
+      fixHref: fixHref(CHECKS.badFirstAudit),
+      mapHref: MAP_PATHS['bad-site'].hubs,
+    }),
+  // Two fixes share a title: the first card names its template, as its table row does.
+  'shared-title': () =>
+    resultView(sharedTitleDataset(), CHECKS.badFirstAudit, {
       map: mapDrawing('bad-site'),
       asFirstSeen: true,
       segmentHref: segmentHrefs('bad-site').segment,

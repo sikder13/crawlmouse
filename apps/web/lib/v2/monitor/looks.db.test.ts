@@ -12,12 +12,14 @@ import { WorkerError } from '../../worker-client/types';
 import { changeFromRow } from '../pipeline/rows';
 import { readEvents } from '../record/read-events';
 import { recordEvent, type LookEvent } from '../record/record-event';
+import { timelineView, type TimelineLook } from '../view/timeline';
 import { makeDeployLook, writeDeployLook, type DeployLookDeps } from './deploy-look';
 import { supabaseLookStore } from './look-store';
 import { deployLookDeps, engineOn } from './look-wiring';
 import { MANUAL_LOOKS_PER_DAY, startManualLook, type ManualLookDeps } from './manual-look';
 import { robotsWork, type RobotsDeps, type RobotsRequested } from './robots-functions';
 import { supabaseSentinelStore } from './sentinel-store';
+import { sentinelWork, type SentinelDeps } from './sentinel-work';
 import { HOST, looksWorld, type LooksWorld } from './test-support/looks-world';
 import {
   pagesWork,
@@ -854,6 +856,119 @@ describe("the watched pages' look", () => {
     // The crawler tests end after it, and do not take the change back.
     await store.settle(id, { outcome: 'unchanged' }, at);
     expect(await w.looks('daily_look')).toMatchObject([{ outcome: 'changed' }]);
+  });
+
+  describe('and `looks.crawler_access` (issue #782)', () => {
+    const at = () => new Date(clock).toISOString();
+    const accessOf = async (kind: string) =>
+      (await w.looks(kind)).map((l) => [l.outcome, l.crawler_access]);
+    /** The day's look, whose crawler tests answer `tests`. */
+    const daily = async (tests: PageTest[]) => {
+      const looks = supabaseLookStore(w.sb);
+      const lookId = await looks.openDaily(w.siteId, '2026-12-01', at());
+      const batch = tests.map((t) => ({ ...t, template_key: '/' }));
+      const worker = {
+        pollBatch: async () => ({
+          status: 'done',
+          result: { kind: 'access', access_tests: batch },
+        }),
+      } as unknown as WorkerClient;
+      const deps = {
+        now: () => clock,
+        worker: () => worker,
+        store: { testsOf: async () => batch },
+        looks: { on: async () => true, store: looks, record: gate().record },
+      } as unknown as SentinelDeps;
+      await sentinelWork(deps).result('full-1', 'b:0', { siteId: w.siteId, lookId, n: 1 });
+      return lookId;
+    };
+    const MEASURED = { GPTBot: 'blocked', ClaudeBot: 'allowed' };
+    const measured = () => [
+      test({ verdict: 'blocked_by_ua_rule', raw_status: 403 }),
+      test({ ua: 'ClaudeBot' }),
+    ];
+
+    it('holds a finished daily look’s classes, which the grid shows on that day', async () => {
+      await daily(measured());
+      expect(await accessOf('daily_look')).toEqual([['unchanged', MEASURED]]);
+      const [row] = await w.looks('daily_look');
+      const { strip } = timelineView({
+        events: [],
+        looks: [
+          {
+            ...(row as unknown as TimelineLook),
+            started_at: at(),
+            finished_at: at(),
+          },
+        ],
+        deliveries: [],
+        plan: 'agency',
+        zone: 'UTC',
+        now: at(),
+      });
+      expect(strip.map((s) => [s.crawler, s.days.at(-1), s.days.at(-2)!.access])).toEqual([
+        ['ClaudeBot', { day: 'Tue 1 Dec', access: 'allowed' }, 'not_checked'],
+        ['GPTBot', { day: 'Tue 1 Dec', access: 'blocked' }, 'not_checked'],
+      ]);
+    });
+
+    it('holds what the last stored robots.txt declares when no page was read', async () => {
+      const looks = supabaseLookStore(w.sb);
+      const unread = [test({ verdict: 'not_measured', raw_status: 503 })];
+      await daily(unread);
+      expect(await accessOf('daily_look')).toEqual([['failed', null]]);
+      const robots = (body: string) => ({ contentHash: 'a'.repeat(64), body });
+      await looks.openRobotsDay(w.siteId, '2026-11-29', at(), robots(''));
+      await looks.openRobotsDay(
+        w.siteId,
+        '2026-11-30',
+        at(),
+        robots('User-agent: GPTBot\nDisallow: /\n'),
+      );
+      await daily(unread);
+      const [row] = await w.looks('daily_look');
+      expect(row).toMatchObject({ outcome: 'failed', reason: 'http_503' });
+      expect(row!.crawler_access).toMatchObject({ GPTBot: 'blocked', ClaudeBot: 'allowed' });
+    });
+
+    it('is not cleared by the watched pages of the same look, whatever they say', async () => {
+      const id = await daily(measured());
+      await look(page(), id);
+      expect(await accessOf('daily_look')).toEqual([['unchanged', MEASURED]]);
+      await look(page({ status: 404 }), id);
+      expect(await accessOf('daily_look')).toEqual([['changed', MEASURED]]);
+      await supabaseLookStore(w.sb).settle(id, { outcome: 'failed', reason: 'timeout' }, at());
+      expect(await accessOf('daily_look')).toEqual([['changed', MEASURED]]);
+    });
+
+    it('is stored when the watched pages made the row `changed` first', async () => {
+      const id = await supabaseLookStore(w.sb).openDaily(w.siteId, '2026-12-01', at());
+      await look(page(), id);
+      await look(page({ status: 404 }), id);
+      expect(await accessOf('daily_look')).toEqual([['changed', null]]);
+      await daily(measured());
+      expect(await accessOf('daily_look')).toEqual([['changed', MEASURED]]);
+    });
+
+    it('holds a manual look’s worst class on its own row, and leaves the daily look’s', async () => {
+      await w.watch('/shop');
+      await daily(measured());
+      const shop = { page_url: `https://${HOST}/shop` };
+      const row = await look([
+        ...page(),
+        test({ ...shop, identity_role: 'control', ua: null }),
+        test({ ...shop, verdict: 'challenged_ua' }),
+      ]);
+      expect(row).toMatchObject({ outcome: 'unchanged', crawler_access: { GPTBot: 'challenged' } });
+      expect(await accessOf('daily_look')).toEqual([['unchanged', MEASURED]]);
+    });
+
+    it('stays null on a manual look that read no page', async () => {
+      expect(await look(page({ status: 502 }))).toMatchObject({
+        outcome: 'failed',
+        crawler_access: null,
+      });
+    });
   });
 });
 

@@ -40,6 +40,7 @@ import type { ReportFile } from '../../lib/v2/reports/generate';
 import { generateReport, supabaseReportStore } from '../../lib/v2/reports/generate-run';
 import { reportWorld } from '../../lib/v2/reports/generate-test-support';
 import { applyAllMigrations, asRole, freshDb } from '../helpers/pglite-migrations';
+import { settled } from '../helpers/settled';
 import { insertRow, ROWS } from '../helpers/v2-check-tables';
 
 const ORIGIN = 'https://crawlmouse.com';
@@ -218,7 +219,9 @@ const bySite = (siteId: string) => ({ params: Promise.resolve({ siteId }) });
 const byToken = (token: string) => ({ params: Promise.resolve({ token }) });
 const search = (q: Record<string, string> = {}) => ({ searchParams: Promise.resolve(q) });
 
-const html = async (page: Promise<unknown>) => renderToStaticMarkup((await page) as ReactElement);
+/** A page's document, with what it streams after its first screen. */
+const html = async (page: Promise<unknown>) =>
+  renderToStaticMarkup((await settled(await page)) as ReactElement);
 const NOT_FOUND = { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' };
 
 const WEEKLY = {
