@@ -172,6 +172,50 @@ const many = (n: number, closed = false) =>
     [w.siteId, n, closed],
   );
 
+describe('on Free', () => {
+  const TITLE = 'Incident alerts are on Pro.';
+  const free = () => madeEarlier(() => w.tier('free'));
+  afterAll(async () => {
+    await madeEarlier(() => w.tier('pro'));
+  });
+  const actions = (main: Element) =>
+    [...main.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+
+  it.each([undefined, 'rules', 'sent'])(
+    '?tab=%s says what Pro sends, with one orange action, and no tab, table or stored incident',
+    async (tab) => {
+      await w.open();
+      await free();
+      const { main, text, document } = await drawn(tab);
+      expect(main.querySelector('h1')!.textContent).toBe(TITLE);
+      expect(text).toContain(
+        'Pro watches your site every day and reads robots.txt every hour. When a crawler loses access you get one message with what changed, where, the likely cause and one next step.',
+      );
+      expect(main.querySelector('table, nav')).toBeNull();
+      expect(text).not.toMatch(/No incident is open|Sent log|GPTBot/);
+      // The account has been on Pro, but has had no trial.
+      expect(actions(main)).toEqual([
+        ['Start 14 days of Pro', '/settings/plan'],
+        ['Compare plans', '/pricing'],
+      ]);
+      expect(document.querySelectorAll('[data-v2-primary]')).toHaveLength(1);
+      // The menu's count of sites is still read; no incident, message or rule is.
+      expect(text).not.toContain('Sample data');
+      const tables = [...h.session, ...h.admin].map((r) => String((r as Call[])[0]![1]));
+      expect(tables.filter((t) => /incident|alert|change|check/.test(t))).toEqual([]);
+      expect(tables).toContain('sites');
+    },
+  );
+
+  it('with incident alerts off, is the page as it was', async () => {
+    await free();
+    vi.stubEnv('V2_INCIDENT_ALERTS', '');
+    const { text } = await drawn();
+    expect(text).toContain(COPY.sample);
+    expect(text).not.toContain(TITLE);
+  });
+});
+
 describe('the stored incidents', () => {
   it('are the owner’s rows, each with its own link, and every link opens that incident', async () => {
     const at = '2026-12-29T09:00:00.000Z';

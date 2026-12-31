@@ -18,6 +18,7 @@ import {
   type AlertsLinks,
   type AlertsTab,
 } from '../../../../lib/v2/view/incidents';
+import { freePlanActions } from '../../../../lib/v2/view/free-plan';
 import { storedIncidentView } from '../../../../lib/v2/view/stored-incident';
 import type {
   IncidentDelivery,
@@ -41,6 +42,7 @@ import {
   DATASET,
   freeBackDataset,
   freeBackViewer,
+  STAND_IN_FREE_ACCOUNT,
 } from './accounts';
 import { fixHref } from './fixes';
 import { MAP_PATHS, segmentHrefs } from './segments';
@@ -216,6 +218,18 @@ const INCIDENTS_LINKS: AlertsLinks = {
 export const alertsTabPreview = (tab: AlertsTab, name: 'home' | 'clean' = 'home') => {
   const { records, shell } = boardFor(fixture(DATASET[name]), ACCOUNT_VIEWERS[name]());
   return alertsTabView(records, shell, tab, INCIDENTS_LINKS);
+};
+
+/** Alerts for the stand-in Free account, which may still start its trial. */
+export const alertsFreePlanPreview = () => {
+  const { state, state_history } = STAND_IN_FREE_ACCOUNT;
+  return {
+    shell: boardFor(fixture(DATASET.clean), ACCOUNT_VIEWERS.clean()).shell,
+    actions: freePlanActions({
+      seat: { role: 'owner' },
+      account: { state, stateHistory: state_history },
+    }),
+  };
 };
 
 /** The boards' urgent incident, open and unanswered. */

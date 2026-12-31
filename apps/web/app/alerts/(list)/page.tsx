@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
+import { AlertsFreePlan } from '@/components/v2/screens/alerts/AlertsFreePlan';
 import { AlertsScreen } from '@/components/v2/screens/alerts/AlertsScreen';
 import { AlertsTabs } from '@/components/v2/screens/alerts/AlertsTabs';
 import { checksPublicEnabled } from '@/lib/auth/flags';
@@ -22,14 +23,17 @@ import { settingsNotice } from '@/lib/v2/copy/settings-notices';
 import { boardFor } from '@/lib/fixtures/v2/monitoring-board';
 import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
+import { readSites } from '@/lib/v2/account/timeline-read';
 import { slackFailureForPage } from '@/lib/v2/account/slack-failure';
 import { mailPepper } from '@/lib/v2/mail/address-hash';
 import { alertsView } from '@/lib/v2/view/alerts';
+import { freePlanActions } from '@/lib/v2/view/free-plan';
 import { alertsTabView, tabOf } from '@/lib/v2/view/incidents';
 import { withSlackConnected } from '@/lib/v2/view/integrations';
 import { storedAlertsView } from '@/lib/v2/view/stored-alerts';
 import { storedRulesView, withMaskedShell } from '@/lib/v2/view/stored-rules';
 import { storedSentView } from '@/lib/v2/view/stored-sent';
+import { sitesFrame } from '@/lib/v2/view/timeline-screen';
 import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
@@ -57,7 +61,9 @@ export const metadata: Metadata = {
  * stored ones of the sites their seat covers (issue #740), the sent log is the stored messages of those
  * sites (issue #747), and the rules are the stored rules and who they reach (issue #757), read without
  * seeding any; a read that fails is the error page. The rules name the webhooks alerts go to where
- * V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the caller.
+ * V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the caller. Free is not watched and is sent no incident, so
+ * with those switches on it reads what Pro sends in place of the tabs, whatever `?tab=` says, and of its
+ * records only the sites are read, for the menu.
  */
 export default async function AlertsPage({
   searchParams,
@@ -74,6 +80,17 @@ export default async function AlertsPage({
     const session = await supabaseServer();
     const now = new Date();
     if (incidentsOpenTo(process.env, userId)) {
+      if (tier === 'free') {
+        const sites = await readSites(session, account.id);
+        return (
+          <LiveActions>
+            <AlertsFreePlan
+              shell={sitesFrame(r.viewer, sites, 'Alerts')}
+              actions={freePlanActions(r.viewer)}
+            />
+          </LiveActions>
+        );
+      }
       const deps = { session, admin: supabaseAdmin(), env: process.env, now };
       const who = { userId, accountId: account.id, timezone: account.timezone };
       const [{ d, viewer }, stored] = await Promise.all([

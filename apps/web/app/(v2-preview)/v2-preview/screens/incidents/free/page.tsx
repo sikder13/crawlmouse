@@ -1,8 +1,8 @@
-import { AlertsTabs } from '../../../../../../components/v2/screens/alerts/AlertsTabs';
+import { AlertsFreePlan } from '../../../../../../components/v2/screens/alerts/AlertsFreePlan';
 import { previewOnly } from '../../../_preview/guard';
-import { alertsTabPreview } from '../../../_preview/screens';
+import { alertsFreePlanPreview } from '../../../_preview/screens';
 
 export default function IncidentsFreePreview() {
   previewOnly();
-  return <AlertsTabs data={alertsTabPreview('incidents', 'clean')} />;
+  return <AlertsFreePlan {...alertsFreePlanPreview()} />;
 }
