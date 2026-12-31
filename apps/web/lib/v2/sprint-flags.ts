@@ -102,6 +102,14 @@ export const directBuyPublic = (env: Env = process.env): boolean =>
   read(env.V2_DIRECT_BUY) === 'on';
 
 /**
+ * V2_PRO_TO_AGENCY_UPGRADE: an account on paid Pro moves its own subscription to Agency, on Stripe's
+ * confirmation page (lib/billing/upgrade-v2.ts). Whether it is offered to this person, on Pricing and
+ * on Plan & billing, and whether its route answers them; off, the route is a 404.
+ */
+export const proToAgencyUpgradeFor = (userId: string | null, env: Env = process.env): boolean =>
+  onFor(read(env.V2_PRO_TO_AGENCY_UPGRADE), userId, env);
+
+/**
  * Which sprint features the public pages may name: each on for everyone (`1`), never at `preview`.
  * - `dailyWatch` and `watchedPages`: V2_MONITORING_ENGINE, which reads the site, and V2_MONITORING_UI,
  *   which shows what was read and picks the pages.

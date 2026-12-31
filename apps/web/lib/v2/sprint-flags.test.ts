@@ -7,6 +7,7 @@ import {
   incidentSwitches,
   monitoringEngine,
   onForUser,
+  proToAgencyUpgradeFor,
   renewalEmailFor,
   renewalEmailRegistered,
   runningFirstResultsFor,
@@ -21,6 +22,18 @@ const OTHER = '1e6b8f2a-3c1d-4f5e-9a7b-2c8d1e0f3a4b';
 const USERS = {
   V2_SPRINT_PREVIEW_USERS: ` ${BILLING_LAB} , 2e6b8f2a-3c1d-4f5e-9a7b-2c8d1e0f3a4b\n`,
 };
+
+describe('V2_PRO_TO_AGENCY_UPGRADE', () => {
+  const on = (value: string | undefined) =>
+    [null, BILLING_LAB, OTHER].map((u) =>
+      proToAgencyUpgradeFor(u, { ...USERS, V2_PRO_TO_AGENCY_UPGRADE: value }),
+    );
+  it('is off unless `1` (everyone) or `preview` (the listed users)', () => {
+    for (const off of [undefined, '', '0', 'true']) expect(on(off)).toEqual([false, false, false]);
+    expect(on('1')).toEqual([true, true, true]);
+    expect(on('preview')).toEqual([false, true, false]);
+  });
+});
 
 describe('the sprint switches', () => {
   it.each([undefined, '', '0', 'true', 'on', 'PREVIEW'])('%j is off for everyone', (value) => {
