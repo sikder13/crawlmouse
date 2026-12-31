@@ -71,6 +71,50 @@ describe('Settings, email', () => {
   });
 });
 
+describe('Settings, what the change note is, by the reader’s switches', () => {
+  const LAB = 'b0000000-0000-4000-8000-000000000001';
+  const CUSTOMER = 'b0000000-0000-4000-8000-000000000002';
+  const RULES = 'alerts@crawlmouse.com · per the rules under Alerts';
+  const PLAIN =
+    'alerts@crawlmouse.com · one email after a check that finds a change such as a crawler newly blocked or a grade moved a full letter';
+  const note = (data: 'bad-site' | 'clean-site', viewer: Viewer, userId: string | null) =>
+    settingsView(fixture(data), { ...viewer, userId }).email.rows.find(
+      (r) => r.kind === 'change_note',
+    )!.detail;
+  const onFree = (userId: string | null = CUSTOMER) => note('clean-site', CLEAN_VIEWER, userId);
+  const onPro = (userId: string | null = CUSTOMER) =>
+    note('bad-site', ACCOUNT_VIEWERS.home(), userId);
+  const switches = (ui: string, engine: string, incidents: string) => {
+    vi.stubEnv('V2_MONITORING_UI', ui);
+    vi.stubEnv('V2_MONITORING_ENGINE', engine);
+    vi.stubEnv('V2_INCIDENT_ALERTS', incidents);
+  };
+  afterEach(() => vi.unstubAllEnvs());
+
+  // Alerts shows Free the plan only with all three on; with any off the text stays.
+  it.each([
+    ['', '', '', RULES],
+    ['1', '', '', RULES],
+    ['1', '1', '', RULES],
+    ['1', '', '1', RULES],
+    ['', '1', '1', RULES],
+    ['1', '1', '1', PLAIN],
+  ])('on Free, screens %j, engine %j, incident alerts %j', (ui, engine, incidents, said) => {
+    switches(ui, engine, incidents);
+    expect(onFree()).toBe(said);
+    expect(onPro()).toBe(RULES);
+  });
+
+  it('at preview, for a listed Free reader only', () => {
+    switches('preview', 'preview', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
+    expect(onFree(LAB)).toBe(PLAIN);
+    expect(onFree(CUSTOMER)).toBe(RULES);
+    expect(onFree(null)).toBe(RULES);
+    expect(onPro(LAB)).toBe(RULES);
+  });
+});
+
 describe('Settings, the plan', () => {
   it('reads the trial, the slots and the largest site against the plan’s page cap', () => {
     const p = home().plan;

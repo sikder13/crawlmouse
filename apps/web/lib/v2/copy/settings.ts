@@ -117,6 +117,12 @@ export const SETTINGS_COPY = {
   },
   signInDetail: (sender: string) => `when you ask for one · ${sender}`,
   changeNoteDetail: (sender: string) => `${sender} · per the rules under Alerts`,
+  /**
+   * The same on Free where Alerts shows the plan and no rules. The email is the one its rules send
+   * after any check but the first (monitor/alerts.ts): the examples are two of the default rules.
+   */
+  changeNoteDetailFree: (sender: string) =>
+    `${sender} · one email after a check that finds a change such as a crawler newly blocked or a grade moved a full letter`,
   noTrial: 'only during a trial',
   always: 'always',
   /** FACTS A9: Stripe sends the receipts. */
