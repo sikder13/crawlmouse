@@ -29,6 +29,7 @@ const LinkAnswerRow = z.discriminatedUnion('outcome', [
       'public_link',
       'client_report',
       'prospect_one_pager',
+      'proof_report',
     ]),
     format: z.enum(['pdf', 'csv', 'json', 'edge_list', 'html']),
     storage_path: z.string().min(1),

@@ -26,6 +26,9 @@ const AGENCY_SEAT_ELSEWHERE: readonly string[] = [
   '/v2-preview/screens/reports/proof-list',
   '/v2-preview/screens/reports/proof-list/none',
   '/v2-preview/screens/reports/proof-report',
+  '/v2-preview/screens/reports/proof-report/make',
+  '/v2-preview/screens/reports/proof-report/made',
+  '/v2-preview/screens/reports/proof-report/shared',
   '/v2-preview/screens/dashboard/rest-loading',
 ];
 

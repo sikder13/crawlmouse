@@ -4,6 +4,7 @@
  * screen viewed on day 0 cannot show a check, change or fix that did not exist yet (D1, D2).
  */
 import type { CardsOnFile } from '../account/card';
+import type { ProofFile, ProofFilesHeld } from './proof-file';
 import type { FixesLeftOut } from '../fix-page';
 import {
   instant,
@@ -11,6 +12,7 @@ import {
   type Check,
   type Fix,
   type FixtureDataset,
+  type Report,
   type Seat,
   type Site,
 } from '@crawlmouse/types/v2';
@@ -32,7 +34,8 @@ export type AccountDataset = Omit<FixtureDataset, 'provenance'> & {
   provenance: 'fixture' | 'measured';
   /** By site id, what the read left out of the site's fixes (issue #572). A fixture leaves out none. */
   fixesLeftOut?: Readonly<Record<string, FixesLeftOut>>;
-} & CardsOnFile;
+} & CardsOnFile &
+  ProofFilesHeld;
 
 export interface Viewer {
   /** The account whose screens these are. */
@@ -114,6 +117,8 @@ export interface AccountView {
   cardOnFile: boolean;
   /** By site id, what the dataset's read left out of the site's fixes; see `liveFixCount`. */
   fixesLeftOut: Readonly<Record<string, FixesLeftOut>>;
+  /** The PDFs made of the sites' proof reports, scoped as `d.reports` is (`ProofFilesHeld`). */
+  proofFiles: readonly ProofFile[];
 }
 
 /**
@@ -288,13 +293,12 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     .filter((f) => checkIds.has(f.first_seen_check_id))
     .map((f) => fixAt(f, d, t, (ranked.get(f.site_id) ?? 0) + 1));
   const fixIds = new Set(fixes.map((f) => f.id));
-  const reports = d.reports.filter(
-    (r) =>
-      r.account_id === account.id &&
-      at(r.created_at) <= t &&
-      siteIds.has(r.site_id) &&
-      r.covers_check_ids.every((id) => checkIds.has(id)),
-  );
+  const held = (r: Omit<Report, 'kind'>) =>
+    r.account_id === account.id &&
+    at(r.created_at) <= t &&
+    siteIds.has(r.site_id) &&
+    r.covers_check_ids.every((id) => checkIds.has(id));
+  const reports = d.reports.filter(held);
   const reportIds = new Set(reports.map((r) => r.id));
 
   const scoped: AccountDataset = {
@@ -349,6 +353,7 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     inFlight,
     cardOnFile,
     fixesLeftOut: d.fixesLeftOut ?? {},
+    proofFiles: (d.proofFiles ?? []).filter(held),
   };
 }
 
