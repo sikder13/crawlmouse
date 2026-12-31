@@ -152,7 +152,7 @@ function ReportFile({ file }: { file: ProofFileView }) {
           <code className="ph-no-capture" data-ph-mask="">
             {file.madeLink.url}
           </code>
-          <CopyText text={file.madeLink.url} variant="default">
+          <CopyText text={file.madeLink.url} variant="default" size="md">
             {REPORTS_COPY.copyLink}
           </CopyText>
         </div>
