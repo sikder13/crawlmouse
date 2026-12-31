@@ -1,8 +1,8 @@
 /**
  * Pricing's written sentences (Final-Pricing, with FACTS-proposed Part 2's revisions A2, A3, A6, A8,
  * A9, B2, D5, K9, K10 and L6). Prices come from `prices.ts`, limits from `GATES`, the trial's length
- * from `TRIAL_DAYS`. Three figures are declared here: the Agency Plus row's (owner ruling Q7: nothing
- * is built behind that row), Free's price, and the annual renewal reminder days (L6).
+ * from `TRIAL_DAYS`. Two figures are declared here: the Agency Plus row's (owner ruling Q7: nothing
+ * is built behind that row) and Free's price.
  * components/v2/screens/pricing/pricing-numbers.test.tsx holds the rendered page to these sources.
  *
  * Every sentence that names a capability carries it (`capabilities`, keys of For agencies'
@@ -39,9 +39,6 @@ export const AGENCY_PLUS = Object.freeze({
   seats: 15,
   fromMonthly: AGENCY_PLUS_FROM_MONTHLY,
 });
-
-/** FACTS L6: an annual subscriber is emailed this many days before the renewal. */
-export const ANNUAL_RENEWAL_REMINDER_DAYS = [45, 20] as const;
 
 /** Free costs nothing on either interval. */
 export const FREE_PRICE = 0;

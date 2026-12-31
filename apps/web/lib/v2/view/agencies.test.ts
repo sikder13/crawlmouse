@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { TRIAL_DAYS } from '../../billing/state-machine';
 import { AGENCY_MONTHLY, PRO_MONTHLY, usd } from '../../billing/prices';
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
 import { GATES } from '../../entitlement-v2';
 import { findCheck, fixture } from '../fixtures';
 import { CHECKS } from '../recordings';
@@ -108,6 +109,8 @@ const PARAPHRASES: Partial<Record<CapabilityKey, readonly string[]>> = {
   renewal_reminders: [
     'We email you 45 and 20 days before an annual renewal',
     'renewal reminders at 45 and 20 days',
+    'one renewal reminder 30 days before it renews',
+    'The one reminder email 30 days before an annual renewal',
   ],
   client_report_page: [
     'reports on your domain with your logo',
@@ -352,6 +355,13 @@ describe('the figures follow GATES and prices.ts, not the values typed today', (
 // SEO R2-N3: a coming email's proof names its own template file, so the row's test above fails at
 // the merge that brings it, and not at the merge of another email's template beside it.
 describe('the renewal reminders, coming', () => {
+  it('are described as the one reminder the job sends, 30 days before', () => {
+    expect(RENEWAL_REMINDER_DAYS).toBe(30);
+    expect(CAPABILITIES.renewal_reminders.what).toBe(
+      `The one reminder email ${RENEWAL_REMINDER_DAYS} days before an annual renewal: no step builds its template yet.`,
+    );
+  });
+
   it('name a template file of their own', () => {
     const proof = CAPABILITIES.renewal_reminders.proof;
     expect(CAPABILITIES.renewal_reminders.status).toBe('coming');

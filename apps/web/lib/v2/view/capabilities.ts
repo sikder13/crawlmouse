@@ -3,10 +3,11 @@
  * page), with whether it is on main and the proof of it. The proof rules are described at the top of
  * `agencies.ts`, which re-exports everything here.
  *
- * This module imports nothing at run time, so a module that needs only the table (the dashboard) does
- * not pull in what `agencies.ts` builds its page from: the fixtures, the recordings and the snapshot
- * builder (`dashboard-imports.test.ts`).
+ * This module imports one constant at run time, from a file that imports nothing, so a module that
+ * needs only the table (the dashboard) does not pull in what `agencies.ts` builds its page from: the
+ * fixtures, the recordings and the snapshot builder (`dashboard-imports.test.ts`).
  */
+import { RENEWAL_REMINDER_DAYS } from '../../billing/renewal-days';
 import type { RiskFeature } from '../../feature-switch';
 
 export type CapabilityKey =
@@ -218,7 +219,7 @@ export const CAPABILITIES: Readonly<Record<CapabilityKey, Capability>> = {
   },
   renewal_reminders: {
     status: 'coming',
-    what: 'The emails 45 and 20 days before an annual renewal: no step builds their template yet.',
+    what: `The one reminder email ${RENEWAL_REMINDER_DAYS} days before an annual renewal: no step builds its template yet.`,
     proof: { kind: 'absent', path: `${MAIL_TEMPLATES}/renewal-reminder.ts` },
     named: /renewal reminders?|before an annual renewal/i,
   },
