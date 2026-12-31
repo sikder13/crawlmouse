@@ -336,7 +336,13 @@ describe('a caller the overview refuses starts no read of the audit', () => {
           return read.rows(...a);
         },
       },
-      evidence: { get: async () => Promise.reject(new Error('Storage was asked')) },
+      // Recorded, not only refused: a drawing that cannot be read is no error (`storedDrawing`).
+      evidence: {
+        get: async () => {
+          asked.push('download');
+          throw new Error('no object');
+        },
+      },
       isMember: async () => Promise.reject(new Error('membership failed')),
       planOf: async () => Promise.reject(new Error('the plan was asked for')),
     };
@@ -396,7 +402,13 @@ describe('a caller the overview refuses starts no read of the audit', () => {
             return a[0] === 'checks' ? [row] : read.rows(...a);
           },
         },
-        evidence: { get: async () => Promise.reject(new Error('Storage was asked')) },
+        // Recorded, not only refused: a drawing that cannot be read is no error (`storedDrawing`).
+        evidence: {
+          get: async () => {
+            asked.push('download');
+            throw new Error('no object');
+          },
+        },
         planOf: async () => Promise.reject(new Error('the plan was asked for')),
       };
       const got = await loadCheckFor(deps, SECOND, { userId: owner.id }, 'overview', 'overview');
