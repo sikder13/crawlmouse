@@ -45,6 +45,8 @@ import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-cha
 import type { SeatRole } from '../account/profile';
 import { SUPPORT_COPY } from '../copy/support';
 import { agencyTodayOn, incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
+import { UPGRADE_COPY } from '../copy/upgrade';
+import { upgradeRefusal } from '../../billing/upgrade-refusal';
 import { supportMailto } from '../support/mailto';
 import { ZONE_OPTIONS, listedZone, type ZoneOption } from './zone-field';
 
@@ -105,6 +107,13 @@ export const CC27B_ROUTES = {
     guard:
       'Signed-in owner; opens the Stripe portal, where receipts are listed and a plan is cancelled.',
   },
+  upgradePlan: {
+    verb: 'POST',
+    route: '/api/billing/upgrade',
+    owner: 'built',
+    guard:
+      'Signed-in owner of an account that pays for Pro (`upgradeRefusal`), with V2_PRO_TO_AGENCY_UPGRADE on; takes Agency’s interval and opens Stripe’s confirmation of that one change on the subscription the account has.',
+  },
   reportDownload: {
     verb: 'GET',
     route: '/api/report-files/[id]/download',
@@ -140,6 +149,28 @@ export type CancelStep = 'confirm';
 /** The `cancel` search parameter as a step; null for anything else, a repeated one included. */
 export function cancelStepFrom(value: string | string[] | undefined): CancelStep | null {
   return value === 'confirm' ? value : null;
+}
+
+/**
+ * What `?upgrade=` says on Settings › Plan, read against the account as it is now: the parameter says
+ * where the person came from, and the webhook may or may not have applied the change yet. Null for
+ * anything else, a repeated parameter included.
+ */
+function upgradeNoticeOf(
+  value: string | string[] | undefined,
+  now: { agency: boolean; open: boolean },
+): { code: string; text: string } | null {
+  if (typeof value !== 'string') return null;
+  if (value === 'confirmed') {
+    const text = now.agency ? UPGRADE_COPY.confirmed.applied : UPGRADE_COPY.confirmed.waiting;
+    return now.agency || now.open ? { code: value, text } : null;
+  }
+  // "Nothing changed" is said where Pro is still paid for and running.
+  if (value === 'left') return now.open ? { code: value, text: UPGRADE_COPY.left } : null;
+  const { refused } = UPGRADE_COPY;
+  return Object.hasOwn(refused, value)
+    ? { code: value, text: refused[value as keyof typeof refused] }
+    : null;
 }
 
 /**
@@ -306,6 +337,13 @@ export interface SettingsView {
     keep: ActionView | null;
     /** Said in place of Keep while paid plans are not open; null otherwise. */
     keepNote: string | null;
+    /**
+     * Pro to Agency on the account's own subscription: a choice of interval, Pro's own first, or why
+     * it is not offered yet. Null where neither is said, and wherever the switch is off.
+     */
+    upgrade: { choices: ActionView[]; note: string } | null;
+    /** What became of an upgrade, back from Stripe's page or refused by its route; null otherwise. */
+    upgradeNotice: { code: string; text: string } | null;
     other: string;
     compare: ActionView;
     termsLabel: string;
@@ -365,6 +403,7 @@ export function settingsView(
     notOwnAccount,
     undeliverable = null,
     cancelStep = null,
+    upgrade,
     billingOpen = true,
     rail = 'Settings',
   }: {
@@ -380,6 +419,11 @@ export function settingsView(
      * second; null otherwise.
      */
     cancelStep?: CancelStep | null;
+    /**
+     * Set by Settings › Plan where the upgrade to Agency is on for the reader (the switch, and Agency on
+     * sale), with its `upgrade` search parameter. Left out, the card is as it was.
+     */
+    upgrade?: { returned: string | string[] | undefined };
     /**
      * Set where the account shown is not the reader's own personal account (an agency's, or one
      * they hold a seat on): their sign-in address and their deletion belong to their own account
@@ -518,6 +562,35 @@ export function settingsView(
             )
           : null;
   const keepShown = keep !== null;
+  const interval = a.billing_period_months === 12 ? ('year' as const) : ('month' as const);
+  const upgradeStop = upgradeRefusal(
+    a.state,
+    subscriptionStatus == null ? null : { status: subscriptionStatus, ending: ending !== null },
+  );
+  const upgradeOffered = upgrade !== undefined && owner && billingOpen;
+  const upgradeChoice = (to: 'month' | 'year') =>
+    routeAction(
+      'upgradePlan',
+      UPGRADE_COPY.choice(to),
+      {},
+      { primary: to === interval, fields: { interval: to, accountId: v.account.id } },
+    );
+  const upgradeView: SettingsView['plan']['upgrade'] =
+    !upgradeOffered || v.tier !== 'pro' || trial
+      ? null
+      : upgradeStop === null
+        ? {
+            choices: [
+              upgradeChoice(interval),
+              upgradeChoice(interval === 'month' ? 'year' : 'month'),
+            ],
+            note: UPGRADE_COPY.choicesNote(interval),
+          }
+        : upgradeStop === 'ending'
+          ? { choices: [], note: UPGRADE_COPY.blocked.ending(date(ending!)) }
+          : upgradeStop === 'past_due'
+            ? { choices: [], note: UPGRADE_COPY.blocked.past_due }
+            : null;
   // Each billing form names the account it was rendered for, so it is acted on in that account
   // whichever one the reader has switched to since.
   const billing = { fields: { accountId: v.account.id } };
@@ -708,6 +781,13 @@ export function settingsView(
         !billingOpen && owner && (v.tier === 'free' || (trial && !cardTrial))
           ? COPY.plansOpenSoon(trial ? date(a.trial_ends_at!) : null)
           : null,
+      upgrade: upgradeView,
+      upgradeNotice: upgradeOffered
+        ? upgradeNoticeOf(upgrade.returned, {
+            agency: a.state === 'agency',
+            open: upgradeStop === null,
+          })
+        : null,
       // "Or …" follows a Keep; where the card has none, the plan's own prices lead.
       other: [
         keepShown

@@ -41,6 +41,16 @@ export function PlanCard({
           </div>
         ) : null}
         {plan.keepNote ? <div className={styles.keep}>{plan.keepNote}</div> : null}
+        {plan.upgrade ? (
+          <>
+            {plan.upgrade.choices.map((choice) => (
+              <div key={choice.label} className={styles.keep}>
+                <ActionControl action={choice} size="md" />
+              </div>
+            ))}
+            <div className={styles.hint}>{plan.upgrade.note}</div>
+          </>
+        ) : null}
         <div className={styles.hint}>
           {plan.other}{' '}
           <a href={plan.compare.href} className={styles.inlineLink}>
