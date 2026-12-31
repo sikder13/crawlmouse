@@ -160,6 +160,17 @@ export function crawlerAccess(
   return worst.size > 0 ? Object.fromEntries(worst) : null;
 }
 
+/** Two sets of pages' worst classes as one. */
+export function worstOf(a: CrawlerAccess | null, b: CrawlerAccess | null): CrawlerAccess | null {
+  if (a === null || b === null) return a ?? b;
+  const out = { ...a };
+  for (const [ua, met] of Object.entries(b)) {
+    const had = Object.hasOwn(out, ua) ? out[ua] : undefined;
+    if (had === undefined || WORST.indexOf(met) < WORST.indexOf(had)) out[ua] = met;
+  }
+  return out;
+}
+
 /**
  * What a robots.txt says to each crawler of the registry: `blocked` when the group that binds it (its
  * own, else `*`, as `rulesOf` in robots-hourly.ts picks it) disallows the home page.

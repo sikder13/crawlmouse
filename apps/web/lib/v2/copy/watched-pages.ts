@@ -22,6 +22,9 @@ export const WATCHED_PAGES_COPY = {
   noChange: 'No change seen',
   answered: (status: number) => `Answered ${status}`,
   noAnswerCode: 'Read',
+  /** Beside a page whose address has never worked for us. */
+  checkAddress: (status: number) =>
+    `This page answered ${status} when we tried it. Check the address.`,
   crawlers: (allowed: number, of: number) =>
     `${count(allowed)} of ${count(of)} ${plural(of, 'crawler', 'crawlers')} let in`,
   empty: 'No page is being watched on this site yet.',

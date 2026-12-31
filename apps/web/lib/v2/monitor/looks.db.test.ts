@@ -3,10 +3,14 @@
  * over the shipped stores, against a PostgREST stand-in over PGlite with the looks schema
  * (test-support/looks-world.ts). The site, the worker and Inngest are fakes.
  */
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import { ChangeSchema } from '@crawlmouse/types/v2';
-import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
+import { createPagesLookFn } from '../../../../../inngest/looks';
+import { postgrestOver, type Call } from '../../../__tests__/helpers/postgrest-pglite';
+import { insertRow, prepareMeasurement, ROWS } from '../../../__tests__/helpers/v2-check-tables';
+import { neverAnswered, type WatchedPageRow } from '../account/watched-pages';
 import type { BatchPost, PollResult, WorkerClient } from '../../worker-client/types';
 import { WorkerError } from '../../worker-client/types';
 import { changeFromRow } from '../pipeline/rows';
@@ -54,6 +58,11 @@ const gate = () => ({
     return wrote;
   },
 });
+
+/** The app's own request to a site, where none is expected. */
+const asksNothing: typeof safeFetch = async (url) => {
+  throw new Error(`asked ${url}`);
+};
 
 /** Each stored change was written by `recordEvent`, names its look and no check, and reads back. */
 async function changesAreRecorded(): Promise<void> {
@@ -697,6 +706,7 @@ describe("the watched pages' look", () => {
       pages: supabaseWatchedPages(w.sb),
       worker: () => worker,
       nonce: () => 'n'.repeat(32),
+      fetch: asksNothing,
       ...over,
     });
   };
@@ -972,6 +982,301 @@ describe("the watched pages' look", () => {
   });
 });
 
+describe("the watched pages' look and an address's other spelling (issue #808)", () => {
+  type Served = number | { to: string };
+  /** What the site answers at each path; 404 where it is not named. */
+  let site: Record<string, Served>;
+  /** The addresses the app itself asked. */
+  let asked: string[];
+  let posted: BatchPost[];
+  let agents: unknown[];
+  let log: Call[][];
+  /** Runs before the worker answers a batch. */
+  let post: (batch: number) => void;
+  beforeEach(() => {
+    site = {};
+    asked = [];
+    posted = [];
+    agents = [];
+    log = [];
+    post = () => undefined;
+  });
+  const at = (path: string) => `https://${HOST}${path}`;
+  const fetch = (async (url: string, opts: { headers: Record<string, string> }) => {
+    asked.push(url);
+    agents.push(opts.headers['user-agent']);
+    const { pathname, search } = new URL(url);
+    const served = site[pathname + search] ?? 404;
+    return typeof served === 'number'
+      ? { status: served, body: '', headers: {}, finalUrl: url }
+      : { status: 301, body: '', headers: { location: served.to }, finalUrl: url };
+  }) as unknown as typeof safeFetch;
+  /** What the worker answers for a page posted: its control, and GPTBot where the control is served. */
+  const testsOf = (url: string) => {
+    const { pathname, search, origin } = new URL(url);
+    const status = site[pathname + search] ?? 404;
+    const page_url = `${origin}${pathname.replace(/\/$/, '')}${search}`;
+    const row = { page_url, raw_status: status, word_count: status === 200 ? 300 : null };
+    const served = status === 200;
+    return [
+      { ...row, identity_role: 'control', ua: null, verdict: served ? 'allowed' : 'not_measured' },
+      {
+        ...row,
+        identity_role: 'crawler',
+        ua: 'GPTBot',
+        verdict: served ? 'allowed' : 'not_measured',
+      },
+    ];
+  };
+  const worker = {
+    postBatch: async (b: BatchPost) => {
+      post(b.batch);
+      posted.push(b);
+      return { batch_id: `${b.check_id}:${b.batch}`, signals: false };
+    },
+    pollBatch: async (id: string): Promise<PollResult> => {
+      const b = posted.find((p) => `${p.check_id}:${p.batch}` === id)!;
+      const pages = 'pages' in b ? b.pages : [];
+      return {
+        status: 'done',
+        result: { kind: 'access', access_tests: pages.flatMap((p) => testsOf(p.url)) },
+      } as PollResult;
+    },
+  } as unknown as WorkerClient;
+  const steps = () => {
+    const sb = postgrestOver(w.db, { log });
+    return pagesWork({
+      ...gate(),
+      sites: supabaseSentinelStore(sb),
+      looks: supabaseLookStore(sb),
+      pages: supabaseWatchedPages(sb),
+      worker: () => worker,
+      nonce: () => 'n'.repeat(32),
+      fetch,
+    });
+  };
+  /** One manual look through the job's own function; `twice` runs each of its steps again. */
+  async function look(twice = false) {
+    clock += 60_000;
+    const lookId = await supabaseLookStore(w.sb).openManual(
+      w.siteId,
+      new Date(clock).toISOString(),
+    );
+    log = [];
+    const ids: string[] = [];
+    const fn = createPagesLookFn(steps()) as unknown as { fn(ctx: unknown): Promise<unknown> };
+    await fn.fn({
+      event: { data: { siteId: w.siteId, lookId } },
+      step: {
+        run: async (id: string, body: () => Promise<unknown>) => {
+          ids.push(id);
+          if (twice) await body();
+          return body();
+        },
+        sleep: async () => undefined,
+      },
+    });
+    const [row] = await w.rows(`select * from public.looks where id = $1`, [lookId]);
+    return { ids, row: row! };
+  }
+  const page = async () => (await w.rows(`select * from public.watched_pages order by path`))[0]!;
+  const never = async () => {
+    const { last_state, ...row } = await page();
+    const pages = [{ ...row, last_state }] as unknown as WatchedPageRow[];
+    return (await neverAnswered(w.sb, w.siteId, pages)).size > 0;
+  };
+  /** A full audit that was answered at `final` for the page stored as `url`. */
+  async function audit(url: string, final: string, status = 200) {
+    await prepareMeasurement(w.db);
+    const checkId = randomUUID();
+    await insertRow(w.db, 'checks', ROWS.checks(checkId, w.siteId));
+    await insertRow(w.db, 'page_results', {
+      ...ROWS.page_results(checkId, at(url)),
+      final_url: at(final),
+      status_code: status,
+    });
+  }
+  const NEW = {
+    url: at('/about/'),
+    path: '/about',
+    last_status: 200,
+    last_state: { status: 200, words: 300, crawlers: { GPTBot: 'allowed' } },
+    last_changed_at: null,
+  };
+
+  it('moves a page to the spelling the site serves, with its real state and its crawlers', async () => {
+    site = { '/about/': 200 };
+    await w.watch('/about');
+    const { ids, row } = await look();
+    expect(ids).toEqual(['post', 'result-1', 'spellings', 'post-again', 'finish-1']);
+    expect(asked).toEqual([at('/about/')]);
+    expect(agents).toEqual([
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    ]);
+    expect(posted.map((b) => [b.batch, 'pages' in b && b.pages.map((p) => p.url)])).toEqual([
+      [0, [at('/about')]],
+      [1, [at('/about/')]],
+    ]);
+    expect(await page()).toMatchObject(NEW);
+    expect(row).toMatchObject({ outcome: 'unchanged', crawler_access: { GPTBot: 'allowed' } });
+    expect(await w.changes()).toEqual([]);
+
+    // Read there from then on, with nothing more to ask.
+    expect((await look()).ids).toEqual(['post', 'result-1']);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('also takes a slash away, and keeps the query', async () => {
+    site = { '/a?b=1': 200 };
+    await w.watch('/a/?b=1');
+    await look();
+    expect(asked).toEqual([at('/a?b=1')]);
+    expect(await page()).toMatchObject({ url: at('/a?b=1'), last_status: 200 });
+  });
+
+  it('repairs a page stored and read as 404 before, and records no change for it', async () => {
+    const id = await w.watch('/about');
+    const gone = { status: 404, words: null, crawlers: {} };
+    await supabaseWatchedPages(w.sb).save(id, gone, '2026-12-01T09:00:00.000Z', false);
+    // The audit was answered at the other spelling, which says nothing for this one.
+    await audit('/about', '/about/');
+    site = { '/about/': 200 };
+    expect(await never()).toBe(true);
+    await look();
+    expect(await page()).toMatchObject(NEW);
+    expect(await w.changes()).toEqual([]);
+    expect(await never()).toBe(false);
+  });
+
+  it('ends the same when each step runs twice', async () => {
+    site = { '/about/': 200 };
+    await w.watch('/about');
+    await w.watch('/nowhere');
+    const { row } = await look(true);
+    expect(await page()).toMatchObject(NEW);
+    expect(row).toMatchObject({ outcome: 'unchanged' });
+    expect(await w.changes()).toEqual([]);
+  });
+
+  it('keeps an address that exists nowhere, as 404 with the warning, and asks once a look', async () => {
+    await w.watch('/nowhere');
+    const { ids, row } = await look();
+    expect(ids).toEqual(['post', 'result-1', 'spellings', 'finish-1']);
+    expect(asked).toEqual([at('/nowhere/')]);
+    expect(await page()).toMatchObject({ url: at('/nowhere'), last_status: 404 });
+    expect(row).toMatchObject({ outcome: 'unchanged', reason: null });
+    expect(await never()).toBe(true);
+  });
+
+  it('asks no other spelling for the root', async () => {
+    await w.watch('/');
+    expect((await look()).ids).toEqual(['post', 'result-1']);
+    expect(asked).toEqual([]);
+  });
+
+  it('takes a page that worked and now answers 404 as a change, on that read and every later one', async () => {
+    site = { '/about': 200 };
+    await w.watch('/about');
+    await look();
+    site = { '/about/': 200 };
+    const { ids, row } = await look();
+    expect(ids).toEqual(['post', 'result-1']);
+    expect(row).toMatchObject({ outcome: 'changed' });
+    expect(await w.changes()).toMatchObject([
+      { subject: 'page_state', before: ['status 200'], after: ['status 404'] },
+    ]);
+    for (let n = 0; n < 2; n += 1) expect((await look()).ids).toEqual(['post', 'result-1']);
+    expect(asked).toEqual([]);
+    expect(await page()).toMatchObject({ url: at('/about'), last_status: 404 });
+    expect(await never()).toBe(false);
+    await changesAreRecorded();
+  });
+
+  it('asks nothing where a full audit was answered at the very address', async () => {
+    await audit('/about', '/about');
+    site = { '/about/': 200 };
+    await w.watch('/about');
+    expect((await look()).ids).toEqual(['post', 'result-1']);
+    expect(await page()).toMatchObject({ url: at('/about'), last_status: 404 });
+  });
+
+  it.each<[string, Record<string, Served>, string[]]>([
+    ['a redirect loop', { '/about/': { to: '/x' }, '/x': { to: '/about/' } }, ['/about/', '/x']],
+    ['a redirect back to the 404', { '/about/': { to: '/about' } }, ['/about/', '/about']],
+    ['another host', { '/about/': { to: 'https://other.example/about/' } }, ['/about/']],
+    ['a subdomain', { '/about/': { to: `https://www.${HOST}/about/` } }, ['/about/']],
+    ['a 5xx', { '/about/': 503 }, ['/about/']],
+  ])('keeps the typed address on %s', async (_what, served, requests) => {
+    site = served;
+    await w.watch('/about');
+    await look();
+    expect(asked).toEqual(requests.map(at));
+    expect(posted).toHaveLength(1);
+    expect(await page()).toMatchObject({ url: at('/about'), last_status: 404 });
+  });
+
+  it('takes a spelling that redirects to a page of the host', async () => {
+    site = { '/about/': { to: '/company' }, '/company': 200 };
+    await w.watch('/about');
+    await look();
+    expect(asked).toEqual([at('/about/'), at('/company')]);
+  });
+
+  it('stores what the spelling answered when the worker does not take the second batch', async () => {
+    site = { '/about/': 200 };
+    await w.watch('/about');
+    post = (batch) => {
+      if (batch === 1) throw new WorkerError('busy', 429, 'busy');
+    };
+    const { row } = await look();
+    expect(await page()).toMatchObject({
+      url: at('/about/'),
+      last_state: { status: 200, words: null, crawlers: {} },
+    });
+    expect(row).toMatchObject({ outcome: 'unchanged' });
+  });
+
+  it('keeps every step’s output under the job’s limit with 25 pages to ask', async () => {
+    for (let i = 0; i < 25; i += 1) {
+      await w.watch(`/page-${i}`);
+      site[`/page-${i}/`] = 200;
+    }
+    await look();
+    expect(
+      await w.rows(`select id from public.watched_pages where last_status = 200`),
+    ).toHaveLength(25);
+  });
+
+  it('reads the database no more than before unless an address may be wrong', async () => {
+    await audit('/other', '/other');
+    const calls = () => log.map((c) => String(c[0]![1]));
+    /** The calls of a look at a page never read before, beside those of a page that answers. */
+    const added = async (served: Record<string, Served>, usual: readonly string[]) => {
+      site = served;
+      await w.rows(
+        `update public.watched_pages set url = $1, last_state = null, last_status = null`,
+        [at('/about')],
+      );
+      await look();
+      const left = calls();
+      for (const c of usual) left.splice(left.indexOf(c), 1);
+      return left.sort();
+    };
+    site = { '/about': 200 };
+    await w.watch('/about');
+    await look();
+    const usual = calls();
+    expect(usual).toHaveLength(10);
+    expect(usual.filter((c) => /changes|checks|page_results/.test(c))).toEqual([]);
+    const evidence = ['accounts', 'changes', 'checks', 'page_results', 'sites', 'watched_pages'];
+    expect(await added({}, usual)).toEqual(evidence);
+    // And the second batch's: the site, the pages twice more, and the page's own new row.
+    expect(await added({ '/about/': 200 }, usual)).toEqual(
+      [...evidence, 'accounts', 'sites', 'watched_pages', 'watched_pages', 'watched_pages'].sort(),
+    );
+  });
+});
+
 describe('making the deploy look (issue #763)', () => {
   const OPEN = 'User-agent: *\nDisallow: /cart\n';
   const CLOSED = 'User-agent: *\nDisallow: /\n';
@@ -1067,6 +1372,7 @@ describe('making the deploy look (issue #763)', () => {
         pages: supabaseWatchedPages(w.sb),
         worker: () => worker,
         nonce: () => 'n'.repeat(32),
+        fetch: asksNothing,
       }).pagesResult(w.siteId, lookId, 'b:0', true);
     await read();
     expect(await w.looks('deploy_look')).toMatchObject([{ outcome: 'unchanged', reason: null }]);

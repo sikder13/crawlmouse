@@ -78,6 +78,16 @@ describe('the table', () => {
     expect(lantern).not.toMatch(/Answered|let in/);
   });
 
+  it('says beside a page whose address never worked to check it, and beside no other', () => {
+    const warning = 'This page answered 404 when we tried it. Check the address.';
+    draw();
+    expect(text(main())).not.toContain('Check the address');
+    const data = watchedPagesPreview('pages');
+    draw({ ...data, pages: data.pages.map((p, i) => (i === 1 ? { ...p, warning } : p)) });
+    expect(rows().map((r) => text(r).includes(warning))).toEqual([false, true, false, false]);
+    expect(text(rows()[1])).toContain('Answered 404');
+  });
+
   it('says there are none, and still offers the form', () => {
     draw(watchedPagesPreview('empty'));
     expect(main().querySelector('table')).toBeNull();

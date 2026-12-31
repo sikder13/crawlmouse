@@ -10,7 +10,7 @@ import { supabaseServer } from '@/lib/supabase/server';
 import { isId } from '@/lib/v2/account/route';
 import { readSites } from '@/lib/v2/account/timeline-read';
 import { loadViewer } from '@/lib/v2/account/viewer';
-import { readWatchedPages, WATCHED_PAGES_MAX } from '@/lib/v2/account/watched-pages';
+import { neverAnswered, readWatchedPages, WATCHED_PAGES_MAX } from '@/lib/v2/account/watched-pages';
 import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 import { TIMELINE_PATH } from '@/lib/v2/view/timeline-screen';
 import { WATCHED_PAGES_PATH, watchedPagesView } from '@/lib/v2/view/watched-pages';
@@ -57,11 +57,12 @@ export default async function WatchedPagesPage({
     return notFound();
   }
   const pages = await readWatchedPages(session, site.id);
+  const never = await neverAnswered(session, site.id, pages);
   return (
     <LiveActions>
       <WatchedPages
         key={site.id}
-        data={watchedPagesView(viewer, { sites, site, pages }, WATCHED_PAGES_MAX)}
+        data={watchedPagesView(viewer, { sites, site, pages, never }, WATCHED_PAGES_MAX)}
       />
     </LiveActions>
   );

@@ -1,6 +1,10 @@
+import { safeFetch } from '@crawlmouse/engine/v2/pipeline';
 import * as Sentry from '@sentry/nextjs';
 import { z } from 'zod';
 import { checksPublicEnabled } from '@/lib/auth/flags';
+import { isCrawlPaused } from '@/lib/crawl-pause';
+import { WATCHED_ADD_CHECKS_PER_SITE_PER_HOUR } from '@/lib/limits';
+import { checkRateLimit } from '@/lib/rate-limit';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
 import { isId, notFound, refuse } from '@/lib/v2/account/route';
@@ -13,6 +17,7 @@ import {
   WATCHED_PAGES_MAX,
 } from '@/lib/v2/account/watched-pages';
 import { WATCHED_PAGES_COPY } from '@/lib/v2/copy/watched-pages';
+import { addressToAdd } from '@/lib/v2/monitor/page-spelling';
 import { pageAddress, WATCHED_URL_MAX } from '@/lib/v2/monitor/watched-page-address';
 import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 
@@ -95,6 +100,16 @@ async function answered(run: () => Promise<Response>): Promise<Response> {
   }
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+
+/** Whether a page being added may be asked for now. A count that cannot be read refuses it. */
+async function mayAsk(siteId: string): Promise<boolean> {
+  if (isCrawlPaused()) return false;
+  const key = `watched-add:site:${siteId}`;
+  const limit = WATCHED_ADD_CHECKS_PER_SITE_PER_HOUR;
+  return (await checkRateLimit(key, limit, HOUR_MS, { failClosed: true })).allowed;
+}
+
 /** The site's watched pages (issue #696), for any seat that covers it. */
 export async function GET(_req: Request, ctx: Context) {
   if (!checksPublicEnabled()) return notFound();
@@ -107,8 +122,10 @@ export async function GET(_req: Request, ctx: Context) {
 }
 
 /**
- * Adds one page, `{url, label?}`, for the owner on Pro or Agency. The address is checked, not
- * fetched. A page already watched answers `added: false` and stores nothing.
+ * Adds one page, `{url, label?}`, for the owner on Pro or Agency. A page already watched answers
+ * `added: false` and stores nothing. Once nothing refuses it, the page is asked for (issue #808): it is
+ * stored at the spelling the site serves (`addressToAdd`), with what it answered, whatever that was. It
+ * is not asked while crawling is paused, or past the site's hourly count of these.
  */
 export async function POST(req: Request, ctx: Context) {
   if (!checksPublicEnabled()) return notFound();
@@ -142,13 +159,24 @@ export async function POST(req: Request, ctx: Context) {
     const pages = await readWatchedPages(session, site.id);
     if (pages.some((p) => p.path === address.path)) return exists();
     if (pages.length >= WATCHED_PAGES_MAX) return full();
+    const { url, status } = await addressToAdd(session, safeFetch, site, address, () =>
+      mayAsk(site.id),
+    );
     const added = await addWatchedPage(supabaseAdmin(), {
       site_id: site.id,
       account_id: site.account_id,
       created_by: viewer.seat.id,
-      url: address.url,
+      url,
       path: address.path,
       label,
+      // Its words and crawlers are the next look's to read.
+      ...(status === null
+        ? {}
+        : {
+            last_state: { status, words: null, crawlers: {} },
+            last_status: status,
+            last_checked_at: new Date().toISOString(),
+          }),
     });
     if (added.outcome === 'exists') return exists();
     if (added.outcome === 'full') return full();

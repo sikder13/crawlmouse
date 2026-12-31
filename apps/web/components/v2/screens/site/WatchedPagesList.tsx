@@ -199,6 +199,7 @@ function List({
                     {p.state.crawlers ? (
                       <span className={styles.crawlers}>{p.state.crawlers}</span>
                     ) : null}
+                    {p.warning ? <span className={styles.warning}>{p.warning}</span> : null}
                   </span>,
                   <Named key="c" name={COPY.columns.checked}>
                     {p.checked}

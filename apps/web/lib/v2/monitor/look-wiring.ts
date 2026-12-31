@@ -65,6 +65,7 @@ export const pagesDeps = (env: Env, sb: SupabaseClient): PagesDeps => ({
   worker: () => workerClientFromEnv(env),
   // 32 characters of [A-Za-z0-9_-], which the worker's nonce rule takes.
   nonce: () => randomBytes(24).toString('base64url'),
+  fetch: safeFetch,
 });
 
 export const manualLookDepsOver = (env: Env, sb: SupabaseClient): ManualLookDeps => ({
