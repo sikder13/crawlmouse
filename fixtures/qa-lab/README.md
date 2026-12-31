@@ -279,3 +279,41 @@ Every answer carries `cache-control: no-store`. Its tests are `scripts/qa/robots
 ```bash
 curl -sS https://robots-flip.lab.crawlmouse.com/robots.txt
 ```
+
+## The webhook receiver lab
+
+`hook.lab.crawlmouse.com` is served by `api/hook.mjs`. It is test equipment: a public address a staging
+webhook can be pointed at, so a test can see what was sent and how the sender treats a failure. It is not
+a site to audit, and it stores nothing: each delivery becomes one line in the function's log.
+
+| Request                         | Answer                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------- |
+| `POST /in/<token>`              | 200 `{"ok":true}`, and the delivery is logged                                |
+| `POST /in/<token>?fail=<code>`  | that status, and the delivery is logged; 400, 404, 410, 429, 500, 502 or 503 |
+| `POST /in/<token>`, over 256 KB | 413, not logged                                                              |
+| another method or path          | 405 with `allow: POST` when the path's second part is the token, not logged  |
+| a wrong or missing token        | 404, not logged                                                              |
+
+Any other `fail` value is ignored. Every answer carries `cache-control: no-store` and
+`x-robots-tag: noindex`.
+
+**The token** lives in the Vercel project's environment as `LAB_WEBHOOK_RECEIVER_TOKEN`, and never in the
+repository. Use at least 24 characters that need no escaping in a URL (`openssl rand -hex 24` prints 48).
+While it is unset or shorter, the host answers 404 to everything. The logged line leaves the token out,
+but Vercel's own request log shows the path that was asked for, token included, so use it for nothing else.
+
+**Reading deliveries.** Open the function logs of the Vercel project `crawlmouse-qa-lab` and filter by
+`LABHOOK`. Each line is `LABHOOK ` and one JSON object: `at`, `path`, `fail` (the status asked for, or
+null), `headers` (`x-crawlmouse-*`, `content-type` and `user-agent` only) and `body`, the raw body as a
+string, which is what a signature is checked against. Vercel keeps log lines for a limited time and up to
+256 KB each, so read them soon and keep test bodies small.
+
+**Domain.** Add the host to the Vercel project `crawlmouse-qa-lab` before it answers, as with
+`robots-flip`. A new or changed token needs a new deployment. Its tests are `scripts/qa/hook-lab.test.ts`.
+
+```bash
+curl -sS -X POST 'https://hook.lab.crawlmouse.com/in/<token>?fail=500' \
+  -H 'content-type: application/json' -H 'x-crawlmouse-delivery: test-1' -d '{"hello":"lab"}'
+```
+
+It prints `{"ok":false,"fail":500}`, and the log shows one `LABHOOK` line with that body and `"fail":500`.
