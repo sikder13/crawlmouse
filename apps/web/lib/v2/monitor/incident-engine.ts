@@ -27,6 +27,7 @@ import type { Change, Verdict } from '@crawlmouse/types/v2';
 import { z } from 'zod';
 import { OURS } from './daily-look';
 import { buildFiveParts, howSeen, type FiveParts } from './five-parts';
+import type { IncidentWhat } from './incident-sentence';
 import type { Cause, Incident, Level } from './incidents';
 import type { LookKind } from './look-store';
 import { rulesOf } from './robots-hourly';
@@ -66,6 +67,16 @@ export function readCauseKey(key: string): CauseKey | null {
   } catch {
     return null;
   }
+}
+
+/** What an urgent incident is about, from its cause key; null for a key that is not an urgent one's. */
+export function whatOf(causeKey: string): IncidentWhat | null {
+  const key = readCauseKey(causeKey);
+  if (key?.[0] === 'text') return { condition: 'text_loss', page: key[3] };
+  if (key?.[0] !== 'blocked') return null;
+  const [first, ...more] = key[2];
+  const crawler = more.length > 0 ? `${first} and ${more.length} more` : first!;
+  return { condition: 'block', crawler };
 }
 
 /** What a confirm read looks for: every crawler named still blocked, or the text still gone. */

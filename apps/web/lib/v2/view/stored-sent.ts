@@ -31,8 +31,11 @@ export interface SentListRow {
   reason: string | null;
   recordedAt: string;
   sentAt: string | null;
-  /** The incident it is about, when the caller read it on the same site. */
-  incident: { id: string; changed: string | null } | null;
+  /**
+   * The incident it is about, when the caller read it on the same site: the change it opened with, and
+   * its end in words ("OAI-SearchBot is allowed again"), which a recovery says instead.
+   */
+  incident: { id: string; changed: string | null; ended: string | null } | null;
 }
 
 export interface SentList {
@@ -46,10 +49,12 @@ export interface SentList {
 
 const S = COPY.storedSent;
 
-const messageOf = ({ kind, host, incident }: SentListRow) =>
-  [`${S.kinds[kind]}, ${host}.`, ...(incident?.changed ? [S.changed(incident.changed)] : [])].join(
-    ' ',
-  );
+function messageOf({ kind, host, incident }: SentListRow): string {
+  const { changed = null, ended = null } = incident ?? {};
+  const about =
+    kind === 'recovered' ? ended && S.ended(ended) : changed !== null ? S.changed(changed) : null;
+  return [`${S.kinds[kind]}, ${host}.`, ...(about ? [about] : [])].join(' ');
+}
 
 export function storedSentView(
   d: AccountDataset,

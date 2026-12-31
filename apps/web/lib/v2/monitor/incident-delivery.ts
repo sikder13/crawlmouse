@@ -84,7 +84,7 @@ import {
   type Resolved,
 } from './delivery-rules';
 import { howSeen, type FiveParts } from './five-parts';
-import { readCauseKey } from './incident-engine';
+import { whatOf } from './incident-engine';
 import { NO_DELIVERY, type DeliveryPorts } from './incident-functions';
 import { incidentWebhook, webhooksOnFor } from './incident-webhook';
 import type { Level } from './incidents';
@@ -227,16 +227,6 @@ export function incidentLinks(incidentId: string) {
     acknowledge: `${page}?confirm=acknowledge`,
     intended: `${page}?confirm=intended`,
   };
-}
-
-/** What an urgent incident is about, from its cause key; null for a key that is not an urgent one's. */
-function whatOf(causeKey: string): IncidentMail['what'] | null {
-  const key = readCauseKey(causeKey);
-  if (key?.[0] === 'text') return { condition: 'text_loss', page: key[3] };
-  if (key?.[0] !== 'blocked') return null;
-  const [first, ...more] = key[2];
-  const crawler = more.length > 0 ? `${first} and ${more.length} more` : first!;
-  return { condition: 'block', crawler };
 }
 
 /** Whether a rendered mail links to the incident as its kind must. */

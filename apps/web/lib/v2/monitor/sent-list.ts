@@ -24,6 +24,8 @@ import {
 } from '../record/read-deliveries';
 import { WINDOW_DAYS } from '../view/incidents';
 import type { SentList } from '../view/stored-sent';
+import { whatOf } from './incident-engine';
+import { endedClause } from './incident-sentence';
 import { StoredIncidentSchema } from './incident-stored';
 import { incidentsOnFor } from './incident-state-switch';
 import { IN_LIST } from './paged';
@@ -50,6 +52,7 @@ const SentMessageSchema = z.object({
 const LinkedIncidentSchema = StoredIncidentSchema.pick({
   id: true,
   site_id: true,
+  cause_key: true,
   five_part: true,
 });
 
@@ -154,6 +157,12 @@ export async function readSentLog(
     : [];
   const byId = new Map(incidents.map((i) => [i.id, i]));
 
+  /** The recovery mail's own words for the end; null for a cause that names no crawler or page. */
+  const ended = (causeKey: string) => {
+    const what = whatOf(causeKey);
+    return what && maskAddresses(endedClause(what));
+  };
+
   return {
     sites: siteIds.length,
     rows: listed.map((m) => {
@@ -174,6 +183,7 @@ export async function readSentLog(
             ? {
                 id: incident.id,
                 changed: incident.five_part && maskAddresses(incident.five_part.what_changed),
+                ended: ended(incident.cause_key),
               }
             : null,
       };

@@ -155,7 +155,7 @@ const at = (hour: number) => `2026-12-29T${String(hour).padStart(2, '0')}:00:00.
 
 describe('the stored messages', () => {
   it('are every kind, status and channel, newest first', async () => {
-    const id = await w.open();
+    const id = await w.open({ cause_key: '["blocked","robots",["GPTBot"]]' });
     const about = { incident_id: id, level: 'urgent' };
     await store({
       ...about,
@@ -210,7 +210,7 @@ describe('the stored messages', () => {
     expect(rows(main)).toEqual([
       [
         recorded(16),
-        `Incident recovered${changed}`,
+        `Incident recovered, ${HOST}. GPTBot is allowed again.`,
         'o…@example.test',
         'Email',
         'Warning: Not sentDestination removed',
@@ -219,7 +219,7 @@ describe('the stored messages', () => {
       [recorded(14), `Weekly digest, ${HOST}.`, 'o…@example.test', 'Email', 'Unverified: Waiting'],
       [
         recorded(13),
-        `Incident recovered${changed}`,
+        `Incident recovered, ${HOST}. GPTBot is allowed again.`,
         'o…@example.test',
         'Email',
         `Problem: Failed${S.bounced}`,
@@ -234,6 +234,30 @@ describe('the stored messages', () => {
     expect(text).toContain(S.holds(90, SENT_MAX));
     expect(text).toContain(S.older);
     expect(text).not.toMatch(/delivered/i);
+  });
+
+  it.each([
+    [
+      '["blocked","robots",["OAI-SearchBot"]]',
+      'OAI-SearchBot is blocked by robots.txt',
+      ' OAI-SearchBot is allowed again.',
+    ],
+    [
+      '["text",null,300,"/pricing"]',
+      '/pricing lost most of its text: it had 300 words',
+      ' The page /pricing has its text back.',
+    ],
+    // A cause that names neither: the problem is still not said to be what changed.
+    ['robots:oai-searchbot', 'OAI-SearchBot is blocked by robots.txt', ''],
+  ])('a recovery about %s says that it ended, and its alert what changed', async (...row) => {
+    const [cause_key, what_changed, ended] = row;
+    const incident_id = await w.open({ cause_key, five_part: { ...FIVE_PART, what_changed } });
+    await store({ incident_id, message_kind: 'opened', created_at: at(9) });
+    await store({ incident_id, message_kind: 'recovered', created_at: at(10) });
+    expect(messages((await drawn()).main)).toEqual([
+      `Incident recovered, ${HOST}.${ended}`,
+      `Incident opened, ${HOST}. What changed: ${what_changed}`,
+    ]);
   });
 
   it('links to the incident of the newest one that failed, and the link opens it', async () => {
@@ -512,7 +536,7 @@ describe('what one request asks of the database', () => {
     expect(of(h.session, 'incidents')).toEqual([
       [
         ['from', 'incidents'],
-        ['select', 'id, site_id, five_part'],
+        ['select', 'id, site_id, cause_key, five_part'],
         ['in', 'id', [id]],
         ['in', 'site_id', [w.siteId]],
       ],
