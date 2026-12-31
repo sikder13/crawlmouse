@@ -53,6 +53,7 @@ import {
   reportsPreview,
   deletePreview,
   integrationsPreview,
+  integrationsKeptPreview,
   integrationToolsPreview,
   planPreview,
   settingsAgencyPreview,
@@ -284,6 +285,9 @@ export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
   ),
   '/v2-preview/screens/settings/integrations/tools/created': () => (
     <IntegrationsScreen {...integrationToolsPreview('created')} />
+  ),
+  '/v2-preview/screens/settings/integrations/tools/free': () => (
+    <IntegrationsScreen {...integrationsKeptPreview()} />
   ),
   '/v2-preview/screens/settings/agency': () => <SettingsScreen data={settingsAgencyPreview()} />,
 };

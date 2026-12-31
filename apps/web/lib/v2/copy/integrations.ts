@@ -115,6 +115,20 @@ export const WEBHOOK_COPY = {
   },
 } as const;
 
+/** On Free, for the owner of a webhook kept from a paid plan: nothing is sent to it. */
+export const KEPT_WEBHOOK_COPY = {
+  title: 'A webhook is still saved from your paid plan',
+  body: (host: string, last4: string) =>
+    `Alerts are not sent on Free. It is on ${host}, ending in ${last4}.`,
+  remove: WEBHOOK_COPY.remove,
+  removeContext: WEBHOOK_COPY.removeContext,
+  confirm: {
+    ask: 'Remove this webhook? Its address and its signing secret are deleted.',
+    yes: WEBHOOK_COPY.confirmRemove.yes,
+  },
+  removed: WEBHOOK_COPY.said.removed,
+} as const;
+
 /** Why a test did not arrive, from the code the sender recorded (`lib/v2/monitor/webhook-post.ts`). */
 export function webhookFailureReason(code: unknown): string {
   if (code === 'http_error') return 'The address answered with an error.';

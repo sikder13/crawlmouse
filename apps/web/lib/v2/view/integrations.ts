@@ -8,6 +8,7 @@ import type { SlackFailure } from '../account/slack-failure';
 import {
   DEPLOY_HOOKS_COPY,
   INTEGRATIONS_COPY as COPY,
+  KEPT_WEBHOOK_COPY,
   slackFailureReason,
   WEBHOOK_COPY,
 } from '../copy/integrations';
@@ -201,6 +202,11 @@ export interface WebhookView {
   last: string | null;
 }
 
+/** A webhook kept from a paid plan, on Free. */
+export interface KeptWebhookView {
+  body: string;
+}
+
 export interface DeployHookRow {
   siteId: string;
   host: string;
@@ -222,6 +228,8 @@ export interface DeployHooksView {
 export interface ToolsView {
   /** Null for a seat that covers only some sites: the account's webhook carries every site's alerts. */
   webhook: WebhookView | null;
+  /** The Free owner's webhook from an earlier paid plan; null with none, and on every paid plan. */
+  kept: KeptWebhookView | null;
   hooks: DeployHooksView | null;
 }
 
@@ -261,6 +269,10 @@ export function webhookView(w: StoredWebhook | null, zone: string): WebhookView 
         : C.lastDelivered(dayDateTime(at, zone)),
   };
 }
+
+export const keptWebhookView = (
+  w: Pick<StoredWebhook, 'url_host' | 'url_last4'>,
+): KeptWebhookView => ({ body: KEPT_WEBHOOK_COPY.body(w.url_host, w.url_last4) });
 
 /**
  * The hooks of the reader's sites. On a plan without them (`mayCreate` false) only a site whose

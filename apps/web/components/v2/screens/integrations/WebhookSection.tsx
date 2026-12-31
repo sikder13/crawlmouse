@@ -16,9 +16,16 @@ import { StatusPill } from '../../StatusPill';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
 import styles from './IntegrationsScreen.module.css';
-import { ask, Confirm, NOTHING_SAID, SaidLine, ShownOnce, useOnce, type Said } from './tool-parts';
-
-const ROUTE = '/api/integrations/webhook';
+import {
+  ask,
+  Confirm,
+  NOTHING_SAID,
+  SaidLine,
+  ShownOnce,
+  useOnce,
+  WEBHOOK_ROUTE,
+  type Said,
+} from './tool-parts';
 
 type Doing = 'save' | 'test' | 'turnOn' | 'rotate' | 'remove';
 
@@ -74,7 +81,7 @@ function Section({
     setDoing(what);
     setSaid(NOTHING_SAID);
     setBadUrl(false);
-    const answer = await ask(ROUTE, method, body);
+    const answer = await ask(WEBHOOK_ROUTE, method, body);
     const code = answer?.body?.code;
     if (answer?.ok && answer.body) {
       const key = answer.body.signing_secret;

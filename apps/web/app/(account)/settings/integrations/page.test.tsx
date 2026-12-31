@@ -554,21 +554,24 @@ describe('the webhook and the deploy hooks (issue #767)', () => {
     }
   });
 
-  it('on, a seat scoped to one client makes one more, and Free with a site one more', async () => {
+  it('on, a seat scoped to one client makes one more; a Free owner one for a kept webhook, and one with a site', async () => {
+    const bareFree = await person(h.db, 'bare-free');
     await keptSite(h.db, free.accountId);
-    for (const [p, accountId, host] of [
-      [scoped, w.accountId, w.site1.host],
-      [free, free.accountId, null],
+    for (const [p, accountId, more, listsHooks] of [
+      [scoped, w.accountId, [HOOKS], true],
+      [bareFree, bareFree.accountId, [WEBHOOKS], false],
+      [free, free.accountId, [WEBHOOKS, HOOKS], false],
     ] as const) {
       as(p, accountId);
       vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
       const off = await load();
       switchOn();
       const on = await load();
-      expect(on.own).toEqual([...off.own, HOOKS].sort());
-      expect(on.every).toBe(off.every + 1);
+      expect(on.own).toEqual([...off.own, ...more].sort());
+      expect(on.every).toBe(off.every + more.length);
       expect(on.page).not.toContain(TITLES[0]);
-      expect(on.page.includes(TITLES[1]!)).toBe(host !== null);
+      expect(on.page).not.toContain('A webhook is still saved from your paid plan');
+      expect(on.page.includes(TITLES[1]!)).toBe(listsHooks);
     }
   });
 

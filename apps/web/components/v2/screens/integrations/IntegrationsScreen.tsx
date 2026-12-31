@@ -20,6 +20,7 @@ import { ClientRouteForm } from './ClientRouteForm';
 import { ClientRoutingTable } from './ClientRoutingTable';
 import { DeployHooksTable } from './DeployHooksTable';
 import styles from './IntegrationsScreen.module.css';
+import { KeptWebhookCard } from './KeptWebhookCard';
 import { WebhookSection } from './WebhookSection';
 
 /** The outgoing webhook and the deploy hooks, with what a preview shows as just created. */
@@ -85,10 +86,11 @@ const cardsBeside = (cards: IntegrationCardView[], tools: IntegrationTools | nul
 
 function Tools({ tools }: { tools: IntegrationTools | null }) {
   if (tools === null) return null;
-  const { webhook, hooks, justCreated } = tools;
+  const { webhook, kept, hooks, justCreated } = tools;
   return (
     <>
       {webhook ? <WebhookSection data={webhook} secret={justCreated?.secret} /> : null}
+      {kept ? <KeptWebhookCard data={kept} /> : null}
       {hooks ? <DeployHooksTable data={hooks} shown={justCreated?.addresses} /> : null}
     </>
   );

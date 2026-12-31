@@ -33,6 +33,7 @@ import { trialEndView, trialEndViewer, trialEndedView } from '../../../../lib/v2
 import {
   deployHooksView,
   integrationsView,
+  keptWebhookView,
   toolsScope,
   webhookView,
   type StoredHook,
@@ -430,6 +431,7 @@ export function integrationToolsPreview(state: 'none' | 'saved' | 'created') {
     data: integrationsPreview(),
     tools: {
       webhook: webhookView(webhook, zone),
+      kept: null,
       hooks: deployHooksView(sites, hooks, zone, true),
       ...(created
         ? { justCreated: { secret: PREVIEW_ONCE, addresses: { [SECOND_SITE]: PREVIEW_ADDRESS } } }
@@ -437,6 +439,12 @@ export function integrationToolsPreview(state: 'none' | 'saved' | 'created') {
     },
   };
 }
+
+/** The page on CC-26's stand-in Free account, whose owner kept a webhook from an earlier paid plan. */
+export const integrationsKeptPreview = () => ({
+  data: integrationsView(fixture(DATASET.clean), ACCOUNT_VIEWERS.clean(), null, 'owner'),
+  tools: { webhook: null, kept: keptWebhookView(PREVIEW_WEBHOOK), hooks: null },
+});
 
 /**
  * Settings of an agency, read by its owner acting in it: Northwind Digital on challenged-site. The
