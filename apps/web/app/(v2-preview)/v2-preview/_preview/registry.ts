@@ -116,6 +116,12 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
     orange: 0,
   },
+  // Issue #791: the recommended fix shares its title with another fix.
+  {
+    path: '/v2-preview/screens/result/shared-title',
+    name: 'Result, two fixes share a title',
+    kind: 'screen',
+  },
   { path: '/v2-preview/screens/result/clean', name: 'Result, clean bill', kind: 'screen' },
   { path: '/v2-preview/screens/result/challenged', name: 'Result, withheld', kind: 'screen' },
   {

@@ -286,7 +286,10 @@ export interface ResultView {
   first:
     | {
         kind: 'fix';
+        /** The title as stored: the verdict names the fix by it, and so does a public report's snapshot. */
         title: string;
+        /** The title the card shows: the one its table row shows, told apart from a twin (`titleAmong`). */
+        cardTitle: string;
         body: string;
         href: string;
         /**
@@ -1268,9 +1271,12 @@ function confirmCard(
       ? open.packet
       : `${open.packet}\n${EDGE_KEEP_STEP}`
     : EDGE_KEEP_STEP;
+  const title =
+    "Your firewall is challenging automated visitors, so we couldn't grade AI readability";
   return {
     kind: 'fix',
-    title: "Your firewall is challenging automated visitors, so we couldn't grade AI readability",
+    title,
+    cardTitle: title,
     body,
     href: fixHref(f.id),
     steps,
@@ -1803,6 +1809,7 @@ export function resultView(
       : {
           kind: 'fix',
           title: top.title,
+          cardTitle: titleAmong(top, fixes),
           body: fixFirstBody(check, top, siteFixes, plan),
           href: fixHref(top.id),
           ...stepsOf(openFix(top, siteFixes)),

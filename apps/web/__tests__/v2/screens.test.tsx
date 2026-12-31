@@ -182,6 +182,17 @@ describe('the other Result variants and states', () => {
     expect(html).not.toContain('Copy as a prompt');
   });
 
+  it('gives the first card the distinct title of its table row when two fixes share a title', () => {
+    const data = RESULT_PREVIEWS['shared-title']();
+    if (data.state !== 'result' || data.first.kind !== 'fix') throw new Error('No fix leads');
+    const title = 'Server-render pages under /shop/ · template /products/{slug}';
+    const doc = new JSDOM(renderToStaticMarkup(resultElement('shared-title'))).window.document;
+    expect(doc.querySelector('#fix1 h2')?.textContent).toBe(title);
+    const cells = [...doc.querySelectorAll('tbody td')].map((e) => e.textContent ?? '');
+    expect(cells.filter((c) => c.startsWith(title))).toHaveLength(1);
+    expect(cells.filter((c) => c.startsWith('Server-render pages under /shop/'))).toHaveLength(2);
+  });
+
   it('shows the clean bill: no fixes table, every crawler with its evidence, no competitor number', () => {
     const html = renderToStaticMarkup(resultElement('clean'));
     const text = renderedText(html);
@@ -215,6 +226,7 @@ describe('the other Result variants and states', () => {
     expect(Object.fromEntries(RESULT_NAMES.map((n) => [n, headerActions(n)]))).toEqual({
       'bad-site': [share('26 Oct, 02:34 UTC'), 'Re-run, free', 'Log in'],
       'no-gain': [share('26 Oct, 02:34 UTC'), 'Re-run, free', 'Log in'],
+      'shared-title': [share('26 Oct, 02:34 UTC'), 'Re-run, free', 'Log in'],
       clean: [share('28 Oct, 15:31 UTC'), 'Re-run, free', 'Log in'],
       // A kept result is read only by a member: Dashboard in place of Log in (CC-39 D2).
       // The result page's own label (d1/092 notes 183, 185), with r3b's Dashboard.
