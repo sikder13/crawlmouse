@@ -271,11 +271,21 @@ describe('how it was seen', () => {
     ]);
   });
 
-  it('is left out for a source with no label', () => {
+  it('is left out for a source with no label, and the day’s look is still named', () => {
     expect(seen({ source: 'brand_new_source' }, [look(TODAY)])).toEqual({
       evidence: [],
-      seenBy: [],
+      seenBy: ['Daily watch'],
     });
+  });
+
+  it('names a deploy check on a day that also had a change', () => {
+    const looks = [
+      look(TODAY, { outcome: 'changed' }),
+      look(TODAY, { id: id(501), kind: 'deploy_look' }),
+    ];
+    // The change's own source first, and a look of that same kind is not named twice.
+    expect(seen({ source: 'daily_look' }, looks).seenBy).toEqual(['Daily watch', 'Deploy check']);
+    expect(seen({ source: 'deploy_look' }, looks).seenBy).toEqual(['Deploy check', 'Daily watch']);
   });
 });
 

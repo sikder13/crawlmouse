@@ -72,7 +72,7 @@ export interface TimelineInput {
   now: string;
 }
 
-/** A row of the shared table, and what found its changes in words: "Daily watch". */
+/** A row of the shared table, and in words what found its changes, then the day's other looks. */
 export interface TimelineRow extends TimelineDay {
   seenBy: readonly string[];
 }
@@ -652,7 +652,8 @@ export function timelineView(input: TimelineInput): TimelineView {
         changed: changed.text,
         ...(changed.lines && { changedLines: changed.lines }),
         seen: [...new Set(seen.flatMap((s) => s.evidence))],
-        seenBy: [...new Set(seen.flatMap((s) => s.by ?? []))],
+        // The day's other looks too: a deploy check that found nothing still ran.
+        seenBy: [...new Set([...seen.flatMap((s) => s.by ?? []), ...readBy])],
       };
     }
     if (d.changed) {
