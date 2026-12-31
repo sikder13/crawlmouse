@@ -41,6 +41,7 @@ import { crawlProps } from '../../../app/(v2-preview)/v2-preview/_preview/CrawlP
 import {
   RESULT_PREVIEWS,
   type ResultPreview,
+  alertsFreePlanPreview,
   alertsPreview,
   alertsSlackFailedPreview,
   alertsTabPreview,
@@ -73,6 +74,7 @@ import type {
 } from '../../../app/(v2-preview)/v2-preview/_preview/segments';
 import type { SegmentKey } from '../../../lib/v2/view/segment/frame';
 import { AlertsScreen } from '../../../components/v2/screens/alerts/AlertsScreen';
+import { AlertsFreePlan } from '../../../components/v2/screens/alerts/AlertsFreePlan';
 import { AlertsTabs } from '../../../components/v2/screens/alerts/AlertsTabs';
 import { IncidentConfirm } from '../../../components/v2/screens/alerts/IncidentConfirm';
 import { IncidentScreen } from '../../../components/v2/screens/alerts/IncidentScreen';
@@ -295,9 +297,7 @@ export const CC27_ELEMENTS: Record<string, () => React.ReactElement> = {
 /** Issue #646: Alerts as incidents, rules and the sent log, and one incident, by registry path. */
 export const MONITORING_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/incidents': () => <AlertsTabs data={alertsTabPreview('incidents')} />,
-  '/v2-preview/screens/incidents/free': () => (
-    <AlertsTabs data={alertsTabPreview('incidents', 'clean')} />
-  ),
+  '/v2-preview/screens/incidents/free': () => <AlertsFreePlan {...alertsFreePlanPreview()} />,
   '/v2-preview/screens/incidents/rules': () => <AlertsTabs data={alertsTabPreview('rules')} />,
   '/v2-preview/screens/incidents/sent': () => <AlertsTabs data={alertsTabPreview('sent')} />,
   '/v2-preview/screens/incidents/incident': () => <IncidentScreen data={incidentPreview()} />,

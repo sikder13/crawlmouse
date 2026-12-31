@@ -111,17 +111,31 @@ export const FREE_COPY = {
   inProCard: 'in What Pro adds',
   proPrice: (month: string, year: string) => `${month} a month, or ${year} a year`,
   trialFree: (days: number) => `${days} days free, no card`,
-  proRows: (sites: number, seats: number, slack: boolean) => [
+  /** `on`: which of the daily watch, incident alerts and outgoing webhooks the reader's switches have. */
+  proRows: (
+    sites: number,
+    seats: number,
+    slack: boolean,
+    on: { watched: boolean; incidents: boolean; webhooks: boolean },
+  ) => [
     {
       key: 'checks',
       label: 'Checks',
-      value: 'Weekly, not monthly: a change is found within a week',
+      value: on.watched
+        ? 'Watched every day, robots.txt every hour: a change is found the day it happens'
+        : 'Weekly, not monthly: a change is found within a week',
     },
     { key: 'fixes', label: 'Fixes', value: 'Every one, with its steps' },
     {
       key: 'sites',
       label: 'Sites and seats',
-      value: `${sites} sites, ${seats} seats${slack ? ', Slack alerts' : ''}`,
+      value: `${sites} sites, ${seats} seats${
+        on.incidents
+          ? `, alerts by ${on.webhooks ? 'email, Slack or webhook' : 'email or Slack'}`
+          : slack
+            ? ', Slack alerts'
+            : ''
+      }`,
     },
     { key: 'proof', label: 'Proof', value: 'A re-check shows each fix worked' },
   ],

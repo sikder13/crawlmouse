@@ -282,6 +282,7 @@ export function timelinePreview(state: TimelinePreview): TimelineScreenView {
         kind: 'personal',
         name: 'Example Outfitter',
         state: free ? 'free' : 'pro',
+        stateHistory: [],
       },
       tier: input.plan,
       limits: { sites: free ? 1 : 5 },

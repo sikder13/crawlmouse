@@ -61,7 +61,8 @@ const risksOf = (k: CapabilityKey) => {
 export const namesSoon = (keys: readonly CapabilityKey[], features: Features) =>
   keys.some((k) => risksOf(k).some((r) => isSoon(features, r)));
 
-const isComing = (keys: readonly CapabilityKey[], features: Features = ALL_SHOWN) =>
+/** Whether copy naming these capabilities names one not built, or one the switch marks coming. */
+export const isComing = (keys: readonly CapabilityKey[], features: Features = ALL_SHOWN) =>
   keys.some((k) => CAPABILITIES[k].status === 'coming') || namesSoon(keys, features);
 
 /** A page's mark: "Coming soon" while the switch marks any feature so, else the locked "coming". */

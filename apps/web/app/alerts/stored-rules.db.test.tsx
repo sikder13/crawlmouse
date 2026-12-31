@@ -345,13 +345,13 @@ describe('nothing set', () => {
     }
   });
 
-  it('on the Free plan nothing is said to be sent, whatever is stored', async () => {
+  it('on the Free plan the page says what Pro sends, and no rule, whatever is stored', async () => {
     await slack().setSlack(w.accountId, SLACK_URL);
     await w.tier('free');
     await datePlans();
     const { main, title, html } = await drawn();
-    expect(title).toBe(S.freeTitle);
-    for (const i of [0, 1, 3]) expect(level(main, i)).toEqual([S.freeHow, COPY.nobody]);
+    expect(title).toBe('Incident alerts are on Pro.');
+    expect(rows(main)).toEqual([]);
     expect(html).not.toContain('At once, by');
     expect(main.innerHTML).not.toContain(masked(owner));
   });
@@ -578,7 +578,7 @@ describe('webhooks', () => {
       ]);
     });
 
-    it.each(['free', 'pro', 'agency'] as const)(
+    it.each(['pro', 'agency'] as const)(
       'on, with no webhook on %s: only that entry leaves the coming list',
       async (tier) => {
         await plan(tier);
@@ -829,7 +829,8 @@ describe('webhooks', () => {
     expect(one).toEqual({
       agency: { off: 28, on: 30, added: ['client_alert_routes', 'webhook_destinations'] },
       pro: { off: 28, on: 29, added: ['webhook_destinations'] },
-      free: { off: 27, on: 27, added: [] },
+      // Free reads the viewer and the sites its menu counts, and no rule.
+      free: { off: 4, on: 4, added: [] },
     });
     for (const host of ['a.lab.crawlmouse.com', 'b.lab.crawlmouse.com']) await w.addSite(host);
     for (const [tier, { added }] of Object.entries(await asked()))

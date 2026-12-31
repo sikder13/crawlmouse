@@ -407,13 +407,12 @@ export const PREVIEWS: PreviewEntry[] = [
   // The stand-in Free account has sent nothing, so there is no open fix to act on.
   { path: '/v2-preview/screens/alerts/free', name: 'Alerts, free', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/alerts/slack-failed', name: 'Alerts, Slack failed', kind: 'screen' },
-  // Issue #646, behind V2_MONITORING_UI. A Free account with nothing found has nothing to act on.
+  // Issue #646, behind V2_MONITORING_UI. Free is sent no incident: its orange element starts Pro.
   { path: '/v2-preview/screens/incidents', name: 'Incidents', kind: 'screen' },
   {
     path: '/v2-preview/screens/incidents/free',
-    name: 'Incidents, free, none yet',
+    name: 'Incidents, free, on Pro',
     kind: 'screen',
-    orange: 0,
   },
   { path: '/v2-preview/screens/incidents/rules', name: 'Incidents, the rules', kind: 'screen' },
   { path: '/v2-preview/screens/incidents/sent', name: 'Incidents, the sent log', kind: 'screen' },
@@ -460,8 +459,8 @@ export const PREVIEWS: PreviewEntry[] = [
       { name: 'opened', query: '?kind=opened', orange: 1 },
     ],
   },
-  // Issue #696, behind V2_MONITORING_UI. The orange element opens the open incident; with none open
-  // the page asks nothing of the reader.
+  // Issue #696, behind V2_MONITORING_UI. The orange element opens the open incident, or on Free starts
+  // Pro; with none open on a paid plan the page asks nothing of the reader.
   { path: '/v2-preview/screens/timeline', name: 'Timeline, an incident open', kind: 'screen' },
   {
     path: '/v2-preview/screens/timeline/unchanged',
@@ -509,7 +508,6 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/timeline/free',
     name: 'Timeline, Free',
     kind: 'screen',
-    orange: 0,
   },
   // The section's orange element is "Add page", which only an owner is offered.
   {

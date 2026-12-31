@@ -94,7 +94,6 @@ describe('the headline', () => {
     ['unchanged', 'Nothing changed today.'],
     ['first', 'This is the first day of the timeline.'],
     ['unchecked', 'Not checked today.'],
-    ['free', 'The Free plan keeps no history.'],
   ] as const)('of %s says so, and asks for no action', (state, title) => {
     const el = preview(state);
     expect(text(el.querySelector('h1'))).toBe(title);
@@ -396,6 +395,21 @@ describe('the robots.txt card', () => {
 });
 
 describe('Free', () => {
+  it('says its plan keeps no history, starts Pro with its one orange element, and leads to the plans', () => {
+    const el = preview('free');
+    expect(text(el.querySelector('h1'))).toBe('The Free plan keeps no history.');
+    expect(el.querySelector('[data-v2-situation]')!.getAttribute('data-v2-situation')).toBe('free');
+    expect(
+      [...el.querySelectorAll('section a')].map((a) => [text(a), a.getAttribute('href')]),
+    ).toEqual([
+      ['Start 14 days of Pro', '/settings/plan'],
+      ['Compare plans', '/pricing'],
+    ]);
+    expect([...el.querySelectorAll('[data-v2-primary]')].map(text)).toEqual([
+      'Start 14 days of Pro',
+    ]);
+  });
+
   it('shows no history: no strip, robots.txt or days, whatever is passed', () => {
     const el = screen({ plan: 'free', events: [event()], looks: [look()] });
     expect(el.querySelectorAll('table, article, details')).toHaveLength(0);

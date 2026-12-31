@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { agencyTodayOn, monitoringUiOn, monitoringUiPerUser } from './sprint-switch';
+import { onForUser, webhooksAndDeployHooks } from './sprint-flags';
+import { agencyTodayOn, monitoringUiOn, monitoringUiPerUser, webhooksOn } from './sprint-switch';
 
 const LAB = 'b0000000-0000-4000-8000-000000000001';
 const LAB_2 = 'b0000000-0000-4000-8000-000000000002';
@@ -8,6 +9,7 @@ const CUSTOMER = 'b0000000-0000-4000-8000-000000000003';
 describe.each([
   ['V2_MONITORING_UI', monitoringUiOn, 'V2_AGENCY_TODAY'],
   ['V2_AGENCY_TODAY', agencyTodayOn, 'V2_MONITORING_UI'],
+  ['V2_WEBHOOKS_AND_DEPLOY_HOOKS', webhooksOn, 'V2_INCIDENT_ALERTS'],
 ] as const)('%s', (name, isOn, other) => {
   const on = (value: string | undefined, userId: string | null, users?: string) =>
     isOn(userId, { [name]: value, V2_SPRINT_PREVIEW_USERS: users });
@@ -44,5 +46,13 @@ describe('whether V2_MONITORING_UI depends on who asks', () => {
     const answers = new Set([LAB, CUSTOMER, null].map((user) => monitoringUiOn(user, env)));
     expect(monitoringUiPerUser(env)).toBe(answers.size > 1);
     expect(monitoringUiPerUser(env)).toBe(value?.trim() === 'preview');
+  });
+});
+
+describe('webhooksOn answers as the webhook routes do', () => {
+  it.each([undefined, '', '0', 'true', '1', ' 1 ', 'preview', ' preview '])('%j', (value) => {
+    const env = { V2_WEBHOOKS_AND_DEPLOY_HOOKS: value, V2_SPRINT_PREVIEW_USERS: LAB };
+    for (const user of [LAB, CUSTOMER])
+      expect(webhooksOn(user, env)).toBe(onForUser(webhooksAndDeployHooks(env), user, env));
   });
 });
