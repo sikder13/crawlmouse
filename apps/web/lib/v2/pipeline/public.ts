@@ -65,6 +65,8 @@ export interface CheckAccess {
   deferredUntil: string | null;
   /** The stored map drawing's path in the evidence bucket; null when none was drawn. */
   mapPath: string | null;
+  /** The two rows the answer was made from, for a reader of the check that would read them again. */
+  rows: { check: Record<string, unknown>; site: Record<string, unknown> };
 }
 
 /** What `/audit/[id]` shows for a check the viewer may read. */
@@ -198,6 +200,7 @@ export async function readableCheck(
     progress: (check.progress ?? null) as Check['progress'],
     deferredUntil: text(check.deferred_until),
     mapPath: text(check.map_path),
+    rows: { check, site },
   };
 }
 
