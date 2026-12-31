@@ -1,13 +1,15 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckNowProvider } from '@/components/v2/screens/site/CheckNow';
+import { useRefresh } from '@/components/v2/use-refresh';
 import type { SiteCheckStatus } from '@/lib/v2/view/first-check';
 import { OpenAtHash } from './OpenAtHash';
 
 /** The least time between two questions about the site's check while it is under way. */
 export const CHECK_POLL_MS = 10_000;
+/** How many times the page is loaded, CHECK_POLL_MS apart, for a check that ended while it shows it. */
+export const CHECK_LOADS = 3;
 
 /** The status address's answer, or null when it did not give one. */
 async function askStatus(siteId: string, signal: AbortSignal): Promise<SiteCheckStatus | null> {
@@ -27,8 +29,9 @@ async function askStatus(siteId: string, signal: AbortSignal): Promise<SiteCheck
  * Keeps the site's page current while a check of the site is under way (issues #519 and #582). It
  * asks the status address where the check is, at most once every CHECK_POLL_MS, and hands the answer
  * to the heads under it (`CheckNow`). Once that check is no longer under way it loads the page again,
- * once, which shows the result or the failure, and asks no more about it. A question that fails is
- * asked again at the next interval, and does not load the page.
+ * which shows the result or the failure, and asks no more about it; a load that does not come is made
+ * again, CHECK_LOADS in all. A question that fails is asked again at the next interval, and does not
+ * load the page.
  *
  * `check` is the check under way when the page was built at `readAt`, or null, which asks nothing;
  * `until` is when a deferred check resumes: before then nothing moves, so nothing is asked. A hidden
@@ -45,7 +48,7 @@ export function CheckWatch({
   readAt: string;
   children: ReactNode;
 }) {
-  const router = useRouter();
+  const [, refresh] = useRefresh();
   const [status, setStatus] = useState<SiteCheckStatus | null>(null);
   // Kept from one check to the next, so a check that follows another is not asked about sooner.
   const askedAt = useRef<number | null>(null);
@@ -67,6 +70,11 @@ export function CheckWatch({
       const ms = Math.min(Math.max(next() - Date.now(), 0), CHECK_POLL_MS);
       timer = window.setTimeout(tick, ms);
     };
+    // The page that comes shows no such check, and this ends with it.
+    const load = (left: number) => {
+      refresh();
+      if (left > 1) timer = window.setTimeout(() => load(left - 1), CHECK_POLL_MS);
+    };
     const ask = async () => {
       askedAt.current = Date.now();
       const request = new AbortController();
@@ -79,7 +87,7 @@ export function CheckWatch({
       asking = null;
       if (answer && answer.check?.id !== checkId) {
         over = true;
-        router.refresh();
+        load(CHECK_LOADS);
         return;
       }
       if (answer?.check) {
@@ -103,7 +111,7 @@ export function CheckWatch({
       asking?.abort();
       document.removeEventListener('visibilitychange', tick);
     };
-  }, [router, siteId, checkId, until]);
+  }, [refresh, siteId, checkId, until]);
 
   // A page built after the answer knows more than it.
   const newer = status !== null && Date.parse(status.now) >= Date.parse(readAt);
