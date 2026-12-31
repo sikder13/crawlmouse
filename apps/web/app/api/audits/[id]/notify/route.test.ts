@@ -16,11 +16,7 @@ const updateMock = vi.fn();
 vi.mock('@/lib/rate-limit', () => ({
   checkRateLimit: (key: string) => {
     rlCalls.push(key);
-    const allowed = key.startsWith('notify:ip:')
-      ? ipAllowed
-      : key.startsWith('notify:email:')
-        ? emailAllowed
-        : true;
+    const allowed = key.startsWith('notify:ip:') ? ipAllowed : key.startsWith('notify:email:') ? emailAllowed : true;
     return Promise.resolve({ allowed, remaining: 0, resetAt: new Date() });
   },
 }));
@@ -32,9 +28,7 @@ vi.mock('@/lib/supabase/admin', () => ({
         updateMock(payload);
         return {
           eq: () => ({
-            in: () => ({
-              select: () => Promise.resolve({ data: updatedRows, error: updateError }),
-            }),
+            in: () => ({ select: () => Promise.resolve({ data: updatedRows, error: updateError }) }),
           }),
         };
       },
@@ -46,10 +40,7 @@ import { POST } from './route';
 
 const AUD = '123e4567-e89b-12d3-a456-426614174000';
 const req = (body: unknown) =>
-  new Request(`http://localhost/api/audits/${AUD}/notify`, {
-    method: 'POST',
-    body: JSON.stringify(body),
-  });
+  new Request(`http://localhost/api/audits/${AUD}/notify`, { method: 'POST', body: JSON.stringify(body) });
 const params = { params: Promise.resolve({ id: AUD }) };
 
 beforeEach(() => {
@@ -110,10 +101,7 @@ describe('POST /api/audits/[id]/notify', () => {
 
   it('rejects a non-UUID audit id with 400', async () => {
     const res = await POST(
-      new Request('http://localhost/api/audits/nope/notify', {
-        method: 'POST',
-        body: JSON.stringify({ email: 'me@example.com' }),
-      }),
+      new Request('http://localhost/api/audits/nope/notify', { method: 'POST', body: JSON.stringify({ email: 'me@example.com' }) }),
       { params: Promise.resolve({ id: 'nope' }) },
     );
     expect(res.status).toBe(400);
