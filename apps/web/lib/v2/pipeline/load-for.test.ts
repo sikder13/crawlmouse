@@ -597,6 +597,32 @@ describe('loadCheckFor: a finished check built by the engine and persisted', () 
     });
   });
 
+  // The batches are read beside the check's rows, and only their failure alone is the page's error. A
+  // promise left to reject with nothing listening fails the run, so this shows that too.
+  it('a partial check’s failed rows are thrown before its failed batches', async () => {
+    const thrown = (failing: readonly string[]) =>
+      loadCheckFor(
+        {
+          ...deps,
+          read: {
+            rows: async (...a: Parameters<typeof deps.read.rows>) => {
+              if (failing.includes(a[0])) throw new Error(a[0]);
+              return deps.read.rows(...a);
+            },
+          },
+        },
+        SECOND,
+        anonymous,
+      ).then(
+        () => null,
+        (e: Error) => e.message,
+      );
+    expect(second.check.status).toBe('partial');
+    expect(await thrown(['crawl_batches', 'measurement_lineages'])).toBe('measurement_lineages');
+    expect(await thrown(['crawl_batches'])).toBe('crawl_batches');
+    expect(await thrown([])).toBeNull();
+  });
+
   it('once expired, a finished and a partial check carry the time each finished', async () => {
     // Both were persisted to expire on 6 Dec 2026 (test-support/public-checks.ts).
     const late = publicDeps(db, () => Date.parse('2026-12-06T10:00:00Z'));

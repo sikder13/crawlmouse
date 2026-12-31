@@ -747,6 +747,19 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'alerts/[id]/workspace',
+    v2: true,
+    identity: 'signed-in seat covering the incident’s site, whichever account it acts in',
+    gate: 'member_for_site',
+    detail:
+      'Acts in a stored incident’s account, then opens its page (issue #803): sets the account switcher’s cookie to it and writes nothing else. `readIncidentForPage` asks `is_member_for_site` through the session, and an incident the caller may not open is the 404 of a missing one, with no cookie. A 404 too with V2_CHECKS_PUBLIC off, or with V2_MONITORING_UI or the incident switches off for the caller. Only a page navigation by GET is acted on; any other request is answered before the session is read. A GET with neither `Sec-Fetch-Mode` nor `Sec-Fetch-Dest`, as some browsers and mail apps send, counts as a page navigation unless it is marked a prefetch or a prerender; with either header, both must say so. A signed-out caller is sent to sign in.',
+    check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
+    proof: by(
+      'app/alerts/[id]/workspace/route.db.test.tsx',
+      'a person with no seat on its account gets a 404 and no cookie',
+    ),
+  },
+  {
     path: 'api/incidents/[id]/state',
     v2: true,
     identity: 'signed-in owner or account manager covering the incident’s site, on Pro or Agency',
@@ -1659,7 +1672,7 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in seat, in its viewer account',
     gate: 'member_for_site',
     detail:
-      'One incident, a 404 with V2_MONITORING_UI off. With the incident switches on for the caller (issue #717) it is the stored one: `readIncidentForPage` asks `is_member_for_site` through the session, and an incident outside the seat’s sites or of an account other than the one acted in is a 404. Otherwise it is sample data (issue #646), the same for everyone, and only the page’s shell reads the account.',
+      'One incident, a 404 with V2_MONITORING_UI off. With the incident switches on for the caller (issue #717) it is the stored one: `readIncidentForPage` asks `is_member_for_site` through the session, and an incident outside the caller’s seats is a 404. One of another account they hold a seat on is not drawn: they are sent to `/alerts/[id]/workspace` to act in that account first (issue #803). Otherwise it is sample data (issue #646), the same for everyone, and only the page’s shell reads the account.',
     check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
     proof: by(
       STORED_INCIDENT_TEST,
@@ -1669,10 +1682,10 @@ const ENTRIES: readonly Spec[] = [
   {
     path: 'apps/web/app/alerts/[id]/layout.tsx',
     v2: true,
-    identity: 'signed-in seat covering the incident’s site, in its viewer account',
+    identity: 'signed-in seat covering the incident’s site, whichever account it acts in',
     gate: 'member_for_site',
     detail:
-      'The incident page’s refusal (issue #717), from the page’s own read. It reads nothing with either incident switch off.',
+      'The incident page’s refusal (issue #717), from the page’s own read. An incident of another account the caller holds a seat on is let through to the page, which sends them to switch (issue #803). It reads nothing with either incident switch off.',
     check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
     proof: by(
       STORED_INCIDENT_TEST,
@@ -2132,7 +2145,7 @@ const LIBS: readonly Spec[] = [
     gate: 'own_rows',
     detail:
       'The page theme: the caller’s own seats through their own client; the service role reads only their own `users.default_account_id`, to land on the seat the dashboard lands on (`pickSeat`).',
-    check: at('lib/v2/account/session-theme.ts', 'getUser'),
+    check: at('lib/v2/account/session-theme.ts', 'sessionUser'),
     proof: by(
       'lib/v2/account/session-theme.test.tsx',
       'with no account chosen and seats on different themes, gives the landing seat’s, as the dashboard does',
@@ -2161,10 +2174,10 @@ const LIBS: readonly Spec[] = [
   {
     path: 'apps/web/lib/v2/monitor/incident-page.ts',
     v2: true,
-    identity: 'signed-in seat covering the incident’s site, in its viewer account',
+    identity: 'signed-in seat covering the incident’s site, whichever account it acts in',
     gate: 'member_for_site',
     detail:
-      'The incident page’s one read (issue #717): the site by `is_member_for_site` and the incident through the session; the service role then reads the switches’ preview seat and the incident’s events. It writes nothing.',
+      'The one read of the incident page (issue #717) and of the route that switches to its account (issue #803): the site by `is_member_for_site` and the incident through the session; the service role then reads the switches’ preview seat and the incident’s events. For an incident of an account other than the one acted in, it names the account to switch to. It writes nothing.',
     check: at('lib/v2/monitor/incident-state.ts', 'is_member_for_site'),
     proof: by(
       STORED_INCIDENT_TEST,

@@ -70,10 +70,13 @@ export const AGENCY_TRIAL_COPY = {
   privacy: 'Privacy',
   card: 'The card is taken on Stripe’s own page next; the number never reaches our servers. Nothing is charged for the trial.',
   submit: `Start a ${TRIAL_DAYS}-day trial`,
-  /** A9: Stripe sends the receipts. FACTS: the renewal reminder is the annual subscriber's exception. */
-  fine: (): Tagged => ({
-    text: `${capitalise(numberWord(EMAIL_KINDS.length))} kinds of email and no others: sign-in links, a note when a check finds a change, and the reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the trial ends; paid yearly, also one renewal reminder ${RENEWAL_REMINDER_DAYS} days before it renews. Stripe sends the receipts.`,
-    capabilities: ['change_emails', 'trial_reminder', 'renewal_reminders'],
+  /**
+   * A9: Stripe sends the receipts. The yearly renewal reminder is named only while it is on for
+   * everyone (`renewalEmail`), and then the count of kinds is dropped, as Pricing's `emailsAnswer` does.
+   */
+  fine: (renewalEmail = false): Tagged => ({
+    text: `${renewalEmail ? 'Only these,' : `${capitalise(numberWord(EMAIL_KINDS.length))} kinds of email`} and no others: sign-in links, a note when a check finds a change, and the reminder ${numberWord(TRIAL_REMINDER_DAYS_BEFORE_END)} days before the trial ends${renewalEmail ? `; paid yearly, also one renewal reminder ${RENEWAL_REMINDER_DAYS} days before it renews` : ''}. Stripe sends the receipts.`,
+    capabilities: ['change_emails', 'trial_reminder'],
   }),
   /** Q15: where the trialist lands until the agency workspace (CC-31) has its switcher. */
   secondAccount:

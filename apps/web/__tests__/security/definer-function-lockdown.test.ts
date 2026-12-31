@@ -123,7 +123,7 @@ const scalar = async <T>(
 };
 
 describe('S-03 catalog privilege audit', () => {
-  it('only the 6 intentionally user-facing SECURITY DEFINER helpers and seat_may are executable by authenticated; zero by anon', async () => {
+  it('only the 6 intentionally user-facing SECURITY DEFINER helpers, seat_may and account_frame are executable by authenticated; zero by anon', async () => {
     const { rows } = await db.query<{
       signature: string;
       secdef: boolean;
@@ -147,6 +147,13 @@ describe('S-03 catalog privilege audit', () => {
     `);
 
     expect(rows).toEqual([
+      {
+        signature: 'public.account_frame(uuid)',
+        secdef: false,
+        anon: false,
+        authed: true,
+        sr: false,
+      },
       { signature: 'public.is_member(uuid)', secdef: true, anon: false, authed: true, sr: true },
       {
         signature: 'public.is_member_for_fix(uuid)',

@@ -142,9 +142,36 @@ describe('/agency-trial', () => {
     expect(html).toContain('action="/api/agency-trial"');
     expect(html).not.toContain('did not finish');
     expect(html.match(/data-v2-primary/g)).toHaveLength(1);
-    expect(html).toContain('one renewal reminder 30 days before it renews');
     expect(html).not.toContain('45 and 20 days');
   });
+
+  // Issue #802: the renewal reminder is named only while it is on for everyone, never at `preview`,
+  // not even to a user the preview is on for.
+  const OFF =
+    'Three kinds of email and no others: sign-in links, a note when a check finds a change, and the reminder three days before the trial ends. Stripe sends the receipts.';
+  const ON =
+    'Only these, and no others: sign-in links, a note when a check finds a change, and the reminder three days before the trial ends; paid yearly, also one renewal reminder 30 days before it renews. Stripe sends the receipts.';
+  it.each([
+    [undefined, '', OFF],
+    ['0', '', OFF],
+    ['true', '', OFF],
+    ['preview', '', OFF],
+    ['preview', 'u1', OFF],
+    ['1', '', ON],
+  ])(
+    'V2_YEARLY_RENEWAL_EMAIL=%j, preview users %j: the email sentence, monthly and yearly',
+    async (value, previewUsers, sentence) => {
+      vi.stubEnv('V2_YEARLY_RENEWAL_EMAIL', value);
+      vi.stubEnv('V2_SPRINT_PREVIEW_USERS', previewUsers);
+      h.viewer = signedIn;
+      for (const params of [{}, { interval: 'year' }] as Record<string, string>[]) {
+        const html = renderToStaticMarkup(await render(params));
+        expect(html).toContain(sentence);
+        expect(html).not.toContain(sentence === ON ? OFF : ON);
+        expect(html.includes('renewal reminder')).toBe(sentence === ON);
+      }
+    },
+  );
 
   it('a Checkout that did not finish: the note, and what was typed', async () => {
     h.viewer = signedIn;

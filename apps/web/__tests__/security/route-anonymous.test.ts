@@ -60,10 +60,28 @@ const WRITES =
   /\.(insert|update|upsert|delete|rpc|upload|remove|send|create)\b|^(stripe|inngest|door)\.|^rateLimit|^revalidate/;
 
 /** What each signed-in route answers a caller with no session, and the reads it makes first. */
+interface Expected {
+  status: number;
+  body?: unknown;
+  location?: string;
+  reads?: string[];
+}
 const ANONYMOUS: Record<
   string,
-  { status: number; body?: unknown; location?: string; reads?: string[] }
+  Expected & {
+    /** What the request carries beside the headers every one here does. */
+    headers?: Record<string, string>;
+    /** The methods answered otherwise. */
+    byMethod?: Record<string, Expected>;
+  }
 > = {
+  // Issue #803: a page navigation is sent to sign in and back to the incident; OPTIONS is refused.
+  'alerts/[id]/workspace': {
+    status: 303,
+    location: '/login?next=%2Falerts%2F6f1c2a8e-0000-4000-8000-000000000000',
+    headers: { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' },
+    byMethod: { OPTIONS: { status: 405 } },
+  },
   'api/account': { status: 401, body: { code: 'auth_required' } },
   'api/account/email': { status: 401, body: { code: 'auth_required' } },
   'api/alert-rules': { status: 401, body: { code: 'auth_required' } },
@@ -162,6 +180,8 @@ beforeEach(() => {
   // The incident state route answers 404 before the session while either of its switches is off.
   vi.stubEnv('V2_MONITORING_ENGINE', '1');
   vi.stubEnv('V2_INCIDENT_ALERTS', '1');
+  // The incident's switch of account answers 404 before the session while its page is not served.
+  vi.stubEnv('V2_MONITORING_UI', '1');
   // The outgoing webhook's route answers 404 with its switch unset, before it reads the session.
   vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '1');
 });
@@ -180,12 +200,16 @@ describe('a signed-in route refuses a caller with no session, and writes nothing
       const url = `https://crawlmouse.com/${route.replace(/\[id\]/, ID).replace(/\[[^\]]+\]/g, 'sample')}`;
       const req = new Request(url, {
         method,
-        headers: { origin: 'https://crawlmouse.com', 'content-type': 'application/json' },
+        headers: {
+          origin: 'https://crawlmouse.com',
+          'content-type': 'application/json',
+          ...ANONYMOUS[route]!.headers,
+        },
         ...(method === 'GET' ? {} : { body: '{}' }),
       });
       const res = await handler(req, { params: Promise.resolve({ id: ID, slug: 'sample' }) });
 
-      const want = ANONYMOUS[route]!;
+      const want: Expected = ANONYMOUS[route]!.byMethod?.[method] ?? ANONYMOUS[route]!;
       expect(res.status).toBe(want.status);
       if (want.body !== undefined) expect(await res.json()).toEqual(want.body);
       if (want.location !== undefined) expect(res.headers.get('location')).toBe(want.location);

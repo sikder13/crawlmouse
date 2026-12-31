@@ -37,7 +37,8 @@ export default async function AuditOverviewPage({ params }: { params: Params }) 
   ]);
   if (read === null) notFound();
   // S-12: a drawn result is a report read; sent after the response, as the report route sends its own.
-  if (read.state === 'ready') await reportViewedAfterResponse(read.checkId);
+  if (read.state === 'ready')
+    await reportViewedAfterResponse(read.checkId, read.dataset.sites[0]?.account_id);
   return (
     <CheckPage
       read={read}
