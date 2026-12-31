@@ -102,7 +102,7 @@ export default async function AlertsPage({
       );
       return (
         <LiveActions>
-          {/* The rules name people by address, so no address on that tab is whole. */}
+          {/* The rules name people by address, so no address but the reader's own is whole there. */}
           <AlertsTabs data={stored.tab === 'rules' ? withMaskedShell(data, maskAddresses) : data} />
         </LiveActions>
       );

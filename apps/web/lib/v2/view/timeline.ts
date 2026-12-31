@@ -6,6 +6,7 @@
  * - A day is unchanged only when a look of it succeeded. A day with no look, or whose looks failed or
  *   were refused, is not checked.
  * - `readEvents` limits the events to the plan's history. Looks are held to the same start here.
+ * - What a site's first full audit found is where its history starts from, not a change (issue #807).
  * - Text quoted from the site (summaries, robots.txt lines) is passed on as strings, never as markup.
  */
 import { VerdictSchema, type Change, type CheckStatus } from '@crawlmouse/types/v2';
@@ -106,7 +107,7 @@ export type TimelineState =
   | 'unchanged'
   /** Something changed today. */
   | 'changed'
-  /** No earlier day is recorded. */
+  /** No earlier day is recorded, or today was the site's first full audit and nothing changed. */
   | 'first'
   | 'unchecked'
   | 'free';
@@ -210,7 +211,10 @@ function daysOf(input: TimelineInput): Day[] {
   return Array.from({ length: Math.max(...found.keys()) + 1 }, (_, n) => at(n));
 }
 
-const isChanged = (d: Day) => d.events.length > 0 || d.changed;
+/** A finding of the site's first full audit: it names its check, and no check before it. */
+const isFirstFinding = (e: TimelineEvent) => e.check_id !== null && e.previous_check_id === null;
+const changesOf = (d: Day) => d.events.filter((e) => !isFirstFinding(e));
+const isChanged = (d: Day) => d.changed || changesOf(d).length > 0;
 /** When the day was last seen to be read, or null when it was not checked. */
 const checkedAt = (d: Day) =>
   latest([...d.read.map((r) => r.at), ...d.events.map((e) => e.detected_at)]);
@@ -228,13 +232,17 @@ const kindLabel = (kind: LookKind) =>
 
 type KindOf = (lookId: string) => LookKind | undefined;
 
-/** How one event was seen; a source with no label says nothing, not even its evidence. */
+/**
+ * How one event was seen; a source with no label says nothing, not even its evidence. A full audit
+ * writes no source and no look on its rows, only its check.
+ */
 function seenOf(
   e: TimelineEvent,
   kindOf: KindOf,
 ): { by: string | null; evidence: TimelineDay['seen'] } {
   const kind = e.source == null && e.look_id ? kindOf(e.look_id) : undefined;
-  const by = kind ? kindLabel(kind) : howSeen(e);
+  const audited = e.source == null && !e.look_id && e.check_id !== null;
+  const by = kind ? kindLabel(kind) : howSeen(audited ? { source: 'full_audit' } : e);
   if (e.source != null && by === null) return { by, evidence: [] };
   return { by, evidence: e.evidence ? [e.evidence.class] : [] };
 }
@@ -442,7 +450,17 @@ function headOf(
   if (isChanged(today)) {
     return {
       state: 'changed',
-      head: { title: head.changed.title(today.events.length), body: head.changed.body },
+      head: { title: head.changed.title(changesOf(today).length), body: head.changed.body },
+    };
+  }
+  // Nothing changed, so each event of today is a finding of the first check.
+  if (today.events.length > 0) {
+    return {
+      state: 'first',
+      head: {
+        title: head.firstCheck.title(today.events.length),
+        body: days.length === 1 ? head.first.checked : head.firstCheck.body,
+      },
     };
   }
   if (days.length === 1) {
@@ -515,7 +533,7 @@ export function timelineView(input: TimelineInput): TimelineView {
       return {
         ...base,
         level: highest(d.events.map((e) => levelOf(e, sent))),
-        result: COPY.results.changed,
+        result: isChanged(d) ? COPY.results.changed : COPY.results.firstCheck,
         changed: d.events
           .map((e) =>
             isHourly(e, kindOf) ? COPY.readAt(e.summary, clock(e.detected_at)) : e.summary,
@@ -585,9 +603,14 @@ export function timelineStatus(
     };
   }
   const clock = hourMinuteZoned(at, input.zone);
+  const found = today.events.length;
   return {
     state: 'unchanged',
-    sentence: isChanged(today) ? status.changedQuietly(clock) : status.unchanged(clock),
+    sentence: isChanged(today)
+      ? status.changedQuietly(clock)
+      : found > 0
+        ? status.firstCheck(clock, found)
+        : status.unchanged(clock),
     action: { label: status.openTimeline, href: href.timeline },
   };
 }

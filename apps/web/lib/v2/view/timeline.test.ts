@@ -360,6 +360,96 @@ describe('the headline', () => {
   });
 });
 
+describe('a site’s first full audit (issue #807)', () => {
+  const CHECK = id(600);
+  /** A fix the first check found: a full audit writes no source and no look. */
+  const finding = (n: number, over: Partial<Change> = {}): Change =>
+    event({
+      id: id(n),
+      check_id: CHECK,
+      kind: 'opened',
+      severity: 'warn',
+      subject: 'orphans',
+      summary: `fix ${n}`,
+      source: null,
+      look_id: null,
+      evidence: null,
+      ...over,
+    });
+  const later = (n: number) => finding(n, { check_id: id(601), previous_check_id: CHECK });
+  const href = { timeline: '/t', incident: '/i', checkNow: '/c' };
+  const says = (over: Partial<TimelineInput>) => timelineStatus(input(over), 0, href)!.sentence;
+
+  it.each([
+    [1, 'First check: 1 fix found', 'the first check found 1 fix'],
+    [3, 'First check: 3 fixes found', 'the first check found 3 fixes'],
+  ])('with %i found is a first check, not a change', (n, title, said) => {
+    const events = Array.from({ length: n }, (_, i) => finding(i + 1));
+    const v = view({ events });
+    expect(v.state).toBe('first');
+    expect(v.head).toEqual({ title, body: 'There is no earlier day to compare with yet.' });
+    expect(v.rows).toHaveLength(1);
+    expect(v.rows[0]).toMatchObject({
+      result: 'First check',
+      changed: events.map((e) => e.summary).join('. '),
+      seenBy: ['Full audit'],
+    });
+    expect(says({ events })).toBe(
+      `Checked today at 10:00 EST: ${said}, and nothing has changed today.`,
+    );
+  });
+
+  it('after days of looks alone is still a first check, and does not say no day is earlier', () => {
+    const v = view({ events: [finding(1)], looks: [look(YESTERDAY)] });
+    expect([v.state, v.head.title]).toEqual(['first', 'First check: 1 fix found']);
+    expect(v.head.body).toBe('These are what the first check found, not changes.');
+  });
+
+  it('is not the last change on the days after it', () => {
+    const v = view({
+      events: [finding(1, { detected_at: THURSDAY })],
+      looks: [look(TODAY)],
+    });
+    expect(v.head.body).toBe('No change is recorded on the days below.');
+    expect(v.rows.at(-1)).toMatchObject({ day: 'Thu 24 Dec', result: 'First check' });
+  });
+
+  it('a fix a later check opens is still a change, seen by a full audit', () => {
+    const v = view({ events: [later(1)] });
+    expect([v.state, v.head.title]).toEqual(['changed', '1 change was found today.']);
+    expect(v.rows[0]).toMatchObject({ result: 'Changed', seenBy: ['Full audit'] });
+    expect(says({ events: [later(1)] })).toMatch(/something changed today/);
+  });
+
+  it('a change on the same day makes the day changed, and the findings are not counted', () => {
+    const v = view({ events: [finding(1), finding(2), later(3)] });
+    expect([v.state, v.head.title]).toEqual(['changed', '1 change was found today.']);
+    expect(v.rows[0]!.result).toBe('Changed');
+    const looked = view({
+      events: [finding(1)],
+      looks: [look(TODAY, { outcome: 'changed' })],
+    });
+    expect([looked.state, looked.head.title]).toEqual(['changed', 'A change was found today.']);
+    expect(looked.rows[0]!.result).toBe('Changed');
+  });
+
+  it('a row of no check is a change, whatever it lacks', () => {
+    expect(view({ events: [event({ source: null })] }).state).toBe('changed');
+  });
+
+  it('a row with a source or a look keeps its label', () => {
+    const seenBy = (over: Partial<Change>, looks: TimelineLook[] = []) =>
+      view({ events: [finding(1, over)], looks }).rows[0]!.seenBy;
+    expect(seenBy({ source: 'deploy_look' })).toEqual(['Deploy check']);
+    expect(seenBy({ source: 'brand_new_source' })).toEqual([]);
+    expect(seenBy({ look_id: id(500) }, [look(TODAY, { kind: 'manual_look' })])).toEqual([
+      'You pressed Check now',
+    ]);
+    // A look that was not read says nothing, and is not taken for a full audit.
+    expect(seenBy({ look_id: id(500) })).toEqual([]);
+  });
+});
+
 describe('the crawler strip', () => {
   it('is each crawler’s last 30 days, oldest first, a day not read being not checked', () => {
     const { strip } = view({

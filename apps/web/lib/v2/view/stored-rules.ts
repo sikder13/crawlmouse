@@ -102,23 +102,28 @@ function webhookRows(
   });
 }
 
-/** The page's frame with every address in it masked: the reader's own, and an account named by one. */
+/**
+ * The page's frame with an address of someone else masked where the switcher names an account by it.
+ * The reader's own address stays whole, there and at the rail's foot, as does the account block
+ * (issue #807): every other page shows them so.
+ */
 export function withMaskedShell<T extends { shell: ShellView }>(
   data: T,
   mask: (text: string) => string,
 ): T {
   const { me, switcher } = data.shell;
-  const named = <A extends { label: string }>(a: A): A => ({ ...a, label: mask(a.label) });
+  if (!switcher) return data;
+  const masked = (label: string) => (label === me.email ? label : mask(label));
+  const named = <A extends { label: string }>(a: A): A => ({ ...a, label: masked(a.label) });
   return {
     ...data,
     shell: {
       ...data.shell,
-      me: { ...me, account: mask(me.account), email: me.email && mask(me.email) },
-      switcher: switcher && {
-        current: mask(switcher.current),
+      switcher: {
+        current: masked(switcher.current),
         others: switcher.others.map(named),
         visiting: switcher.visiting && {
-          acting: mask(switcher.visiting.acting),
+          acting: masked(switcher.visiting.acting),
           switchTo: named(switcher.visiting.switchTo),
         },
       },
