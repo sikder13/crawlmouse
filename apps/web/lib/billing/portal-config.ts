@@ -60,7 +60,7 @@ export interface PortalConfigurationSource {
   };
 }
 
-function sameSet(a: readonly string[], b: readonly string[]): boolean {
+export function sameSet(a: readonly string[], b: readonly string[]): boolean {
   const left = new Set(a);
   const right = new Set(b);
   return left.size === right.size && [...left].every((x) => right.has(x));
@@ -91,29 +91,50 @@ export function portalDrift(c: Configuration): string[] {
   return drift;
 }
 
-function checked(c: Configuration): string {
-  const drift = portalDrift(c);
-  if (drift.length > 0) throw new Error(`portal configuration ${c.id}: ${drift.join('; ')}`);
-  return c.id;
+/** A configuration this app keeps in Stripe, found by `metadata.crawlmouse_key`. */
+export interface KeptConfiguration {
+  key: string;
+  features: Stripe.BillingPortal.ConfigurationCreateParams.Features;
+  /** Metadata beside the key, written again on a repair. */
+  metadata?: Readonly<Record<string, string>>;
+  /** How a configuration differs from this one, empty when it does not. */
+  drift: (c: Configuration) => string[];
 }
 
-/** The id of v2's portal configuration, created or repaired as needed; throws if Stripe keeps it wrong. */
-export async function portalConfiguration(stripe: PortalConfigurationSource): Promise<string> {
+/** The configuration's id, created or repaired as needed; throws if Stripe keeps it wrong. */
+export async function keptConfiguration(
+  stripe: PortalConfigurationSource,
+  kept: KeptConfiguration,
+): Promise<string> {
   const configurations = stripe.billingPortal.configurations;
+  const checked = (c: Configuration): string => {
+    const drift = kept.drift(c);
+    if (drift.length > 0) throw new Error(`portal configuration ${c.id}: ${drift.join('; ')}`);
+    return c.id;
+  };
+  const metadata = { ...kept.metadata, crawlmouse_key: kept.key };
   let found: Configuration | null = null;
   for await (const c of configurations.list({ active: true, limit: 100 })) {
-    if (c.metadata?.crawlmouse_key === KEY) {
+    if (c.metadata?.crawlmouse_key === kept.key) {
       found = c;
       break;
     }
   }
   if (found === null) {
-    return checked(
-      await configurations.create({ features: FEATURES, metadata: { crawlmouse_key: KEY } }),
-    );
+    return checked(await configurations.create({ features: kept.features, metadata }));
   }
-  if (portalDrift(found).length === 0) return found.id;
-  return checked(await configurations.update(found.id, { features: FEATURES }));
+  if (kept.drift(found).length === 0) return found.id;
+  return checked(
+    await configurations.update(found.id, {
+      features: kept.features,
+      ...(kept.metadata ? { metadata } : {}),
+    }),
+  );
+}
+
+/** The id of v2's portal configuration, created or repaired as needed; throws if Stripe keeps it wrong. */
+export function portalConfiguration(stripe: PortalConfigurationSource): Promise<string> {
+  return keptConfiguration(stripe, { key: KEY, features: FEATURES, drift: portalDrift });
 }
 
 let shared: Promise<string> | null = null;

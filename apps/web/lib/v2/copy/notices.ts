@@ -128,6 +128,7 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
   extras_in_trial: () => 'Seats and sites are bought once the trial has become the plan.',
   billing_unavailable: () =>
     'Billing cannot be reached right now, so nothing was changed. Try again later.',
+  plan_owner_only: () => 'Only the account’s owner can change its plan. Nothing was changed.',
   reports_capped: (at) =>
     `This account has made as many reports as it may for now, so none was made.${at ? ` The next can be made ${at}.` : ''}`,
   links_capped: (at) =>

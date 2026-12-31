@@ -146,6 +146,8 @@ export const NOTICE_CODES = [
   'subscription_unchangeable',
   'extras_in_trial',
   'billing_unavailable',
+  // changing the plan
+  'plan_owner_only',
   // making a report (CC-31)
   'reports_capped',
   'links_capped',

@@ -71,11 +71,14 @@ const BODY = new URLSearchParams({ plan: 'pro', interval: 'month' }).toString();
 /** The seat purchase's own form (CC-31 D4): its body is the two quantities. */
 const SEATS_BODY = new URLSearchParams({ seats: '1', sites: '0' }).toString();
 
+const UPGRADE_BODY = new URLSearchParams({ interval: 'year' }).toString();
+
 const ROUTES = [
   ['checkout', () => import('../../app/api/billing/checkout/route'), BODY],
   ['portal', () => import('../../app/api/billing/portal/route'), BODY],
   ['cancel', () => import('../../app/api/billing/cancel/route'), BODY],
   ['seats', () => import('../../app/api/billing/seats/route'), SEATS_BODY],
+  ['upgrade', () => import('../../app/api/billing/upgrade/route'), UPGRADE_BODY],
 ] as const;
 
 async function send(
