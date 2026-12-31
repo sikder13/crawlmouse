@@ -13,6 +13,13 @@ export const TIMELINE_COPY = {
   noLook: 'No look finished on this day, so we cannot say whether anything changed',
   changeElsewhere: 'A look found a change that is not listed on this day',
   readAt: (summary: string, at: string) => `${summary}, read at ${at}`,
+  /** A robots.txt change found `n` times; `each` is what every one of them was, null when they differ. */
+  changedTimes: (what: string, n: number, each: string | null, at: string) =>
+    `${what} ${count(n)} times${each === null ? '' : `: ${each} each time`}, last read at ${at}`,
+  /** Any other change found `n` times. */
+  foundTimes: (summary: string, n: number, at: string) =>
+    `${summary}, ${count(n)} times, last read at ${at}`,
+  showAll: (n: number) => `Show all ${count(n)}`,
 
   // How it was seen
   manualLook: 'You pressed Check now',
@@ -21,6 +28,8 @@ export const TIMELINE_COPY = {
   nothingSent: 'Nothing was sent',
   channels: { email: 'email', slack: 'Slack', webhook: 'webhook' },
   sentTo: (who: string | null, by: string, at: string) => `${who ?? 'Sent'} by ${by} at ${at}`,
+  sentTimes: (who: string | null, by: string, n: number, at: string) =>
+    `${who ?? 'Sent'} by ${by}, ${count(n)} times, last at ${at}`,
 
   // The headline area
   head: {

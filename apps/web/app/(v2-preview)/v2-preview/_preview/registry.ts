@@ -488,6 +488,12 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 0,
   },
   {
+    path: '/v2-preview/screens/timeline/repeated',
+    name: 'Timeline, many changes alike in a day',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
     path: '/v2-preview/screens/timeline/checking',
     name: 'Timeline, Check now under way',
     kind: 'screen',

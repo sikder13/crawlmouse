@@ -1,6 +1,6 @@
 /**
- * The Timeline previews (issue #696): the open incident, each of the four quiet states, and "Check
- * now" under way and refused (drawn by timeline-screen.tsx). The
+ * The Timeline previews (issue #696): the open incident, each of the four quiet states, a day with many
+ * changes alike, and "Check now" under way and refused (drawn by timeline-screen.tsx). The
  * records are made up here, in the shapes the page's reads answer, and go through the page's own view
  * model. No live page reads this file.
  */
@@ -23,6 +23,7 @@ export const TIMELINE_PREVIEWS = {
   '/v2-preview/screens/timeline/first': 'first',
   '/v2-preview/screens/timeline/started': 'started',
   '/v2-preview/screens/timeline/unchecked': 'unchecked',
+  '/v2-preview/screens/timeline/repeated': 'repeated',
   '/v2-preview/screens/timeline/checking': 'checking',
   '/v2-preview/screens/timeline/limit': 'limit',
   '/v2-preview/screens/timeline/free': 'free',
@@ -175,6 +176,27 @@ const letIn = (l: TimelineLook): TimelineLook => ({
   crawler_access: l.crawler_access && { ...l.crawler_access, GPTBot: 'allowed' },
 });
 
+/** The hours before now at which OAI-SearchBot was let in or shut out: a rule that flips each hour. */
+const FLIPS = Array.from({ length: 12 }, (_, n) => n);
+const flippedAt = (n: number) =>
+  new Date(Date.parse('2026-12-27T19:37:00.000Z') - n * 3_600_000).toISOString();
+/** Its robots.txt changes, the newest a block. */
+const REPEATED: TimelineEvent[] = FLIPS.map((n) => {
+  const [was, is] = n % 2 === 0 ? ['Allow: /', 'Disallow: /'] : ['Disallow: /', 'Allow: /'];
+  return event({
+    id: id(20 + n),
+    detected_at: flippedAt(n),
+    summary: 'robots.txt rules for OAI-SearchBot changed: 1 rule added, 1 removed',
+    where: `robots.txt, ${flippedAt(n)}`,
+    ua: 'OAI-SearchBot',
+    source: 'hourly_robots_read',
+    evidence: { class: 'declared', pointer: '/robots.txt' },
+    before: [was!],
+    after: [is!],
+    incident_id: INCIDENT_ID,
+  });
+});
+
 const UNCHECKED = { events: EARLIER, looks: looksFrom(1) };
 
 const RECORDS: Record<
@@ -203,6 +225,38 @@ const RECORDS: Record<
     ],
   },
   unchecked: UNCHECKED,
+  // Shut out and let in again each hour of the day, with a message for each block.
+  repeated: {
+    events: [...REPEATED, ...EARLIER],
+    looks: looksFrom(1)
+      .map(letIn)
+      .concat(
+        look(0, {
+          id: id(701),
+          kind: 'hourly_robots_day',
+          started_at: flippedAt(FLIPS.length - 1),
+          finished_at: flippedAt(0),
+          outcome: 'changed',
+          read_count: FLIPS.length,
+          crawler_access: Object.fromEntries(
+            Object.keys(ACCESS).map((crawler) => [
+              crawler,
+              crawler === 'OAI-SearchBot'
+                ? {
+                    blocked: [flippedAt(FLIPS.length - 2), flippedAt(0)],
+                    allowed: [flippedAt(FLIPS.length - 1), flippedAt(1)],
+                  }
+                : { allowed: [flippedAt(FLIPS.length - 1), flippedAt(0)] },
+            ]),
+          ),
+        }),
+      ),
+    deliveries: FLIPS.filter((n) => n % 2 === 0).map((n) => ({
+      ...DELIVERIES[0]!,
+      id: id(610 + n),
+      sent_at: flippedAt(n),
+    })),
+  },
   // "Check now" pressed on that day: the look under way, and the one past the day's last.
   checking: UNCHECKED,
   limit: UNCHECKED,

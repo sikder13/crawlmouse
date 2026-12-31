@@ -193,6 +193,46 @@ describe('the days', () => {
   });
 });
 
+describe('a day with many changes alike', () => {
+  const today = () =>
+    preview('repeated').querySelector('table[aria-label="Day by day"] tbody tr')!.children;
+
+  it('says them in one sentence, with each of them one press away', () => {
+    const cell = today()[2]!;
+    const [fold, ...more] = cell.querySelectorAll('details');
+    expect(more).toEqual([]);
+    expect(fold!.hasAttribute('open')).toBe(false);
+    expect(text(fold!.querySelector('summary'))).toBe('Show all 12');
+    const each = [...fold!.querySelectorAll('li')].map((li) => text(li));
+    expect(each).toHaveLength(12);
+    expect(each[0]).toBe(
+      'robots.txt rules for OAI-SearchBot changed: 1 rule added, 1 removed, read at 14:37 EST',
+    );
+    fold!.remove();
+    expect(text(cell)).toContain(
+      'robots.txt rules for OAI-SearchBot changed 12 times: 1 rule added, 1 removed each time, last read at 14:37 EST',
+    );
+  });
+
+  it('says its messages in one line, with each of them one press away', () => {
+    const fold = today()[4]!.querySelector('details')!;
+    expect(text(fold.querySelector('summary'))).toBe('Show all 6');
+    expect(fold.querySelectorAll('li')).toHaveLength(6);
+    fold.remove();
+    expect(text(today()[4])).toContain(
+      'you@example-outfitter.com by email, 6 times, last at 14:37 EST',
+    );
+  });
+
+  it('still counts each of them in the headline', () => {
+    expect(text(preview('repeated').querySelector('h1'))).toBe('12 changes were found today.');
+  });
+
+  it('is drawn without a disclosure where nothing repeats', () => {
+    expect(preview('incident').querySelectorAll('td details')).toHaveLength(0);
+  });
+});
+
 describe('the crawler strip', () => {
   it('draws thirty days a crawler, oldest first, each named in words', () => {
     const el = preview('incident');

@@ -717,6 +717,127 @@ describe('crawler access read in robots.txt alone', () => {
   });
 });
 
+describe('sentences alike in one day', () => {
+  /** `n` robots.txt changes an hour apart, the last at 14:37 in New York. */
+  const flips = (n: number, over: (i: number) => Partial<Change> = () => ({})) =>
+    Array.from({ length: n }, (_, i) =>
+      robots({
+        id: id(100 + i),
+        detected_at: new Date(Date.parse('2026-12-27T19:37:00.000Z') - i * 3_600_000).toISOString(),
+        summary: 'robots.txt rules for GPTBot changed: 1 rule added, 1 removed',
+        ...over(i),
+      }),
+    );
+  const today = (events: Change[]) => view({ events }).rows[0]!;
+
+  it('are one, with the original ones listed under it', () => {
+    const row = today(flips(5));
+    const text =
+      'robots.txt rules for GPTBot changed 5 times: 1 rule added, 1 removed each time, last read at 14:37 EST';
+    expect(row.changed).toBe(text);
+    expect(row.changedLines).toEqual([
+      {
+        text,
+        all: {
+          label: 'Show all 5',
+          lines: [14, 13, 12, 11, 10].map(
+            (h) =>
+              `robots.txt rules for GPTBot changed: 1 rule added, 1 removed, read at ${h}:37 EST`,
+          ),
+        },
+      },
+    ]);
+  });
+
+  it('leave their counts out where these differ', () => {
+    const row = today(
+      flips(3, (i) =>
+        i === 1 ? { summary: 'robots.txt rules for GPTBot changed: 2 rules added, 0 removed' } : {},
+      ),
+    );
+    expect(row.changed).toBe('robots.txt rules for GPTBot changed 3 times, last read at 14:37 EST');
+  });
+
+  it('stay as they are when they are two, or of two crawlers', () => {
+    const line = 'robots.txt rules for GPTBot changed: 1 rule added, 1 removed, read at';
+    const two = today(flips(2));
+    expect(two.changed).toBe(`${line} 14:37 EST. ${line} 13:37 EST`);
+    expect(two.changedLines).toBeUndefined();
+    const both = today(
+      flips(4, (i) =>
+        i % 2 ? { summary: 'robots.txt rules for ClaudeBot changed: 1 rule added, 1 removed' } : {},
+      ),
+    );
+    expect(both.changedLines).toBeUndefined();
+  });
+
+  it('keep their place among the day’s other changes', () => {
+    const page = event({ id: id(2), detected_at: '2026-12-27T19:00:00.000Z' });
+    const older = event({ id: id(3), summary: '/b', detected_at: '2026-12-27T12:00:00.000Z' });
+    const lines = today([...flips(3), page, older]).changedLines!;
+    expect(lines.map((l) => l.all?.label ?? l.text)).toEqual([
+      'Show all 3',
+      '/a: status 200 → 404',
+      '/b',
+    ]);
+  });
+
+  it('are one for a change of another kind too', () => {
+    expect(today([1, 2, 3].map((n) => event({ id: id(n) }))).changed).toBe(
+      '/a: status 200 → 404, 3 times, last read at 10:00 EST',
+    );
+  });
+
+  it('do not change how many changes the headline counts', () => {
+    expect(view({ events: flips(7) }).head.title).toBe('7 changes were found today.');
+  });
+
+  describe('of who was told', () => {
+    const told = (deliveries: Delivery[], events = [event()]) => {
+      const { told: text, toldLines } = view({ events, deliveries }).rows[0]!;
+      return { text, toldLines };
+    };
+    const sent = (n: number, over: Partial<Delivery> = {}) =>
+      Array.from({ length: n }, (_, i) =>
+        delivery({ id: id(700 + i), sent_at: `2026-12-27T1${i}:39:00.000Z`, ...over }),
+      );
+
+    it('are one for each address and channel', () => {
+      const slack = delivery({ id: id(790), channel: 'slack', destination_label: '#seo' });
+      const { text, toldLines } = told([...sent(5), slack]);
+      expect(text).toBe(
+        'you@company.com by email, 5 times, last at 09:39 EST; #seo by Slack at 10:40 EST',
+      );
+      expect(toldLines![0]!.all).toMatchObject({
+        label: 'Show all 5',
+        lines: expect.arrayContaining(['you@company.com by email at 05:39 EST']),
+      });
+      expect(toldLines![1]).toEqual({ text: '#seo by Slack at 10:40 EST' });
+    });
+
+    it('stay as they are when they are two', () => {
+      const { text, toldLines } = told(sent(2));
+      expect(text).toBe(
+        'you@company.com by email at 05:39 EST; you@company.com by email at 06:39 EST',
+      );
+      expect(toldLines).toBeUndefined();
+    });
+
+    it('count a message that told of several changes once', () => {
+      const notified: Change['notified'] = {
+        channels: ['email'],
+        slack_channel: null,
+        sent_at: '2026-12-27T15:05:00.000Z',
+      };
+      const events = [1, 2, 3].map((n) => event({ id: id(n), summary: `/${n}`, notified }));
+      expect(told([], events)).toEqual({
+        text: 'Sent by email at 10:05 EST',
+        toldLines: undefined,
+      });
+    });
+  });
+});
+
 describe('robots.txt before and after', () => {
   const diff = { removed: ['Allow: /'], added: ['Disallow: /old'] };
   const cause = { text: 'robots.txt changed', changed_at: null, diff };

@@ -19,7 +19,7 @@ import { verdictClass, WORST, type VerdictClass } from '../monitor/sentinel';
 import type { MemberDelivery } from '../record/read-deliveries';
 import { AGENCY_HISTORY_MONTHS, historyStart, PRO_HISTORY_DAYS } from '../record/read-events';
 import type { StatusLineView } from './status-line';
-import type { TimelineDay } from './timeline-day';
+import type { TimelineDay, TimelineLine } from './timeline-day';
 
 const DAY_MS = 86_400_000;
 /** How many days the crawler strip shows. */
@@ -279,35 +279,107 @@ function levelOf(e: TimelineEvent, deliveries: readonly MemberDelivery[]): Timel
       : 'for_the_record';
 }
 
+/** How many alike a day has before one sentence stands for them all. */
+const GROUP_FROM = 3;
+
+/** One sentence and when it was so; those of one `key` are alike but for their time. */
+interface Told {
+  key: string;
+  at: string;
+  text: string;
+}
+
+/**
+ * The sentences in their order, with GROUP_FROM or more of one key as the one `sum` makes of them, where
+ * the first of them stood. Fewer stay as they are.
+ */
+function grouped<T extends Told>(
+  items: readonly T[],
+  sum: (own: readonly T[]) => string,
+): TimelineLine[] {
+  const keys = new Map<string, T[]>();
+  for (const i of items) keys.set(i.key, [...(keys.get(i.key) ?? []), i]);
+  return items.flatMap((i): TimelineLine[] => {
+    const own = keys.get(i.key)!;
+    if (own.length < GROUP_FROM) return [{ text: i.text }];
+    if (own[0] !== i) return [];
+    const all = { label: COPY.showAll(own.length), lines: own.map((o) => o.text) };
+    return [{ text: sum(own), all }];
+  });
+}
+
+/** The lines as a cell holds them: `lines` only where one stands for several. */
+const cellOf = (lines: readonly TimelineLine[], between: string) => ({
+  text: lines.map((l) => l.text).join(between),
+  lines: lines.some((l) => l.all) ? lines : undefined,
+});
+
+/** "robots.txt rules for GPTBot changed", and what changed of them ("1 rule added, 1 removed"). */
+const ROBOTS_SAID = /^(robots\.txt rules for .+ changed): (.+)$/s;
+
+/** What a day's changes are, one sentence each: a robots.txt change of one crawler's rules is alike. */
+function changesOf(
+  events: readonly TimelineEvent[],
+  kindOf: KindOf,
+  clock: (ts: string) => string,
+): TimelineLine[] {
+  const items = events.map((e) => {
+    const [, what = null, each = null] = ROBOTS_SAID.exec(e.summary) ?? [];
+    const at = e.detected_at;
+    const text = isHourly(e, kindOf) ? COPY.readAt(e.summary, clock(at)) : e.summary;
+    return { key: what ?? e.summary, at, text, what, each };
+  });
+  return grouped(items, (own) => {
+    const { key, what, each } = own[0]!;
+    const last = clock(latest(own.map((i) => i.at))!);
+    if (what === null) return COPY.foundTimes(key, own.length, last);
+    const alike = own.every((i) => i.each === each);
+    return COPY.changedTimes(what, own.length, alike ? each : null, last);
+  });
+}
+
 /** Everyone a message reached: by the changes' own record, and the messages sent on the day. */
 function toldOf(
   events: readonly TimelineEvent[],
   sent: readonly MemberDelivery[],
   all: readonly MemberDelivery[],
   stamp: (ts: string) => string,
-): string {
-  const lines = [
-    ...sent.map((d) =>
-      COPY.sentTo(d.destination_label, COPY.channels[d.channel], stamp(d.sent_at!)),
-    ),
-    ...events.flatMap((e) => {
-      const n = e.notified;
-      if (!n) return [];
-      // A message the deliveries record already, with whom it reached, is not said twice.
-      const channels = n.channels.filter(
-        (c) =>
-          !all.some((d) => e.incident_id && d.incident_id === e.incident_id && d.channel === c),
-      );
-      if (channels.length === 0) return [];
-      const by = channels.map((c) =>
-        c === 'slack' && n.slack_channel
-          ? `${COPY.channels.slack} ${n.slack_channel}`
-          : COPY.channels[c],
-      );
-      return [COPY.sentTo(null, listOf(by), stamp(n.sent_at))];
-    }),
+): TimelineLine[] {
+  const message = (who: string | null, by: string, at: string) => ({
+    key: JSON.stringify([who, by]),
+    at,
+    text: COPY.sentTo(who, by, stamp(at)),
+    who,
+    by,
+  });
+  // One message can tell of several changes, each of which records it.
+  const recorded = new Map<string, ReturnType<typeof message>>();
+  for (const e of events) {
+    const n = e.notified;
+    if (!n) continue;
+    // A message the deliveries record already, with whom it reached, is not said twice.
+    const channels = n.channels.filter(
+      (c) => !all.some((d) => e.incident_id && d.incident_id === e.incident_id && d.channel === c),
+    );
+    if (channels.length === 0) continue;
+    const by = channels.map((c) =>
+      c === 'slack' && n.slack_channel
+        ? `${COPY.channels.slack} ${n.slack_channel}`
+        : COPY.channels[c],
+    );
+    const m = message(null, listOf(by), n.sent_at);
+    recorded.set(`${m.key} ${time(m.at)}`, m);
+  }
+  const items = [
+    ...sent.map((d) => message(d.destination_label, COPY.channels[d.channel], d.sent_at!)),
+    ...recorded.values(),
   ];
-  return lines.length > 0 ? [...new Set(lines)].join('; ') : COPY.nothingSent;
+  if (items.length === 0) return [{ text: COPY.nothingSent }];
+  const lines = grouped(items, (own) =>
+    COPY.sentTimes(own[0]!.who, own[0]!.by, own.length, stamp(latest(own.map((i) => i.at))!)),
+  );
+  // Two messages to one address in one minute read alike, and are said once.
+  return lines.filter((l, i) => l.all || lines.findIndex((o) => o.text === l.text) === i);
 }
 
 // ── the strip and robots.txt ─────────────────────────────────────────────────────────────────
@@ -559,25 +631,26 @@ export function timelineView(input: TimelineInput): TimelineView {
     // A message sent on another date than its row's says which.
     const stamp = (ts: string) =>
       calendarDays(ts, now, zone) === ago ? clock(ts) : `${clock(ts)} on ${dayDate(ts, zone)}`;
-    const told = toldOf(
-      d.events,
-      sent.filter((x) => Math.max(0, calendarDays(x.sent_at!, now, zone)) === ago),
-      sent,
-      stamp,
+    const told = cellOf(
+      toldOf(
+        d.events,
+        sent.filter((x) => Math.max(0, calendarDays(x.sent_at!, now, zone)) === ago),
+        sent,
+        stamp,
+      ),
+      '; ',
     );
-    const base = { day, told };
+    const base = { day, told: told.text, ...(told.lines && { toldLines: told.lines }) };
     const readBy = [...new Set(d.read.flatMap((r) => kindLabel(r.look.kind) ?? []))];
     if (d.events.length > 0) {
       const seen = d.events.map((e) => seenOf(e, kindOf));
+      const changed = cellOf(changesOf(d.events, kindOf, clock), '. ');
       return {
         ...base,
         level: highest(d.events.map((e) => levelOf(e, sent))),
         result: COPY.results.changed,
-        changed: d.events
-          .map((e) =>
-            isHourly(e, kindOf) ? COPY.readAt(e.summary, clock(e.detected_at)) : e.summary,
-          )
-          .join('. '),
+        changed: changed.text,
+        ...(changed.lines && { changedLines: changed.lines }),
         seen: [...new Set(seen.flatMap((s) => s.evidence))],
         seenBy: [...new Set(seen.flatMap((s) => s.by ?? []))],
       };
