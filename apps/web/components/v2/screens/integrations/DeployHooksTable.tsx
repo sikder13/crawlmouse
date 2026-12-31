@@ -59,8 +59,10 @@ function Hooks({
   const sending = useRef(false);
   const [doing, setDoing] = useState<{ siteId: string; what: Doing } | null>(null);
   const [asking, setAsking] = useState<{ siteId: string; what: 'rotate' | 'remove' } | null>(null);
-  const [said, setSaid] = useState<Said>(NOTHING_SAID);
+  /** `about` is the site whose address it speaks of as shown: it goes when that address is hidden. */
+  const [said, setSaid] = useState<Said & { about?: string }>(NOTHING_SAID);
   const [shown, setShown] = useOnce<Shown>(given, NONE);
+  const saidNow = said.about !== undefined && !(said.about in shown) ? NOTHING_SAID : said;
   const busy = doing !== null || refreshing;
 
   const send = async (row: DeployHookRow, what: Doing) => {
@@ -83,7 +85,11 @@ function Hooks({
         rotate: COPY.said.rotated,
         remove: COPY.said.removed,
       };
-      setSaid({ text: line[what](row.host), bad: false });
+      setSaid({
+        text: line[what](row.host),
+        bad: false,
+        ...(what === 'remove' ? {} : { about: row.siteId }),
+      });
       onChanged();
     } else {
       setSaid({ text: refusalLine(answer?.body?.code), bad: true });
@@ -169,7 +175,7 @@ function Hooks({
           </div>
         ) : null}
       </div>
-      <SaidLine said={said} />
+      <SaidLine said={saidNow} />
       {data.rows.length ? (
         <div className={styles.hooks}>
           <StackedTable

@@ -199,6 +199,7 @@ afterEach(async () => {
 });
 
 const webhook = () => host.querySelector<HTMLElement>('[data-v2-integration="webhook"]');
+const keptCard = () => host.querySelector<HTMLElement>('[data-v2-integration="kept-webhook"]');
 const hooks = () => host.querySelector<HTMLElement>('[data-v2-integration="deploy-hook"]');
 const text = (el: Element | null) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 const said = (el: Element | null) => text(el!.querySelector('p[role="status"]'));
@@ -510,6 +511,35 @@ describe('the deploy hooks', () => {
     expect(text(hooks())).toContain('1 of 1 site');
   });
 
+  it('says an address is ready only while that address is shown', async () => {
+    const { owner, site } = await account('agency');
+    const second = await keptSite(h.db, owner.accountId);
+    await refreshed();
+    const ready = (name: string) => `The address for ${name} is ready.`;
+    await press(row(site.host), 'Create an address');
+    expect(said(hooks())).toBe(ready(site.host));
+    await press(row(site.host), 'I have copied it');
+    expect(once(hooks())).toBeUndefined();
+    expect(said(hooks())).toBe('');
+
+    // Hiding one site's address leaves what is said of another's.
+    await press(row(site.host), 'Replace');
+    await press(row(site.host), 'Replace it');
+    expect(said(hooks())).toBe(`The address for ${site.host} is replaced.`);
+    await press(row(second.host), 'Create an address');
+    await press(row(site.host), 'I have copied it');
+    expect(said(hooks())).toBe(ready(second.host));
+
+    // Deleted while it is shown, and left by Back: neither leaves it said to be ready.
+    await press(row(second.host), 'Delete');
+    await press(row(second.host), 'Delete it');
+    expect(text(hooks())).not.toContain(ready(second.host));
+    expect(said(hooks())).toBe(`The address for ${second.host} is deleted.`);
+    await press(row(second.host), 'Create an address');
+    await act(async () => void window.dispatchEvent(new window.Event('pagehide')));
+    expect(said(hooks())).toBe('');
+  });
+
   it('replaces an address after a second press, then deletes it', async () => {
     const { site } = await account();
     await refreshed();
@@ -627,6 +657,7 @@ describe('who sees what', () => {
   it('Free sees neither, as the routes refuse it both', async () => {
     await account('free');
     await refreshed();
+    expect(keptCard()).toBeNull();
     expect(webhook()).toBeNull();
     expect(hooks()).toBeNull();
   });
@@ -643,6 +674,70 @@ describe('who sees what', () => {
     await press(row(site.host), 'Delete it');
     expect(await activeHooks(site.id)).toEqual([]);
     expect(hooks()).toBeNull();
+  });
+
+  it('Free with a webhook kept from a paid plan sees where it is, and can remove it', async () => {
+    const { owner } = await savedWebhook();
+    expect(keptCard()).toBeNull();
+    await toFree(owner.accountId);
+    await reload();
+    expect(webhook()).toBeNull();
+    expect(text(keptCard()!.querySelector('h2'))).toBe(
+      'A webhook is still saved from your paid plan',
+    );
+    expect(text(keptCard())).toContain(
+      'Alerts are not sent on Free. It is on hooks.receiver.example, ending in nary.',
+    );
+    expect(labels(keptCard()!)).toEqual(['Remove the webhook']);
+    expect(keptCard()!.querySelectorAll('form, input, [data-v2-primary]')).toHaveLength(0);
+    expect(everywhere()).not.toContain('Canary');
+
+    sent = [];
+    await press(keptCard()!, 'Remove');
+    await press(keptCard()!, 'Keep it');
+    expect(sent).toEqual([]);
+    await press(keptCard()!, 'Remove');
+    instead = async () => Response.json({ code: 'role_refused' }, { status: 403 });
+    await press(keptCard()!, 'Remove it');
+    expect(said(keptCard())).toBe('Your role cannot change this. Ask the account’s owner.');
+    expect(await stored(owner.accountId)).toHaveLength(1);
+
+    instead = null;
+    await press(keptCard()!, 'Remove');
+    await press(keptCard()!, 'Remove it');
+    expect(sent.at(-1)).toEqual({
+      url: '/api/integrations/webhook',
+      method: 'DELETE',
+      body: {},
+      status: 200,
+    });
+    expect(await stored(owner.accountId)).toEqual([]);
+    expect(keptCard()).toBeNull();
+  });
+
+  it('a webhook kept on Free is not shown with the switch off, nor to a manager', async () => {
+    const { owner } = await account('agency');
+    const manager = await person(h.db, 'kept-manager');
+    await addSeat(h.db, owner.accountId, manager, 'account_manager');
+    await refreshed();
+    url().value = HOOK;
+    await press(webhook()!, 'Save webhook');
+    await toFree(owner.accountId);
+    as(owner, owner.accountId);
+    await reload();
+    expect(keptCard()).not.toBeNull();
+    as(manager, owner.accountId);
+    await reload();
+    expect(text(host.querySelector('h1'))).toBe('Integrations');
+    expect(keptCard()).toBeNull();
+
+    as(owner, owner.accountId);
+    for (const value of ['', 'preview']) {
+      vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', value);
+      await reload();
+      expect(keptCard()).toBeNull();
+      expect(host.innerHTML).not.toContain('hooks.receiver.example');
+    }
   });
 
   it('the database lets Free delete a webhook kept from a paid plan, and its two secrets go with it', async () => {

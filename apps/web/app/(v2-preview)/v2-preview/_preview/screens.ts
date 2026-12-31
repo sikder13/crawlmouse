@@ -18,6 +18,7 @@ import {
   type AlertsLinks,
   type AlertsTab,
 } from '../../../../lib/v2/view/incidents';
+import { freePlanActions } from '../../../../lib/v2/view/free-plan';
 import { storedIncidentView } from '../../../../lib/v2/view/stored-incident';
 import type {
   IncidentDelivery,
@@ -33,6 +34,7 @@ import { trialEndView, trialEndViewer, trialEndedView } from '../../../../lib/v2
 import {
   deployHooksView,
   integrationsView,
+  keptWebhookView,
   toolsScope,
   webhookView,
   type StoredHook,
@@ -49,6 +51,7 @@ import {
   SITE_OF,
   freeBackDataset,
   freeBackViewer,
+  STAND_IN_FREE_ACCOUNT,
 } from './accounts';
 import { fixHref } from './fixes';
 import { MAP_PATHS, segmentHrefs } from './segments';
@@ -224,6 +227,18 @@ const INCIDENTS_LINKS: AlertsLinks = {
 export const alertsTabPreview = (tab: AlertsTab, name: 'home' | 'clean' = 'home') => {
   const { records, shell } = boardFor(fixture(DATASET[name]), ACCOUNT_VIEWERS[name]());
   return alertsTabView(records, shell, tab, INCIDENTS_LINKS);
+};
+
+/** Alerts for the stand-in Free account, which may still start its trial. */
+export const alertsFreePlanPreview = () => {
+  const { state, state_history } = STAND_IN_FREE_ACCOUNT;
+  return {
+    shell: boardFor(fixture(DATASET.clean), ACCOUNT_VIEWERS.clean()).shell,
+    actions: freePlanActions({
+      seat: { role: 'owner' },
+      account: { state, stateHistory: state_history },
+    }),
+  };
 };
 
 /** The boards' urgent incident, open and unanswered. */
@@ -430,6 +445,7 @@ export function integrationToolsPreview(state: 'none' | 'saved' | 'created') {
     data: integrationsPreview(),
     tools: {
       webhook: webhookView(webhook, zone),
+      kept: null,
       hooks: deployHooksView(sites, hooks, zone, true),
       ...(created
         ? { justCreated: { secret: PREVIEW_ONCE, addresses: { [SECOND_SITE]: PREVIEW_ADDRESS } } }
@@ -437,6 +453,12 @@ export function integrationToolsPreview(state: 'none' | 'saved' | 'created') {
     },
   };
 }
+
+/** The page on CC-26's stand-in Free account, whose owner kept a webhook from an earlier paid plan. */
+export const integrationsKeptPreview = () => ({
+  data: integrationsView(fixture(DATASET.clean), ACCOUNT_VIEWERS.clean(), null, 'owner'),
+  tools: { webhook: null, kept: keptWebhookView(PREVIEW_WEBHOOK), hooks: null },
+});
 
 /**
  * Settings of an agency, read by its owner acting in it: Northwind Digital on challenged-site. The

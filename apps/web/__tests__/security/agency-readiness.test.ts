@@ -645,7 +645,8 @@ describe('the Agency workspace', () => {
     const page = await html(AgencyPage(search()));
     for (const client of [south.client, harbor]) {
       expect(page).toContain(`href="/agency/clients/${client.id}"`);
-      // Both grade cells, as the client's own check holds them: the recorded check withholds AI.
+      // Both grade cells, as the client's own check holds them: the recorded check withholds AI. Each
+      // cell's text starts with its column's name, which a phone draws.
       const { grade, withheld } = await one<{ grade: string; withheld: boolean }>(
         `select technical_seo ->> 'grade' grade, (ai_readability ->> 'withheld')::boolean withheld
            from public.checks where id = $1`,
@@ -653,7 +654,7 @@ describe('the Agency workspace', () => {
       );
       expect(withheld).toBe(true);
       expect(rowText(page, client.host)).toMatch(
-        new RegExp(` ${grade.replace('+', '\\+')} [\\d.]+ withheld `),
+        new RegExp(` Technical SEO ${grade.replace('+', '\\+')} [\\d.]+ AI readability withheld `),
       );
     }
     expect(page).toContain('action="/api/sites"');

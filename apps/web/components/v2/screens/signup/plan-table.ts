@@ -14,7 +14,7 @@ import { AGENCY_MONTHLY, PRO_MONTHLY, usd } from '@/lib/billing/prices';
 import type { Tagged } from '@/lib/v2/copy/agencies';
 import { PRICING_COPY, planPages } from '@/lib/v2/copy/pricing';
 import { ALL_SHOWN, soonSuffix, type Features } from '@/lib/v2/features';
-import { isHidden, namesSoon, shown, taggedWith } from '@/lib/v2/view/agencies';
+import { comingLabel, isComing, isHidden, shown, taggedWith } from '@/lib/v2/view/agencies';
 import { count, numberWord } from '@/lib/v2/words';
 import { cadenceOf, cap, trialDays } from './door-copy';
 
@@ -87,7 +87,7 @@ export function planGroups(features: Features = ALL_SHOWN): PlanGroup[] {
 
 /**
  * The line under the table. "under your brand" names the client report page, which either agency
- * switch hides. `agencyOpen` false (Agency not on sale): no trial and no card, and the plan opens.
+ * switch hides, and which is marked coming until it is built. `agencyOpen` false (Agency not on sale): no trial and no card, and the plan opens.
  * `billingOpen` false (V2_BILLING not public): Pro cannot be bought, so no price is offered for it,
  * and the sentence is Pricing's billing-off note.
  */
@@ -96,9 +96,10 @@ export function planFootnote(
   agencyOpen = true,
   billingOpen = true,
 ): string {
-  const brand = isHidden(['client_report_page'], features)
-    ? ''
-    : ` under your brand${soonSuffix(namesSoon(['client_report_page'], features))}`;
+  const mark = isComing(['client_report_page'], features)
+    ? ` (${comingLabel(features).toLowerCase()})`
+    : '';
+  const brand = isHidden(['client_report_page'], features) ? '' : ` under your brand${mark}`;
   const pro = billingOpen
     ? `Pro is ${usd(PRO_MONTHLY)} a month only if you choose it.`
     : `${PRICING_COPY.buttons.opensShortly.note}.`;

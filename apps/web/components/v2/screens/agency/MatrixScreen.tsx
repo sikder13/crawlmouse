@@ -1,6 +1,5 @@
 import { Card } from '../../Card';
 import { StatusPill } from '../../StatusPill';
-import { Table } from '../../Table';
 import { MATRIX_COPY as COPY } from '../../../../lib/v2/copy/agency';
 import type {
   AgencyGateView,
@@ -19,6 +18,7 @@ import { CardHead, GradeText } from '../account/parts';
 import shared from '../account/AccountScreen.module.css';
 import strip from '../dashboard/DashboardScreen.module.css';
 import styles from './AgencyScreen.module.css';
+import { StackedTable } from './StackedTable';
 import { AGENCY_NAV } from '../../../../lib/v2/view/account-actions';
 
 function Header({ header }: { header: MatrixView['header'] }) {
@@ -109,10 +109,11 @@ function Clients({ clients }: { clients: MatrixView['clients'] }) {
     <Card as="section" className={shared.panel}>
       <CardHead title={clients.title} sub={clients.sub || null} />
       {clients.rows.length ? (
-        <Table
+        // A phone stacks each row, as on the Today board; a wider screen draws the table as it was.
+        <StackedTable
           label={COPY.tableLabel}
-          rowHeader
-          className={shared.rowHeaded}
+          shade={false}
+          addition
           columns={[
             { header: C.site, mono: true },
             { header: C.client },

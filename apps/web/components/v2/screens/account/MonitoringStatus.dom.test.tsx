@@ -23,6 +23,7 @@ const status = (siteId: string): MonitoringStatusView => ({
     sentence: 'Not checked today.',
     action: { label: 'Check now', href: '/timeline' },
   },
+  openIncidents: 0,
   checkNow: [],
 });
 const statuses = [status('one'), status('two')];

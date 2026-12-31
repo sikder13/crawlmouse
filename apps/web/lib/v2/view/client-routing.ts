@@ -32,7 +32,7 @@ export interface ClientRouteRowView {
   action: string;
   /** Integrations with this client's form open. */
   href: string;
-  /** The first client with no route of its own: where the page's button goes. */
+  /** The first client not set up: where the page's button goes. */
   first: boolean;
 }
 
@@ -72,6 +72,10 @@ export const ROUTE_FORM_ANCHOR = 'client-route';
 
 const PAGE = '/settings/integrations';
 
+/** Integrations with one client's form open. */
+export const clientRouteHref = (siteId: string): string =>
+  `${PAGE}?client=${encodeURIComponent(siteId)}#${ROUTE_FORM_ANCHOR}`;
+
 /** A stored route as its row. */
 export function clientRouteOf({ siteId, host, route }: ClientRouteRecord): ClientRoute {
   const contacts = route?.contacts ?? [];
@@ -109,33 +113,34 @@ export function clientRouteFormView({
 }
 
 /** Whether alerts for the client reach a channel of its own: a contact is told besides, not instead. */
-const hasOwn = (r: ClientRoute) => !r.off && (r.slack !== null || r.webhook !== null);
+const hasChannel = (r: ClientRoute) => !r.off && (r.slack !== null || r.webhook !== null);
+
+/** Whether the client is set up: a channel of its own, or its client alerts on with a contact to tell. */
+const isSetUp = (r: ClientRoute) => hasChannel(r) || (!r.off && r.contact !== null);
 
 function titleOf(total: number, left: number): string {
   if (total === 0) return 'No client has a route yet.';
   const own = total - left;
   const clients = `${count(total)} ${plural(total, 'client', 'clients')}`;
   if (left === 0)
-    return total === 1
-      ? 'Your client’s alerts go to its own channel.'
-      : `All ${clients} send alerts to their own channel.`;
+    return total === 1 ? 'Your client has its own route.' : `All ${clients} have their own route.`;
   if (own === 0)
     return total === 1
       ? 'Your client’s alerts go to your channel.'
       : `All ${clients} send alerts to your channel.`;
-  return `${count(own)} of ${clients} ${plural(own, 'sends', 'send')} alerts to ${plural(own, 'its', 'their')} own channel. ${count(left)} still ${plural(left, 'uses', 'use')} yours.`;
+  return `${count(own)} of ${clients} ${plural(own, 'has its', 'have their')} own route.`;
 }
 
 export function clientRoutingView(
   routes: readonly ClientRoute[],
   form: ClientRouteFormView | null = null,
 ): ClientRoutingView {
-  const left = routes.filter((r) => !hasOwn(r));
+  const left = routes.filter((r) => !isSetUp(r));
   const cell = (value: string | null, none: string, off = false) => ({
     text: value === null ? none : off ? `${value}, ${COPY.off}` : value,
     own: value !== null && !off,
   });
-  const saved = (r: ClientRoute) => r.slack !== null || r.webhook !== null;
+  const saved = (r: ClientRoute) => r.slack !== null || r.webhook !== null || r.contact !== null;
   return {
     headline: {
       situation: left.length ? 'routes-left' : 'routes-set',
@@ -164,11 +169,11 @@ export function clientRoutingView(
         key: r.id,
         host: r.host,
         // A client whose own channel is a webhook alone does not use the agency's Slack.
-        slack: cell(r.slack, hasOwn(r) ? COPY.noSlack : COPY.defaultChannel, r.off),
+        slack: cell(r.slack, hasChannel(r) ? COPY.noSlack : COPY.defaultChannel, r.off),
         webhook: cell(r.webhook, COPY.noWebhook, r.off),
         contact: cell(r.contact, COPY.notTold, r.off),
         action: saved(r) ? COPY.change : COPY.setUp,
-        href: `${PAGE}?client=${encodeURIComponent(r.id)}#${ROUTE_FORM_ANCHOR}`,
+        href: clientRouteHref(r.id),
         first: r === left[0],
       })),
     },

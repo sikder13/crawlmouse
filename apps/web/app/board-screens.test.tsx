@@ -5,6 +5,7 @@
  */
 import type { PGlite } from '@electric-sql/pglite';
 import type { ReactElement } from 'react';
+import { JSDOM } from 'jsdom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migrations';
@@ -442,6 +443,39 @@ describe('the Today board of a signed-in agency (issue #647)', () => {
     vi.stubEnv('V2_MONITORING_UI', 'preview');
     h.user = null;
     await expect(html(AgencyPage)).rejects.toThrow('redirect /login?next=%2Fagency');
+  });
+
+  it('the client matrix puts a client with an open incident first and says so, from the read its status card makes', async () => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    const clients = async () => {
+      h.asked.length = 0;
+      const page = await html(AgencyPage, { view: 'clients' });
+      const rows = new JSDOM(page).window.document.querySelectorAll(
+        'table[aria-label="Client matrix"] tbody tr',
+      );
+      return {
+        hosts: [...rows].map((r) => r.querySelector('a')!.textContent),
+        first: rows[0]!.textContent,
+        asked: h.asked.length,
+      };
+    };
+    const quiet = await clients();
+    // The one listed last with no incident is the one that has it.
+    const site = [w.site1, w.site2].find((s) => s.host === quiet.hosts.at(-1))!;
+    await insertRow(h.db, 'incidents', {
+      id: uuid(5),
+      site_id: site.id,
+      opened_at: ago(60),
+      last_seen_at: ago(20),
+      level: 'urgent',
+      cause_key: 'robots:OAI-SearchBot',
+      five_part: null,
+    });
+    const open = await clients();
+    expect(open.hosts).toEqual([...quiet.hosts].reverse());
+    expect(open.first).toContain('Problem: 1 incident open');
+    // The status card's own read asks for the page after the incident it found; the matrix asks nothing.
+    expect(open.asked - quiet.asked).toBe(1);
   });
 
   it('a look asked for clears not checked when it read the site, and not when it failed', async () => {

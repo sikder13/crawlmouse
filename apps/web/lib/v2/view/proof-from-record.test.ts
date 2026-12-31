@@ -225,9 +225,14 @@ describe('the reports list', () => {
     expect(v.rows.filter((r) => r.kind === 'audit')).toHaveLength(1);
   });
 
-  it('before the first report, making one is the primary action', () => {
+  it('before the first report, it says when one appears and offers no button to make it', () => {
     const none = proofListView([], null, shell, INDIANA);
-    expect(none.headline.actions).toMatchObject([{ label: 'Make a report now', primary: true }]);
+    expect(none.headline.title).toBe('No proof report has been made yet.');
+    expect(none.headline.actions).toEqual([]);
+    expect(none.headline.lead).toMatch(
+      / Your first proof report appears here after the site’s first full audit\.$/,
+    );
+    expect(none.every).toEqual({ label: 'Files and exports', href: '/reports?view=files' });
   });
 
   it('the report’s page stands its headline beside where the site stands', () => {

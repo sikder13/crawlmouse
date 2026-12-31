@@ -86,6 +86,7 @@ export function routingToolsPreview() {
         },
         zone(),
       ),
+      kept: null,
       hooks: deployHooksView(
         sites,
         [{ site_id: sites[0]!.id, label: null, last_fired_at: '2026-11-01T19:12:00Z' }],

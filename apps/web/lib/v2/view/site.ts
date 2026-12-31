@@ -16,7 +16,7 @@ import {
   type Verdict,
 } from '@crawlmouse/types/v2';
 import { RAW_FORMATS } from '../copy/reports';
-import { TAGGED_UA_LINE, ALERT_LABELS, SITE_COPY } from '../copy/site';
+import { TAGGED_UA_LINE, ALERT_LABELS, SITE_COPY, seoNotGraded } from '../copy/site';
 import { fixesAsOf } from '../dataset-lookups';
 import {
   calendarDays,
@@ -367,7 +367,7 @@ function seoCard(c: Check, prev: Check | null, zone: string, now: string): Grade
     tone: g?.tone ?? 'default',
     move: cardMove(g, was, c, prev, zone, now),
     parts: parts.length ? parts.join(' · ') : null,
-    withheld: g ? null : 'Technical SEO was not graded at this check.',
+    withheld: g ? null : seoNotGraded(c.technical_seo?.refusal?.triggers ?? []),
     verdicts: [],
   };
 }

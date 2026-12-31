@@ -84,6 +84,13 @@
   color: var(--v2-mut);
 }
 
+.warning {
+  max-width: 32ch;
+  font-size: var(--v2-text-small);
+  color: var(--v2-fg2);
+  white-space: normal;
+}
+
 /* The page's path takes the room the dates leave, and a long one breaks. */
 .table :is(th, td):first-child {
   width: 40%;

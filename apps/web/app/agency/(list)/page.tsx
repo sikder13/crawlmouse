@@ -90,6 +90,8 @@ export default async function AgencyPage({ searchParams }: { searchParams: Promi
     accounts,
     billing: billingV2Enabled(),
     reportSent: (sent.data ?? []).length > 0,
+    // The same read the status card shows: an open incident outranks what the audits compared.
+    openIncidents: new Map(monitoring?.map((m) => [m.siteId, m.openIncidents])),
   });
   const query = await searchParams;
   const notice = noticeLine(query, account.timezone, tier);

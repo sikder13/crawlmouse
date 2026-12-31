@@ -270,6 +270,58 @@ describe('the client matrix', () => {
   });
 });
 
+describe('the matrix, a client with an open incident', () => {
+  /** harborlight.example, with nothing opened, given a resolved change at its latest check. */
+  const latest = d.checks
+    .filter((c) => c.site_id === HARBORLIGHT_SITE && c.finished_at !== null)
+    .sort((a, b) => a.finished_at!.localeCompare(b.finished_at!));
+  const resolved = edit((x) => ({
+    changes: [
+      ...x.changes,
+      {
+        ...structuredClone(x.changes.find((c) => c.kind === 'opened')!),
+        id: 'resolved-at-harborlight',
+        site_id: HARBORLIGHT_SITE,
+        check_id: latest.at(-1)!.id,
+        previous_check_id: latest.at(-2)!.id,
+        kind: 'resolved' as const,
+        detected_at: latest.at(-1)!.finished_at!,
+      },
+    ],
+  }));
+  const read = (open: [string, number][]) => {
+    const v = agencyHomeView(resolved, northwind, { openIncidents: new Map(open) });
+    if (v.kind !== 'matrix') throw new Error(v.kind);
+    return v;
+  };
+  const brief = (v: MatrixView) => v.clients.rows.map((r) => [r.host, r.since.pills]);
+  const OPENED = { state: 'bad', label: '1 opened' };
+
+  it('reads as the audits compared it while no incident is open', () => {
+    const v = read([[HARBORLIGHT_SITE, 0]]);
+    expect(brief(v)).toEqual([
+      ['granitepeak.example', [OPENED]],
+      ['harborlight.example', [{ state: 'ok', label: '1 resolved' }]],
+    ]);
+    expect(v.strip!.resolved).toEqual({ count: 1, detail: 'at harborlight.example' });
+    expect(v).toEqual(matrix(resolved, northwind));
+  });
+
+  it('comes first with a problem pill in place of "resolved", and the summary does not name it', () => {
+    const v = read([[HARBORLIGHT_SITE, 1]]);
+    expect(brief(v)).toEqual([
+      ['harborlight.example', [{ state: 'bad', label: '1 incident open' }]],
+      ['granitepeak.example', [OPENED]],
+    ]);
+    expect(v.strip!.resolved).toBeNull();
+    // What an audit found opened is still said, after the incidents.
+    expect(brief(read([[GRANITEPEAK_SITE, 2]]))[0]).toEqual([
+      'granitepeak.example',
+      [{ state: 'bad', label: '2 incidents open' }, OPENED],
+    ]);
+  });
+});
+
 describe('the matrix, adding a client', () => {
   const add = (data: FixtureDataset, viewer: Viewer) => matrix(data, viewer).header.actions;
 

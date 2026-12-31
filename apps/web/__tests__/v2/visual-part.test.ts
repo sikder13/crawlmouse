@@ -188,6 +188,16 @@ describe('the routes a spec names', () => {
       '/v2-preview/screens/loading/settings',
     ]);
   });
+
+  // mid-width.spec.ts opens the same eighteen previews whatever the part. Run in every part, it added
+  // them to each part's own routes, and the preview server of visual-shard (3, 1) died with 0.5 GB of
+  // memory available (run 53001330026). It runs once, in the small group, whose warm-up compiles the routes it names.
+  it('runs mid-width.spec.ts once, in the small group, with its eighteen routes warmed', () => {
+    expect(ONCE_SPECS).toContain('mid-width.spec.ts');
+    expect(ONCE_GROUPS.small).toContain('mid-width.spec.ts');
+    const routes = routesNamedIn(readFileSync(join(VISUAL, 'mid-width.spec.ts'), 'utf8'));
+    expect(routes).toHaveLength(18);
+  });
 });
 
 describe('the specs that run in the first share only', () => {

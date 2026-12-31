@@ -104,7 +104,7 @@ describe('the client page', () => {
 
   it('says what the agency holds about the client: contact, report, owning seat', () => {
     expect(view.client.rows.map((r) => [r.label, r.value, r.mono])).toEqual([
-      ['Contact', 'Jordan · ops@granitepeak.example', true],
+      ['Report contact', 'Jordan · ops@granitepeak.example', true],
       ['Report', 'weekly, Mon 08:00 their time', false],
       ['Seat', 'Priya (account manager)', false],
     ]);
@@ -113,6 +113,45 @@ describe('the client page', () => {
       'monthly, first Mon 08:00 their time',
       'Sam (account manager)',
     ]);
+  });
+
+  it('names who is told of an alert apart from who is sent a report, where the page read the route', () => {
+    const row = (alerts: { enabled: boolean; contacts: string[] } | null, viewer = northwind) => {
+      const v = agencyClientView(d, viewer, GRANITEPEAK_SITE, { alerts });
+      if (v?.kind !== 'client') throw new Error('expected the client page');
+      expect(v.client.rows.map((r) => r.label)).toEqual([
+        'Report contact',
+        'Alert contact',
+        'Report',
+        'Seat',
+      ]);
+      expect(v.client.rows[0]!.value).toBe('Jordan · ops@granitepeak.example');
+      return v.client.rows[1]!;
+    };
+    const told = row({
+      enabled: true,
+      contacts: ['a@granitepeak.example', 'b@granitepeak.example'],
+    });
+    expect(told).toMatchObject({
+      value: 'a@granitepeak.example, b@granitepeak.example',
+      mono: true,
+      change: {
+        label: 'Change',
+        context: 'Alert contact',
+        method: 'get',
+        href: `/settings/integrations?client=${GRANITEPEAK_SITE}#client-route`,
+      },
+    });
+    // Saved, with the client's alerts off: the address is there, and nobody is told.
+    expect(row({ enabled: false, contacts: ['a@granitepeak.example'] }).value).toBe(
+      'a@granitepeak.example · client alerts are off',
+    );
+    expect(row(null).value).toBe('none');
+    expect(row({ enabled: true, contacts: [] })).toMatchObject({ value: 'none', mono: false });
+    // Integrations is not a developer's page.
+    expect(row(null, { ...northwind, seatId: LEE }).change).toBeNull();
+    // Left out, as with V2_AGENCY_TODAY off, there is no row.
+    expect(view.client.rows.map((r) => r.label)).not.toContain('Alert contact');
   });
 
   it('says none where the client has no contact, report or seat, and when the recipient paused it', () => {
@@ -162,7 +201,7 @@ describe('the client page', () => {
         r.change?.context,
       ]),
     ).toEqual([
-      ['/agency/reports', 'get', 'Contact'],
+      ['/agency/reports', 'get', 'Report contact'],
       ['/agency/reports', 'get', 'Report'],
       ['/agency/reports', 'get', 'Seat'],
     ]);

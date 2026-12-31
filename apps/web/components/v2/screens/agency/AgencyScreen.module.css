@@ -96,6 +96,7 @@
     display: block;
     margin-bottom: 2px;
     color: var(--v2-mut);
+    font-family: var(--v2-font-body);
     font-size: var(--v2-text-micro);
   }
 }

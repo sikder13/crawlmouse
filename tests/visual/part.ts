@@ -135,6 +135,11 @@ export const ONCE_SPECS = [
   'incident-mails.spec.ts',
   // Opens the first results preview by name at six widths (S-643).
   'first-results-fit.spec.ts',
+  // Opens eighteen previews by name, at widths of its own. Run in every part, it put those routes on
+  // top of each part's own in the last shard's `next dev`, so more parts did not lower that server's
+  // peak: 12.28 and 12.36 GB with 0.64 and 0.52 GB available, and the server died, in both attempts
+  // of visual-shard (3, 1) in run 53001330026.
+  'mid-width.spec.ts',
 ] as const;
 
 /**
@@ -142,7 +147,7 @@ export const ONCE_SPECS = [
  * jobs, instead of in part 1 of every shard's route checks. Specs that open the same preview
  * routes are kept together (pages), so each group's warm-up compiles the routes its specs open.
  * motion: the crawl-screen replays, the slowest of these specs. small: specs that open few preview
- * routes, or none.
+ * routes, or none, and mid-width.spec.ts, whose routes fit beside theirs in one server.
  */
 export const ONCE_GROUPS = {
   motion: ['frames.spec.ts', 'motion.spec.ts'],
@@ -178,6 +183,7 @@ export const ONCE_GROUPS = {
     'fix-cards.spec.ts',
     'feedback-form.spec.ts',
     'first-results-fit.spec.ts',
+    'mid-width.spec.ts',
   ],
 } as const satisfies Record<string, readonly (typeof ONCE_SPECS)[number][]>;
 

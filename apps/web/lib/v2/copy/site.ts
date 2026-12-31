@@ -2,13 +2,14 @@
  * The site page's written sentences: the parts no record holds, every number a parameter. The lock
  * corrections for Final-Site follow.
  */
+import { MIN_GRADEABLE_PAGES, type RefusalTrigger } from '@crawlmouse/types';
 import type { AlertRule, Check } from '@crawlmouse/types/v2';
 import type { Addition, CopyChange } from '../copy-registry';
 import { DEPLOY_BUCKET_S } from '../pipeline/deploy-bucket';
 import { aboutMinutes } from '../recheck';
 import { RESTORE_DAYS } from './restore-window';
 import { SUPPORT_EMAIL } from './support';
-import { count, plural } from '../words';
+import { count, numberWord, plural } from '../words';
 import { railChanges } from './dashboard';
 
 /** FACTS D1: one line under every crawler table. */
@@ -22,6 +23,31 @@ const DEPLOY_BUCKET_MINUTES = DEPLOY_BUCKET_S / 60;
  * which would label the place as a number beside the fix's name "Fix 2".
  */
 export const FIX_PLACE_HEADER = 'Order';
+
+const FLOOR = numberWord(MIN_GRADEABLE_PAGES);
+
+/**
+ * Why a check gave no Technical SEO grade, by the reason stored with it, in the order they are said:
+ * several can be stored together, and a site that was not read explains the ones after it
+ * (`refusalCopy`'s order).
+ */
+const SEO_REFUSED: readonly (readonly [RefusalTrigger, string])[] = [
+  ['crawl_refused', 'the site refused the crawl'],
+  ['nothing_read', 'no page of the site could be read'],
+  [
+    'too_few_gradeable_after_exclusion',
+    `fewer than ${FLOOR} of the pages read are content pages we grade`,
+  ],
+  ['site_too_small_to_measure', `the site has fewer than ${FLOOR} pages we can grade`],
+  ['too_few_gradeable_pages', `the crawl stopped before it read ${FLOOR} pages we can grade`],
+  ['no_observed_links', 'no internal link was found between the pages we grade'],
+];
+
+/** In place of the Technical SEO grade: with the stored reason, or without one where none is stored. */
+export function seoNotGraded(triggers: readonly RefusalTrigger[]): string {
+  const why = SEO_REFUSED.find(([t]) => triggers.includes(t))?.[1];
+  return `Technical SEO was not graded at this check${why ? `: ${why}` : ''}.`;
+}
 
 export const SITE_COPY = {
   /**

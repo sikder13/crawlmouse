@@ -677,7 +677,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Alerts, free                                        | `/v2-preview/screens/alerts/free`                          | screen    |                                       |
 | Alerts, Slack failed                                | `/v2-preview/screens/alerts/slack-failed`                  | screen    |                                       |
 | Incidents                                           | `/v2-preview/screens/incidents`                            | screen    |                                       |
-| Incidents, free, none yet                           | `/v2-preview/screens/incidents/free`                       | screen    |                                       |
+| Incidents, free, on Pro                             | `/v2-preview/screens/incidents/free`                       | screen    |                                       |
 | Incidents, the rules                                | `/v2-preview/screens/incidents/rules`                      | screen    |                                       |
 | Incidents, the sent log                             | `/v2-preview/screens/incidents/sent`                       | screen    |                                       |
 | One incident                                        | `/v2-preview/screens/incidents/incident`                   | screen    |                                       |
@@ -696,6 +696,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Timeline, the first day                             | `/v2-preview/screens/timeline/first`                       | screen    |                                       |
 | Timeline, results just started                      | `/v2-preview/screens/timeline/started`                     | screen    |                                       |
 | Timeline, not checked today                         | `/v2-preview/screens/timeline/unchecked`                   | screen    |                                       |
+| Timeline, many changes alike in a day               | `/v2-preview/screens/timeline/repeated`                    | screen    |                                       |
 | Timeline, Check now under way                       | `/v2-preview/screens/timeline/checking`                    | screen    |                                       |
 | Timeline, Check now at its limit                    | `/v2-preview/screens/timeline/limit`                       | screen    |                                       |
 | Timeline, Free                                      | `/v2-preview/screens/timeline/free`                        | screen    |                                       |
@@ -821,6 +822,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Settings, Integrations, no webhook yet              | `/v2-preview/screens/settings/integrations/tools`          | screen    |                                       |
 | Settings, Integrations, a webhook and a hook        | `/v2-preview/screens/settings/integrations/tools/saved`    | screen    |                                       |
 | Settings, Integrations, just created                | `/v2-preview/screens/settings/integrations/tools/created`  | screen    |                                       |
+| Settings, Integrations, a webhook kept on Free      | `/v2-preview/screens/settings/integrations/tools/free`     | screen    |                                       |
 | Settings, an agency (Northwind)                     | `/v2-preview/screens/settings/agency`                      | screen    |                                       |
 | Change of sign-in address, ready                    | `/v2-preview/screens/account/email`                        | screen    |                                       |
 | Delete link, ready                                  | `/v2-preview/screens/account/delete`                       | screen    |                                       |

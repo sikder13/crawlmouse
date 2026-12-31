@@ -28,7 +28,7 @@ import {
 } from './account';
 import { roleMay } from '../agency/guard';
 import type { SeatRole } from '../account/profile';
-import { agencyTodayOn, monitoringUiOn } from '../sprint-switch';
+import { agencyTodayOn, incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
 import {
   ACCOUNT_NAV,
   AGENCY_NAV,
@@ -52,7 +52,7 @@ export interface NavItemView {
   current: boolean;
   /** The count names open incidents. */
   urgent: boolean;
-  /** "Pro" on Free's Reports and Competitors (v2 files: `[data-tier=free] .nav3 a .tag`); else null. */
+  /** "Pro" on Free's entries for paid pages (`proTagged`; v2 files: `[data-tier=free] .nav3 a .tag`). */
   tag: string | null;
 }
 
@@ -320,8 +320,15 @@ export function switcherView(
   };
 }
 
-/** The rail entries the v2 files tag "Pro" on Free. */
-const PRO_TAGGED = new Set<string>(['Reports', 'Competitors']);
+/**
+ * The rail entries tagged "Pro" on Free: the two the v2 files tag, the entry at /changes where it reads
+ * Timeline, and Alerts where its page is the incidents, which Free is not sent.
+ */
+function proTagged(label: RailLabel, userId: string | null): boolean {
+  if (label === 'Changes') return monitoringUiOn(userId);
+  if (label === 'Alerts') return monitoringUiOn(userId) && incidentAlertsOn(userId);
+  return label === 'Reports' || label === 'Competitors';
+}
 
 function planLineOf(v: AccountView, shell: ShellView): string | null {
   if (shell.trial) return `Trial · ${shell.trial.left}`;
@@ -450,7 +457,7 @@ export function railView(
         incidents !== null ? `${count(incidents)} open` : counted !== null ? count(counted) : null,
       current: n.label === marked,
       urgent: incidents !== null,
-      tag: tier === 'free' && PRO_TAGGED.has(n.label) ? PLAN_NAMES.pro : null,
+      tag: tier === 'free' && proTagged(n.label, userId) ? PLAN_NAMES.pro : null,
     };
   });
 }

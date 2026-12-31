@@ -10,12 +10,25 @@ import { oneLine } from '../mail/escape';
 /** What happened: a crawler is blocked or refused, or a page lost most of its text. */
 export type IncidentWhat =
   /** `crawler` is the name a reader knows it by, such as "ChatGPT search" for OAI-SearchBot. */
-  | { condition: 'block'; crawler: string }
+  | {
+      condition: 'block';
+      crawler: string;
+      /** `crawler` stands for more than one, as "Bingbot and 5 more" does, so its verb is plural. */
+      several?: boolean;
+    }
   /** `page` is the page's path, such as "/products". */
   | { condition: 'text_loss'; page: string };
 
 /** Bounds, in code points, on the outside strings a sentence carries. */
 export const SENTENCE_BOUNDS = { host: 253, crawler: 60, page: 120 } as const;
+
+const isAre = (what: { several?: boolean }) => (what.several ? 'are' : 'is');
+
+/** Its end alone, as a clause: "ChatGPT search is allowed again", "The page /products has its text back". */
+export const endedClause = (what: IncidentWhat): string =>
+  what.condition === 'block'
+    ? `${oneLine(what.crawler, SENTENCE_BOUNDS.crawler)} ${isAre(what)} allowed again`
+    : `The page ${oneLine(what.page, SENTENCE_BOUNDS.page)} has its text back`;
 
 /**
  * "ChatGPT search is blocked on example-outfitter.com"; with `lasted` (`lastedText`), the sentence for
@@ -27,16 +40,10 @@ export function incidentSentence(
   lasted: string | null = null,
 ): string {
   const on = oneLine(host, SENTENCE_BOUNDS.host);
-  if (what.condition === 'block') {
-    const crawler = oneLine(what.crawler, SENTENCE_BOUNDS.crawler);
-    return lasted === null
-      ? `${crawler} is blocked on ${on}`
-      : `${crawler} is allowed again on ${on}, after ${lasted}`;
-  }
-  const page = oneLine(what.page, SENTENCE_BOUNDS.page);
-  return lasted === null
-    ? `The page ${page} lost most of its text on ${on}`
-    : `The page ${page} has its text back on ${on}, after ${lasted}`;
+  if (lasted !== null) return `${endedClause(what)} on ${on}, after ${lasted}`;
+  return what.condition === 'block'
+    ? `${oneLine(what.crawler, SENTENCE_BOUNDS.crawler)} ${isAre(what)} blocked on ${on}`
+    : `The page ${oneLine(what.page, SENTENCE_BOUNDS.page)} lost most of its text on ${on}`;
 }
 
 /** What an ended incident's change came to: the state now, and the change in the past tense. */
@@ -64,7 +71,7 @@ export function recoveredChange(what: IncidentWhat, whatChanged: string): Recove
   if (what.condition === 'text_loss') {
     const page = oneLine(what.page, SENTENCE_BOUNDS.page);
     return {
-      recovered: `The page ${page} has its text back`,
+      recovered: endedClause(what),
       was: `The page ${page} lost most of its text`,
     };
   }

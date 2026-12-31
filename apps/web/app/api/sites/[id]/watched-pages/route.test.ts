@@ -10,6 +10,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migrations';
 import type { Call } from '@/__tests__/helpers/postgrest-pglite';
+import { insertRow, prepareMeasurement, ROWS } from '@/__tests__/helpers/v2-check-tables';
+import { WATCHED_ADD_CHECKS_PER_SITE_PER_HOUR } from '@/lib/limits';
 import {
   addSeat,
   adminOver,
@@ -33,8 +35,24 @@ const h = vi.hoisted(() => ({
   /** Runs when the service-role client is opened: another request's write, just before this one's. */
   meanwhile: null as null | (() => Promise<unknown>),
   reported: vi.fn(),
+  /** What the site answers at each path: a status, or where it redirects. Unnamed: no answer. */
+  site: {} as Record<string, number | string>,
+  /** Each address asked of the site, and how. */
+  asked: [] as [url: string, options: Record<string, unknown>][],
 }));
 
+vi.mock('@crawlmouse/engine/v2/pipeline', async (original) => ({
+  ...(await original<typeof import('@crawlmouse/engine/v2/pipeline')>()),
+  safeFetch: async (url: string, options: Record<string, unknown>) => {
+    h.asked.push([url, options]);
+    const { pathname, search } = new URL(url);
+    const answer = h.site[pathname + search];
+    if (answer === undefined) throw new Error('no answer');
+    return typeof answer === 'number'
+      ? { status: answer, body: '', headers: {}, finalUrl: url }
+      : { status: 308, body: '', headers: { location: answer }, finalUrl: url };
+  },
+}));
 vi.mock('server-only', () => ({}));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => (h.chosen ? { value: h.chosen } : undefined) }),
@@ -51,8 +69,11 @@ vi.mock('@/lib/supabase/server', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({
   supabaseAdmin: () => {
-    // PGlite runs statements in the order they are given, so this one lands before the route's.
-    void h.meanwhile?.();
+    // PGlite runs statements in the order they are given, so this one lands before the route's. Once:
+    // the count of pages asked opens a client too.
+    const write = h.meanwhile;
+    h.meanwhile = null;
+    void write?.();
     return adminOver(h.db, h.log as Call[][]);
   },
 }));
@@ -71,6 +92,7 @@ interface Owner extends Person {
 beforeAll(async () => {
   h.db = await freshDb();
   await applyAllMigrations(h.db);
+  await prepareMeasurement(h.db);
 }, 300_000);
 afterAll(async () => {
   await h.db?.close();
@@ -81,6 +103,8 @@ beforeEach(() => {
   h.log.length = 0;
   h.broken = null;
   h.meanwhile = null;
+  h.site = {};
+  h.asked = [];
   h.reported.mockClear();
   vi.stubGlobal(
     'fetch',
@@ -513,6 +537,186 @@ describe('when the database fails', () => {
   );
 });
 
+/** A finished full audit of the site, `n` days old, which stored `page` as answered at `final`. */
+async function audit(o: Owner, page: string, final: string, status = 200, n = 1) {
+  const checkId = randomUUID();
+  const at = new Date(Date.parse('2026-10-20T06:20:00.000Z') - n * 3_600_000).toISOString();
+  await insertRow(h.db, 'checks', { ...ROWS.checks(checkId, o.site.id), finished_at: at });
+  await insertRow(h.db, 'page_results', {
+    ...ROWS.page_results(checkId, `https://${o.site.host}${page}`),
+    final_url: new URL(final, `https://${o.site.host}`).href,
+    status_code: status,
+  });
+}
+
+describe('the address the site serves (issue #808)', () => {
+  const askedPaths = () => h.asked.map(([url]) => new URL(url).pathname + new URL(url).search);
+  const row = async (o: Owner) =>
+    (
+      await h.db.query<Record<string, unknown>>(
+        `select url, path, last_status, last_state, last_checked_at, last_changed_at
+           from public.watched_pages where site_id = $1`,
+        [o.site.id],
+      )
+    ).rows[0]!;
+  const on = (o: Owner, path: string) => `https://${o.site.host}${path}`;
+
+  it('is the latest full audit’s final URL, asked once as a browser', async () => {
+    const o = await owner();
+    await audit(o, '/about', '/about', 200, 9);
+    await audit(o, '/about', '/about/', 200, 1);
+    h.site = { '/about/': 200 };
+    const [status, body] = await add(o.site.id, '/about');
+    expect([status, body.servedAt]).toEqual([201, '/about/']);
+    expect(await row(o)).toMatchObject({
+      url: on(o, '/about/'),
+      path: '/about',
+      last_status: 200,
+      last_state: { status: 200, words: null, crawlers: {} },
+      last_changed_at: null,
+    });
+    expect(askedPaths()).toEqual(['/about/']);
+    const [, options] = h.asked[0]!;
+    expect(options).toMatchObject({
+      followRedirects: false,
+      headers: {
+        'user-agent':
+          'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      },
+    });
+    expect(options.totalDeadlineMs).toBeLessThanOrEqual(5000);
+    // Both spellings are the page there already.
+    for (const same of ['/about', '/about/']) {
+      expect((await add(o.site.id, same))[1]).toMatchObject({ added: false, code: 'exists' });
+    }
+    expect(h.asked).toHaveLength(1);
+  });
+
+  it('keeps the query part, and takes no page with another one', async () => {
+    const o = await owner();
+    await audit(o, '/list?page=2', '/list/?page=2');
+    await add(o.site.id, '/list?page=2');
+    expect((await row(o)).url).toBe(on(o, '/list/?page=2'));
+    const other = await owner();
+    await audit(other, '/list?page=2', '/list/?page=2');
+    await add(other.site.id, '/list?page=3');
+    expect((await row(other)).url).toBe(on(other, '/list?page=3'));
+  });
+
+  it.each([
+    ['on another host', '/about', 'https://elsewhere.example/about/', 200],
+    ['of a page that answered 404', '/about', '/about/', 404],
+    ['of a different page it redirected to', '/about', '/company/', 200],
+  ])('is not a final URL %s', async (_what, page, final, status) => {
+    const o = await owner();
+    await audit(o, page, final, status);
+    await add(o.site.id, '/about');
+    expect((await row(o)).url).toBe(on(o, '/about'));
+  });
+
+  it('is never another site’s', async () => {
+    const [mine, theirs] = [await owner(), await owner()];
+    await audit(theirs, '/about', '/about/');
+    as(mine);
+    await add(mine.site.id, '/about');
+    expect((await row(mine)).url).toBe(on(mine, '/about'));
+  });
+
+  it('is the other spelling where no audit knows the page and the typed one answers 404', async () => {
+    const o = await owner();
+    h.site = { '/about': 404, '/about/': 200 };
+    const [, body] = await add(o.site.id, '/about');
+    expect(body).toMatchObject({ servedAt: '/about/', page: { last_status: 200 } });
+    expect(askedPaths()).toEqual(['/about', '/about/']);
+    expect(await row(o)).toMatchObject({ url: on(o, '/about/'), last_status: 200 });
+  });
+
+  it.each<[string, Record<string, number | string>, string[]]>([
+    ['neither answers', { '/about': 404, '/about/': 404 }, ['/about', '/about/']],
+    [
+      'the other redirects back',
+      { '/about': 410, '/about/': '/about' },
+      ['/about', '/about/', '/about'],
+    ],
+    [
+      'the other is on another host',
+      { '/about': 404, '/about/': 'https://elsewhere.example/' },
+      ['/about', '/about/'],
+    ],
+  ])('stays as typed, stored with what it answered, where %s', async (_what, site, asked) => {
+    const o = await owner();
+    h.site = site;
+    const [status, body] = await add(o.site.id, '/about');
+    expect([status, body.added, body.servedAt]).toEqual([201, true, undefined]);
+    expect(body.page).toMatchObject({ last_status: site['/about'] });
+    expect(askedPaths()).toEqual(asked);
+    expect(await row(o)).toMatchObject({
+      url: on(o, '/about'),
+      last_status: site['/about'],
+      last_state: { status: site['/about'], words: null, crawlers: {} },
+      last_changed_at: null,
+    });
+  });
+
+  it('is not asked at its other spelling once it has worked for us', async () => {
+    const o = await owner();
+    await audit(o, '/about', '/about');
+    h.site = { '/about': 404, '/about/': 200 };
+    await add(o.site.id, '/about');
+    expect(askedPaths()).toEqual(['/about']);
+    expect(await row(o)).toMatchObject({ url: on(o, '/about'), last_status: 404 });
+  });
+
+  it.each<[string, Record<string, number | string>]>([
+    ['no answer', {}],
+    ['a 503', { '/about': 503 }],
+    ['a refusal', { '/about': 403 }],
+    ['a redirect loop', { '/about': '/x', '/x': '/about' }],
+    ['a redirect to another host', { '/about': 'https://elsewhere.example/about' }],
+  ])('is stored unread on %s', async (_what, site) => {
+    const o = await owner();
+    h.site = site;
+    expect((await add(o.site.id, '/about'))[0]).toBe(201);
+    expect(await row(o)).toMatchObject({ last_state: null, last_checked_at: null });
+    expect(h.asked.every(([url]) => new URL(url).host === o.site.host)).toBe(true);
+  });
+
+  it('is not asked for while crawling is paused, nor past the site’s hourly count', async () => {
+    const o = await owner();
+    h.site = { '/a': 200, '/b': 200 };
+    vi.stubEnv('CRAWL_PAUSED', '1');
+    expect((await add(o.site.id, '/a'))[0]).toBe(201);
+    vi.stubEnv('CRAWL_PAUSED', '');
+    await h.db.query(
+      `insert into public.rate_limits (bucket_key, window_start, request_count)
+       values ($1, date_trunc('hour', now()), $2)`,
+      [`watched-add:site:${o.site.id}`, WATCHED_ADD_CHECKS_PER_SITE_PER_HOUR],
+    );
+    expect((await add(o.site.id, '/b'))[0]).toBe(201);
+    expect(h.asked).toEqual([]);
+  });
+
+  it('is not asked for by a request that is refused', async () => {
+    const o = await owner();
+    await fill(o, 24);
+    h.site = { '/new': 200 };
+    const refused = async (url: string) => (await add(o.site.id, url))[0];
+    expect(await refused('/p1/')).toBe(200);
+    expect(await refused('https://evil.example/a')).toBe(400);
+    expect(await refused('')).toBe(400);
+    await kept(o, '/last');
+    expect(await refused('/new')).toBe(409);
+    as(null);
+    expect(await refused('/new')).toBe(401);
+    const stranger = await owner();
+    expect((await add(o.site.id, '/new'))[0]).toBe(404);
+    const free = await owner('free');
+    expect((await add(free.site.id, '/new'))[0]).toBe(402);
+    as(stranger);
+    expect(h.asked).toEqual([]);
+  });
+});
+
 describe('its calls to the database', () => {
   const requests = () =>
     h.log.map((calls) => {
@@ -525,7 +729,24 @@ describe('its calls to the database', () => {
     return { access: requests().slice(0, 4).sort(), own: requests().slice(4) };
   };
 
-  it('are 5 to list, 6 to add and 5 to remove', async () => {
+  it('are 2 more to add with a full audit to read, and 3 more for a 404 at its address', async () => {
+    const o = await owner();
+    await audit(o, '/other', '/other');
+    const looked = ['watched_pages select', 'checks select', 'page_results select'];
+    const { own } = await during(() => add(o.site.id, '/a'));
+    expect(own).toEqual([...looked, 'increment_rate_limit', 'watched_pages insert']);
+    h.site = { '/b': 404 };
+    expect((await during(() => add(o.site.id, '/b'))).own).toEqual([
+      ...looked,
+      'increment_rate_limit',
+      'changes select',
+      'checks select',
+      'page_results select',
+      'watched_pages insert',
+    ]);
+  });
+
+  it('are 5 to list, 8 to add and 5 to remove', async () => {
     const o = await owner();
     const id = await kept(o);
     // The seat's cover, the site, and the viewer: the seat and its account.
@@ -536,7 +757,13 @@ describe('its calls to the database', () => {
     });
     expect(await during(() => add(o.site.id, '/a'))).toEqual({
       access,
-      own: ['watched_pages select', 'watched_pages insert'],
+      // The site's latest audit, of which there is none here, and the hour's count of pages asked.
+      own: [
+        'watched_pages select',
+        'checks select',
+        'increment_rate_limit',
+        'watched_pages insert',
+      ],
     });
     expect(await during(() => call('DELETE', o.site.id, { id }))).toEqual({
       access,

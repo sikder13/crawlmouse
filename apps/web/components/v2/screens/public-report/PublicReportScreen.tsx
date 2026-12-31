@@ -264,7 +264,7 @@ export function PublicReportScreen({
               />
             </svg>
             <span>
-              <b>White-label, under your own name and logo, comes with Agency.</b>
+              <b>White-label, under your own name and logo, is coming to Agency.</b>
               {offer.agencyClosed
                 ? ' Agency opens shortly and is not on sale yet; every report today carries the Crawlmouse name.'
                 : null}

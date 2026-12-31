@@ -75,6 +75,40 @@ describe.each([
   });
 });
 
+describe('the "Pro" mark', () => {
+  const SWITCHES = ['V2_MONITORING_UI', 'V2_MONITORING_ENGINE', 'V2_INCIDENT_ALERTS'];
+  const tagged = (name: AccountPreview, userId?: string | null) =>
+    nav(name, userId)
+      .filter((n) => n.tag !== null)
+      .map((n) => [n.label, n.tag]);
+  const OFF = [
+    ['Competitors', 'Pro'],
+    ['Reports', 'Pro'],
+  ];
+  const ON = [['Timeline', 'Pro'], ['Alerts', 'Pro'], ...OFF];
+  const same = (a: unknown[], b: unknown[]) => expect([...a].sort()).toEqual([...b].sort());
+
+  it('is on Timeline and Alerts too on Free, with the switches on for the reader', () => {
+    same(tagged('clean'), OFF);
+    for (const name of SWITCHES) vi.stubEnv(name, '1');
+    same(tagged('clean'), ON);
+    for (const name of SWITCHES) vi.stubEnv(name, 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', LAB);
+    same(tagged('clean', LAB), ON);
+    same(tagged('clean', CUSTOMER), OFF);
+  });
+
+  it('is not on Alerts while its page is not the account’s incidents', () => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    same(tagged('clean'), [['Timeline', 'Pro'], ...OFF]);
+  });
+
+  it('is on no entry on Pro or Agency', () => {
+    for (const name of SWITCHES) vi.stubEnv(name, '1');
+    for (const name of ['home', 'withheld'] as const) expect(tagged(name)).toEqual([]);
+  });
+});
+
 describe('Today, on Agency', () => {
   it('has no address, so it is marked coming, while V2_AGENCY_TODAY is off', () => {
     expect(today(nav('withheld'))).toBeNull();

@@ -155,7 +155,7 @@ const at = (hour: number) => `2026-12-29T${String(hour).padStart(2, '0')}:00:00.
 
 describe('the stored messages', () => {
   it('are every kind, status and channel, newest first', async () => {
-    const id = await w.open();
+    const id = await w.open({ cause_key: '["blocked","robots",["GPTBot"]]' });
     const about = { incident_id: id, level: 'urgent' };
     await store({
       ...about,
@@ -206,11 +206,11 @@ describe('the stored messages', () => {
 
     const { main, text, html } = await drawn();
     const changed = `, ${HOST}. What changed: ${FIVE_PART.what_changed}`;
-    const recorded = (hour: number) => `Recorded Tue 29 Dec, ${hour}:00`;
+    const recorded = (hour: number) => `Recorded Tue 29 Dec, ${hour}:00 UTC`;
     expect(rows(main)).toEqual([
       [
         recorded(16),
-        `Incident recovered${changed}`,
+        `Incident recovered, ${HOST}. GPTBot is allowed again.`,
         'o…@example.test',
         'Email',
         'Warning: Not sentDestination removed',
@@ -219,21 +219,56 @@ describe('the stored messages', () => {
       [recorded(14), `Weekly digest, ${HOST}.`, 'o…@example.test', 'Email', 'Unverified: Waiting'],
       [
         recorded(13),
-        `Incident recovered${changed}`,
+        `Incident recovered, ${HOST}. GPTBot is allowed again.`,
         'o…@example.test',
         'Email',
         `Problem: Failed${S.bounced}`,
       ],
       [recorded(12), `Incident still open${changed}`, 'A webhook', 'Webhook', 'Warning: Not sent'],
       [recorded(11), `Incident not answered${changed}`, '#alerts', 'Slack', 'Problem: Failed'],
-      ['Tue 29 Dec, 10:00', `Incident opened${changed}`, 'o…@example.test', 'Email', 'OK: Sent'],
+      [
+        'Tue 29 Dec, 10:00 UTC',
+        `Incident opened${changed}`,
+        'o…@example.test',
+        'Email',
+        'OK: Sent',
+      ],
     ]);
     expect(main.querySelector('h1')!.textContent).toBe('2 of 7 messages failed.');
     for (const code of ['recipient_gone', 'daily_cap']) expect(html).not.toContain(code);
-    expect(text).toContain(S.lastFailed('Tue 29 Dec, 13:00'));
+    expect(text).toContain(S.lastFailed('Tue 29 Dec, 13:00 UTC'));
     expect(text).toContain(S.holds(90, SENT_MAX));
     expect(text).toContain(S.older);
     expect(text).not.toMatch(/delivered/i);
+  });
+
+  it.each([
+    [
+      '["blocked","robots",["OAI-SearchBot"]]',
+      'OAI-SearchBot is blocked by robots.txt',
+      ' OAI-SearchBot is allowed again.',
+    ],
+    [
+      '["blocked","robots",["Bingbot","ChatGPT-User","Claude-SearchBot","Googlebot","OAI-SearchBot","PerplexityBot"]]',
+      'Bingbot, ChatGPT-User, Claude-SearchBot, Googlebot, OAI-SearchBot and 1 more are blocked by robots.txt',
+      ' Bingbot and 5 more are allowed again.',
+    ],
+    [
+      '["text",null,300,"/pricing"]',
+      '/pricing lost most of its text: it had 300 words',
+      ' The page /pricing has its text back.',
+    ],
+    // A cause that names neither: the problem is still not said to be what changed.
+    ['robots:oai-searchbot', 'OAI-SearchBot is blocked by robots.txt', ''],
+  ])('a recovery about %s says that it ended, and its alert what changed', async (...row) => {
+    const [cause_key, what_changed, ended] = row;
+    const incident_id = await w.open({ cause_key, five_part: { ...FIVE_PART, what_changed } });
+    await store({ incident_id, message_kind: 'opened', created_at: at(9) });
+    await store({ incident_id, message_kind: 'recovered', created_at: at(10) });
+    expect(messages((await drawn()).main)).toEqual([
+      `Incident recovered, ${HOST}.${ended}`,
+      `Incident opened, ${HOST}. What changed: ${what_changed}`,
+    ]);
   });
 
   it('links to the incident of the newest one that failed, and the link opens it', async () => {
@@ -420,7 +455,7 @@ describe('how far back, and how many', () => {
     // 90 days before Wed 30 Dec 2026 is Thu 1 Oct.
     await store({ created_at: '2026-10-01T00:00:00.000Z' });
     await store({ created_at: '2026-09-30T23:59:59.000Z' });
-    expect(rows((await drawn()).main).map((r) => r[0])).toEqual(['Recorded Thu 1 Oct, 00:00']);
+    expect(rows((await drawn()).main).map((r) => r[0])).toEqual(['Recorded Thu 1 Oct, 00:00 UTC']);
   });
 
   it('at the limit says nothing was left out, and over it lists the newest and says so', async () => {
@@ -512,7 +547,7 @@ describe('what one request asks of the database', () => {
     expect(of(h.session, 'incidents')).toEqual([
       [
         ['from', 'incidents'],
-        ['select', 'id, site_id, five_part'],
+        ['select', 'id, site_id, cause_key, five_part'],
         ['in', 'id', [id]],
         ['in', 'site_id', [w.siteId]],
       ],

@@ -172,6 +172,50 @@ const many = (n: number, closed = false) =>
     [w.siteId, n, closed],
   );
 
+describe('on Free', () => {
+  const TITLE = 'Incident alerts are on Pro.';
+  const free = () => madeEarlier(() => w.tier('free'));
+  afterAll(async () => {
+    await madeEarlier(() => w.tier('pro'));
+  });
+  const actions = (main: Element) =>
+    [...main.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+
+  it.each([undefined, 'rules', 'sent'])(
+    '?tab=%s says what Pro sends, with one orange action, and no tab, table or stored incident',
+    async (tab) => {
+      await w.open();
+      await free();
+      const { main, text, document } = await drawn(tab);
+      expect(main.querySelector('h1')!.textContent).toBe(TITLE);
+      expect(text).toContain(
+        'Pro watches your site every day and reads robots.txt every hour. When a crawler loses access you get one message with what changed, where, the likely cause and one next step.',
+      );
+      expect(main.querySelector('table, nav')).toBeNull();
+      expect(text).not.toMatch(/No incident is open|Sent log|GPTBot/);
+      // The account has been on Pro, but has had no trial.
+      expect(actions(main)).toEqual([
+        ['Start 14 days of Pro', '/settings/plan'],
+        ['Compare plans', '/pricing'],
+      ]);
+      expect(document.querySelectorAll('[data-v2-primary]')).toHaveLength(1);
+      // The menu's count of sites is still read; no incident, message or rule is.
+      expect(text).not.toContain('Sample data');
+      const tables = [...h.session, ...h.admin].map((r) => String((r as Call[])[0]![1]));
+      expect(tables.filter((t) => /incident|alert|change|check/.test(t))).toEqual([]);
+      expect(tables).toContain('sites');
+    },
+  );
+
+  it('with incident alerts off, is the page as it was', async () => {
+    await free();
+    vi.stubEnv('V2_INCIDENT_ALERTS', '');
+    const { text } = await drawn();
+    expect(text).toContain(COPY.sample);
+    expect(text).not.toContain(TITLE);
+  });
+});
+
 describe('the stored incidents', () => {
   it('are the owner’s rows, each with its own link, and every link opens that incident', async () => {
     const at = '2026-12-29T09:00:00.000Z';
@@ -213,7 +257,7 @@ describe('the stored incidents', () => {
     const changed = FIVE_PART.what_changed;
     expect(rows(main)).toEqual([
       [
-        'Tue 29 Dec, 08:00',
+        'Tue 29 Dec, 08:00 UTC',
         'Problem: Urgent',
         open(HOST, changed),
         `Warning: Open${COPY.unanswered}`,
@@ -221,27 +265,27 @@ describe('the stored incidents', () => {
         '1 day',
       ],
       [
-        'Mon 28 Dec, 08:00',
+        'Mon 28 Dec, 08:00 UTC',
         'Warning: Worth knowing',
         open('blog.lab.crawlmouse.com', 'The pricing page lost its text.'),
-        'Warning: OpenSomeone is on it since Tue 29 Dec, 09:00',
+        'Warning: OpenSomeone is on it since Tue 29 Dec, 09:00 UTC',
         COPY.nobodyYet,
         '2 days',
       ],
       [
-        'Sun 27 Dec, 08:00',
+        'Sun 27 Dec, 08:00 UTC',
         'Problem: Urgent',
         open(HOST, changed),
-        'OK: RecoveredProven Sun 27 Dec, 10:20',
-        COPY.nobodyYet,
+        'OK: RecoveredProven Sun 27 Dec, 10:20 UTC',
+        COPY.nobody,
         '2 h 20 min',
       ],
       [
-        'Sat 26 Dec, 08:00',
+        'Sat 26 Dec, 08:00 UTC',
         'For the record',
         open(HOST, COPY.noParts),
         'ClosedIntended',
-        COPY.nobodyYet,
+        COPY.nobody,
         '3 days',
       ],
     ]);
@@ -256,6 +300,20 @@ describe('the stored incidents', () => {
       );
       expect(opened).toContain(i === 1 ? 'blog.lab.crawlmouse.com' : HOST);
       expect(opened).not.toContain(COPY.sample);
+    }
+  });
+
+  it('names the account’s time zone with each time', async () => {
+    await w.rows(`update public.accounts set timezone = 'America/New_York' where id = $1`, [
+      w.accountId,
+    ]);
+    try {
+      await w.open({ closed_at: '2026-12-29T09:00:00.000Z', close_reason: 'recovered' });
+      const [opened, , , state] = rows((await drawn()).main)[0]!;
+      expect(opened).toBe('Tue 29 Dec, 03:00 EST');
+      expect(state).toBe('OK: RecoveredProven Tue 29 Dec, 04:00 EST');
+    } finally {
+      await w.rows(`update public.accounts set timezone = 'UTC' where id = $1`, [w.accountId]);
     }
   });
 

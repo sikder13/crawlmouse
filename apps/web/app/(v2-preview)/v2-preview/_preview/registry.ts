@@ -407,13 +407,12 @@ export const PREVIEWS: PreviewEntry[] = [
   // The stand-in Free account has sent nothing, so there is no open fix to act on.
   { path: '/v2-preview/screens/alerts/free', name: 'Alerts, free', kind: 'screen', orange: 0 },
   { path: '/v2-preview/screens/alerts/slack-failed', name: 'Alerts, Slack failed', kind: 'screen' },
-  // Issue #646, behind V2_MONITORING_UI. A Free account with nothing found has nothing to act on.
+  // Issue #646, behind V2_MONITORING_UI. Free is sent no incident: its orange element starts Pro.
   { path: '/v2-preview/screens/incidents', name: 'Incidents', kind: 'screen' },
   {
     path: '/v2-preview/screens/incidents/free',
-    name: 'Incidents, free, none yet',
+    name: 'Incidents, free, on Pro',
     kind: 'screen',
-    orange: 0,
   },
   { path: '/v2-preview/screens/incidents/rules', name: 'Incidents, the rules', kind: 'screen' },
   { path: '/v2-preview/screens/incidents/sent', name: 'Incidents, the sent log', kind: 'screen' },
@@ -460,8 +459,8 @@ export const PREVIEWS: PreviewEntry[] = [
       { name: 'opened', query: '?kind=opened', orange: 1 },
     ],
   },
-  // Issue #696, behind V2_MONITORING_UI. The orange element opens the open incident; with none open
-  // the page asks nothing of the reader.
+  // Issue #696, behind V2_MONITORING_UI. The orange element opens the open incident, or on Free starts
+  // Pro; with none open on a paid plan the page asks nothing of the reader.
   { path: '/v2-preview/screens/timeline', name: 'Timeline, an incident open', kind: 'screen' },
   {
     path: '/v2-preview/screens/timeline/unchanged',
@@ -488,6 +487,12 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 0,
   },
   {
+    path: '/v2-preview/screens/timeline/repeated',
+    name: 'Timeline, many changes alike in a day',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
     path: '/v2-preview/screens/timeline/checking',
     name: 'Timeline, Check now under way',
     kind: 'screen',
@@ -503,7 +508,6 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/timeline/free',
     name: 'Timeline, Free',
     kind: 'screen',
-    orange: 0,
   },
   // The section's orange element is "Add page", which only an owner is offered.
   {
@@ -619,7 +623,8 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   // Issue #647, from the boards' fixtures: the Today board and per-client routing (V2_AGENCY_TODAY),
-  // the reports list and a proof report (V2_PROOF_REPORTS_V1). A proof report asks nothing.
+  // the reports list and a proof report (V2_PROOF_REPORTS_V1). A proof report asks nothing, nor
+  // does the list before the first one.
   { path: '/v2-preview/screens/agency/today', name: 'Agency, Today', kind: 'screen' },
   {
     path: '/v2-preview/screens/agency/today/none',
@@ -648,6 +653,7 @@ export const PREVIEWS: PreviewEntry[] = [
     path: '/v2-preview/screens/reports/proof-list/none',
     name: 'Proof reports, none yet',
     kind: 'screen',
+    orange: 0,
   },
   {
     path: '/v2-preview/screens/reports/proof-report',
@@ -1028,7 +1034,8 @@ export const PREVIEWS: PreviewEntry[] = [
     orange: 0,
   },
   // Issue #767, V2_WEBHOOKS_AND_DEPLOY_HOOKS: nothing stored, a webhook and one site's hook, and both
-  // just created, with the values shown once made up. None has a primary action.
+  // just created, with the values shown once made up; then Free with a webhook kept from a paid plan.
+  // None has a primary action.
   {
     path: '/v2-preview/screens/settings/integrations/tools',
     name: 'Settings, Integrations, no webhook yet',
@@ -1044,6 +1051,12 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/settings/integrations/tools/created',
     name: 'Settings, Integrations, just created',
+    kind: 'screen',
+    orange: 0,
+  },
+  {
+    path: '/v2-preview/screens/settings/integrations/tools/free',
+    name: 'Settings, Integrations, a webhook kept on Free',
     kind: 'screen',
     orange: 0,
   },

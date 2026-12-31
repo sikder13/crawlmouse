@@ -423,11 +423,34 @@ describe('its calls to the database', () => {
     expect(h.log).toHaveLength(13);
   });
 
-  it('are 12 with watched pages, whose look settles the row later', async () => {
+  it('are 13 with watched pages: no settling, and one write of what robots.txt says to each crawler', async () => {
     const o = await owner();
     await watchPage(o);
     expect((await press(o.site.id)).status).toBe(200);
-    expect(h.log).toHaveLength(12);
-    expect(requests()).not.toContain('looks update');
+    expect(requests().slice(4)).toEqual([
+      'sites select',
+      'accounts select',
+      'looks select',
+      'increment_rate_limit',
+      'looks insert',
+      'looks select',
+      'looks select',
+      'watched_pages select',
+      'looks update',
+    ]);
+    expect(h.log).toHaveLength(13);
+    // The row is opened before robots.txt is read, so its insert cannot hold the answer. The pages'
+    // look, a job of its own, settles the row.
+    const { rows } = await h.db.query(
+      'select outcome, reason, crawler_access from public.looks where site_id = $1',
+      [o.site.id],
+    );
+    expect(rows).toEqual([
+      {
+        outcome: 'failed',
+        reason: 'not_finished',
+        crawler_access: expect.objectContaining({ GPTBot: { allowed: expect.any(Array) } }),
+      },
+    ]);
   });
 });

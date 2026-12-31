@@ -233,21 +233,6 @@ describe('/timeline, which site', () => {
     expect(none).not.toContain('results start on');
   });
 
-  it('reads when each site was added', async () => {
-    const read = await readTimeline(
-      sessionOver(h.db, { id: pro.id, email: pro.email }, []),
-      { tier: 'pro', account: { id: pro.accountId, timezone: 'UTC' } },
-      undefined,
-      new Date(),
-    );
-    if (read.kind !== 'site') throw new Error(read.kind);
-    const { rows } = await h.db.query<{ created_at: Date }>(
-      'select created_at from public.sites where id = $1',
-      [pro.site.id],
-    );
-    expect(Date.parse(read.input.siteAddedAt!)).toBe(rows[0]!.created_at.getTime());
-  });
-
   it('is the one named, when it is the account’s', async () => {
     const { html, text } = await open(pro, { site: second.id });
     expect(html).toContain(`<option value="${second.id}" selected=""`);
@@ -432,6 +417,21 @@ describe('/timeline’s crawler strip, from full checks (issue #782)', () => {
     const other = (await open(pro, { site: second.id })).text;
     expect(other).toContain('SecondBot');
     expect(other).not.toMatch(/MineBot|AgencyBot|has not been checked in the last/);
+    // The second site has no look, so the grid's results are its audit's; the first has one.
+    const fromAudits = 'Results from full audits; daily results start with the next daily look';
+    expect(other).toContain(fromAudits);
+    expect(other).not.toContain('There are no day-by-day results yet.');
+    expect(text).not.toContain(fromAudits);
+  });
+
+  it('counts the same days over the grid and under the table', async () => {
+    // Its oldest check that counts is five days old.
+    const { text } = await open(pro);
+    expect(text).toContain('The last 6 days, oldest on the left and today on the right.');
+    expect(text).toContain('Showing 6 of 90 days.');
+    const other = (await open(agency)).text;
+    expect(other).toContain('The last 4 days, oldest on the left and today on the right.');
+    expect(other).toContain('Showing 4 days. Agency keeps 12 months.');
   });
 
   it('reads them with one select of five columns, newest first', async () => {

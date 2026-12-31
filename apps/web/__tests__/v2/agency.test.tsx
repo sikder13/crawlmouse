@@ -116,6 +116,28 @@ describe('the client matrix against Final-Ag-Matrix', () => {
     expect(main(html)).toMatch(/granitepeak\.example[\s\S]*?>withheld</);
   });
 
+  it('is stacked on a phone as the Today board is: the same table, each cell under its column’s name', () => {
+    const doc = new JSDOM(main(html)).window.document;
+    const table = doc.querySelector('table[aria-label="Client matrix"]')!;
+    const today = new JSDOM(
+      render('/v2-preview/screens/agency/today'),
+    ).window.document.querySelector('table[aria-label="Clients today"]')!;
+    const frame = (t: Element) => t.closest('[class*="stacked"]')?.className;
+    expect(frame(table)).toBeTruthy();
+    expect(frame(table)).toBe(frame(today));
+    expect(table.getAttribute('role')).toBe('table');
+    const heads = [...table.querySelectorAll('thead th')].map((th) => th.textContent);
+    for (const row of table.querySelectorAll('tbody tr')) {
+      const [host, ...cells] = [...row.children];
+      expect([host!.tagName, host!.querySelector('[aria-hidden]')]).toEqual(['TH', null]);
+      expect(
+        cells.map((c) => c.querySelector('[class*="cellName"][aria-hidden="true"]')?.textContent),
+      ).toEqual(heads.slice(1));
+    }
+    // A wider screen draws the table as it was: no shade at its edges.
+    expect(doc.querySelector('[class*="edgeStart"]')).toBeNull();
+  });
+
   it('has no price or limit of the artboard’s that the data does not hold', () => {
     expect(html).not.toContain('$69');
     expect(html).toContain(`$${AGENCY_MONTHLY} a month`);
@@ -763,9 +785,8 @@ describe('client reports for a reader who is not offered the forms', () => {
 
   it('each table that heads its rows carries the class that takes the line off the last row’s header', () => {
     for (const file of [
-      'agency/MatrixScreen.tsx',
       'agency/ClientScreen.tsx',
-      // The before-and-after page's tables, and issue #647's.
+      // The client matrix, the before-and-after page's tables, and issue #647's.
       'agency/StackedTable.tsx',
       'agency/ReportsScreen.tsx',
       'seats/SeatsScreen.tsx',

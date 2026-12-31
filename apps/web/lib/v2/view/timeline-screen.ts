@@ -6,7 +6,10 @@ import type { Tier } from '../../entitlement-v2';
 import type { OpenIncident, TimelineSite } from '../account/timeline-read';
 import { TIMELINE_COPY as COPY } from '../copy/timeline';
 import { FivePartsSchema } from '../monitor/five-parts';
+import type { RailLabel } from './account-actions';
 import { viewerShell, type FrameViewer, type ShellView } from './account-shell';
+import type { HeadlineAction } from './dashboard-pro';
+import { freePlanActions, type FreePlanReader } from './free-plan';
 import {
   timelineView,
   type TimelineEvent,
@@ -25,6 +28,8 @@ export interface TimelineScreenView {
   incident: { text: string; href: string } | null;
   /** Null for an account with no site. */
   view: TimelineView | null;
+  /** On Free, the ways to a plan that keeps a history; none on a paid plan. */
+  planActions: HeadlineAction[];
   /** The site's manual looks of the last 24 hours, for "Check now" to find its own in. */
   manualLooks: ManualLookSeen[];
 }
@@ -52,7 +57,7 @@ export const manualLooks = (looks: readonly TimelineLook[], now: string): Manual
     .filter((l) => l.kind === 'manual_look' && Date.parse(l.started_at) > Date.parse(now) - DAY_MS)
     .map((l) => ({ id: l.id, state: seen(l) }));
 
-type Reader = FrameViewer & { tier: Tier; limits: { sites: number } };
+type Reader = FrameViewer & FreePlanReader & { tier: Tier; limits: { sites: number } };
 
 const RANK: Record<OpenIncident['level'], number> = {
   urgent: 2,
@@ -78,18 +83,24 @@ export function incidentShown(
   };
 }
 
-const frame = (viewer: Reader, sites: readonly TimelineSite[]) =>
+/** The frame of a page that reads the account's sites and none of its other records. */
+export const sitesFrame = (
+  viewer: FrameViewer & { limits: { sites: number } },
+  sites: readonly TimelineSite[],
+  current: RailLabel,
+) =>
   viewerShell(viewer, {
-    current: 'Changes',
+    current,
     hosts: sites.filter((s) => !s.staging).map((s) => s.host),
     siteLimit: viewer.limits.sites,
   });
 
 export const noSiteTimeline = (viewer: Reader): TimelineScreenView => ({
-  shell: frame(viewer, []),
+  shell: sitesFrame(viewer, [], 'Changes'),
   site: null,
   incident: null,
   view: null,
+  planActions: [],
   manualLooks: [],
 });
 
@@ -104,7 +115,7 @@ export function timelineScreenView(
 ): TimelineScreenView {
   const { sites, site, input, incidents } = read;
   return {
-    shell: frame(viewer, sites),
+    shell: sitesFrame(viewer, sites, 'Changes'),
     site: {
       id: site.id,
       host: site.host,
@@ -113,6 +124,7 @@ export function timelineScreenView(
     // Free is not watched, and shows no history.
     incident: input.plan === 'free' ? null : incidentShown(incidents, input.events),
     view: timelineView(input),
+    planActions: input.plan === 'free' ? freePlanActions(viewer) : [],
     manualLooks: manualLooks(input.looks, input.now),
   };
 }

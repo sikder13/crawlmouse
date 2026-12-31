@@ -7,6 +7,9 @@ import { VisuallyHidden } from '../../VisuallyHidden';
 import { CopyText } from '../segment/CopyText';
 import styles from './IntegrationsScreen.module.css';
 
+/** Where the account's outgoing webhook is saved, tested and removed. */
+export const WEBHOOK_ROUTE = '/api/integrations/webhook';
+
 /** What a route answered: `body` is null for an answer that is not a JSON object. */
 export interface Answer {
   status: number;

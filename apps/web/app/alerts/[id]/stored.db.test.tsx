@@ -132,7 +132,7 @@ describe('a stored incident', () => {
     await expect(layout(id)).resolves.toBe('the page');
     const { html, main, text } = await drawn(id);
     expect(main.querySelector('h1')!.textContent).toBe(`An incident is open on ${HOST}.`);
-    expect(text).toMatch(/Urgent · opened Tue 29 Dec, \d\d:\d\d/);
+    expect(text).toMatch(/Urgent · opened Tue 29 Dec, \d\d:\d\d [A-Z]/);
     expect(text).toContain('Nobody has answered yet.');
     expect(
       [...main.querySelectorAll('[data-v2-part]')].map((p) => p.querySelector('dd')!.textContent),
@@ -154,7 +154,9 @@ describe('a stored incident', () => {
     const closed_at = '2026-12-29T09:00:00.000Z';
     const recovered = await drawn(await w.open({ closed_at, close_reason: 'recovered' }));
     expect(recovered.text).toContain(`The incident on ${HOST} has recovered.`);
-    expect(recovered.text).toMatch(/opened Tue 29 Dec, \d\d:\d\d · closed Tue 29 Dec, \d\d:\d\d/);
+    expect(recovered.text).toMatch(
+      /opened Tue 29 Dec, \d\d:\d\d \S+ · closed Tue 29 Dec, \d\d:\d\d [A-Z]/,
+    );
     const replaced = await drawn(await w.open({ closed_at, close_reason: 'superseded' }));
     expect(replaced.text).toContain('Another incident took its place.');
     expect(replaced.main.querySelector('[data-v2-primary]')).toBeNull();
@@ -244,15 +246,15 @@ describe('who was told, and when', () => {
     });
     const { main, text } = await drawn(id);
     expect(steps(main)).toEqual([
-      ['Tue 29 Dec, 08:00', H.opened, H.notAMessage, 'Warning: Opened'],
-      ['Tue 29 Dec, 08:02', H.messages.opened, 'o…@example.test, by email', 'OK: Sent'],
-      ['Tue 29 Dec, 08:03', H.messages.opened, '#alerts, by Slack', 'Problem: Failed'],
-      ['Tue 29 Dec, 08:04', H.messages.opened, 'm…@example.test, by email', 'Problem: Bounced'],
-      ['Tue 29 Dec, 08:05', H.messages.opened, 'A webhook', 'Warning: Not sent'],
-      ['Tue 29 Dec, 08:30', H.acknowledged, H.notAMessage, 'OK: Acknowledged'],
-      ['Tue 29 Dec, 09:00', H.closed, H.notAMessage, 'OK: Recovered'],
+      ['Tue 29 Dec, 08:00 UTC', H.opened, H.notAMessage, 'Warning: Opened'],
+      ['Tue 29 Dec, 08:02 UTC', H.messages.opened, 'o…@example.test, by email', 'OK: Sent'],
+      ['Tue 29 Dec, 08:03 UTC', H.messages.opened, '#alerts, by Slack', 'Problem: Failed'],
+      ['Tue 29 Dec, 08:04 UTC', H.messages.opened, 'm…@example.test, by email', 'Problem: Bounced'],
+      ['Tue 29 Dec, 08:05 UTC', H.messages.opened, 'A webhook', 'Warning: Not sent'],
+      ['Tue 29 Dec, 08:30 UTC', H.acknowledged, H.notAMessage, 'OK: Acknowledged'],
+      ['Tue 29 Dec, 09:00 UTC', H.closed, H.notAMessage, 'OK: Recovered'],
       [
-        'Tue 29 Dec, 09:01',
+        'Tue 29 Dec, 09:01 UTC',
         H.messages.recovered,
         'o…@example.test, by email',
         'Unverified: Waiting',
@@ -264,7 +266,7 @@ describe('who was told, and when', () => {
   it('gives the times in the account’s time zone', async () => {
     const id = await w.open();
     await zoned('Asia/Tokyo');
-    expect(steps((await drawn(id)).main)[0]![0]).toBe('Tue 29 Dec, 17:00');
+    expect(steps((await drawn(id)).main)[0]![0]).toBe('Tue 29 Dec, 17:00 GMT+9');
   });
 
   it('marked as intended, it says so and that it closed, and names nobody', async () => {
@@ -553,7 +555,9 @@ describe('answering it', () => {
       await vi.waitFor(() => act(async () => expect(refreshed).not.toBeNull()));
       await act(async () => refreshed!);
 
-      expect(host.textContent).toMatch(/Someone has been on it since \w{3} \d+ \w{3}, \d\d:\d\d\./);
+      expect(host.textContent).toMatch(
+        /Someone has been on it since \w{3} \d+ \w{3}, \d\d:\d\d \S+\./,
+      );
       expect(host.textContent).not.toContain(INCIDENTS_COPY.unansweredYet);
       const status = host.querySelector('main [role="status"]')!;
       expect(status.textContent).toBe(words);

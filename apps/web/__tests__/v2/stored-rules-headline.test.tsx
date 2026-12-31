@@ -13,6 +13,8 @@ import { AlertsTabs } from '../../components/v2/screens/alerts/AlertsTabs';
 import styles from '../../components/v2/screens/alerts/Incidents.module.css';
 import { INCIDENTS_COPY } from '../../lib/v2/copy/incidents';
 import { listOf } from '../../lib/v2/format';
+import { maskAddresses } from '../../lib/v2/monitor/sent-list';
+import { withMaskedShell } from '../../lib/v2/view/stored-rules';
 
 const S = INCIDENTS_COPY.storedRules;
 const h1 = (el: ReactElement) =>
@@ -52,6 +54,20 @@ describe('the stored rules’ headline', () => {
     const el = titled('rules', title);
     expect(el.textContent).toBe(title);
     expect(whole(el)).toEqual(addresses);
+  });
+
+  it('stays masked under a frame whose email and account block are whole (issue #807)', () => {
+    const data = alertsTabPreview('rules');
+    const me = { ...data.shell.me, account: 'Shop of boss@shop.example', email: 'me@shop.example' };
+    const title = S.title('m…@shop.example');
+    const shown = withMaskedShell(
+      { ...data, shell: { ...data.shell, me, switcher: null }, head: { ...data.head, title } },
+      maskAddresses,
+    );
+    const { document } = new JSDOM(renderToStaticMarkup(<AlertsTabs data={shown} />)).window;
+    expect(document.querySelector('[data-v2-rail-email]')!.textContent).toBe(me.email);
+    expect(document.querySelector('[data-v2-account-block] b')!.textContent).toBe(me.account);
+    expect(whole(document.querySelector('main h1')!)).toEqual(['m…@shop.example']);
   });
 
   it('a title with no address, and the other tabs’, are plain text as before', () => {

@@ -20,6 +20,7 @@ import { checkoutOpen } from './account-shell';
 import { titleAmong } from './fix-title';
 import { effortText } from './segment/fixes';
 import { FREE_FIXES } from './free-fixes';
+import { incidentAlertsOn, monitoringUiOn, webhooksOn } from '../sprint-switch';
 import { proofHref, standingProof } from './fix-proof-link';
 import { nextCheckLine, type NextChecks } from './site';
 import type { SiteRowView } from './dashboard';
@@ -125,15 +126,23 @@ const WEEKDAYS_LONG = [
 /** The open fixes, then this many more named with a Pro tag, as the design lists them. */
 const PRO_NAMED = 3;
 
+/** What the Pro action reads of an account: its state, and the states it has been in. */
+export interface ProReader {
+  account: {
+    state: AccountView['account']['state'];
+    state_history: readonly Pick<AccountView['account']['state_history'][number], 'state'>[];
+  };
+}
+
 /** Whether the account may still start the trial: Free, and no trial in its history (startPro). */
-export const trialOpen = (v: AccountView) =>
+export const trialOpen = (v: ProReader) =>
   v.account.state === 'free' && !v.account.state_history.some((h) => h.state.endsWith('_trial'));
 
 /**
  * The Pro action every Free screen offers: the trial while it is open, else Keep Pro. Both open
  * Plan & billing, where the choice is made on a page that states its terms (b2 Q4).
  */
-export function proAction(v: AccountView, context: string | null, primary = false): ActionView {
+export function proAction(v: ProReader, context: string | null, primary = false): ActionView {
   return action(
     'plan',
     trialOpen(v) ? COPY.startPro(TRIAL_DAYS) : COPY.keepPro(formatPlanPrice('pro')),
@@ -542,7 +551,11 @@ export function freeView(
         : COPY.proPrice(formatPlanPrice('pro'), formatPlanPrice('pro', 'year')),
       action: proAction(v, COPY.inProCard),
       buy: buyProAction(v),
-      rows: COPY.proRows(GATES.pro.sites, GATES.pro.seats, GATES.pro.slack),
+      rows: COPY.proRows(GATES.pro.sites, GATES.pro.seats, GATES.pro.slack, {
+        watched: monitoringUiOn(v.userId),
+        incidents: incidentAlertsOn(v.userId),
+        webhooks: webhooksOn(v.userId),
+      }),
     },
     limits: [
       {
