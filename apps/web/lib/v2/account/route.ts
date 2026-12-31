@@ -94,6 +94,7 @@ export const NOTICE_CODES = [
   'site_exists',
   'upgrade_required',
   'invalid_host',
+  'own_host',
   'host_refused',
   'staging_site',
   'role_refused',
