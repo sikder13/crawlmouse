@@ -13,13 +13,14 @@
  * the footer's gated links stay closed, as a client boundary cannot read the flags.
  */
 import { startTransition, useEffect, useState } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import '../../../styles/v2/tokens.css';
 import { Button } from '../../../components/v2/Button';
 import { Heading } from '../../../components/v2/Heading';
 import { PageShell } from '../../../components/v2/PageShell';
 import { LOG_IN, MARKETING_NAV } from '../../../components/v2/footer-links';
 import layout from '../../../components/v2/layout.module.css';
+import { useRefresh } from '../../../components/v2/use-refresh';
 import { ReasonCard } from '../../../components/v2/screens/support/ReasonCard';
 import styles from '../../../components/v2/screens/support/ErrorLayout.module.css';
 import { SUPPORT_COPY } from '../../../lib/v2/copy/support';
@@ -38,7 +39,7 @@ export default function AuditError({
 }) {
   const [eventId, setEventId] = useState<string | null>(null);
   const path = usePathname();
-  const router = useRouter();
+  const [, refresh] = useRefresh();
   useEffect(() => {
     let current = true;
     void reportToSentry(error).then((id) => {
@@ -56,7 +57,7 @@ export default function AuditError({
   });
   const retry = () =>
     startTransition(() => {
-      router.refresh();
+      refresh();
       reset();
     });
   return (

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import { Card } from '@/components/ui/Card';
+import { useRefresh } from '@/components/v2/use-refresh';
 import { track } from '@/lib/analytics';
 import { readReturnTo } from './post-upgrade-return';
 
@@ -17,6 +18,7 @@ const INTERVAL_MS = 1500;
  */
 export function ActivatingPro() {
   const router = useRouter();
+  const [, refresh] = useRefresh();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     let tries = 0;
@@ -34,7 +36,7 @@ export function ActivatingPro() {
           // dashboard. Only an internal /audit/<id> survives the guard (no open redirect).
           const dest = (readReturnTo() ?? '/dashboard') as Route;
           router.replace(dest);
-          router.refresh();
+          refresh();
           return;
         }
       } catch { /* transient — keep polling */ }
@@ -45,7 +47,7 @@ export function ActivatingPro() {
       }
     }, INTERVAL_MS);
     return () => { stopped = true; clearInterval(timer); };
-  }, [router]);
+  }, [router, refresh]);
 
   return (
     <Card className="border-l-4 border-l-sage flex flex-wrap items-center justify-between gap-4">

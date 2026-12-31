@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useReducer, useTransition } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useTransition } from 'react';
 
 /** How often a page still being read again is asked to draw what has come. */
 export const REDRAW_MS = 1_000;
@@ -23,6 +23,9 @@ export function useRefresh(): [refreshing: boolean, refresh: () => void] {
     const timer = setInterval(redraw, REDRAW_MS);
     return () => clearInterval(timer);
   }, [refreshing]);
-  const refresh = useCallback(() => start(() => router.refresh()), [router]);
+  // One function for the component's life, so an effect that names it is not run again.
+  const latest = useRef(router);
+  latest.current = router;
+  const refresh = useCallback(() => start(() => latest.current.refresh()), []);
   return [refreshing, refresh];
 }

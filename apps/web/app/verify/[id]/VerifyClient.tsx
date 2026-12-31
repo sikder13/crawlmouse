@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { useRefresh } from '@/components/v2/use-refresh';
 
 interface Props {
   id: string;
@@ -20,7 +20,7 @@ export function VerifyClient({ id, domain, method, token, alreadyVerified, retur
   const [verified, setVerified] = useState(alreadyVerified);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
+  const [, refresh] = useRefresh();
 
   async function check() {
     setChecking(true);
@@ -30,7 +30,7 @@ export function VerifyClient({ id, domain, method, token, alreadyVerified, retur
       const data = await res.json();
       if (data.verified) {
         setVerified(true);
-        setTimeout(() => router.refresh(), 1500);
+        setTimeout(refresh, 1500);
       } else {
         setError(`We couldn't find the ${method === 'dns_txt' ? 'DNS TXT record' : 'meta tag'} yet. Double-check it's published and try again. DNS can take a few minutes to propagate.`);
       }

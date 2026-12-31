@@ -1,7 +1,7 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRefresh } from '@/components/v2/use-refresh';
 
 /**
  * The Cancel control's work on a check's page: `POST /api/checks/[id]/cancel`, then the page asked
@@ -10,12 +10,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * deferred one (DeferredCancel) both use it.
  */
 export function useCancelCheck(checkId: string) {
-  const router = useRouter();
+  const [, readAgain] = useRefresh();
   // The latest router, so the callback stays the same while it changes.
-  const refresh = useRef(() => router.refresh());
+  const refresh = useRef(readAgain);
   useEffect(() => {
-    refresh.current = () => router.refresh();
-  }, [router]);
+    refresh.current = readAgain;
+  }, [readAgain]);
   const [cancelling, setCancelling] = useState(false);
   const [cancelFailed, setCancelFailed] = useState(false);
   const onCancel = useCallback(() => {

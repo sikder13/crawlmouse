@@ -3,8 +3,8 @@
 import type { Check } from '@crawlmouse/types/v2';
 import { jobSentence, linesOfJobs, withPagesRead } from '../../../../lib/v2/view/jobs';
 import { hourMinuteZoned } from '../../../../lib/v2/format';
-import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useRefresh } from '../../../../components/v2/use-refresh';
 import { LiveCrawlScreen } from './FirstResultsCard';
 import type { EmailOutcome } from '../../../../components/v2/screens/crawl/EmailAsk';
 import { auditHref } from '../../../../lib/v2/view/audit-hrefs';
@@ -96,12 +96,12 @@ export function LiveCrawl({
   followUp = false,
   firstResults = false,
 }: LiveCrawlProps) {
-  const router = useRouter();
+  const [, readAgain] = useRefresh();
   // The page is asked again through the latest router, without the stream reopening when it changes.
-  const refresh = useRef(() => router.refresh());
+  const refresh = useRef(readAgain);
   useEffect(() => {
-    refresh.current = () => router.refresh();
-  }, [router]);
+    refresh.current = readAgain;
+  }, [readAgain]);
   // It starts from the row's stored counts and steps, so the first frame, and the server's, says what
   // is read and at which step.
   const source = useMemo(() => {

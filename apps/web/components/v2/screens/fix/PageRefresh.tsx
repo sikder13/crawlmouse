@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRefresh } from '../../use-refresh';
 
 const Refresh = createContext<() => void>(() => {});
 
@@ -11,8 +11,8 @@ const Refresh = createContext<() => void>(() => {});
  * reads a re-check's result. Outside this provider, as in a preview, asking does nothing.
  */
 export function PageRefresh({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  return <Refresh.Provider value={() => router.refresh()}>{children}</Refresh.Provider>;
+  const [, refresh] = useRefresh();
+  return <Refresh.Provider value={refresh}>{children}</Refresh.Provider>;
 }
 
 export const usePageRefresh = () => useContext(Refresh);

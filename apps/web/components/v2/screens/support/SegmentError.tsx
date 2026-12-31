@@ -1,11 +1,12 @@
 'use client';
 
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { startTransition, useEffect, useState } from 'react';
 import { reportToSentry } from '../../../../lib/sentry-lazy';
 import { idsInPath, type SupportRequest } from '../../../../lib/v2/support/mailto';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { menuOnlyShell } from '../../../../lib/v2/view/error-shell';
+import { useRefresh } from '../../use-refresh';
 import { LiveActions } from '../account/LiveActions';
 import { ErrorScreen } from './ErrorScreen';
 
@@ -41,7 +42,7 @@ async function readShell(): Promise<ShellView | null> {
 export function SegmentError({ error, reset }: SegmentErrorProps) {
   const [eventId, setEventId] = useState<string | null>(null);
   const path = usePathname();
-  const router = useRouter();
+  const [, refresh] = useRefresh();
   useEffect(() => {
     let current = true;
     void reportToSentry(error).then((id) => {
@@ -70,7 +71,7 @@ export function SegmentError({ error, reset }: SegmentErrorProps) {
   };
   const retry = () =>
     startTransition(() => {
-      router.refresh();
+      refresh();
       reset();
     });
   return (
