@@ -12,7 +12,7 @@ import { Card } from '../../Card';
 import { Field } from '../../Field';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
 import styles from './IntegrationsScreen.module.css';

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { useLive } from '../account/LiveActions';
 import shared from '../account/AccountScreen.module.css';
 import { CardHead } from '../account/parts';

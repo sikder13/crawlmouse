@@ -7,7 +7,7 @@ import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
 import board from '../agency/BoardTable.module.css';

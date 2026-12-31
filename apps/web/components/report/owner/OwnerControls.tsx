@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useRefresh } from '@/components/v2/use-refresh';
+import { useRefresh } from '@/lib/use-refresh';
 import type { OwnershipProbe } from '@/lib/report-owner-probe';
 import { WhiteLabelControls } from './WhiteLabelControls';
 import { VisibilityControls } from './VisibilityControls';

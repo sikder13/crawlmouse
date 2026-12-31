@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRefresh } from '@/components/v2/use-refresh';
+import { useRefresh } from '@/lib/use-refresh';
 import { installDashboardRefresh } from './dashboard-refresh-logic';
 
 /**

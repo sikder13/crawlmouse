@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, type ReactNode } from 'react';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 
 const Refresh = createContext<() => void>(() => {});
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useRefresh } from '@/components/v2/use-refresh';
+import { useRefresh } from '@/lib/use-refresh';
 
 /**
  * The Cancel control's work on a check's page: `POST /api/checks/[id]/cancel`, then the page asked

@@ -20,7 +20,7 @@ import { Heading } from '../../../components/v2/Heading';
 import { PageShell } from '../../../components/v2/PageShell';
 import { LOG_IN, MARKETING_NAV } from '../../../components/v2/footer-links';
 import layout from '../../../components/v2/layout.module.css';
-import { useRefresh } from '../../../components/v2/use-refresh';
+import { useRefresh } from '../../../lib/use-refresh';
 import { ReasonCard } from '../../../components/v2/screens/support/ReasonCard';
 import styles from '../../../components/v2/screens/support/ErrorLayout.module.css';
 import { SUPPORT_COPY } from '../../../lib/v2/copy/support';

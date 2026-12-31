@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import { Card } from '@/components/ui/Card';
-import { useRefresh } from '@/components/v2/use-refresh';
+import { useRefresh } from '@/lib/use-refresh';
 import { track } from '@/lib/analytics';
 import { readReturnTo } from './post-upgrade-return';
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TODAY_COPY } from '../../../../lib/v2/copy/agency-today';
 import { Button } from '../../Button';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import shared from '../account/AccountScreen.module.css';
 import board from './BoardTable.module.css';

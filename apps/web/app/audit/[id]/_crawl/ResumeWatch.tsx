@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useRefresh } from '@/components/v2/use-refresh';
+import { useRefresh } from '@/lib/use-refresh';
 
 /** How often the page of a deferred check is asked for again once its resume time has come. */
 export const RESUME_POLL_MS = 15_000;

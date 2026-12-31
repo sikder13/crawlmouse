@@ -6,7 +6,7 @@ import { reportToSentry } from '../../../../lib/sentry-lazy';
 import { idsInPath, type SupportRequest } from '../../../../lib/v2/support/mailto';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { menuOnlyShell } from '../../../../lib/v2/view/error-shell';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { LiveActions } from '../account/LiveActions';
 import { ErrorScreen } from './ErrorScreen';
 

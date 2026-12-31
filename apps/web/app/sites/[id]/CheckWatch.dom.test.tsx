@@ -12,7 +12,7 @@ import { act, startTransition, use, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { REDRAW_MS } from '@/components/v2/use-refresh';
+import { REDRAW_MS } from '@/lib/use-refresh';
 import { FirstCheckHead, SiteHead } from '@/components/v2/screens/site/SiteHeads';
 import { fixture } from '@/lib/v2/fixtures';
 import type { CheckStanding } from '@/lib/v2/view/first-check';

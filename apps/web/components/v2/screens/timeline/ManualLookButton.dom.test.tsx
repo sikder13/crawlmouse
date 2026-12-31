@@ -14,7 +14,7 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 const { FOLLOW_MAX_MS, ManualLookButton, REFRESH_AFTER_S } = await import('./ManualLookButton');
-const { REDRAW_MS } = await import('../../use-refresh');
+const { REDRAW_MS } = await import('../../../../lib/use-refresh');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 

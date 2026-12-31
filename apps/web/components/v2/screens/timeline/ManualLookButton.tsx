@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TIMELINE_COPY } from '../../../../lib/v2/copy/timeline';
 import type { ManualLookSeen } from '../../../../lib/v2/view/timeline-screen';
 import { Button } from '../../Button';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { useLive } from '../account/LiveActions';
 import styles from './TimelineScreen.module.css';
 

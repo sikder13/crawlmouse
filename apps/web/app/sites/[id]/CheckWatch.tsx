@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckNowProvider } from '@/components/v2/screens/site/CheckNow';
-import { useRefresh } from '@/components/v2/use-refresh';
+import { useRefresh } from '@/lib/use-refresh';
 import type { SiteCheckStatus } from '@/lib/v2/view/first-check';
 import { OpenAtHash } from './OpenAtHash';
 

@@ -3,9 +3,9 @@ import { join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // A page read again with a direct `router.refresh()` can come and not be drawn, so the reader looks at
-// the old one until something else changes (components/v2/use-refresh.ts). The hook draws it.
+// the old one until something else changes (lib/use-refresh.ts). The hook draws it.
 const WEB = resolve(__dirname, '..');
-const HOOK = 'components/v2/use-refresh.ts';
+const HOOK = 'lib/use-refresh.ts';
 
 const code = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '');
 /** A file that has the router and calls, passes on or takes out its refresh. */

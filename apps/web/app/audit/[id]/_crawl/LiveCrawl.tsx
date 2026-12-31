@@ -4,7 +4,7 @@ import type { Check } from '@crawlmouse/types/v2';
 import { jobSentence, linesOfJobs, withPagesRead } from '../../../../lib/v2/view/jobs';
 import { hourMinuteZoned } from '../../../../lib/v2/format';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useRefresh } from '../../../../components/v2/use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { LiveCrawlScreen } from './FirstResultsCard';
 import type { EmailOutcome } from '../../../../components/v2/screens/crawl/EmailAsk';
 import { auditHref } from '../../../../lib/v2/view/audit-hrefs';

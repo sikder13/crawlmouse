@@ -8,7 +8,7 @@ import { Card } from '../../Card';
 import { Field } from '../../Field';
 import { StatusPill } from '../../StatusPill';
 import { Table } from '../../Table';
-import { useRefresh } from '../../use-refresh';
+import { useRefresh } from '../../../../lib/use-refresh';
 import stack from '../../shared/TimelineTable.module.css';
 import shared from '../account/AccountScreen.module.css';
 import { useLive } from '../account/LiveActions';
