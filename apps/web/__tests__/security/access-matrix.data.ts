@@ -1443,7 +1443,7 @@ const ENTRIES: readonly Spec[] = [
     identity: 'signed-in owner or account manager',
     gate: 'member',
     detail:
-      'The Slack destination of the viewer account, as its last four characters, and whether the last alert to it failed (`slackFailure`: the URL is read and hashed on the server, never returned); `member_role` decides the role, a developer is a 404.',
+      'The Slack destination of the viewer account, as its last four characters, and whether the last alert to it failed (`slackFailure`: the URL is read and hashed on the server, never returned); `member_role` decides the role, a developer is a 404. While V2_WEBHOOKS_AND_DEPLOY_HOOKS is on for the reader, the caller’s session also reads the account-wide webhook, for a paid plan and a seat that covers every site, and the deploy hooks of the sites the seat covers: no address, Vault id or token hash.',
     check: at('lib/v2/account/settings-pages.ts', 'member_role'),
     proof: by(SETTINGS_TEST, 'Integrations is a 404 for a developer'),
     calls: 2,
