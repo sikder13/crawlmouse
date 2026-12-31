@@ -42,6 +42,7 @@ import { HOSTS as FIXME_HOSTS } from './api/fixme.mjs';
 import { HOSTS as CRAWLER_THROTTLE_HOSTS } from './api/crawler-throttle.mjs';
 import { HOSTS as TEXT_DROP_HOSTS } from './api/text-drop.mjs';
 import { HOST as ROBOTS_FLIP_HOST } from './api/robots-flip.mjs';
+import { HOST as HOOK_HOST } from './api/hook.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const ZONE = 'lab.crawlmouse.com';
@@ -1604,6 +1605,12 @@ function vercelJson(sites) {
     has: [{ type: 'host', value: ROBOTS_FLIP_HOST }],
     dest: '/api/robots-flip?path=/$1',
   });
+  // hook: a receiver that writes each test webhook to the function's log (api/hook.mjs).
+  routes.push({
+    src: '/(.*)',
+    has: [{ type: 'host', value: HOOK_HOST }],
+    dest: '/api/hook?path=/$1',
+  });
   routes.push({ src: '/(.*)', status: 404, dest: '/404.html' });
   return `${JSON.stringify(
     {
@@ -1618,6 +1625,7 @@ function vercelJson(sites) {
         'api/crawler-throttle.mjs': { includeFiles: 'sites/slow/**', maxDuration: 10 },
         'api/text-drop.mjs': { maxDuration: 10 },
         'api/robots-flip.mjs': { maxDuration: 10 },
+        'api/hook.mjs': { maxDuration: 10 },
       },
       routes,
     },
@@ -1699,6 +1707,7 @@ const SOURCES = [
   'api/crawler-throttle.mjs',
   'api/text-drop.mjs',
   'api/robots-flip.mjs',
+  'api/hook.mjs',
 ];
 // `vercel link` writes .vercel/ and .env.local; both are gitignored and never uploaded.
 const generated = listed(ROOT).filter(
