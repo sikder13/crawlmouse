@@ -40,7 +40,7 @@ function App() {
   return (
     <>
       <Reader />
-      <b>{use(page)}</b>
+      <b>{use(page as Promise<string>)}</b>
     </>
   );
 }

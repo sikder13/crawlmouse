@@ -202,7 +202,7 @@ describe('CheckWatch, asking', () => {
     function Route() {
       const [shown, setShown] = useState(first);
       router.refresh.mockImplementation(() => startTransition(() => setShown(next)));
-      return use(shown);
+      return use(shown as Promise<ReactNode>);
     }
     status = null;
     await act(() => root.render(<Route />));

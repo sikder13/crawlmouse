@@ -234,7 +234,7 @@ describe('a page that React is not told has come', () => {
   function Page() {
     const [looks, setLooks] = useState(() => read('reading'));
     refresh.mockImplementation(() => startTransition(() => setLooks(next)));
-    return <ManualLookButton siteId={SITE} looks={use(looks)} />;
+    return <ManualLookButton siteId={SITE} looks={use(looks as Promise<ManualLookSeen[]>)} />;
   }
   let next: Read;
   /** Presses, and leaves the page's second read on its way. */
