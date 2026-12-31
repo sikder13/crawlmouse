@@ -20,7 +20,24 @@ const h = vi.hoisted(() => ({
   post: null as unknown as PostWebhook,
   retries: [] as WebhookRetry[],
   counted: new Map<string, number>(),
+  /** Each table query and function call a request makes, by its table or function. */
+  calls: [] as string[],
 }));
+
+vi.mock('@/__tests__/helpers/postgrest-pglite', async (original) => {
+  const real = await original<typeof import('@/__tests__/helpers/postgrest-pglite')>();
+  return {
+    ...real,
+    postgrestOver: (...args: Parameters<typeof real.postgrestOver>) => {
+      const client = real.postgrestOver(...args);
+      return {
+        ...client,
+        from: (...a: Parameters<typeof client.from>) => (h.calls.push(a[0]), client.from(...a)),
+        rpc: (...a: Parameters<typeof client.rpc>) => (h.calls.push(a[0]), client.rpc(...a)),
+      };
+    },
+  };
+});
 
 vi.mock('@/lib/supabase/server', async () => {
   const { postgrestOver } = await import('@/__tests__/helpers/postgrest-pglite');
@@ -125,6 +142,7 @@ beforeEach(() => {
   h.post = async () => ({ ok: true, httpStatus: 200 });
   h.retries.length = 0;
   h.counted.clear();
+  h.calls.length = 0;
   vi.stubEnv('V2_CHECKS_PUBLIC', '1');
   vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '1');
   vi.stubEnv('V2_SPRINT_PREVIEW_USERS', '');
@@ -176,6 +194,17 @@ async function owner(tier: 'free' | 'pro' | 'agency' = 'pro') {
     )[0]!.id as string;
   return { user: { id, email }, accountId, siteId: await site(), site };
 }
+
+/** The account's paid plan ends. Its webhooks stay. */
+const downgrade = (accountId: string) =>
+  run(
+    `update public.accounts set state = 'free', tier = 'free', current_subscription_id = null,
+       site_limit = 1, seat_limit = 1, competitor_limit = 0,
+       state_history = state_history || jsonb_build_array(jsonb_build_object('state', 'free', 'since',
+         greatest(now(), (state_history -> -1 ->> 'since')::timestamptz + interval '1 millisecond')::text))
+     where id = $1`,
+    [accountId],
+  );
 
 /** A person with a seat on the account, acting in it; scoped to `sites` when given. */
 async function seated(accountId: string, role: 'developer' | 'account_manager', sites?: string[]) {
@@ -254,17 +283,93 @@ describe('who may', () => {
     expect(h.log).not.toContain('supabaseAdmin');
   });
 
-  it('a Free account is 402 on every method, and nothing is saved', async () => {
-    const a = await owner('free');
-    h.user = a.user;
+  it('a Free account is 402 on every method but DELETE, with a webhook kept or none, and nothing is saved', async () => {
+    const never = await owner('free');
+    const kept = await owner();
+    h.user = kept.user;
+    await call.PUT();
+    await downgrade(kept.accountId);
     const before = await stored();
-    for (const verb of VERBS) {
-      const res = await call[verb]();
-      expect([res.status, await res.json()]).toEqual([
-        402,
-        { code: 'upgrade_required', gate: 'webhook' },
-      ]);
+    for (const { user, siteId } of [never, kept]) {
+      h.user = user;
+      for (const verb of ['GET', 'PUT', 'POST'] as const) {
+        for (const target of [{}, { siteId }]) {
+          const res = await call[verb](target);
+          expect([verb, res.status, await res.json()]).toEqual([
+            verb,
+            402,
+            { code: 'upgrade_required', gate: 'webhook' },
+          ]);
+        }
+      }
     }
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each(['the account', 'a site', 'its id'])(
+    'a Free owner deletes the webhook kept from a paid plan, named by %s, and no other',
+    async (by) => {
+      const a = await owner();
+      h.user = a.user;
+      await call.PUT();
+      await call.PUT({ siteId: a.siteId });
+      const wide = await destinationId(a.accountId);
+      const own = await destinationId(a.accountId, a.siteId);
+      await downgrade(a.accountId);
+      const [target, gone, left] = {
+        'the account': [{}, wide, own] as const,
+        'a site': [{ siteId: a.siteId }, own, wide] as const,
+        'its id': [{ destinationId: own }, own, wide] as const,
+      }[by]!;
+      const res = await call.DELETE(target);
+      expect([res.status, await res.json()]).toEqual([200, { webhook: null }]);
+      const ids = await run(`select id from public.webhook_destinations where account_id = $1`, [
+        a.accountId,
+      ]);
+      expect(ids).toEqual([{ id: left }]);
+      expect(gone).not.toBe(left);
+      const again = await call.DELETE(target);
+      expect([again.status, await again.json()]).toEqual([404, { code: 'not_found' }]);
+    },
+  );
+
+  it('on Free, DELETE is still refused to everyone who could not delete it on a paid plan', async () => {
+    const a = await owner('agency');
+    const outside = await a.site();
+    h.user = a.user;
+    await call.PUT();
+    await call.PUT({ siteId: outside });
+    const wide = { destinationId: await destinationId(a.accountId) };
+    const out = { destinationId: await destinationId(a.accountId, outside) };
+    const developer = await seated(a.accountId, 'developer');
+    const scoped = await seated(a.accountId, 'account_manager', [a.siteId]);
+    const other = await owner('free');
+    await downgrade(a.accountId);
+    const before = await stored();
+    type User = { id: string; email: string } | null;
+    const refused = async (user: User, target: Body, status: number, code: string) => {
+      h.user = user;
+      const res = await call.DELETE(target);
+      expect([target, res.status, await res.json()]).toEqual([target, status, { code }]);
+    };
+
+    await refused(null, wide, 401, 'auth_required');
+    await refused(developer, {}, 403, 'role_refused');
+    await refused(developer, wide, 403, 'role_refused');
+    await refused(scoped, {}, 403, 'scoped_seat');
+    for (const target of [wide, out, { siteId: outside }]) {
+      await refused(scoped, target, 404, 'not_found');
+      await refused(other.user, target, 404, 'not_found');
+    }
+    await refused(other.user, {}, 404, 'not_found');
+    await refused(a.user, { destinationId: randomUUID() }, 404, 'not_found');
+    await refused(a.user, { accountId: a.accountId }, 400, 'invalid');
+
+    vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', 'preview');
+    vi.stubEnv('V2_SPRINT_PREVIEW_USERS', other.user.id);
+    for (const user of [null, a.user]) await refused(user, wide, 404, 'not_found');
+    vi.stubEnv('V2_WEBHOOKS_AND_DEPLOY_HOOKS', '');
+    for (const user of [null, a.user]) await refused(user, wide, 404, 'not_found');
     expect(await stored()).toEqual(before);
   });
 
@@ -425,7 +530,50 @@ describe('what is saved and shown', () => {
     url_last4: 'alue',
     label: 'Ops',
     status: 'on',
+    include_recovery: true,
   };
+
+  it.each([true, false])(
+    'every answer that shows a webhook has the stored include_recovery, here %s, and one with none stays null',
+    async (value) => {
+      const a = await owner();
+      h.user = a.user;
+      expect(await (await call.GET()).json()).toEqual({ account: null, sites: {} });
+      expect(await (await call.GET({ siteId: a.siteId })).json()).toEqual({ webhook: null });
+
+      const saved = async (accountId: string, siteId: string | null) =>
+        (
+          await run(
+            `select include_recovery from public.webhook_destinations
+              where account_id = $1 and site_id is not distinct from $2`,
+            [accountId, siteId],
+          )
+        )[0]!.include_recovery;
+      for (const target of [{}, { siteId: a.siteId }]) {
+        const siteId = 'siteId' in target ? a.siteId : null;
+        const shows = async (res: Response, status: number, want: boolean, secret: boolean) => {
+          const body = await res.json();
+          expect([res.status, body.webhook.include_recovery]).toEqual([status, want]);
+          expect('signing_secret' in body).toBe(secret);
+          expect(await saved(a.accountId, siteId)).toBe(want);
+        };
+        const put = (change: Body) => PUT(send('PUT', { ...target, ...change }));
+        await shows(await put({ url: HOOK, includeRecovery: !value }), 201, !value, true);
+        await shows(await put({ includeRecovery: value }), 200, value, false);
+        await shows(await put({ label: 'Left out' }), 200, value, false);
+        await shows(await put({ rotateSecret: true }), 200, value, true);
+        await shows(await put({ label: 'Both', rotateSecret: true }), 200, value, true);
+        await shows(await call.POST(target), 200, value, false);
+      }
+      const VIEWED = { ...VIEW, label: 'Both', include_recovery: value };
+      expect(await (await call.GET({ siteId: a.siteId })).json()).toEqual({ webhook: VIEWED });
+      expect(await (await call.GET()).json()).toEqual({
+        account: VIEWED,
+        sites: { [a.siteId]: VIEWED },
+      });
+      expect(await (await call.DELETE()).json()).toEqual({ webhook: null });
+    },
+  );
 
   it('K1: the secret is in the answers to creation and rotation alone, and no answer holds the URL or a Vault id', async () => {
     const a = await owner();
@@ -490,7 +638,7 @@ describe('what is saved and shown', () => {
     await call.PUT({ label: 'Ops', minLevel: 'urgent', includeRecovery: false });
     const secret = mem.secrets.get(await destinationId(a.accountId));
     expect(await (await PUT(send('PUT', { enabled: false }))).json()).toEqual({
-      webhook: { ...VIEW, status: 'off' },
+      webhook: { ...VIEW, status: 'off', include_recovery: false },
     });
     const off = await call.POST();
     expect([off.status, await off.json()]).toEqual([409, { code: 'webhook_off' }]);
@@ -530,6 +678,7 @@ describe('what is saved and shown', () => {
           url_last4: 'oved',
           label: 'Ops',
           status: 'off',
+          include_recovery: false,
         },
       });
       expect(
@@ -770,6 +919,53 @@ describe('a test message', () => {
     await run(`update public.sites set removed_at = now() where account_id = $1`, [a.accountId]);
     const res = await call.POST();
     expect([res.status, await res.json()]).toEqual([409, { code: 'no_site' }]);
+  });
+});
+
+describe('the database calls of a request', () => {
+  it('are as many as these: a DELETE on Free makes those of a paid one, and the refused methods stop early', async () => {
+    const a = await owner();
+    h.user = a.user;
+    const counts: Record<string, number> = {};
+    const count = async (name: string, press: () => Promise<Response>) => {
+      h.calls.length = 0;
+      await press();
+      counts[name] = h.calls.length;
+    };
+    const counted = { ...mem.vault };
+    for (const name of ['save', 'rotate', 'read'] as const) {
+      counted[name] = ((...args: never[]) => (
+        h.calls.push(`vault ${name}`),
+        (mem.vault[name] as (...a: never[]) => unknown)(...args)
+      )) as never;
+    }
+    h.vault = counted;
+    await count('PUT creates', () => call.PUT());
+    await count('PUT changes', () => PUT(send('PUT', { label: 'New' })));
+    await count('PUT rotates', () => PUT(send('PUT', { rotateSecret: true })));
+    await count('GET all', () => call.GET());
+    await count('GET one site', () => call.GET({ siteId: a.siteId }));
+    await count('POST', () => call.POST());
+    await count('DELETE', () => call.DELETE());
+    await call.PUT();
+    await downgrade(a.accountId);
+    await count('GET on Free', () => call.GET());
+    await count('PUT on Free', () => call.PUT());
+    await count('POST on Free', () => call.POST());
+    await count('DELETE on Free', () => call.DELETE());
+    expect(counts).toEqual({
+      'PUT creates': 8,
+      'PUT changes': 6,
+      'PUT rotates': 6,
+      'GET all': 6,
+      'GET one site': 7,
+      POST: 15,
+      DELETE: 6,
+      'GET on Free': 3,
+      'PUT on Free': 3,
+      'POST on Free': 3,
+      'DELETE on Free': 6,
+    });
   });
 });
 
