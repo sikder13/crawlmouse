@@ -2,7 +2,6 @@
  * Settings' written sentences (Final-Settings): every number a parameter or a named constant. The
  * lock corrections for the artboard follow.
  */
-import { BUY_COPY } from './pricing';
 import { SUPPORT_EMAIL } from './support';
 import { SIGNIN_SENDER, SIGNIN_SENDER_LOCKED } from '../../auth/constants';
 import type { Addition, CopyChange } from '../copy-registry';
@@ -432,7 +431,7 @@ export const SETTINGS_CHANGES: CopyChange[] = [
     screen: 'settings',
     kind: 'ruling',
     locked: 'there has been no charge yet.',
-    rendered: `there has been no charge yet. ${BUY_COPY.cancel.link}`,
+    rendered: 'there has been no charge yet. How refunds and cancelling work',
     source:
       'Owner ruling, 2026-12-31: the plan card links the refund and cancelling terms (/refunds)',
   },
