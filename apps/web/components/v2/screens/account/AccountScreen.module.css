@@ -45,9 +45,11 @@
 }
 
 @media (max-width: 800px) {
+  /* On a line of its own, so a finger's height does not open up the sentence's last line. */
   .standing a {
-    display: inline-flex;
+    display: flex;
     align-items: center;
+    width: fit-content;
     min-height: 44px;
   }
 }
