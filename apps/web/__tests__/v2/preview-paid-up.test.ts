@@ -56,7 +56,7 @@ describe('the previews of that line', () => {
   it.each([
     ['Today', () => todayPastDuePreview().shell, 'Update your card', 'Agency payment of $99'],
     ['the dashboard', () => dashboardPastDuePreview().shell, 'Update your card', 'did not go'],
-    ['Pro', () => proDashboardPreview('ending').shell, 'Keep your plan', 'Pro is cancelled'],
+    ['Pro', () => proDashboardPreview('ending').shell, 'Keep your plan', 'stops on Sun 8 Nov.'],
   ] as const)('%s: the sentence and the owner’s link', (_, shell, label, text) => {
     const { standing } = shell();
     expect(standing!.link!.label).toBe(label);

@@ -67,6 +67,20 @@ export const hadAgencyTrial = (account: Row): boolean =>
 
 const instantOrNull = (v: unknown): string | null => (v === null ? null : instantFromDb(v));
 
+/** The day a subscription set to end stops: its period end. Null for one that renews, and for none. */
+export const planEndFromRow = (subscription: Row | null): string | null =>
+  subscription?.cancel_at_period_end === true
+    ? instantOrNull(subscription.current_period_end ?? null)
+    : null;
+
+/**
+ * Beside an account dataset: by account id, when a plan set to end stops. The account record says
+ * only that such a plan does not renew (its `renews_at` is null).
+ */
+export interface PlanEnds {
+  planEnds?: Readonly<Record<string, string>>;
+}
+
 const PERIOD_MONTHS: Record<string, number> = { month: 1, year: 12 };
 
 export function accountFromRow(rows: AccountRows): Account {

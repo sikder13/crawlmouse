@@ -354,6 +354,28 @@ describe('an account with no site', () => {
   });
 });
 
+describe('an account whose plan is set to end', () => {
+  it('carries the day it stops, and none for a plan that renews', async () => {
+    const p = await person(db, 'set-to-end');
+    await makePaid(db, p.accountId, 'pro');
+    await db.query(
+      `insert into public.subscriptions (id, account_id, status, plan, interval, current_period_end,
+         cancel_at_period_end)
+       select current_subscription_id, id, 'active', 'pro', 'month', '2099-11-08T10:00:00Z', true
+       from public.accounts where id = $1`,
+      [p.accountId],
+    );
+    const ending = await load(p.id, p.accountId);
+    expect(ending.accounts[0]!.renews_at).toBeNull();
+    expect(ending.planEnds).toEqual({ [p.accountId]: '2099-11-08T10:00:00.000Z' });
+    await db.query(
+      `update public.subscriptions set cancel_at_period_end = false where account_id = $1`,
+      [p.accountId],
+    );
+    expect((await load(p.id, p.accountId)).planEnds).toBeUndefined();
+  });
+});
+
 describe('an account whose brand has a stored logo', () => {
   it('loads, and its branding carries the logo’s public URL', async () => {
     const userId = await signUp(db, `logo-${randomUUID().slice(0, 8)}@example.com`);

@@ -35,7 +35,13 @@ import { settledRules, type HeldAccount } from './frame';
 import { mintedLinks } from './public-links';
 import { sitesInScope } from '../agency/guard';
 import { agencyTrialConsentAt } from './trial-consent';
-import { accountFromRow, alertRuleFromRow, reportFromRow, seatsFromRows } from './rows';
+import {
+  accountFromRow,
+  alertRuleFromRow,
+  planEndFromRow,
+  reportFromRow,
+  seatsFromRows,
+} from './rows';
 
 export interface DatasetDeps {
   /** The caller's own client: row security applies. */
@@ -307,10 +313,12 @@ export function startAccountDataset(
     const trialConsentAt = await trialConsent;
     const [siteList, checkList, changeList] = await Promise.all([sites, checks, changes]);
     const asOf = now.toISOString();
+    const planEnd = planEndFromRow(subscriptionRow);
     return {
       provenance: 'measured',
       // The account's card, on file whatever this reader's role (its digits are the owner's alone).
       cardsOnFile: onFile ? [accountId] : [],
+      ...(planEnd === null ? {} : { planEnds: { [accountId]: planEnd } }),
       as_of: asOf,
       description: `Account ${accountId}: ${ids.length} live sites, read at ${asOf}.`,
       engine_derived: [],
