@@ -475,6 +475,7 @@ describe('the deletion’s billing steps', () => {
   it('resumes only a plan still set to end', async () => {
     const stripe = stripeRecorder({
       sub_r: { status: 'active', cancel_at_period_end: true },
+      sub_d: { status: 'active', cancel_at_period_end: false, cancel_at: 4_070_908_800 },
       sub_x: { status: 'canceled', cancel_at_period_end: false },
     });
     const steps = deletionBilling({
@@ -485,8 +486,11 @@ describe('the deletion’s billing steps', () => {
     });
     expect(await steps.resume('sub_r')).toBe('resumed');
     expect(await steps.resume('sub_x')).toBe('left:canceled');
+    // Ending on a date is set to end too.
+    expect(await steps.resume('sub_d')).toBe('resumed');
     expect(stripe.calls.filter((c) => c[0] === 'update')).toEqual([
       ['update', 'sub_r', { cancel_at_period_end: false }],
+      ['update', 'sub_d', { cancel_at: '' }],
     ]);
   });
 });

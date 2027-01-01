@@ -7,6 +7,7 @@ import { ThemeControl } from '../../ThemeControl';
 import { TrialCard } from '../../TrialCard';
 import type { ShellView } from '../../../../lib/v2/view/account-shell';
 import { ActionControl } from './ActionControl';
+import shared from './AccountScreen.module.css';
 
 /**
  * An account screen's frame: the rail, its account switcher (for a person with several seats), its
@@ -74,6 +75,17 @@ export function AccountFrame({
       }
       theme={known ? <ThemeControl initial={shell.theme} action={shell.themeAction.href} /> : null}
     >
+      {shell.standing ? (
+        <p className={shared.standing} data-v2-addition="" data-v2-standing="">
+          {shell.standing.text}
+          {shell.standing.link ? (
+            <>
+              {' '}
+              <Link href={shell.standing.link.href as Route}>{shell.standing.link.label}</Link>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {children}
     </AccountShell>
   );

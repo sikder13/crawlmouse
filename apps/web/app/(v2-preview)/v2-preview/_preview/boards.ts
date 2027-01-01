@@ -9,6 +9,7 @@ import { TODAY_CLIENTS, TODAY_NOW } from '../../../../lib/fixtures/v2/today';
 import { fixture } from '../../../../lib/v2/fixtures';
 import { viewAt } from '../../../../lib/v2/view/account';
 import { todayShell, type ShellView } from '../../../../lib/v2/view/account-shell';
+import { agencyHomeView } from '../../../../lib/v2/view/agency-matrix';
 import { agencyTodayView } from '../../../../lib/v2/view/agency-today';
 import {
   clientRouteFormView,
@@ -58,6 +59,13 @@ export const todayPreview = (clients = TODAY_CLIENTS) =>
       zone: zone(),
     },
   );
+
+/** The board of the same agency as the fixture has it: its last payment failed. */
+export const todayPastDuePreview = () => {
+  const board = todayPreview();
+  const { standing } = agencyHomeView(...northwind()).shell;
+  return { ...board, shell: { ...board.shell, standing } };
+};
 
 /** With `open`, the first client's form is open above the table. */
 export function routingPreview(open = false) {

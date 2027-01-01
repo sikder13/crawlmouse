@@ -314,5 +314,6 @@ refused 403 by the middleware before the route runs:
 - Sentry's request data probably includes the `stripe-signature` header (the scrub removes cookies and
   bodies); v1's webhook has the same shape. The billing routes have no rate limit of their own, as v1's
   checkout has none.
-- Upgrades Pro → Agency are a subscription change, not a checkout: CC-29 or CC-31. Seat and site quantities:
+- Upgrades Pro → Agency are a subscription change, not a checkout: `POST /api/billing/upgrade`, behind
+  `V2_PRO_TO_AGENCY_UPGRADE` (`docs/ops/pro-to-agency-upgrade.md`). Seat and site quantities:
   CC-31. The card-required Pro trial: Q9.

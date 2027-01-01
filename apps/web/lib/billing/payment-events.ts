@@ -14,7 +14,7 @@
  *   `subscription_started {trial: false}` and `trial_converted {via: subscription}`, each once.
  * - `plan_changed` — an applied `subscription_updated` that moves between the two paid tiers.
  * - `subscription_canceled` — an update to the followed subscription that turns
- *   `cancel_at_period_end` from false to true (`at_period_end: true`), or an applied deletion whose
+ *   `cancel_at_period_end` from false to true, or sets `cancel_at` (`at_period_end: true`), or an applied deletion whose
  *   subscription had no end-of-period cancellation set (`at_period_end: false`).
  * - `subscription_ended` — an applied deletion.
  * - `payment_failed` — a payment failure on the followed subscription; `attempt` is the invoice's
@@ -26,6 +26,7 @@
  */
 import { createHash } from 'node:crypto';
 import type Stripe from 'stripe';
+import { setToEnd } from './pending-cancel';
 import { PlannedEffectSchema, type PlannedCapture } from './effects';
 import type { EntitlementEvent, EntitlementSnapshot, Transition } from './state-machine';
 import type { MirrorRow } from './subscription-mirror';
@@ -130,27 +131,21 @@ export function paymentEvents(i: PaymentEventInput): PaymentEvent[] {
   if (mirror === null) return out;
   const plan = mirror.plan;
 
-  const previous = i.stripe.data.previous_attributes as Payload | undefined;
-  if (
-    e.type === 'subscription_updated' &&
-    followed &&
-    previous?.cancel_at_period_end === false &&
-    object.cancel_at_period_end === true
-  ) {
+  // Either of Stripe's two fields says a subscription is set to end (./pending-cancel.ts). What the
+  // event does not name as changed was as it is now.
+  const previous = (i.stripe.data.previous_attributes ?? {}) as Payload;
+  const ends = setToEnd(object);
+  const ended = setToEnd({ ...object, ...previous });
+  if (e.type === 'subscription_updated' && followed && !ended && ends) {
     out.push({ event: 'subscription_canceled', properties: { plan, at_period_end: true } });
   }
   // The scheduled end withdrawn (the portal's Renew): counted, so cancellations net of it can be read.
-  if (
-    e.type === 'subscription_updated' &&
-    followed &&
-    previous?.cancel_at_period_end === true &&
-    object.cancel_at_period_end === false
-  ) {
+  if (e.type === 'subscription_updated' && followed && ended && !ends) {
     out.push({ event: 'subscription_uncanceled', properties: { plan } });
   }
 
   if (applied && e.type === 'subscription_deleted') {
-    if (object.cancel_at_period_end !== true) {
+    if (!ends) {
       out.push({ event: 'subscription_canceled', properties: { plan, at_period_end: false } });
     }
     out.push({ event: 'subscription_ended', properties: { plan } });

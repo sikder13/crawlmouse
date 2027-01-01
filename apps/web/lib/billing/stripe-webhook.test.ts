@@ -330,6 +330,34 @@ describe.each(PORTS)('through the %s port', (p) => {
     });
   });
 
+  describe('a cancellation the portal sets as a date (`cancel_at`)', () => {
+    it('is mirrored as set to end then, reported once, and cleared again', async () => {
+      const { current } = await account('pro');
+      const at = BASE + 86_400 * 20;
+      const move = (change: object, previous: object, created: number) => {
+        w.stripe.update(current!.id, change);
+        const event = updated(w.stripe.get(current!.id), created);
+        (event.data as { previous_attributes?: object }).previous_attributes = previous;
+        return w.deliver(event);
+      };
+      const sent = w.stripe.captured.length;
+      await move({ cancelAt: at }, { cancel_at: null }, BASE + 200);
+      const row = (await mirrorRow(current!.id)) as unknown as Record<string, unknown>;
+      expect(row.cancel_at_period_end).toBe(true);
+      const { rows } = await w.db.query<{ current_period_end: Date }>(
+        `select current_period_end from public.subscriptions where id = $1`,
+        [current!.id],
+      );
+      expect(rows[0]!.current_period_end).toEqual(new Date(at * 1000));
+      await move({ cancelAt: undefined }, { cancel_at: at }, BASE + 300);
+      expect(await mirrorRow(current!.id)).toMatchObject({ cancel_at_period_end: false });
+      expect(w.stripe.captured.slice(sent).map((c) => c.event)).toEqual([
+        'subscription_canceled',
+        'subscription_uncanceled',
+      ]);
+    });
+  });
+
   describe('order: the out-of-order guard and the superseded rule', () => {
     it('an older event after a newer one updates the ledger and not the mirror or the account', async () => {
       const { accountId, current } = await account('pro');

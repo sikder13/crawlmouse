@@ -73,6 +73,7 @@ Set from a value, so the name is read from the file:
 
 - `apps/web/app/api/agency-trial/route.ts` (the message passed to its `report`)
 - `apps/web/app/api/billing/checkout/route.ts` (the message passed to its `report`)
+- `apps/web/app/api/billing/upgrade/route.ts` (the message passed to its `report`)
 - `apps/web/lib/auth/stores.ts` (the signal passed to `sentryReport`'s report)
 - `apps/web/lib/billing/effect-sinks.ts` (`billing-` and the alert's reason)
 - `apps/web/lib/v2/account/email-change-ports.ts` (the signal passed to its `report`)

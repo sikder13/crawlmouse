@@ -32,6 +32,8 @@ export interface FakeSubscription {
   trialEnd: number | null;
   periodEnd: number;
   cancelAtPeriodEnd: boolean;
+  /** Set to end on this date, in unix seconds, as Stripe's portal does with flexible billing. */
+  cancelAt?: number;
   /** Prices in place of the catalog's, for a subscription that is not ours. */
   priceIds?: string[];
 }
@@ -89,6 +91,7 @@ export function stripeSubscription(f: FakeSubscription): Stripe.Subscription {
     },
     trial_end: f.trialEnd,
     cancel_at_period_end: f.cancelAtPeriodEnd,
+    cancel_at: f.cancelAt ?? null,
     canceled_at: ENDED.has(f.status) ? f.periodEnd : null,
     ended_at: ENDED.has(f.status) ? f.periodEnd : null,
   } as unknown as Stripe.Subscription;

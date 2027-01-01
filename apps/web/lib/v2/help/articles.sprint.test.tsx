@@ -22,10 +22,15 @@ const paragraphs = (v: HelpArticleView) =>
     b.kind === 'paragraph' ? [b.sentences.map((s) => s.text).join(' ')] : [],
   );
 
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.useRealTimers();
+});
 
 describe('the help centre with every sprint switch off', () => {
   it('the article and its page are the recorded ones', () => {
+    // The page's footer prints the year it is rendered in: the recording's, whatever today is.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-31T12:00:00Z') });
     const view = helpArticleView(SLUG);
     expect(view).toMatchSnapshot();
     expect(renderToStaticMarkup(<HelpArticleScreen data={view} />)).toMatchSnapshot();

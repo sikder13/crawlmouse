@@ -77,6 +77,8 @@ export const OPTIONAL_ENV: Why = {
     'unset keeps the current /reports; `1` shows the proof reports list and the proof report, from the account’s own records (issue #647, lib/v2/screen-flags.ts)',
   V2_DIRECT_BUY:
     'unset shows no new buy button; `1` shows them beside the trials on pricing and home, `preview` on pricing for V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
+  V2_PRO_TO_AGENCY_UPGRADE:
+    'unset offers a paid Pro account no upgrade and /api/billing/upgrade answers 404; `1` offers it on pricing and Plan & billing, `preview` to V2_SPRINT_PREVIEW_USERS only; Agency must be on sale too (docs/ops/pro-to-agency-upgrade.md, lib/v2/sprint-flags.ts)',
   V2_YEARLY_RENEWAL_EMAIL:
     'unset, the yearly renewal reminder is not registered; `1` registers and sends it, `preview` sends it to V2_SPRINT_PREVIEW_USERS only (issue #644, lib/v2/sprint-flags.ts)',
   V2_RUNNING_FIRST_RESULTS:

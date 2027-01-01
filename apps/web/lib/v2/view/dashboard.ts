@@ -1022,7 +1022,7 @@ function noSiteView(
   const adds = addsSites(v);
   const trial = v.account.state === 'pro_trial' || v.account.state === 'agency_trial';
   return {
-    shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
+    shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer', firstPage: true }),
     firstRun: true,
     header: {
       title: adds ? COPY.noSiteTitle : COPY.noSiteSeatTitle,
@@ -1290,7 +1290,7 @@ export function dashboardView(
   const daysLeft = trial ? calendarDays(v.now, v.account.trial_ends_at!, zone) : null;
 
   return {
-    shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer' }),
+    shell: accountShellView(v, 'Sites', { role: readerRole(v) ?? 'developer', firstPage: true }),
     firstRun,
     header,
     strip,

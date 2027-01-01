@@ -10,6 +10,7 @@
  * id only, except on a run that has just ended a subscription: the erasure refuses until Stripe's
  * webhook has written that, so the next day's run is the one to look at.
  */
+import { setToEnd, withdrawCancel } from '../../billing/pending-cancel';
 import type Stripe from 'stripe';
 import { cancelSubscription, type CancelDeps } from '../../billing/cancel';
 import type {
@@ -41,7 +42,7 @@ export function deletionBilling(ports: BillingPorts): DeletionBilling {
       // past-due, unpaid or paused one CC-03 would cancel at once; it is left to the purge's at-once
       // cancel, so a restore never finds a plan this deletion killed.
       if (!RESUMABLE.has(sub.status)) return `left:${sub.status}`;
-      const weSetCancel = !sub.cancel_at_period_end;
+      const weSetCancel = !setToEnd(sub);
       const recorded = await ports.rpc<boolean>('record_deletion_cancel', {
         p_user: userId,
         p_account: accountId,
@@ -56,8 +57,8 @@ export function deletionBilling(ports: BillingPorts): DeletionBilling {
     },
     async resume(subscriptionId) {
       const sub = await stripe.retrieve(subscriptionId);
-      if (!RESUMABLE.has(sub.status) || !sub.cancel_at_period_end) return `left:${sub.status}`;
-      await stripe.update(subscriptionId, { cancel_at_period_end: false });
+      if (!RESUMABLE.has(sub.status) || !setToEnd(sub)) return `left:${sub.status}`;
+      await withdrawCancel(sub, (params) => stripe.update(subscriptionId, params));
       return 'resumed';
     },
   };

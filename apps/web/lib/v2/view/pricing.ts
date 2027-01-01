@@ -15,6 +15,9 @@
  * - Beside Pro's trial, `buy` is Pro bought directly, monthly on either interval (#498): the checkout
  *   for an account that may start the trial, and the same sign-up or sign-in as the trial for a
  *   visitor with no account, who pays from the account after it.
+ * - With V2_PRO_TO_AGENCY_UPGRADE on for the viewer, an account that pays for Pro (`upgradeRefusal`)
+ *   gets the upgrade of its own subscription to Agency, on the page's interval, in place of the trial,
+ *   which would be a second account beside a Pro that keeps billing.
  * - Agency is "Your plan" when one of the viewer's agency accounts is on Agency; while Agency is not
  *   on sale, a note that it opens shortly; on the agency account whose trial was used (one trial a
  *   person), the paid plan as above; otherwise the trial.
@@ -24,12 +27,15 @@ import type { Interval } from '../../billing/catalog';
 import { checkoutRefusal } from '../../billing/checkout-refusal';
 import { portalRefusal } from '../../billing/portal-v2';
 import { usd } from '../../billing/prices';
+import { upgradeRefusal, type FollowedPlan } from '../../billing/upgrade-refusal';
 import { trialRefusal, type EntitlementSnapshot } from '../../billing/state-machine';
 import { GATES, type PaidTier, type Tier } from '../../entitlement-v2';
 import { ALL_SHOWN, type Features } from '../features';
 import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { comingLabel, footerComing, shown, taggedWith, type TaggedView } from './agencies';
 import { agencyTrialPath } from './agency-trial';
+import { AGENCY_TRIAL_COPY as TRIAL } from '../copy/agency-trial';
+import { UPGRADE_COPY } from '../copy/upgrade';
 import {
   BUY_COPY,
   PRICING_COPY as COPY,
@@ -58,7 +64,17 @@ export type PricingViewer =
        * The viewer's default account: whether the viewer owns it and its tier now, besides what the
        * refusals read. Null when the viewer has no account, or several and no default.
        */
-      account: (PricingAccount & { owner: boolean; tier: Tier }) | null;
+      account:
+        | (PricingAccount & {
+            owner: boolean;
+            tier: Tier;
+            /**
+             * The subscription it follows, by its mirror; null when it follows none. Read, and so set,
+             * only with V2_PRO_TO_AGENCY_UPGRADE on for the viewer.
+             */
+            followed?: (FollowedPlan & { interval: Interval }) | null;
+          })
+        | null;
       agency: {
         /** One of the viewer's agency accounts is on Agency now (paid, trial or grace). */
         held: boolean;
@@ -89,6 +105,8 @@ export interface PricingFlags {
    * interval; off or absent, the page is as it was, with Pro's monthly purchase alone (#498).
    */
   directBuy?: boolean;
+  /** V2_PRO_TO_AGENCY_UPGRADE for this person. Off or absent, the page is as it was. */
+  upgrade?: boolean;
 }
 
 /** Whether the page sells Agency: billing is on and Agency sales are open. */
@@ -219,6 +237,7 @@ export interface CompareRow {
 const PRO_TRIAL_START = '/api/billing/pro-trial/start';
 const CHECKOUT = '/api/billing/checkout';
 const PORTAL = '/api/billing/portal';
+const UPGRADE = '/api/billing/upgrade';
 const SIGNUP = '/signup';
 /** v1's sign-in, which creates the account on a first sign-in. */
 const LOGIN = '/login';
@@ -382,6 +401,28 @@ function proAction(
   };
 }
 
+/**
+ * The default account's own subscription moved from Pro to Agency, for its owner, where the upgrade
+ * route would open it; null where it would not, and then Agency is offered as before. V2_CHECKS_PUBLIC
+ * serves the page Stripe sends the owner back to.
+ */
+function upgradeAction(
+  viewer: PricingViewer,
+  interval: Interval,
+  flags: PricingFlags,
+): Unranked | null {
+  if (!flags.upgrade || !agencyOnSale(flags) || !flags.checksPublic) return null;
+  const account = viewer.kind === 'signed_in' ? viewer.account : null;
+  const followed = account?.followed ?? null;
+  if (account === null || followed === null || !account.owner) return null;
+  if (upgradeRefusal(account.snapshot.state, followed) !== null) return null;
+  return form(
+    UPGRADE,
+    { interval, accountId: account.id },
+    { label: UPGRADE_COPY.action, note: UPGRADE_COPY.note(followed.interval, interval) },
+  );
+}
+
 function agencyAction(viewer: PricingViewer, interval: Interval, flags: PricingFlags): Unranked {
   const trial = link(agencyTrialPath(interval), COPY.buttons.agencyTrial);
   if (viewer.kind === 'signed_out') {
@@ -394,8 +435,20 @@ function agencyAction(viewer: PricingViewer, interval: Interval, flags: PricingF
   if (!flags.billing) return { kind: 'note', note: COPY.buttons.opensShortly.note };
   // Pro is on sale, so "paid plans open shortly" would be false; only Agency waits.
   if (!flags.agencySales) return { kind: 'note', note: COPY.buttons.agencyOpensShortly.note };
+  const upgrade = upgradeAction(viewer, interval, flags);
+  if (upgrade !== null) return upgrade;
   const used = viewer.agency.used;
-  if (used === null) return trial;
+  if (used === null) {
+    const own = viewer.account;
+    const pays =
+      own !== null &&
+      own.owner &&
+      own.snapshot.subscriptionId !== null &&
+      (own.snapshot.state === 'pro' || own.snapshot.state === 'past_due');
+    if (!pays) return trial;
+    const { label, note } = COPY.buttons.agencyTrial;
+    return link(agencyTrialPath(interval), { label, note: `${note}. ${TRIAL.proKeepsBilling}` });
+  }
   if (used.account === null) return { kind: 'note', note: COPY.buttons.agencyUsed.note };
   return paidAction(
     used.account,
@@ -487,6 +540,9 @@ export function pricingView(
   const direct = flags.directBuy === true && flags.billing && flags.checksPublic;
   if (direct && pro.trial) copy.pro.tag = BUY_COPY.tag.pro;
   if (direct && agency) copy.agency.tag = BUY_COPY.tag.agency;
+  if (agencyOwn.kind === 'form' && agencyOwn.action === UPGRADE) {
+    copy.agency.tag = UPGRADE_COPY.tag;
+  }
   const buys: Record<Tier, PlanButton | null> = {
     free: null,
     pro: direct ? buyButton('pro', viewer, interval, flags, pro.action) : pro.buy,

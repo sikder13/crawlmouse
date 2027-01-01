@@ -75,6 +75,19 @@ describe('mirrorOf', () => {
     });
   });
 
+  it('set to end by either of Stripe’s fields: the mirror says so, and until when', async () => {
+    const at = 1_895_000_000;
+    const row = async (over: object) => {
+      const r = await mirrorOf(stripeSubscription({ ...base, ...over }), catalog);
+      if (!('row' in r)) throw new Error('refused');
+      return [r.row.cancel_at_period_end, r.row.current_period_end];
+    };
+    const [, periodEnd] = await row({});
+    expect(await row({})).toEqual([false, periodEnd]);
+    expect(await row({ cancelAtPeriodEnd: true })).toEqual([true, periodEnd]);
+    expect(await row({ cancelAt: at })).toEqual([true, new Date(at * 1000).toISOString()]);
+  });
+
   it('the period end is the latest of the items’', async () => {
     const r = await mirrorOf(
       withItems([

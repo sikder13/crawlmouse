@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { Card } from '../../Card';
 import { Table } from '../../Table';
 import type { SettingsView } from '../../../../lib/v2/view/settings';
@@ -41,12 +42,41 @@ export function PlanCard({
           </div>
         ) : null}
         {plan.keepNote ? <div className={styles.keep}>{plan.keepNote}</div> : null}
+        {[plan.undoCancel, plan.settle].map((offer) =>
+          offer ? (
+            <Fragment key={offer.action.label}>
+              <div className={styles.keep}>
+                <ActionControl action={offer.action} size="md" />
+              </div>
+              <div className={styles.hint}>{offer.note}</div>
+            </Fragment>
+          ) : null,
+        )}
+        {plan.upgrade ? (
+          <>
+            {plan.upgrade.choices.map((choice) => (
+              <div key={choice.label} className={styles.keep}>
+                <ActionControl action={choice} size="md" />
+              </div>
+            ))}
+            <div className={styles.hint}>{plan.upgrade.note}</div>
+          </>
+        ) : null}
         <div className={styles.hint}>
           {plan.other}{' '}
           <a href={plan.compare.href} className={styles.inlineLink}>
             {plan.compare.label}
           </a>
         </div>
+        {plan.toPro ? (
+          <div className={styles.hint}>
+            {plan.toPro.before}{' '}
+            <a href={plan.toPro.href} className={styles.inlineLink}>
+              {plan.toPro.address}
+            </a>
+            . {plan.toPro.after}
+          </div>
+        ) : null}
         <Table
           label={plan.termsLabel}
           headersHidden

@@ -88,6 +88,11 @@ export function AgencyTrialScreen({
                   {view.returning}
                 </p>
               ) : null}
+              {view.proNote ? (
+                <p className={styles.notice} role="status">
+                  {view.proNote}
+                </p>
+              ) : null}
               <AgencyTrialForm view={view} initial={form} />
               <div className={styles.other}>
                 <p className={styles.fine}>{COPY.secondAccount}</p>
@@ -143,7 +148,13 @@ export function AgencyTrialScreen({
             </Heading>
             <p className={styles.lead}>{view.text}</p>
             <div className={styles.other}>
-              <Button href="/pricing">{COPY.seePlans}</Button>
+              {view.kind === 'upgrade' ? (
+                <Button href={view.link.href} variant="primary">
+                  {view.link.label}
+                </Button>
+              ) : (
+                <Button href="/pricing">{COPY.seePlans}</Button>
+              )}
             </div>
           </section>
         )}

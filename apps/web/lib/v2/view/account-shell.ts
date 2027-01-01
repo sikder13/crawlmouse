@@ -13,7 +13,7 @@ import { TRIAL_REMINDER_DAYS_BEFORE_END } from '../../auth/constants';
 import { checksPublicEnabled } from '../../auth/flags';
 import { billingOpenTo } from '../../billing/flags';
 import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, usd } from '../../billing/prices';
-import { GATES, type Tier } from '../../entitlement-v2';
+import { GATES, PAST_DUE_GRACE_DAYS, type Tier } from '../../entitlement-v2';
 import { ACCOUNT_COPY as COPY } from '../copy/account';
 import { AGENCY_RAIL_COPY as AGENCY } from '../copy/agency';
 import { calendarDays, dayDate, dayMonth, daysBefore, hourMinuteZoned } from '../format';
@@ -26,6 +26,8 @@ import {
   resultChecks,
   type AccountView,
 } from './account';
+import { PLAN_STATE_COPY } from '../copy/billing-notices';
+import { formatPlanPrice } from '../copy/plan-price';
 import { roleMay } from '../agency/guard';
 import type { SeatRole } from '../account/profile';
 import { agencyTodayOn, incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
@@ -125,6 +127,11 @@ export interface ShellView {
    * is not repeated in the foot.
    */
   planLine: string | null;
+  /**
+   * On the account's first page (the dashboard, or an agency's clients): its plan is set to end, or an
+   * agency's payment failed, which the Pro dashboard says in its own headline. Left out otherwise.
+   */
+  standing?: { text: string; link: ActionView | null };
   /** The signed-in seat's theme. */
   theme: 'system' | 'light' | 'dark';
   /** Where a new theme is saved (PATCH /api/me {theme}). */
@@ -382,6 +389,31 @@ export function withSwitcher<T extends { shell: ShellView }>(
   return { ...data, shell: switcher?.visiting ? withoutAccountActions(shell) : shell };
 }
 
+/**
+ * A plan that will not simply go on, in one line. A subscription set to end is read as the contract
+ * holds it: a billed plan with no renewal date (`accountFromRow`).
+ */
+function standingOf(v: AccountView): { text: string; link: string } | null {
+  const a = v.account;
+  if (a.state === 'past_due' && v.tier === 'agency') {
+    const since = a.state_history.at(-1)!.since;
+    const until = new Date(Date.parse(since) + PAST_DUE_GRACE_DAYS * 86_400_000).toISOString();
+    const text = PLAN_STATE_COPY.payFailed(
+      PLAN_NAMES.agency,
+      formatPlanPrice('agency', a.billing_period_months === 12 ? 'year' : 'month'),
+      dayDate(until, a.timezone),
+    );
+    return { text, link: PLAN_STATE_COPY.toCard };
+  }
+  const ends =
+    (a.state === 'pro' || a.state === 'agency') &&
+    a.billing_period_months !== null &&
+    a.renews_at === null;
+  if (!ends) return null;
+  const text = PLAN_STATE_COPY.ending(PLAN_NAMES[a.state === 'agency' ? 'agency' : 'pro']);
+  return { text, link: PLAN_STATE_COPY.toKeep };
+}
+
 /** The Agency plan card: the plan's terms for every seat, the renewal and card for the owner. */
 function planCard(v: AccountView, owner: boolean): PlanCardView | null {
   const a = v.account;
@@ -539,7 +571,10 @@ export function accountShellView(
     actingIn,
     billingOpen = checkoutOpen(),
     openIncidents = null,
+    firstPage = false,
   }: {
+    /** The account's first page, the dashboard or the client matrix: it carries `standing`. */
+    firstPage?: boolean;
     /**
      * The reader's seat role: the rail's Billing and Keep are offered to the owner only. It has no
      * default, so a page cannot show a member the owner's rail by leaving it out.
@@ -576,5 +611,12 @@ export function accountShellView(
     themeAction: action('theme', 'Theme'),
   };
   shell.planLine = planLineOf(v, shell);
+  if (firstPage) {
+    const said = standingOf(v);
+    if (said !== null) {
+      const link = role === 'owner' ? action('plan', said.link) : null;
+      shell.standing = { text: said.text, link };
+    }
+  }
   return accounts ? withSwitcher({ shell }, accounts, v.account.id, actingIn).shell : shell;
 }

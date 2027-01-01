@@ -99,6 +99,7 @@ const ANONYMOUS: Record<
   'api/agency/brand': { status: 401, body: { code: 'auth_required' } },
   'api/billing/pro-trial/start': { status: 401, body: { code: 'auth_required' } },
   'api/billing/seats': { status: 401, body: { code: 'auth_required' } },
+  'api/billing/upgrade': { status: 401, body: { error: 'auth_required' } },
   'api/billing/status': { status: 401, body: { pro: false } },
   'api/checks/[id]/claim': { status: 401, body: { code: 'auth_required' } },
   'api/feedback': { status: 401, body: { code: 'auth_required' } },

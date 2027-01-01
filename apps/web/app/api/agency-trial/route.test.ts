@@ -39,6 +39,7 @@ function harness(over: Partial<AgencyTrialDeps> = {}, started?: StartedAccount) 
       return { allowed: true };
     },
     admit: (site) => admittedHost(site, publicGuard),
+    ownPlanStops: async () => null,
     startAccount: async (...args) => {
       calls.startAccount.push(args);
       return started ?? { outcome: 'created', accountId: ACCOUNT, siteId: SITE };
@@ -305,6 +306,7 @@ describe('startAgencyTrial', () => {
 const r = vi.hoisted(() => ({
   user: null as { id: string; email: string } | null,
   admin: 0,
+  own: null as unknown,
   after: [] as (() => unknown)[],
 }));
 
@@ -328,6 +330,7 @@ vi.mock('server-only', () => ({}));
 // Everything between the route and its events is replaced except the consent gate: pricingCapture
 // and captureServerEvent run for real, to a stubbed fetch.
 vi.mock('@/lib/rate-limit', () => ({ checkRateLimit: async () => ({ allowed: true }) }));
+vi.mock('@/lib/v2/pricing/read', () => ({ ownPaidPlan: async () => r.own }));
 vi.mock('./_lib/checkouts', () => ({
   agencyCheckouts: () => ({ open: async () => null, store: async () => undefined }),
 }));
@@ -340,6 +343,18 @@ vi.mock('@/lib/billing/stripe-catalog', () => ({ accountCatalog: () => ({}) }));
 vi.mock('@/lib/billing/agency-trial', () => ({
   agencyTrial: async () => ({ ok: true, url: URL_NEW }),
 }));
+
+describe('a person whose own account pays for a plan that rules the trial out', () => {
+  it.each(['agency_held', 'upgrade_instead'] as const)(
+    '%s: a 409 before an account is made or a Checkout is opened',
+    async (stop) => {
+      const { deps, calls } = harness({ ownPlanStops: async () => stop });
+      const res = await startAgencyTrial(json(GOOD), USER, deps);
+      expect([res.status, await res.json()]).toEqual([409, { error: stop }]);
+      expect([calls.startAccount, calls.checkout, calls.events]).toEqual([[], [], []]);
+    },
+  );
+});
 
 describe('POST /api/agency-trial', () => {
   const fetchMock = vi.fn(async () => new Response(null, { status: 200 }));

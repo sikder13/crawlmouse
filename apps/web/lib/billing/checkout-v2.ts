@@ -19,6 +19,7 @@ import type Stripe from 'stripe';
 import { z } from 'zod';
 import type { PaidTier } from '../entitlement-v2';
 import type { Catalog, Interval } from './catalog';
+import type { BillingNoticeCode } from '../v2/copy/billing-notices';
 import type { RequestBody } from './request-body';
 import type { EntitlementSnapshot } from './state-machine';
 import { snapshotFromRow, type AccountRow } from './state-machine-apply';
@@ -86,7 +87,7 @@ export interface Buyer {
 export type BillingRefusal = {
   ok: false;
   status: 400 | 409 | 503;
-  error: string;
+  error: BillingNoticeCode;
   detail?: Readonly<Record<string, string>>;
 };
 export type BillingResult = { ok: true; url: string } | BillingRefusal;

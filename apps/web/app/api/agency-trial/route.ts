@@ -3,16 +3,20 @@ import { after } from 'next/server';
 import { agencyTrial } from '@/lib/billing/agency-trial';
 import { supabaseCheckoutAccounts } from '@/lib/billing/checkout-v2';
 import { agencySalesOpen, billingOpenTo, billingV2Enabled } from '@/lib/billing/flags';
-import { refuse } from '@/lib/billing/request-body';
+import { refuse, seeOther } from '@/lib/billing/request-body';
 import { stripeAccount } from '@/lib/billing/stripe-account';
 import { accountCatalog } from '@/lib/billing/stripe-catalog';
 import { resolveOrigin } from '@/lib/origin';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
+import { isFormRequest } from '@/lib/v2/account/route';
 import { admittedHost } from '@/lib/v2/account/sites';
 import { agencyCaptureFor } from '@/lib/v2/agency/events';
 import { pricingCapture } from '@/lib/v2/pricing/events';
+import { ownPaidPlan } from '@/lib/v2/pricing/read';
+import { proToAgencyUpgradeFor } from '@/lib/v2/sprint-flags';
+import { trialStop } from '@/lib/v2/view/agency-trial';
 import { agencyCheckouts } from './_lib/checkouts';
 import {
   AGENCY_TRIAL_PER_USER_PER_HOUR,
@@ -48,12 +52,14 @@ export async function POST(req: Request) {
   const admin = supabaseAdmin();
   const checkouts = agencyCheckouts(admin);
   const now = () => new Date();
-  return startAgencyTrial(
+  const answer = await startAgencyTrial(
     req,
     { id: user.id, email: user.email ?? null },
     {
       rateLimit: (key) => checkRateLimit(key, AGENCY_TRIAL_PER_USER_PER_HOUR, HOUR_MS),
       admit: (site) => admittedHost(site),
+      ownPlanStops: async (userId) =>
+        trialStop(await ownPaidPlan(sb, userId), proToAgencyUpgradeFor(userId)),
       async startAccount(userId, name, host) {
         const { data, error } = await admin.rpc('start_agency_trial_account', {
           p_user: userId,
@@ -96,5 +102,12 @@ export async function POST(req: Request) {
       defer: (work) => after(work),
       now,
     },
+  );
+  // The page's own script posts JSON and shows the code. Without it the form is a page load, so a
+  // refusal goes back to the page, which shows the same line.
+  if (answer.status < 400 || !isFormRequest(req)) return answer;
+  const { error } = (await answer.json()) as { error?: unknown };
+  return seeOther(
+    `${resolveOrigin(req)}/agency-trial?refused=${encodeURIComponent(String(error ?? 'failed'))}`,
   );
 }

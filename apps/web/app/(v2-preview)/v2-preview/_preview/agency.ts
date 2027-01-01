@@ -16,7 +16,7 @@ import {
   clientBeforeAfterView,
   type BeforeAfterView,
 } from '../../../../lib/v2/view/client-before-after';
-import { ACCOUNT_VIEWERS, BAD_ACCOUNT_ID, NORTHWIND_ACCOUNT_ID } from './accounts';
+import { ACCOUNT_VIEWERS, BAD_ACCOUNT_ID, NORTHWIND_ACCOUNT_ID, paidUp } from './accounts';
 import type { PreviewQuery } from './screens';
 
 /** Kestrel Creative: an Agency trial begun three minutes before the fixture's as_of. */
@@ -118,7 +118,7 @@ export type AgencyPreview = keyof typeof AGENCY_PREVIEWS;
 export function agencyPreview(path: AgencyPreview) {
   const p: { d: () => FixtureDataset; viewer: () => Viewer; accounts?: SwitcherAccount[] } =
     AGENCY_PREVIEWS[path];
-  return agencyHomeView(p.d(), p.viewer(), p.accounts ? { accounts: p.accounts } : {});
+  return agencyHomeView(paidUp(p.d()), p.viewer(), p.accounts ? { accounts: p.accounts } : {});
 }
 
 /** Each client-page preview: the client it opens and who reads it. */

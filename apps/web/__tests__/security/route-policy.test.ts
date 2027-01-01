@@ -510,6 +510,7 @@ describe('cross-site refusal covers every state change a session or a visitor ca
       'api/billing/portal',
       'api/billing/pro-trial/start',
       'api/billing/seats',
+      'api/billing/upgrade',
       'api/checks/[id]/cancel',
       'api/checks/[id]/claim',
       'api/feedback',

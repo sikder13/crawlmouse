@@ -10,7 +10,8 @@ import { agencySalesOpen, billingOpenTo, billingV2Enabled } from '@/lib/billing/
 import { v1PurchasesClosed } from '@/lib/billing/v1-purchases';
 import { requestedAccountId } from '@/lib/billing/owner';
 import { chosenInHeader } from '@/lib/v2/account/viewer-cookie';
-import { readBody, refuse, respond } from '@/lib/billing/request-body';
+import { refuseBilling } from '@/lib/billing/refusal-page';
+import { readBody, respond } from '@/lib/billing/request-body';
 import { stripeAccount } from '@/lib/billing/stripe-account';
 import { accountCatalog } from '@/lib/billing/stripe-catalog';
 
@@ -25,29 +26,34 @@ export async function POST(req: Request) {
   const {
     data: { user },
   } = await sb.auth.getUser();
-  if (!user) return NextResponse.json({ error: 'auth_required' }, { status: 401 });
+  if (!user) {
+    return billingV2Enabled()
+      ? refuseBilling(req, 401, 'auth_required')
+      : NextResponse.json({ error: 'auth_required' }, { status: 401 });
+  }
 
   if (billingV2Enabled()) {
     // While paying is kept to one user, anyone else is refused before anything else is read.
-    if (!billingOpenTo(user.id)) return refuse(403, 'billing_not_open');
+    if (!billingOpenTo(user.id)) return refuseBilling(req, 403, 'billing_not_open');
     // CC-03 D6. The account must answer 'owner' to the caller's own session before the
     // service-role client is made.
     const body = await readBody(req);
     const input = body && parseCheckout(body);
-    if (!body || !input) return refuse(400, 'invalid');
-    if (input.plan === 'agency' && !agencySalesOpen()) return refuse(403, 'agency_not_open');
+    if (!body || !input) return refuseBilling(req, 400, 'invalid');
+    if (input.plan === 'agency' && !agencySalesOpen())
+      return refuseBilling(req, 403, 'agency_not_open');
     const target = await requestedAccountId(
       sb,
       user.id,
       input.accountId,
       chosenInHeader(req.headers.get('cookie')),
     );
-    if (!target.ok) return refuse(target.status, target.error);
+    if (!target.ok) return refuseBilling(req, target.status, target.error);
     const { data: role, error: roleError } = await sb.rpc('member_role', {
       p_account: target.accountId,
     });
     if (roleError) throw new Error(`member_role failed: ${roleError.message}`);
-    if (role !== 'owner') return refuse(403, 'not_owner');
+    if (role !== 'owner') return refuseBilling(req, 403, 'not_owner');
     const result = await checkoutV2(
       {
         accounts: supabaseCheckoutAccounts(supabaseAdmin()),
@@ -67,7 +73,7 @@ export async function POST(req: Request) {
     );
     return result.ok
       ? respond(body.kind, result.url)
-      : refuse(result.status, result.error, result.detail);
+      : refuseBilling(req, result.status, result.error, result.detail);
   }
 
   // CC-45 hotfix: the v2 product is public and v2 billing is not open, so a v1 purchase would sell an

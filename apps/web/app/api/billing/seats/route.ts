@@ -5,7 +5,14 @@ import { stripeAccount } from '@/lib/billing/stripe-account';
 import { accountCatalog } from '@/lib/billing/stripe-catalog';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
-import { notFound, readBody, refuse, refuseTo } from '@/lib/v2/account/route';
+import {
+  isFormRequest,
+  notFound,
+  noticeTo,
+  readBody,
+  refuse,
+  refuseTo,
+} from '@/lib/v2/account/route';
 import { readEntitlement } from '@/lib/v2/account/viewer';
 import { chosenInHeader } from '@/lib/v2/account/viewer-cookie';
 import { agencyCaptureFor } from '@/lib/v2/agency/events';
@@ -39,7 +46,11 @@ export async function POST(req: Request) {
   } = await sb.auth.getUser();
   if (!user) return refuse(401, 'auth_required');
   // While paying is kept to one user, anyone else is refused before the service-role client.
-  if (!billingOpenTo(user.id)) return refuse(403, 'billing_not_open');
+  if (!billingOpenTo(user.id)) {
+    return isFormRequest(req)
+      ? noticeTo(BACK, 'billing_unavailable')
+      : refuse(403, 'billing_not_open');
+  }
 
   const body = await readBody(req);
   const input = body && parseExtras(body);
@@ -50,7 +61,13 @@ export async function POST(req: Request) {
     input.accountId,
     chosenInHeader(req.headers.get('cookie')),
   );
-  if (!target.ok) return refuse(target.status, target.error);
+  if (!target.ok) {
+    if (!isFormRequest(req)) return refuse(target.status, target.error);
+    return noticeTo(
+      '/dashboard',
+      target.error === 'not_owner' ? 'plan_owner_only' : 'account_ambiguous',
+    );
+  }
   const { data: allowed, error } = await sb.rpc('seat_may', {
     p_account: target.accountId,
     p_action: 'buy_seats',

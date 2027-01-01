@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   cancelResponse,
   cancelSubscription,
+  keepSubscription,
   parseCancel,
   supabaseCancelAccounts,
   type CancelDeps,
@@ -319,5 +320,73 @@ describe('supabaseCancelAccounts', () => {
         ]).sb,
       ).followed(ACCOUNT),
     ).rejects.toThrow('subscriptions read failed: gone');
+  });
+});
+
+describe('keepSubscription, the undo of a pending cancellation', () => {
+  /** A Stripe that keeps the two fields as they are written. */
+  function held(sub: Partial<Stripe.Subscription>) {
+    const now = { status: 'active', cancel_at_period_end: false, cancel_at: null, ...sub };
+    const writes: unknown[] = [];
+    const subscriptions = {
+      retrieve: async () => ({ ...now }) as Stripe.Subscription,
+      update: async (_: string, p: Stripe.SubscriptionUpdateParams) => {
+        writes.push(p);
+        if (p.cancel_at_period_end !== undefined) now.cancel_at_period_end = p.cancel_at_period_end;
+        if (p.cancel_at === '') now.cancel_at = null;
+        return { ...now } as Stripe.Subscription;
+      },
+      cancel: async () => {
+        throw new Error('nothing is cancelled');
+      },
+    };
+    const keep = () =>
+      keepSubscription(
+        { accounts: { followed: async () => followed }, stripe: { subscriptions } },
+        ACCOUNT,
+      );
+    return { now, writes, keep };
+  }
+  const AT = secs(PERIOD_END);
+
+  it.each<[string, Partial<Stripe.Subscription>, unknown[]]>([
+    ['the flag', { cancel_at_period_end: true }, [{ cancel_at_period_end: false }]],
+    ['a date', { cancel_at: AT }, [{ cancel_at: '' }]],
+    [
+      'both',
+      { cancel_at_period_end: true, cancel_at: AT },
+      [{ cancel_at_period_end: false }, { cancel_at: '' }],
+    ],
+    ['neither', {}, []],
+  ])('clears %s', async (_, sub, writes) => {
+    const s = held(sub);
+    expect(await s.keep()).toEqual({ ok: true, step: 'kept', endsAt: null });
+    expect(s.writes).toEqual(writes);
+    expect(s.now).toMatchObject({ cancel_at_period_end: false, cancel_at: null });
+  });
+
+  it('refuses one that has ended, and an account that follows none', async () => {
+    const s = held({ status: 'canceled', cancel_at_period_end: true });
+    expect(await s.keep()).toMatchObject({ ok: false, error: 'no_subscription' });
+    followed = null;
+    expect(await s.keep()).toMatchObject({ ok: false, error: 'no_subscription' });
+    expect(s.writes).toEqual([]);
+  });
+
+  it('is asked for by `keep`, which cannot go with `confirm`', () => {
+    expect(parseCancel({ kind: 'form', fields: { keep: 'true' } })).toEqual({
+      accountId: undefined,
+      confirmed: false,
+      keep: true,
+    });
+    expect(parseCancel({ kind: 'form', fields: { keep: 'true', confirm: 'true' } })).toBeNull();
+  });
+});
+
+describe('cancelling one that ends on a date already', () => {
+  it('writes nothing, and answers that date', async () => {
+    retrieved = { ...retrieved, cancel_at_period_end: false, cancel_at: secs(PERIOD_END) };
+    expect(await run(true)).toEqual({ ok: true, step: 'done', endsAt: PERIOD_END });
+    expect(update).not.toHaveBeenCalled();
   });
 });
