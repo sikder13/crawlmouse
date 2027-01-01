@@ -39,7 +39,7 @@ import { eventsOfFixes, fixesWithoutPackets } from './fix-rows';
 import { settledRules, type HeldAccount } from './frame';
 import { sitesInScope } from '../agency/guard';
 import { agencyTrialConsentAt } from './trial-consent';
-import { accountFromRow, seatsFromRows } from './rows';
+import { accountFromRow, planEndFromRow, seatsFromRows } from './rows';
 
 export interface SettingsDatasetDeps {
   /** The caller's own client: row security applies. */
@@ -327,9 +327,6 @@ export async function loadSettingsDataset(
   return {
     d,
     subscriptionStatus: subscription === null ? null : (subscription.status as string),
-    billingEnd:
-      subscription !== null && subscription.cancel_at_period_end === true
-        ? instantFromDb(subscription.current_period_end)
-        : null,
+    billingEnd: planEndFromRow(subscription),
   };
 }

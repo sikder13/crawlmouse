@@ -201,6 +201,11 @@ These are load-bearing. Touching them is a regression unless explicitly approved
 ## 7. Repo conventions (carry-forwards — always)
 
 - `nvm use 22` (system default is 20). `pnpm install`; `pnpm test`; `pnpm typecheck && pnpm lint`.
+- **Before every push, run `bash scripts/gate.sh`** on the committed tree. It runs what CI checks first:
+  Prettier on the changed files, lint, typecheck with Next's generated route types, the generated
+  specs, gitleaks where it is installed, and the tests that police the whole repository, in UTC. It
+  stops at the first failure. It does not replace the order in §6: it runs no whole unit suite and no
+  `next build`.
 - **Never reference coding assistants** in commits, PRs, code, comments, docs or PR bodies; strip any
   authorship trailer; single author. Trace-audit before every push, and scan for secret-shaped strings
   in the same pass. **The rule governs AUTHORSHIP ATTRIBUTION, not third-party products the product

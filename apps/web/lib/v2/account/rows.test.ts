@@ -11,7 +11,7 @@ import { GATES } from '../../entitlement-v2';
 import { applyAllMigrations, freshDb } from '../../../__tests__/helpers/pglite-migrations';
 import { postgrestOver } from '../../../__tests__/helpers/postgrest-pglite';
 import { seedWorld, SHA, type World } from '../../../__tests__/helpers/v2-check-tables';
-import { accountFromRow, seatFromRow } from './rows';
+import { accountFromRow, planEndFromRow, seatFromRow } from './rows';
 
 let db: PGlite;
 let world: World;
@@ -156,6 +156,10 @@ describe('accountFromRow', () => {
     expect(build(sub(false)).renews_at).toBe('2026-12-10T00:00:00.000Z');
     expect(build(sub(false)).billing_period_months).toBe(1);
     expect(build(sub(true)).renews_at).toBeNull();
+    // The day it stops is kept beside the account.
+    expect(planEndFromRow(sub(true))).toBe('2026-12-10T00:00:00.000Z');
+    expect(planEndFromRow(sub(false))).toBeNull();
+    expect(planEndFromRow(null)).toBeNull();
   });
 
   it('builds the branding from agency_brands', async () => {

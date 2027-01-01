@@ -37,6 +37,7 @@ export function proDashboardPreview(state: ProDashboardState): ProDashboardView 
     a.billing_period_months = 1;
     // A billed plan with no renewal date is one set to end (`accountFromRow`).
     a.renews_at = null;
+    return proDashboardView({ ...d, planEnds: { [a.id]: '2026-11-08T10:00:00Z' } }, viewer);
   }
   return proDashboardView(d, viewer);
 }
