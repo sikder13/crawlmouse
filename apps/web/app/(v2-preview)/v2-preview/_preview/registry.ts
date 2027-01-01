@@ -270,6 +270,12 @@ export const PREVIEWS: PreviewEntry[] = [
     name: 'Dashboard Pro, fix re-checking',
     kind: 'screen',
   },
+  // The line over an account's first page: a plan set to end, and below an agency's failed payment.
+  {
+    path: '/v2-preview/screens/dashboard-pro/ending',
+    name: 'Dashboard Pro, plan set to end',
+    kind: 'screen',
+  },
   // Issue #696, behind V2_MONITORING_UI: each watched site's monitoring status.
   {
     path: '/v2-preview/screens/dashboard-pro/status',
@@ -294,6 +300,11 @@ export const PREVIEWS: PreviewEntry[] = [
     kind: 'screen',
   },
   { path: '/v2-preview/screens/dashboard/withheld', name: 'Dashboard, withheld', kind: 'screen' },
+  {
+    path: '/v2-preview/screens/dashboard/past-due',
+    name: 'Dashboard, agency payment failed',
+    kind: 'screen',
+  },
   // Issue #773: the first screen of the same account, while the sections under it are read.
   {
     path: '/v2-preview/screens/dashboard/rest-loading',
@@ -629,6 +640,11 @@ export const PREVIEWS: PreviewEntry[] = [
   {
     path: '/v2-preview/screens/agency/today/none',
     name: 'Agency, Today, no client',
+    kind: 'screen',
+  },
+  {
+    path: '/v2-preview/screens/agency/today/past-due',
+    name: 'Agency, Today, payment failed',
     kind: 'screen',
   },
   {

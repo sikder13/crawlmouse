@@ -341,6 +341,20 @@ const ROUTES: readonly Spec[] = [
     calls: 1,
   },
   {
+    path: 'api/billing/upgrade',
+    v2: true,
+    identity: 'signed-in owner of the named account',
+    gate: 'member',
+    detail:
+      'Opens Stripe’s confirmation of the account’s own Pro subscription moving to Agency, once `member_role` answers owner.',
+    check: at('app/api/billing/upgrade/route.ts', 'member_role'),
+    proof: by(
+      'app/api/billing/upgrade/route.test.ts',
+      'a manager of the account the request names is refused before any Stripe call',
+    ),
+    calls: 1,
+  },
+  {
     path: 'api/billing/cancel',
     v2: true,
     identity: 'signed-in owner of the named account',
@@ -2318,7 +2332,11 @@ const LIBS: readonly Spec[] = [
     identity: 'its callers',
     gate: 'caller',
     detail: 'The pricing view’s read of the viewer account’s plan and Stripe customer.',
-    callers: ['apps/web/app/agency-trial/page.tsx', 'apps/web/app/v2-pricing/page.tsx'],
+    callers: [
+      'apps/web/app/agency-trial/page.tsx',
+      'apps/web/app/api/agency-trial/route.ts',
+      'apps/web/app/v2-pricing/page.tsx',
+    ],
     proof: by('lib/v2/pricing/read.db.test.ts', 'another person’s cancelled trial is not read'),
     calls: 1,
   },
@@ -2571,6 +2589,7 @@ const LIBS: readonly Spec[] = [
       'apps/web/app/api/billing/portal/route.ts',
       'apps/web/app/api/billing/pro-trial/start/route.ts',
       'apps/web/app/api/billing/seats/route.ts',
+      'apps/web/app/api/billing/upgrade/route.ts',
       'apps/web/app/api/checks/[id]/_lib/deps.ts',
       'apps/web/app/api/checks/_lib/start-account-deps.ts',
       'apps/web/app/api/checks/_lib/start-deps.ts',

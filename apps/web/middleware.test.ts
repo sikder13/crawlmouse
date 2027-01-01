@@ -343,6 +343,7 @@ describe('a state-changing API request from another site is refused before the r
       'api/billing/portal',
       'api/billing/pro-trial/start',
       'api/billing/seats',
+      'api/billing/upgrade',
       'api/checks/[id]/cancel',
       'api/checks/[id]/claim',
       'api/feedback',

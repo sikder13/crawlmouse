@@ -520,7 +520,7 @@ export function agencyHomeView(
     d,
     viewer,
     v,
-    accountShellView(v, 'Clients', { role, accounts: reader.accounts ?? [] }),
+    accountShellView(v, 'Clients', { role, accounts: reader.accounts ?? [], firstPage: true }),
     reader,
   );
 }

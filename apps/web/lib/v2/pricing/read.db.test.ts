@@ -14,7 +14,7 @@ import { signUp } from '../../../__tests__/helpers/v2-check-tables';
 
 vi.mock('server-only', () => ({}));
 
-const { readAgencyAccounts } = await import('./read');
+const { ownPaidPlan, readAgencyAccounts } = await import('./read');
 
 let db: PGlite;
 beforeAll(async () => {
@@ -94,5 +94,69 @@ describe('readAgencyAccounts, as the person', () => {
     expect(
       await readAgencyAccounts(postgrestOver(db, { as: { userId: stranger } }) as never, t.userId),
     ).toEqual([]);
+  });
+});
+
+describe('ownPaidPlan, as the person', () => {
+  /** A person whose own account is on `plan`, with its subscription. */
+  async function payer(plan: 'pro' | 'agency', state: string = plan) {
+    const userId = await signUp(db, `payer-${randomUUID()}@example.com`);
+    const { rows } = await db.query<{ id: string }>(
+      `select default_account_id as id from public.users where id = $1`,
+      [userId],
+    );
+    const accountId = rows[0]!.id;
+    const sub = `sub_${randomUUID().replace(/-/g, '')}`;
+    await db.query(
+      `insert into public.subscriptions (id, account_id, status, plan, interval, current_period_end)
+       values ($1, $2, 'active', $3, 'month', $4)`,
+      [sub, accountId, plan, PERIOD_END],
+    );
+    await db.query(
+      `update public.accounts
+          set state = $2, tier = $3, current_subscription_id = $4,
+              past_due_tier = case when $2 = 'past_due' then $3 end,
+              past_due_since = case when $2 = 'past_due' then now() end,
+              state_history = state_history || jsonb_build_array(
+                jsonb_build_object('state', $2::text, 'since', now()))
+        where id = $1`,
+      [accountId, state, plan, sub],
+    );
+    return { userId, accountId };
+  }
+  const own = (userId: string) =>
+    ownPaidPlan(postgrestOver(db, { as: { userId } }) as never, userId);
+
+  it('finds a personal account on Agency, which readAgencyAccounts does not return', async () => {
+    const p = await payer('agency');
+    expect(await read(p.userId)).toEqual([]);
+    expect(await own(p.userId)).toMatchObject({ plan: 'agency' });
+    expect(await own((await payer('agency', 'past_due')).userId)).toMatchObject({ plan: 'agency' });
+  });
+
+  it('finds paid Pro, and whether it can move or is ending', async () => {
+    const p = await payer('pro');
+    expect(await own(p.userId)).toEqual({ plan: 'pro', ending: false, upgradable: true });
+    await db.query(
+      `update public.subscriptions set cancel_at_period_end = true where account_id = $1`,
+      [p.accountId],
+    );
+    expect(await own(p.userId)).toEqual({ plan: 'pro', ending: true, upgradable: false });
+    expect(await own((await payer('pro', 'past_due')).userId)).toMatchObject({
+      plan: 'pro',
+      upgradable: false,
+    });
+  });
+
+  it('is null on Free, and for someone who only sits on such an account', async () => {
+    const other = await signUp(db, `seated-${randomUUID()}@example.com`);
+    expect(await own(other)).toBeNull();
+    const host = await payer('agency');
+    await db.query(
+      `insert into public.seats (account_id, user_id, invited_email, role, status, accepted_at)
+       values ($1, $2, 'seated@example.org', 'developer', 'active', now())`,
+      [host.accountId, other],
+    );
+    expect(await own(other)).toBeNull();
   });
 });

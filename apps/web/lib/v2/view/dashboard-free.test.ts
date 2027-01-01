@@ -228,17 +228,10 @@ describe('A second site on Free (screen 4)', () => {
     expect(paused().head.title).toBe('Free checks one site, so nahltech.com is paused.');
   });
 
-  it('offers Pro as the primary, and removing the checked site from its settings', () => {
-    const [keep, remove] = paused().head.actions;
-    expect([keep!.label, keep!.primary]).toEqual(['Keep Pro, $19 a month', true]);
-    expect(remove!.label).toBe('Remove this site');
-    expect(remove!.href).toBe('/sites/50000000-0000-4000-8000-000000000001#settings');
-  });
-
-  it('says how a removed site goes, from the purge window', () => {
-    expect(paused().head.body).toBe(
-      'Pro checks both again. Or remove example-outfitter.com and add nahltech.com in its place. Its history is deleted 7 days after you remove it.',
-    );
+  it('offers Pro alone, and nothing that deletes a site’s history', () => {
+    const { actions, body } = paused().head;
+    expect(actions.map((a) => [a.label, a.primary])).toEqual([['Keep Pro, $19 a month', true]]);
+    expect(body).toBe('Its history is kept. Choose Pro and both are checked every week again.');
   });
 
   it('compares the sites each plan checks, and names the paused one', () => {

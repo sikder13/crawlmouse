@@ -146,10 +146,30 @@ beforeEach(() => {
   h.sessionsCreate.mockReset();
 });
 
+/** The same fields, posted by a script: a refusal is then its status and code. */
+const script = (fields: string) =>
+  POST(
+    new Request(`${SITE}/api/billing/checkout`, {
+      method: 'POST',
+      headers: { origin: SITE, 'content-type': 'application/json' },
+      body: JSON.stringify(Object.fromEntries(new URLSearchParams(fields))),
+    }),
+  );
+
 describe('POST /api/billing/checkout, V2_BILLING=1', () => {
+  it('sends a refused form back to Settings › Plan with why, before any Stripe call', async () => {
+    h.state.snapshot = { ...FREE_START, subscriptionId: 'sub_1' } as never;
+    const res = await form('plan=pro&interval=month');
+    expect([res.status, res.headers.get('location')]).toEqual([
+      303,
+      `${SITE}/settings/plan?billing=subscription_open`,
+    ]);
+    expect(h.sessionsCreate).not.toHaveBeenCalled();
+  });
+
   it('401 auth_required without a session, and nothing else', async () => {
     h.state.user = null;
-    const res = await form('plan=pro&interval=month');
+    const res = await script('plan=pro&interval=month');
     expect([res.status, await res.json()]).toEqual([401, { error: 'auth_required' }]);
     expect(h.log).toEqual(['getUser']);
   });
@@ -252,7 +272,7 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
     );
 
     it('refuses a form post too', async () => {
-      const res = await form('plan=agency&interval=month');
+      const res = await script('plan=agency&interval=month');
       expect([res.status, await res.json()]).toEqual([403, { error: 'agency_not_open' }]);
       expect(h.log).toEqual(['getUser']);
       expect(h.sessionsCreate).not.toHaveBeenCalled();
@@ -299,7 +319,7 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
   describe('a caller who is not the owner is refused before any Stripe call', () => {
     it('403 not_owner with no owner seat (a manager, or no seat)', async () => {
       h.state.seats = [];
-      const res = await form('plan=pro&interval=month');
+      const res = await script('plan=pro&interval=month');
       expect([res.status, await res.json()]).toEqual([403, { error: 'not_owner' }]);
       expect(h.log).toEqual(['getUser', 'session.from seats']);
     });
@@ -310,7 +330,7 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
       ['not a member', null],
     ])('403 not_owner for %s of the account the request names', async (_, role) => {
       h.state.role = role;
-      const res = await form(`plan=pro&interval=month&accountId=${OTHER}`);
+      const res = await script(`plan=pro&interval=month&accountId=${OTHER}`);
       expect([res.status, await res.json()]).toEqual([403, { error: 'not_owner' }]);
       expect(h.log).toEqual(['getUser', `rpc member_role {"p_account":"${OTHER}"}`]);
     });
@@ -336,7 +356,10 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
       expect(h.log).toContain(`rpc member_role {"p_account":"${OTHER}"}`);
       h.log.length = 0;
       const third = await withChoice('9a1e2d3c-4b5a-4c6d-8e7f-0a1b2c3d4e5f');
-      expect([third.status, await third.json()]).toEqual([409, { error: 'account_ambiguous' }]);
+      expect([third.status, third.headers.get('location')]).toEqual([
+        303,
+        '/dashboard?notice=account_ambiguous',
+      ]);
       expect(h.log.filter((l) => l.startsWith('rpc member_role'))).toEqual([]);
     });
 
@@ -364,7 +387,7 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
         { account_id: ACCOUNT, role: 'owner' },
         { account_id: OTHER, role: 'owner' },
       ];
-      const res = await form('plan=pro&interval=month');
+      const res = await script('plan=pro&interval=month');
       expect([res.status, await res.json()]).toEqual([409, { error: 'account_ambiguous' }]);
       expect(stripeWrites()).toEqual([]);
       expect(h.log).not.toContain('supabaseAdmin');
@@ -380,7 +403,7 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
 
   it('409 subscription_open with {next: portal} for an account that follows a subscription', async () => {
     h.state.snapshot = { ...FREE_START, subscriptionId: 'sub_1kept' };
-    const res = await form('plan=pro&interval=month');
+    const res = await script('plan=pro&interval=month');
     expect([res.status, await res.json()]).toEqual([
       409,
       { error: 'subscription_open', next: 'portal' },
@@ -389,7 +412,7 @@ describe('POST /api/billing/checkout, V2_BILLING=1', () => {
   });
 
   it('503 billing_unavailable when the catalog cannot be resolved, as a Sentry error', async () => {
-    const res = await form('plan=agency&interval=year');
+    const res = await script('plan=agency&interval=year');
     expect([res.status, await res.json()]).toEqual([503, { error: 'billing_unavailable' }]);
     expect(h.capture.mock.calls).toEqual([
       [

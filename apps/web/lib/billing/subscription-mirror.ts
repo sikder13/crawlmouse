@@ -8,6 +8,7 @@
  * (spec 03, Q11).
  */
 import type Stripe from 'stripe';
+import { setToEnd } from './pending-cancel';
 import { limitsFor, type Extras, type PaidTier } from '../entitlement-v2';
 import type { Catalog, CatalogPrice, Interval } from './catalog';
 import type { SubscriptionStatus } from './state-machine';
@@ -53,9 +54,10 @@ function stripeFields(sub: Stripe.Subscription) {
     id: sub.id,
     status: sub.status,
     // API 2026-05-27.dahlia keeps the period on each item; the subscription's runs to the latest.
-    current_period_end: ends.length > 0 ? isoOf(Math.max(...ends)) : null,
+    // A subscription set to end on a date runs to that date.
+    current_period_end: isoOf(sub.cancel_at) ?? (ends.length > 0 ? isoOf(Math.max(...ends)) : null),
     trial_end: isoOf(sub.trial_end),
-    cancel_at_period_end: sub.cancel_at_period_end,
+    cancel_at_period_end: setToEnd(sub),
     canceled_at: isoOf(sub.canceled_at),
     ended_at: isoOf(sub.ended_at),
     price_ids: sub.items.data.map((i) => i.price.id),

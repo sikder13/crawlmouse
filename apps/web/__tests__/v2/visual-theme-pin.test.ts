@@ -69,6 +69,7 @@ describe('the theme pin of the screenshots an Agency seat reads', () => {
         '/v2-preview/account-shell/switcher/long',
         '/v2-preview/screens/dashboard/withheld',
         '/v2-preview/screens/dashboard/rest-loading',
+        '/v2-preview/screens/dashboard/past-due',
         '/v2-preview/screens/site/withheld',
         '/v2-preview/screens/reports/agency',
         '/v2-preview/screens/seats',
@@ -87,6 +88,7 @@ describe('the theme pin of the screenshots an Agency seat reads', () => {
         '/v2-preview/screens/reports/proof-report/shared',
         '/v2-preview/screens/agency/today',
         '/v2-preview/screens/agency/today/none',
+        '/v2-preview/screens/agency/today/past-due',
       ].sort(),
     );
   });

@@ -13,6 +13,7 @@ import type Stripe from 'stripe';
 import { z } from 'zod';
 import type { BillingRefusal } from './checkout-v2';
 import { refuse, seeOther, type BodyKind, type RequestBody } from './request-body';
+import { setToEnd, withdrawCancel } from './pending-cancel';
 import type { SubscriptionStatus } from './state-machine';
 
 /** The subscription states a cancel ends at once rather than at the period's end. */
@@ -58,27 +59,34 @@ export interface CancelDeps {
 const CancelJson = z.strictObject({
   accountId: z.uuid().optional(),
   confirm: z.boolean().optional(),
+  keep: z.boolean().optional(),
 });
 const CancelForm = z.strictObject({
   accountId: z.uuid().optional(),
   confirm: z.literal('true').optional(),
+  keep: z.literal('true').optional(),
 });
 
 export interface CancelInput {
   accountId?: string;
   /** The second click: JSON `confirm: true`, or a form's `confirm=true`. */
   confirmed: boolean;
+  /** Withdraw a pending cancellation instead: the plan page's Keep. */
+  keep?: true;
 }
 
 export function parseCancel(body: RequestBody): CancelInput | null {
   const parsed = (body.kind === 'form' ? CancelForm : CancelJson).safeParse(body.fields);
   if (!parsed.success) return null;
-  const { accountId, confirm } = parsed.data;
-  return { accountId, confirmed: confirm === true || confirm === 'true' };
+  const { accountId, confirm, keep } = parsed.data;
+  const confirmed = confirm === true || confirm === 'true';
+  if (keep !== true && keep !== 'true') return { accountId, confirmed };
+  // One request cannot both end the plan and keep it.
+  return confirmed ? null : { accountId, confirmed, keep: true };
 }
 
 export type CancelResult =
-  | { ok: true; step: 'confirm' | 'done'; endsAt: string | null }
+  | { ok: true; step: 'confirm' | 'done' | 'kept'; endsAt: string | null }
   | BillingRefusal;
 
 const NO_SUBSCRIPTION: BillingRefusal = { ok: false, status: 409, error: 'no_subscription' };
@@ -126,6 +134,10 @@ export async function cancelSubscription(
     return { ok: true, step: 'done', endsAt: now.toISOString() };
   }
   if (!AT_PERIOD_END.has(sub.status)) return NO_SUBSCRIPTION;
+  // Ending on a date already, as Stripe's portal sets it: there is nothing to add.
+  if (!sub.cancel_at_period_end && setToEnd(sub)) {
+    return { ok: true, step: 'done', endsAt: iso(fromSeconds(sub.cancel_at)) };
+  }
   // No idempotency key: setting the flag again changes nothing, and a key would make Stripe replay
   // the first answer to a second cancellation within 24 hours of a renewal in the portal, writing
   // nothing while the screen said it was done.
@@ -139,10 +151,30 @@ export async function cancelSubscription(
   };
 }
 
+/**
+ * Withdraws a pending cancellation, in whichever form Stripe holds it, so the plan, or the trial with
+ * its card, goes on. Nothing is charged now. One that is not set to end is left as it is.
+ */
+export async function keepSubscription(
+  deps: Pick<CancelDeps, 'accounts' | 'stripe'>,
+  accountId: string,
+): Promise<CancelResult> {
+  const followed = await deps.accounts.followed(accountId);
+  if (followed === null) return NO_SUBSCRIPTION;
+  const { subscriptions } = deps.stripe;
+  const sub = await subscriptions.retrieve(followed.id);
+  if (!AT_PERIOD_END.has(sub.status)) return NO_SUBSCRIPTION;
+  await withdrawCancel(sub, (params) => subscriptions.update(followed.id, params));
+  return { ok: true, step: 'kept', endsAt: null };
+}
+
 /** A form goes back to Settings › Plan on both steps; JSON gets the step and the end. */
 export function cancelResponse(kind: BodyKind, origin: string, result: CancelResult): Response {
   if (!result.ok) return refuse(result.status, result.error, result.detail);
-  if (kind === 'form') return seeOther(`${origin}/settings/plan?cancel=${result.step}`);
+  if (kind === 'form') {
+    const step = result.step === 'kept' ? 'billing=kept' : `cancel=${result.step}`;
+    return seeOther(`${origin}/settings/plan?${step}`);
+  }
   return Response.json({ step: result.step, endsAt: result.endsAt });
 }
 

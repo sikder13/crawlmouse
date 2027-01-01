@@ -269,3 +269,14 @@ describe('POST /api/billing/cancel', () => {
     expect(h.log).not.toContain('supabaseAdmin');
   });
 });
+
+describe('POST /api/billing/cancel with `keep`', () => {
+  it('withdraws the cancellation for the owner, and goes back to say so', async () => {
+    const res = await post('keep=true');
+    expect([res.status, res.headers.get('location')]).toEqual([
+      303,
+      `${SITE}/settings/plan?billing=kept`,
+    ]);
+    expect(stripeCalls()).toEqual([`stripe.subscriptions.retrieve ${SUB}`]);
+  });
+});

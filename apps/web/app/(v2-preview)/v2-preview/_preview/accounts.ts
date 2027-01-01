@@ -90,9 +90,33 @@ export function shellPreview(name: keyof typeof ACCOUNT_VIEWERS) {
 export const LONG_EMAIL =
   'accounts-payable.northern-region@whitcombe-okonkwo-featherstonehaugh.example';
 
+/**
+ * The records with Northwind's Agency plan paid. The fixture's last payment for it failed the day
+ * before its as_of, which an account's first page says: these previews are of the page, not of that.
+ * Its card's digits are left out, as on an account that never recorded them, so the rail's plan card
+ * names no renewal that is already past.
+ */
+export const paidUp = (d: FixtureDataset): FixtureDataset => ({
+  ...d,
+  accounts: d.accounts.map((a) =>
+    a.id === NORTHWIND_ACCOUNT_ID
+      ? {
+          ...a,
+          state: 'agency' as const,
+          state_history: a.state_history.filter((h) => h.state !== 'past_due'),
+          card_last4: null,
+        }
+      : a,
+  ),
+});
+
+/** Northwind's dashboard as the fixture has it: its last payment failed. */
+export const dashboardPastDuePreview = () =>
+  dashboardView(fixture(DATASET.withheld), ACCOUNT_VIEWERS.withheld());
+
 /** The dashboard each preview renders. */
 export const dashboardPreview = (name: keyof typeof ACCOUNT_VIEWERS) =>
-  dashboardView(fixture(DATASET[name]), ACCOUNT_VIEWERS[name]());
+  dashboardView(paidUp(fixture(DATASET[name])), ACCOUNT_VIEWERS[name]());
 
 /**
  * The site each site preview opens. On bad-site and clean-site it is the account's primary site

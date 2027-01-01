@@ -90,6 +90,9 @@ export const AGENCY_TRIAL_COPY = {
     invalid_host: 'That is not a site address. Type a domain such as clientsite.com.',
     host_refused:
       'That address is private or reserved, so it cannot be audited. Use the client’s public site.',
+    agency_held: 'Your account is on Agency already, so there is no trial to start.',
+    upgrade_instead:
+      'You already pay for Pro. Move that plan to Agency from Plan & billing, so you are billed once.',
     trial_used: 'Your agency trial was used, so it cannot start again.',
     rate_limited: 'That is too many tries for now. Wait a few minutes and try again.',
     billing_unavailable: 'The card page is not available right now. Try again in a few minutes.',
@@ -115,6 +118,14 @@ export const AGENCY_TRIAL_COPY = {
         : state === 'agency'
           ? 'Agency runs to the end of the period paid for; the account then goes to Free. Nothing you can see is deleted.'
           : 'The subscription ends now and the account goes to Free. Nothing you can see is deleted.',
+  },
+  /** An owner who pays for Pro, on the trial's page and on Pricing's trial button. */
+  proKeepsBilling:
+    'The trial is a separate account. Your Pro plan keeps billing until you cancel it.',
+  upgradeInstead: {
+    title: 'Move your Pro plan to Agency.',
+    text: 'You already pay for Pro. A trial would be a second account, billed beside it. Moving your plan keeps one account, one bill and your sites.',
+    link: { label: 'Go to Plan & billing', href: '/settings/plan' },
   },
   held: {
     title: 'You already have Agency.',

@@ -76,7 +76,33 @@ export function agencyStanding(
   };
 }
 
+/** The plan a person's own personal account pays for (`ownPaidPlan`, lib/v2/pricing/read.ts). */
+export interface OwnPaidPlan {
+  plan: 'pro' | 'agency';
+  /** Set to end, so it stops by itself. */
+  ending: boolean;
+  /** Its own subscription can move to Agency now (`upgradeRefusal`). */
+  upgradable: boolean;
+}
+
+/**
+ * Why that plan rules out the Agency trial, or null. Agency: there is nothing to try. Pro that can
+ * move to Agency itself, with the upgrade on for the person: the trial would bill beside it.
+ */
+export function trialStop(
+  own: OwnPaidPlan | null,
+  upgrade: boolean,
+): 'agency_held' | 'upgrade_instead' | null {
+  if (own === null) return null;
+  if (own.plan === 'agency') return 'agency_held';
+  return upgrade && own.upgradable ? 'upgrade_instead' : null;
+}
+
 export interface AgencyTrialInput {
+  /** The plan the person's own account pays for; none when left out. */
+  own?: OwnPaidPlan | null;
+  /** V2_PRO_TO_AGENCY_UPGRADE for the person. */
+  upgrade?: boolean;
   email: string | null;
   interval: Interval;
   /** The zone the charge date is shown in: the viewer's account's, else UTC. */
@@ -122,6 +148,8 @@ export interface AgencyTrialForm {
   title: string;
   lead: TaggedView[];
   returning: string | null;
+  /** Said to an owner who pays for Pro: it keeps billing beside the trial. Null otherwise. */
+  proNote: string | null;
   email: string | null;
   interval: Interval;
   intervalText: string;
@@ -144,6 +172,8 @@ export type AgencyTrialView = (
   | AgencyTrialForm
   | { kind: 'held'; title: string; text: string }
   | { kind: 'used'; title: string; text: string }
+  /** They pay for Pro, and that plan moves to Agency itself: the page links there. */
+  | { kind: 'upgrade'; title: string; text: string; link: { label: string; href: string } }
 ) & {
   manage: ManageView[];
   /** The footer line's "coming" label (`footerComing`). */
@@ -215,7 +245,14 @@ export function agencyTrialView(input: AgencyTrialInput, now: Date): AgencyTrial
   const { standing, interval } = input;
   const manage = standing.billing.map((r) => manageView(r, input));
   const footer = footerComing();
-  if (standing.held) return { kind: 'held', ...COPY.held, manage, footerComing: footer };
+  const own = input.own ?? null;
+  const stop = trialStop(own, input.upgrade ?? false);
+  if (standing.held || stop === 'agency_held') {
+    return { kind: 'held', ...COPY.held, manage, footerComing: footer };
+  }
+  if (stop === 'upgrade_instead') {
+    return { kind: 'upgrade', ...COPY.upgradeInstead, manage, footerComing: footer };
+  }
   if (standing.used !== null) {
     return {
       kind: 'used',
@@ -233,6 +270,7 @@ export function agencyTrialView(input: AgencyTrialInput, now: Date): AgencyTrial
     title: COPY.title,
     lead: COPY.lead(interval, chargeDate(now, input.timeZone)).map(tagged),
     returning: standing.open ? COPY.returning : null,
+    proNote: own?.plan === 'pro' && !own.ending ? COPY.proKeepsBilling : null,
     email: input.email,
     interval,
     intervalText: switched.text,

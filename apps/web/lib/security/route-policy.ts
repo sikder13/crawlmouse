@@ -144,6 +144,7 @@ export const ROUTE_POLICIES: readonly RoutePolicy[] = [
   { route: 'api/billing/cancel', methods: ['POST'], class: 'member', origin: 'strict' },
   { route: 'api/billing/checkout', methods: ['POST'], class: 'member', origin: 'strict' },
   { route: 'api/billing/portal', methods: ['POST'], class: 'member', origin: 'strict' },
+  { route: 'api/billing/upgrade', methods: ['POST'], class: 'member', origin: 'strict' },
   {
     route: 'api/billing/pro-trial/start',
     methods: ['POST'],

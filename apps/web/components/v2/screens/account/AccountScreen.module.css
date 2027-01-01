@@ -33,6 +33,27 @@
   font-size: var(--v2-text-micro);
 }
 
+/* The plan's line over an account's first page: a sentence to act on, so it is set as text. */
+.standing {
+  max-width: 64ch;
+  font-size: var(--v2-text-small);
+}
+
+.standing a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+@media (max-width: 800px) {
+  /* On a line of its own, so a finger's height does not open up the sentence's last line. */
+  .standing a {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: 44px;
+  }
+}
+
 .line {
   margin-top: 2px;
 }

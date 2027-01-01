@@ -31,6 +31,7 @@ const AGENCY_SEAT_ELSEWHERE: readonly string[] = [
   '/v2-preview/screens/reports/proof-report/made',
   '/v2-preview/screens/reports/proof-report/shared',
   '/v2-preview/screens/dashboard/rest-loading',
+  '/v2-preview/screens/dashboard/past-due',
 ];
 
 /** `path` may carry a moment's query (`?page=2`), which does not change the page's theme. */

@@ -15,7 +15,7 @@ import { readPricingVisit } from '@/lib/v2/pricing/read';
 import { reachedByRewrite } from '@/lib/v2/rewrite-target';
 import { socialCardPath } from '@/lib/v2/social-card';
 import { socialMetadata } from '@/lib/v2/social-metadata';
-import { directBuyFor, sprintPublic } from '@/lib/v2/sprint-flags';
+import { directBuyFor, proToAgencyUpgradeFor, sprintPublic } from '@/lib/v2/sprint-flags';
 import { intervalFrom, pricingView } from '@/lib/v2/view/pricing';
 
 // Rendered per request: the plan buttons read the session.
@@ -77,6 +77,7 @@ export default async function V2PricingPage({
     billing: billingPublic(),
     agencySales: agencySalesOpen(),
     directBuy: directBuyFor(userId),
+    upgrade: proToAgencyUpgradeFor(userId),
   };
   // The Goal 1 switch (V2_HIDE_FEATURES), read per request like the rest of this page.
   const features = shownFeatures();

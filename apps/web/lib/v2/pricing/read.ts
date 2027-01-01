@@ -16,7 +16,9 @@ import { supabaseEntitlementStore } from '../../billing/state-machine-apply';
 import { supabaseAdmin } from '../../supabase/admin';
 import { supabaseServer } from '../../supabase/server';
 import { loadViewer } from '../account/viewer';
-import { agencyStanding, type AgencyAccountRow } from '../view/agency-trial';
+import { proToAgencyUpgradeFor } from '../sprint-flags';
+import { upgradeRefusal } from '../../billing/upgrade-refusal';
+import { agencyStanding, type AgencyAccountRow, type OwnPaidPlan } from '../view/agency-trial';
 import type { PricingAccount, PricingViewer } from '../view/pricing';
 import { readUsedAgencyTrial } from './used-trial';
 
@@ -141,6 +143,83 @@ export async function readAgencyAccounts(
 }
 
 /**
+ * The plan the person's own personal account pays for: Agency (bought, or upgraded from Pro) or Pro,
+ * past due included, since Stripe still collects for it; null for neither. `readAgencyAccounts` reads
+ * the agency kind alone, and a personal account keeps its kind on any plan, so the Agency trial asks
+ * this too: started beside a paid plan, the trial becomes a second charge.
+ */
+export async function ownPaidPlan(
+  session: SupabaseClient,
+  userId: string,
+): Promise<OwnPaidPlan | null> {
+  const seats = await session
+    .from('seats')
+    .select('account_id')
+    .eq('user_id', userId)
+    .eq('role', 'owner')
+    .eq('status', 'active');
+  if (seats.error) failed('seats read', seats.error);
+  const owned = z.array(z.object({ account_id: z.string() })).parse(seats.data);
+  if (owned.length === 0) return null;
+  const accounts = await session
+    .from('accounts')
+    .select('id, state, tier, past_due_tier, current_subscription_id')
+    .in(
+      'id',
+      owned.map((s) => s.account_id),
+    )
+    .eq('kind', 'personal')
+    .is('deleted_at', null);
+  if (accounts.error) failed('own accounts read', accounts.error);
+  const plans: OwnPaidPlan[] = [];
+  for (const a of z
+    .array(
+      AccountRow.pick({
+        id: true,
+        state: true,
+        tier: true,
+        past_due_tier: true,
+        current_subscription_id: true,
+      }),
+    )
+    .parse(accounts.data)) {
+    const plan = a.past_due_tier ?? a.tier;
+    if (a.state === 'free' || plan === 'free') continue;
+    if (plan === 'agency') return { plan, ending: false, upgradable: false };
+    // A trial with no card has no subscription: nothing is paid.
+    const followed = await followedPlan(session, a.id, a.current_subscription_id);
+    if (followed === null) continue;
+    plans.push({
+      plan,
+      ending: followed.ending,
+      upgradable: upgradeRefusal(a.state, followed) === null,
+    });
+  }
+  return plans[0] ?? null;
+}
+
+/** The subscription an account follows as the upgrade's refusal reads it, by its mirror row. */
+async function followedPlan(sb: SupabaseClient, accountId: string, id: string | null) {
+  if (id === null) return null;
+  const { data, error } = await sb
+    .from('subscriptions')
+    .select('status, interval, cancel_at_period_end')
+    .eq('id', id)
+    .eq('account_id', accountId)
+    .maybeSingle();
+  if (error) failed('followed subscription read', error);
+  if (data === null) return null;
+  const row = z
+    .object({
+      status: z.string(),
+      interval: z.enum(['month', 'year']),
+      cancel_at_period_end: z.boolean(),
+    })
+    .parse(data);
+  return { status: row.status, interval: row.interval, ending: row.cancel_at_period_end };
+}
+
+/**
  * An account as Pricing's paid buttons need it: its entitlement through the state machine's reader
  * and its Stripe customer through the portal's, both over the service role (neither is
  * member-readable). Null when the account is not there.
@@ -177,13 +256,10 @@ async function pricingViewer(
 ): Promise<PricingViewer> {
   const admin = supabaseAdmin();
   const used = await readUsedAgencyTrial(admin, userId);
-  const standing = agencyStanding(
-    await readAgencyAccounts(await supabaseServer(), userId),
-    used,
-    now,
-  );
+  const session = await supabaseServer();
+  const standing = agencyStanding(await readAgencyAccounts(session, userId), used, now);
   const agency = {
-    held: standing.held,
+    held: standing.held || (await ownPaidPlan(session, userId))?.plan === 'agency',
     used:
       used === null
         ? null
@@ -196,7 +272,14 @@ async function pricingViewer(
   if (read === null) return { kind: 'signed_in', account: null, agency };
   return {
     kind: 'signed_in',
-    account: { ...read, owner: seat.role === 'owner', tier },
+    account: {
+      ...read,
+      owner: seat.role === 'owner',
+      tier,
+      ...(proToAgencyUpgradeFor(userId)
+        ? { followed: await followedPlan(admin, account.id, read.snapshot.subscriptionId) }
+        : {}),
+    },
     agency,
   };
 }

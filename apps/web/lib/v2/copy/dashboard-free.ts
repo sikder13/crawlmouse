@@ -82,9 +82,7 @@ export const FREE_COPY = {
   proWeekly: 'Pro checks every week',
   /** Screen 4: a second site, paused because Free checks one. */
   pausedTitle: (host: string) => `Free checks one site, so ${host} is paused.`,
-  pausedBody: (kept: string, pausedHost: string, removeNote: string) =>
-    `Pro checks both again. Or remove ${kept} and add ${pausedHost} in its place. ${removeNote}.`,
-  removeThisSite: 'Remove this site',
+  pausedBody: 'Its history is kept. Choose Pro and both are checked every week again.',
   sitesFactsTitle: 'Sites',
   siteCount: (n: number) => `${n} ${n === 1 ? 'site' : 'sites'}`,
   checkedMonthly: 'Checked monthly',

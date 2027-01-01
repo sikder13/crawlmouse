@@ -17,6 +17,7 @@ import { SiteScreen } from '../../../components/v2/screens/site/SiteScreen';
 import { FirstCheckScreen } from '../../../components/v2/screens/site/FirstCheckScreen';
 import { AccountStateScreen } from '../../../components/v2/screens/account/AccountStateScreen';
 import {
+  dashboardPastDuePreview,
   dashboardPreview,
   freeBackDataset,
   freeBackViewer,
@@ -145,6 +146,7 @@ import {
   proofReportPreview,
   routingPreview,
   routingToolsPreview,
+  todayPastDuePreview,
   todayPreview,
 } from '../../../app/(v2-preview)/v2-preview/_preview/boards';
 import { TodayBoard } from '../../../components/v2/screens/agency/TodayBoard';
@@ -183,6 +185,9 @@ export const ACCOUNT_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/dashboard/clean': () => <DashboardScreen data={dashboardPreview('clean')} />,
   '/v2-preview/screens/dashboard/withheld': () => (
     <DashboardScreen data={dashboardPreview('withheld')} />
+  ),
+  '/v2-preview/screens/dashboard/past-due': () => (
+    <DashboardScreen data={dashboardPastDuePreview()} />
   ),
   // Issue #773: its first screen, while the sections under it are read.
   '/v2-preview/screens/dashboard/rest-loading': () => (
@@ -364,6 +369,7 @@ export const CC31_SEAT_ELEMENTS: Record<string, () => React.ReactElement> = {
 export const BOARD_ELEMENTS: Record<string, () => React.ReactElement> = {
   '/v2-preview/screens/agency/today': () => <TodayBoard data={todayPreview()} />,
   '/v2-preview/screens/agency/today/none': () => <TodayBoard data={todayPreview([])} />,
+  '/v2-preview/screens/agency/today/past-due': () => <TodayBoard data={todayPastDuePreview()} />,
   '/v2-preview/screens/settings/integrations/agency': () => (
     <IntegrationsScreen {...routingPreview()} />
   ),
