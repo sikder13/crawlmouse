@@ -4,6 +4,7 @@
  * screen viewed on day 0 cannot show a check, change or fix that did not exist yet (D1, D2).
  */
 import type { CardsOnFile } from '../account/card';
+import type { PlanEnds } from '../account/rows';
 import type { ProofFile, ProofFilesHeld } from './proof-file';
 import type { FixesLeftOut } from '../fix-page';
 import {
@@ -35,6 +36,7 @@ export type AccountDataset = Omit<FixtureDataset, 'provenance'> & {
   /** By site id, what the read left out of the site's fixes (issue #572). A fixture leaves out none. */
   fixesLeftOut?: Readonly<Record<string, FixesLeftOut>>;
 } & CardsOnFile &
+  PlanEnds &
   ProofFilesHeld;
 
 export interface Viewer {
@@ -115,6 +117,8 @@ export interface AccountView {
    * where the dataset's `cardsOnFile` names the account for a reader the digits are withheld from.
    */
   cardOnFile: boolean;
+  /** When a plan set to end stops, or null where the dataset does not say (`PlanEnds`). */
+  planEndsAt: string | null;
   /** By site id, what the dataset's read left out of the site's fixes; see `liveFixCount`. */
   fixesLeftOut: Readonly<Record<string, FixesLeftOut>>;
   /** The PDFs made of the sites' proof reports, scoped as `d.reports` is (`ProofFilesHeld`). */
@@ -352,6 +356,7 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
     gates: GATES[tier],
     inFlight,
     cardOnFile,
+    planEndsAt: d.planEnds?.[account.id] ?? null,
     fixesLeftOut: d.fixesLeftOut ?? {},
     proofFiles: (d.proofFiles ?? []).filter(held),
   };

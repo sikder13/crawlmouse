@@ -16,7 +16,15 @@ import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, usd } from '../../billing/p
 import { GATES, PAST_DUE_GRACE_DAYS, type Tier } from '../../entitlement-v2';
 import { ACCOUNT_COPY as COPY } from '../copy/account';
 import { AGENCY_RAIL_COPY as AGENCY } from '../copy/agency';
-import { calendarDays, dayDate, dayMonth, daysBefore, hourMinuteZoned } from '../format';
+import {
+  calendarDays,
+  dayDate,
+  dayDateYear,
+  dayMonth,
+  daysBefore,
+  hourMinuteZoned,
+  monthKey,
+} from '../format';
 import { count, plural } from '../words';
 import {
   PLAN_NAMES,
@@ -391,9 +399,11 @@ export function withSwitcher<T extends { shell: ShellView }>(
 
 /**
  * A plan that will not simply go on, in one line. A subscription set to end is read as the contract
- * holds it: a billed plan with no renewal date (`accountFromRow`).
+ * holds it: a billed plan with no renewal date (`accountFromRow`). Its last day is named from the
+ * records' plan end, with the year when that is not this one; an end that is unknown, or already
+ * past, is not named.
  */
-function standingOf(v: AccountView): { text: string; link: string } | null {
+function standingOf(v: AccountView, owner: boolean): { text: string; link: string } | null {
   const a = v.account;
   if (a.state === 'past_due' && v.tier === 'agency') {
     const since = a.state_history.at(-1)!.since;
@@ -402,6 +412,7 @@ function standingOf(v: AccountView): { text: string; link: string } | null {
       PLAN_NAMES.agency,
       formatPlanPrice('agency', a.billing_period_months === 12 ? 'year' : 'month'),
       dayDate(until, a.timezone),
+      owner,
     );
     return { text, link: PLAN_STATE_COPY.toCard };
   }
@@ -410,7 +421,18 @@ function standingOf(v: AccountView): { text: string; link: string } | null {
     a.billing_period_months !== null &&
     a.renews_at === null;
   if (!ends) return null;
-  const text = PLAN_STATE_COPY.ending(PLAN_NAMES[a.state === 'agency' ? 'agency' : 'pro']);
+  const end = v.planEndsAt;
+  const yearOf = (ts: string) => monthKey(ts, a.timezone).split('-')[0];
+  let on: string | null = null;
+  if (end !== null && Date.parse(end) > Date.parse(v.now)) {
+    const said = yearOf(end) === yearOf(v.now) ? dayDate : dayDateYear;
+    on = said(end, a.timezone);
+  }
+  const text = PLAN_STATE_COPY.ending(
+    PLAN_NAMES[a.state === 'agency' ? 'agency' : 'pro'],
+    on,
+    owner,
+  );
   return { text, link: PLAN_STATE_COPY.toKeep };
 }
 
@@ -612,9 +634,10 @@ export function accountShellView(
   };
   shell.planLine = planLineOf(v, shell);
   if (firstPage) {
-    const said = standingOf(v);
+    const owner = role === 'owner';
+    const said = standingOf(v, owner);
     if (said !== null) {
-      const link = role === 'owner' ? action('plan', said.link) : null;
+      const link = owner ? action('plan', said.link) : null;
       shell.standing = { text: said.text, link };
     }
   }

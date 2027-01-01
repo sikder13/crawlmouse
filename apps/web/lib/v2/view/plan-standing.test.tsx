@@ -34,8 +34,13 @@ const data = (over: Partial<Account>) => ({
   ),
 });
 const viewer = { accountId: id, now: NOW } as never;
-const shell = (over: Partial<Account>, role: 'owner' | 'developer' = 'owner') =>
-  accountShellView(viewAt(data(over), viewer), 'Sites', { role, firstPage: true });
+type Role = 'owner' | 'developer' | 'account_manager';
+const shell = (over: Partial<Account>, role: Role = 'owner', end?: string) =>
+  accountShellView(
+    viewAt({ ...data(over), ...(end ? { planEnds: { [id]: end } } : {}) }, viewer),
+    'Sites',
+    { role, firstPage: true },
+  );
 const on = (state: 'pro' | 'agency') => ({ state, state_history: [{ state, since }] });
 
 describe('the account’s first page', () => {
@@ -46,16 +51,41 @@ describe('the account’s first page', () => {
   it.each([
     ['pro', 'Pro'],
     ['agency', 'Agency'],
-  ] as const)('%s set to end: one line, with the owner’s way to keep it', (state, name) => {
+  ] as const)('%s set to end: its last day, and who can keep it', (state, name) => {
     const ending = { ...on(state), renews_at: null };
-    const text = `${name} is cancelled and stops when the paid period ends. The owner can keep it on Plan & billing.`;
-    expect(shell(ending).standing).toMatchObject({
-      text,
-      link: { label: 'Keep your plan', href: '/settings/plan' },
+    const end = '2026-11-08T10:00:00Z';
+    const link = { label: 'Keep your plan', href: '/settings/plan' };
+    const owner = shell(ending, 'owner', end);
+    expect(owner.standing).toMatchObject({
+      text: `${name} is cancelled and stops on Sun 8 Nov. You can keep it until then.`,
+      link,
     });
-    expect(shell(ending, 'developer').standing).toEqual({ text, link: null });
-    const html = renderToStaticMarkup(<AccountFrame shell={shell(ending)}>page</AccountFrame>);
-    expect(html).toContain('stops when the paid period ends');
+    for (const role of ['developer', 'account_manager'] as const) {
+      expect(shell(ending, role, end).standing).toEqual({
+        text: `${name} is cancelled and stops on Sun 8 Nov. The owner can keep it until then.`,
+        link: null,
+      });
+    }
+    const html = renderToStaticMarkup(<AccountFrame shell={owner}>page</AccountFrame>);
+    expect(html).toContain('stops on Sun 8 Nov. You can keep it until then.');
+  });
+
+  it('names no day it does not know, and none already past', () => {
+    const ending = { ...on('pro'), renews_at: null };
+    const undated = 'Pro is cancelled and stops when the paid period ends.';
+    expect(shell(ending).standing!.text).toBe(`${undated} You can keep it until then.`);
+    expect(shell(ending, 'developer').standing).toEqual({
+      text: `${undated} The owner can keep it until then.`,
+      link: null,
+    });
+    expect(shell(ending, 'owner', '2026-10-30T10:00:00Z').standing!.text).toContain(undated);
+  });
+
+  it('reads the day in the account’s zone, with the year when it is not this one', () => {
+    const ending = { ...on('pro'), renews_at: null, timezone: 'America/New_York' };
+    const said = (end: string) => shell(ending, 'owner', end).standing!.text;
+    expect(said('2026-11-08T03:00:00Z')).toContain('stops on Sat 7 Nov. ');
+    expect(said('2027-10-20T10:00:00Z')).toContain('stops on Wed 20 Oct 2027. ');
   });
 
   it('an agency’s failed payment, with its own price and the last grace day', () => {
@@ -69,6 +99,10 @@ describe('the account’s first page', () => {
     const text = shell({ ...agency, billing_period_months: 12 }).standing?.text;
     if (viewAt(data(agency), viewer).tier !== 'agency') throw new Error('not in its grace');
     expect(shell(agency).standing!.link!.label).toBe('Update your card');
+    expect(text).toMatch(/\. Update the card before then to keep it\.$/);
+    const other = shell(agency, 'developer').standing!;
+    expect(other.link).toBeNull();
+    expect(other.text).toMatch(/\. The owner can update the card before then to keep it\.$/);
     expect(text).toMatch(
       /^Your Agency payment of \$990.* did not go through\. Agency stays on until /,
     );
