@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
+import { useRefresh } from '@/lib/use-refresh';
 
 interface Props {
   id: string;
@@ -20,7 +20,7 @@ export function VerifyClient({ id, domain, method, token, alreadyVerified, retur
   const [verified, setVerified] = useState(alreadyVerified);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
+  const [, refresh] = useRefresh();
 
   async function check() {
     setChecking(true);
@@ -30,9 +30,11 @@ export function VerifyClient({ id, domain, method, token, alreadyVerified, retur
       const data = await res.json();
       if (data.verified) {
         setVerified(true);
-        setTimeout(() => router.refresh(), 1500);
+        setTimeout(refresh, 1500);
       } else {
-        setError(`We couldn't find the ${method === 'dns_txt' ? 'DNS TXT record' : 'meta tag'} yet. Double-check it's published and try again. DNS can take a few minutes to propagate.`);
+        setError(
+          `We couldn't find the ${method === 'dns_txt' ? 'DNS TXT record' : 'meta tag'} yet. Double-check it's published and try again. DNS can take a few minutes to propagate.`,
+        );
       }
     } catch {
       setError('Network error');
@@ -66,7 +68,9 @@ export function VerifyClient({ id, domain, method, token, alreadyVerified, retur
   return (
     <>
       <Card>
-        <h2 className="font-display font-bold text-xl mb-2">{method === 'dns_txt' ? 'DNS TXT record' : 'Meta tag'}</h2>
+        <h2 className="font-display font-bold text-xl mb-2">
+          {method === 'dns_txt' ? 'DNS TXT record' : 'Meta tag'}
+        </h2>
         {method === 'dns_txt' ? (
           <>
             <p className="text-ink/70 text-sm mb-3">Add this TXT record to your DNS:</p>
@@ -75,19 +79,26 @@ Host:  _crawlmouse.${domain}
 Value: crawlmouse-verify=${token}`}</pre>
             <p className="text-ink/60 text-xs mt-3">
               Tip: many DNS providers add your domain automatically. If yours does, enter just{' '}
-              <code className="font-mono bg-oat px-1 py-0.5 rounded">_crawlmouse</code> as the host — not the full{' '}
-              <code className="font-mono bg-oat px-1 py-0.5 rounded">_crawlmouse.{domain}</code> — so the record resolves correctly.
+              <code className="font-mono bg-oat px-1 py-0.5 rounded">_crawlmouse</code> as the host
+              — not the full{' '}
+              <code className="font-mono bg-oat px-1 py-0.5 rounded">_crawlmouse.{domain}</code> —
+              so the record resolves correctly.
             </p>
           </>
         ) : (
           <>
-            <p className="text-ink/70 text-sm mb-3">Add this meta tag to your homepage&rsquo;s <code className="font-mono text-sm bg-oat px-1 py-0.5 rounded">&lt;head&gt;</code>:</p>
+            <p className="text-ink/70 text-sm mb-3">
+              Add this meta tag to your homepage&rsquo;s{' '}
+              <code className="font-mono text-sm bg-oat px-1 py-0.5 rounded">&lt;head&gt;</code>:
+            </p>
             <pre className="bg-ink text-cream font-mono text-sm p-4 rounded-lg overflow-x-auto">{`<meta name="crawlmouse-verification" content="${token}" />`}</pre>
           </>
         )}
       </Card>
       <div className="mt-6 flex items-center gap-3">
-        <Button onClick={check} disabled={checking}>{checking ? 'Checking...' : 'Check now'}</Button>
+        <Button onClick={check} disabled={checking}>
+          {checking ? 'Checking...' : 'Check now'}
+        </Button>
         {error && <div className="text-warning text-sm">{error}</div>}
       </div>
     </>

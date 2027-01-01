@@ -203,7 +203,7 @@ function proofHeadline(v: AccountView): ReportsHeadlineView | null {
       return {
         ...provenHeadline(v, change, fix),
         situation: 'proof',
-        meta: checkMeta(v, check, hourMinuteZoned),
+        meta: checkMeta(v, check),
       };
   }
   return null;

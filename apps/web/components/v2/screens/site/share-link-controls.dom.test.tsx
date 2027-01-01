@@ -148,6 +148,8 @@ describe('the first read of the link settings', () => {
     expect(select().disabled).toBe(true);
     expect(button('Revoke link')!.disabled).toBe(true);
     expect(shown()).toBe('Loading…');
+    // It may prove revoked, so it is not offered yet.
+    expect(button(COPY.copy)).toBeNull();
     await click('Revoke link');
     expect(s.posts()).toHaveLength(0);
     await act(async () => s.release());
@@ -190,6 +192,7 @@ describe('the first read of the link settings', () => {
     expect(statuses()).toContain("This link's settings could not be read. Reload the page.");
     expect(select().disabled).toBe(true);
     expect(button('Revoke link')!.disabled).toBe(true);
+    expect(button(COPY.copy)).not.toBeNull();
   });
 
   it('no link, no controls and no read', async () => {
@@ -317,6 +320,26 @@ describe('Revoke and Restore', () => {
     expect(select().disabled).toBe(true);
     expect(shown()).toMatch(/^on /);
     expect(statuses()).toContain('Link revoked');
+  });
+
+  it('a revoked link offers no Copy and no Open, and a restored one offers both again', async () => {
+    const s = server();
+    vi.stubGlobal('fetch', s.fetcher);
+    await draw();
+    const offered = () => [button(COPY.copy) !== null, host.textContent!.includes('Open')];
+    expect(offered()).toEqual([true, true]);
+    await click('Revoke link');
+    await click('Confirm revoke');
+    expect(offered()).toEqual([false, false]);
+    await click('Restore link');
+    expect(offered()).toEqual([true, true]);
+  });
+
+  it('a link that loads revoked offers neither', async () => {
+    vi.stubGlobal('fetch', server({ ...OPEN, revokedAt: inDays(-1) }).fetcher);
+    await draw();
+    expect(button('Restore link')).not.toBeNull();
+    expect([button(COPY.copy), host.textContent!.includes('Open')]).toEqual([null, false]);
   });
 
   it('Restore posts revoked false, swaps back to Revoke, enables the select and says Link restored', async () => {

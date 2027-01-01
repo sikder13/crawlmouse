@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import { Card } from '@/components/ui/Card';
+import { useRefresh } from '@/lib/use-refresh';
 import { track } from '@/lib/analytics';
 import { readReturnTo } from './post-upgrade-return';
 
@@ -17,6 +18,7 @@ const INTERVAL_MS = 1500;
  */
 export function ActivatingPro() {
   const router = useRouter();
+  const [, refresh] = useRefresh();
   const [slow, setSlow] = useState(false);
   useEffect(() => {
     let tries = 0;
@@ -34,28 +36,39 @@ export function ActivatingPro() {
           // dashboard. Only an internal /audit/<id> survives the guard (no open redirect).
           const dest = (readReturnTo() ?? '/dashboard') as Route;
           router.replace(dest);
-          router.refresh();
+          refresh();
           return;
         }
-      } catch { /* transient — keep polling */ }
+      } catch {
+        /* transient — keep polling */
+      }
       if (tries >= MAX_TRIES && !stopped) {
         stopped = true;
         clearInterval(timer);
         setSlow(true);
       }
     }, INTERVAL_MS);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [router]);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [router, refresh]);
 
   return (
     <Card className="border-l-4 border-l-sage flex flex-wrap items-center justify-between gap-4">
       <div aria-live="polite">
         <div className="font-display font-bold text-2xl">Activating your Pro plan 🐭</div>
         <div className="text-sm text-ink/60 mt-1">
-          {slow ? 'Taking a little longer than usual — refresh in a moment.' : 'Confirming your payment with Stripe… just a few seconds.'}
+          {slow
+            ? 'Taking a little longer than usual — refresh in a moment.'
+            : 'Confirming your payment with Stripe… just a few seconds.'}
         </div>
       </div>
-      <div role="status" aria-label="Activating" className="h-5 w-5 shrink-0 rounded-full border-2 border-sage border-t-transparent animate-spin" />
+      <div
+        role="status"
+        aria-label="Activating"
+        className="h-5 w-5 shrink-0 rounded-full border-2 border-sage border-t-transparent animate-spin"
+      />
     </Card>
   );
 }

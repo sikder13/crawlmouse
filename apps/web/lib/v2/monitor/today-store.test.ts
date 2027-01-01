@@ -47,6 +47,7 @@ const sites = (n: number): Site[] =>
     paused: false,
   }));
 const options = {
+  userId: null,
   now: new Date('2026-12-30T12:00:00.000Z'),
   looksRun: true,
   incidents: true,

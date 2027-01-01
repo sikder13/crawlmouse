@@ -1,13 +1,13 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition } from 'react';
+import { useRef, useState } from 'react';
 import { DEPLOY_HOOKS_COPY as COPY, refusalLine } from '../../../../lib/v2/copy/integrations';
 import type { DeployHookRow, DeployHooksView } from '../../../../lib/v2/view/integrations';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
 import board from '../agency/BoardTable.module.css';
@@ -34,11 +34,8 @@ export function DeployHooksTable(props: Props) {
 
 /** Has the page read again after each change, so the rows shown are the database's. */
 function LiveHooks(props: Props) {
-  const router = useRouter();
-  const [refreshing, start] = useTransition();
-  return (
-    <Hooks {...props} refreshing={refreshing} onChanged={() => start(() => router.refresh())} />
-  );
+  const [refreshing, refresh] = useRefresh();
+  return <Hooks {...props} refreshing={refreshing} onChanged={refresh} />;
 }
 
 const NONE: Shown = {};
@@ -120,7 +117,11 @@ function Hooks({
             value={now}
             what={`${COPY.shown.what} of ${row.host}`}
             note={COPY.shown.note}
-            onDone={() => setShown((s) => without(s, row.siteId))}
+            onDone={() => {
+              setShown((s) => without(s, row.siteId));
+              // The address may have been called since it was shown.
+              onChanged?.();
+            }}
           />
         )}
         {row.label ? <span className={styles.note}>{row.label}</span> : null}

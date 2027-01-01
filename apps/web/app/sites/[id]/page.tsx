@@ -103,7 +103,7 @@ export default async function SitePage({
         ? `${siteOrigin()}${deployHookPath(staging.id, staging.created_at, secret)}`
         : null,
   });
-  const notice = noticeLine(query, d.accounts[0]!.timezone);
+  const notice = noticeLine(query, d.accounts[0]!.timezone, undefined, host);
   // Row 17: the full-render control (Pro, Agency) or the plan line (Free), for the site's account.
   const account = viewAt(d, viewer);
   const [fullRender, monitoring] =

@@ -232,6 +232,54 @@ describe('a webhook that is accepted', () => {
   });
 });
 
+describe('the time of the last message delivered, on the destination', () => {
+  const noted = async (id: string) => {
+    const [row] = await w.rows(
+      `select last_delivered_at, last_http_status, consecutive_failures
+         from public.webhook_destinations where id = $1`,
+      [id],
+    );
+    const { last_delivered_at: when, ...rest } = row!;
+    return { ...rest, at: when === null ? null : new Date(when as string).toISOString() };
+  };
+
+  it('is the problem’s, then the recovery’s, and a failed one leaves it', async () => {
+    const other = await webhook(null, OURS_URL);
+    const hook = await routed();
+    await w.rows(`update public.webhook_destinations set consecutive_failures = 2 where id = $1`, [
+      hook,
+    ]);
+    replies = [204, 404];
+    const id = await open();
+    await deliver(id);
+    const first = { at: at(), last_http_status: 204, consecutive_failures: 0 };
+    expect(await noted(hook)).toEqual(first);
+    w.clock += 72 * MINUTE;
+    const failing = await open('/tea');
+    await deliver(failing);
+    expect(await noted(hook)).toEqual(first);
+    await recover(id);
+    await deliver(id);
+    expect(await noted(hook)).toEqual({ ...first, at: at(), last_http_status: 200 });
+    expect((await noted(other)).at).toBeNull();
+  });
+
+  it('that cannot be written leaves the message sent', async () => {
+    const hook = await webhook(null);
+    const down = w.client({
+      before: async (call) => {
+        if (call.some((c) => c[0] === 'update') && call[0]![1] === 'webhook_destinations') {
+          throw new Error('not answering');
+        }
+      },
+    });
+    const id = await open();
+    await deliver(id, down);
+    expect(await ledger(id)).toMatchObject({ status: 'sent', attempts: 1 });
+    expect((await noted(hook)).at).toBeNull();
+  });
+});
+
 describe('an address that is refused', () => {
   /** Puts a URL in the Vault behind the save, which refuses most of these itself. */
   const store = (hookId: string, url: string) =>

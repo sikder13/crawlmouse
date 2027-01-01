@@ -1,10 +1,10 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TIMELINE_COPY } from '../../../../lib/v2/copy/timeline';
 import type { ManualLookSeen } from '../../../../lib/v2/view/timeline-screen';
 import { Button } from '../../Button';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { useLive } from '../account/LiveActions';
 import styles from './TimelineScreen.module.css';
 
@@ -19,6 +19,9 @@ const COPY = TIMELINE_COPY.manual;
 export const REFRESH_AFTER_S: readonly number[] = [
   3, 4, 5, 5, 5, 5, 5, 5, 5, 8, 10, 10, 15, 15, 30, 30, 30, 30, 65,
 ];
+
+/** The longest a look is followed, however long the page takes to be read again. */
+export const FOLLOW_MAX_MS = 5 * 60_000;
 
 /** The sentence for an answer that started nothing: the route's own, else one for its status. */
 function refusal(status: number, message: unknown): string {
@@ -41,8 +44,7 @@ export function ManualLookButton({
   looks: readonly ManualLookSeen[];
 }) {
   const live = useLive();
-  const router = useRouter();
-  const [refreshing, startRefresh] = useTransition();
+  const [refreshing, refresh] = useRefresh();
   /** Set on the press itself: a second click can come before the button is drawn disabled. */
   const pressed = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -58,7 +60,7 @@ export function ManualLookButton({
   };
   const refreshFor = (lookId: string, refreshes: number) => {
     setFollowing({ lookId, refreshes });
-    startRefresh(() => router.refresh());
+    refresh();
   };
 
   useEffect(() => {
@@ -73,6 +75,13 @@ export function ManualLookButton({
     return () => clearTimeout(timer);
     // `end` and `refreshFor` only set state; `looks` is a new list on every read of the page.
   }, [following, refreshing, looks]);
+
+  const followed = following?.lookId ?? null;
+  useEffect(() => {
+    if (followed === null) return;
+    const timer = setTimeout(() => end(COPY.stillReading), FOLLOW_MAX_MS);
+    return () => clearTimeout(timer);
+  }, [followed]);
 
   const press = async () => {
     if (!live || pressed.current) return;

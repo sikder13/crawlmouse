@@ -24,6 +24,8 @@ import {
   dayMonth,
   hourMinute,
   hourMinuteZoned,
+  nextMonthly,
+  nextWeekly,
   zoneName,
   listOf,
   percent,
@@ -750,13 +752,19 @@ function scheduleInputs(s: Site, weekly: boolean, zone: string): ActionInput[] {
  * The schedule's line. Where the scheduler holds a time for the site it is that time, hour and fixed
  * minute, so this line and the next check's cannot differ (F-115); otherwise the chosen hour.
  */
-function scheduleValue(s: Site, zone: string, nextAt: string | null): string {
+function scheduleValue(s: Site, zone: string, nextAt: string | null, now: string): string {
   const sch = s.schedule;
   if (!sch || s.paused || sch.cadence === 'on_deploy') return scheduleCell(s);
-  // FACTS H4 names the zone by its full name after the time, so the time carries no abbreviation.
   const time = nextAt ? hourMinute(nextAt, zone) : `${String(sch.hour_local).padStart(2, '0')}:00`;
-  // FACTS H4 (Site settings): the account's zone by its own name.
-  return `${scheduleCell(s)} around ${time}, ${zone}`;
+  // The zone as every other time on the page names it, at the next check, which the clocks may change by.
+  const at =
+    nextAt ??
+    (sch.cadence === 'weekly' ? nextWeekly : nextMonthly)(
+      { iso_weekday: sch.iso_weekday!, hour_local: sch.hour_local! },
+      now,
+      zone,
+    );
+  return `${scheduleCell(s)} around ${time} ${zoneName(at, zone)}`;
 }
 
 /** Each site's `sites.next_check_at` (CC-28 D4's column), by site id, as a live page reads it. */
@@ -1154,7 +1162,7 @@ export function siteView(
       rows: [
         {
           label: 'Schedule',
-          value: scheduleValue(site, zone, next?.get(site.id) ?? null),
+          value: scheduleValue(site, zone, next?.get(site.id) ?? null, v.now),
           mono: false,
           muted: false,
           action: edit('Change', scheduleInputs(site, v.gates.schedule === 'weekly', zone)),

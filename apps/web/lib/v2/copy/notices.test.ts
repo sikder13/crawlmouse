@@ -34,6 +34,7 @@ describe('noticeLine', () => {
     ['site_exists', 'That site is already on this account.'],
     ['upgrade_required', 'That needs a paid plan.'],
     ['invalid_host', 'That is not a site address. Enter a domain, such as example.com.'],
+    ['own_host', 'That is this site. Name a different site to compare with.'],
     ['host_refused', 'That address leads somewhere we do not crawl, such as a private network.'],
     ['staging_site', 'A staging site has no competitors and no staging site of its own.'],
     ['role_refused', 'Your seat cannot do that. The account’s owner or a manager can.'],
@@ -174,5 +175,8 @@ describe('noticeLine', () => {
     expect(noticeLine({ notice: '<script>' }, ZONE)).toBeNull();
     expect(noticeLine({ notice: 'toString' }, ZONE)).toBeNull();
     expect(noticeLine({}, ZONE)).toBeNull();
+    expect(noticeLine({ notice: 'own_host' }, ZONE, undefined, 'shop.example')!.text).toBe(
+      'shop.example is this site. Name a different site to compare with.',
+    );
   });
 });

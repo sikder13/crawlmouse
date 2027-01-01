@@ -18,7 +18,9 @@ import type { Change, Check, Site, Verdict } from '@crawlmouse/types/v2';
 import { TODAY_COPY as COPY } from '../copy/agency-today';
 import { listOf } from '../format';
 import type { DeliveryChannel, DeliveryStatus, MessageKind } from '../record/read-deliveries';
+import { monitoringUiOn } from '../sprint-switch';
 import type { MissedWhy, TodayClient } from '../view/agency-today';
+import { changeHref, siteChangesHref } from '../view/change-link';
 import { listedChanges, withoutWithheldSeo } from '../view/listed-changes';
 import type { FiveParts } from './five-parts';
 import { recoveredChange } from './incident-sentence';
@@ -81,6 +83,8 @@ export interface TodayOptions {
   incidents: boolean;
   /** Whether /alerts/<id> is served. */
   incidentPages: boolean;
+  /** The reader, whom V2_MONITORING_UI is read for: where a change opens (`changeHref`). */
+  userId: string | null;
   /** Whether the reader may ask for a look of a site that is not paused (`manualLooksFor`). */
   manualLooks: boolean;
 }
@@ -260,8 +264,10 @@ export function todayClients(
     const withClient = (told: string) =>
       clientAlertsOn(site, records.routes) ? told : `${sentence(told)} ${COPY.told.clientOff}`;
 
-    const siteChanges = `/changes?site=${encodeURIComponent(site.id)}`;
-    const timeline = { label: COPY.actions.timeline, href: siteChanges };
+    const timeline = {
+      label: COPY.actions.timeline,
+      href: siteChangesHref(options.userId, site.id),
+    };
     const base = {
       id: site.id,
       host: site.host,
@@ -307,9 +313,11 @@ export function todayClients(
           },
         },
         told: withClient(toldOfChange(change)),
-        // The changes page lists what an audit found; a look's own change is not on it yet.
+        // The Timeline has every change; the Changes log lists what an audit found and no look's own.
         action:
-          change.check_id === null ? timeline : { label: COPY.actions.change, href: siteChanges },
+          change.check_id === null && !monitoringUiOn(options.userId)
+            ? timeline
+            : { label: COPY.actions.change, href: changeHref(options.userId, change) },
       };
     }
     if (ended !== null && base.look.outcome === 'read') {

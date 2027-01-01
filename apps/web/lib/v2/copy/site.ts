@@ -462,8 +462,9 @@ export const SITE_CHANGES: CopyChange[] = [
     screen: 'site',
     kind: 'facts',
     locked: 'weekly, Fri 06:00 UTC',
-    rendered: 'weekly, Fri around 06:00, America/Indiana/Indianapolis',
-    source: 'FACTS H4 (Site settings row): "around", and the account’s zone by its own name',
+    rendered: 'weekly, Fri around 06:00 EST',
+    source:
+      'FACTS H4 (Site settings row): "around"; D-17: the account’s zone, named as beside every other time',
   },
   {
     screen: 'site',

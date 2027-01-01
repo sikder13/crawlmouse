@@ -19,9 +19,12 @@ export const TIMELINE_COLUMNS = [
 export function TimelineTable({
   days,
   label = 'Timeline',
+  opened = null,
 }: {
   days: readonly TimelineDay[];
   label?: string;
+  /** The day a link leads to, whose row carries the link's anchor. */
+  opened?: { day: string; anchor: string } | null;
 }) {
   const twice = days.find((d, i) => days.findIndex((x) => x.day === d.day) !== i);
   if (twice) throw new Error(`Timeline: ${twice.day} has more than one row`);
@@ -37,7 +40,11 @@ export function TimelineTable({
         rows={days.map((d) => ({
           key: d.day,
           cells: [
-            <span key="d" className={styles.day}>
+            <span
+              key="d"
+              className={styles.day}
+              id={d.day === opened?.day ? opened.anchor : undefined}
+            >
               {d.day}
             </span>,
             // The pill says its own name, so a phone does not name its column.

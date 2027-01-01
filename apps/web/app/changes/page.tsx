@@ -1,5 +1,5 @@
 import '../../styles/v2/tokens.css';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { AccountStateScreen } from '@/components/v2/screens/account/AccountStateScreen';
 import { LiveActions } from '@/components/v2/screens/account/LiveActions';
@@ -10,8 +10,8 @@ import { readAccount } from '@/lib/v2/account/pages';
 import { loadViewer } from '@/lib/v2/account/viewer';
 import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
+import { timelineHref } from '@/lib/v2/view/change-link';
 import { changesLogView } from '@/lib/v2/view/changes-log';
-import { TIMELINE_PATH } from '@/lib/v2/view/timeline-screen';
 import { loginPath } from '@/lib/auth/login-path';
 
 export const dynamic = 'force-dynamic';
@@ -31,7 +31,7 @@ const one = (v: string | string[] | undefined): string | undefined =>
  * The Changes log (CC-28 D8, spec 27 `changeLog`): every change of the account the caller acts in,
  * newest first, filtered by `?site=&kind=&since=`, for any signed-in member. A 404 while
  * V2_CHECKS_PUBLIC is off; the sign-in page for a caller who is not signed in; the Timeline, of the
- * same site, where V2_MONITORING_UI is on for the caller (issue #696).
+ * same site and at the same change, where V2_MONITORING_UI is on for the caller (issue #696).
  */
 export default async function ChangesPage({
   searchParams,
@@ -46,8 +46,7 @@ export default async function ChangesPage({
   const q = await searchParams;
   // Where the reader has the Timeline, the rail's entry and old links to this page lead there.
   if (monitoringUiOn(userId)) {
-    const site = one(q.site);
-    redirect(site ? `${TIMELINE_PATH}?site=${encodeURIComponent(site)}` : TIMELINE_PATH);
+    redirect(timelineHref(one(q.site), one(q.change)) as Route);
   }
   // The log links each change to its fix, so every fix a change names is read.
   const { d, viewer } = await readAccount(await supabaseServer(), account.id, seat.id, new Date(), {
