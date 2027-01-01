@@ -110,6 +110,10 @@ export const paidUp = (d: FixtureDataset): FixtureDataset => ({
   ),
 });
 
+/** Northwind's dashboard as the fixture has it: its last payment failed. */
+export const dashboardPastDuePreview = () =>
+  dashboardView(fixture(DATASET.withheld), ACCOUNT_VIEWERS.withheld());
+
 /** The dashboard each preview renders. */
 export const dashboardPreview = (name: keyof typeof ACCOUNT_VIEWERS) =>
   dashboardView(paidUp(fixture(DATASET[name])), ACCOUNT_VIEWERS[name]());

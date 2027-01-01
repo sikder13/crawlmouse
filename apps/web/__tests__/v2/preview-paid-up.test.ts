@@ -10,6 +10,7 @@ vi.mock('server-only', () => ({}));
 import {
   ACCOUNT_VIEWERS,
   DATASET,
+  dashboardPastDuePreview,
   dashboardPreview,
 } from '../../app/(v2-preview)/v2-preview/_preview/accounts';
 import {
@@ -17,6 +18,8 @@ import {
   agencyPreview,
   type AgencyPreview,
 } from '../../app/(v2-preview)/v2-preview/_preview/agency';
+import { todayPastDuePreview } from '../../app/(v2-preview)/v2-preview/_preview/boards';
+import { proDashboardPreview } from '../../app/(v2-preview)/v2-preview/_preview/dashboard-pro';
 import { fixture } from '../../lib/v2/fixtures';
 import type { SwitcherAccount } from '../../lib/v2/view/account-shell';
 import { agencyHomeView } from '../../lib/v2/view/agency-matrix';
@@ -46,5 +49,17 @@ describe('the previews of an account’s first page', () => {
       AGENCY_PREVIEWS[path];
     const raw = agencyHomeView(p.d(), p.viewer(), p.accounts ? { accounts: p.accounts } : {});
     expect(view).toEqual(without(raw));
+  });
+});
+
+describe('the previews of that line', () => {
+  it.each([
+    ['Today', () => todayPastDuePreview().shell, 'Update your card', 'Agency payment of $99'],
+    ['the dashboard', () => dashboardPastDuePreview().shell, 'Update your card', 'did not go'],
+    ['Pro', () => proDashboardPreview('ending').shell, 'Keep your plan', 'Pro is cancelled'],
+  ] as const)('%s: the sentence and the owner’s link', (_, shell, label, text) => {
+    const { standing } = shell();
+    expect(standing!.link!.label).toBe(label);
+    expect(standing!.text).toContain(text);
   });
 });

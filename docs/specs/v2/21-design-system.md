@@ -642,12 +642,14 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Dashboard Pro, payment due                          | `/v2-preview/screens/dashboard-pro/payfail`                | screen    |                                       |
 | Dashboard Pro, first result                         | `/v2-preview/screens/dashboard-pro/done`                   | screen    |                                       |
 | Dashboard Pro, fix re-checking                      | `/v2-preview/screens/dashboard-pro/waiting`                | screen    |                                       |
+| Dashboard Pro, plan set to end                      | `/v2-preview/screens/dashboard-pro/ending`                 | screen    |                                       |
 | Dashboard Pro, monitoring status                    | `/v2-preview/screens/dashboard-pro/status`                 | screen    |                                       |
 | Final-Reports-Pro                                   | `/v2-preview/screens/reports-pro`                          | screen    |                                       |
 | Reports Pro, fix proven                             | `/v2-preview/screens/reports-pro/proof`                    | screen    |                                       |
 | Reports Pro, no site yet                            | `/v2-preview/screens/reports-pro/empty`                    | screen    |                                       |
 | Dashboard, clean (stand-in Free account, H5)        | `/v2-preview/screens/dashboard/clean`                      | screen    |                                       |
 | Dashboard, withheld                                 | `/v2-preview/screens/dashboard/withheld`                   | screen    |                                       |
+| Dashboard, agency payment failed                    | `/v2-preview/screens/dashboard/past-due`                   | screen    |                                       |
 | Dashboard, the rest loading                         | `/v2-preview/screens/dashboard/rest-loading`               | screen    |                                       |
 | Dashboard, back on Free                             | `/v2-preview/screens/dashboard/free`                       | screen    |                                       |
 | Dashboard, Free, first check done                   | `/v2-preview/screens/dashboard/free-first`                 | screen    |                                       |
@@ -726,6 +728,7 @@ From `apps/web/app/(v2-preview)/v2-preview/_preview/registry.ts`. They are serve
 | Client reports, below Agency                        | `/v2-preview/screens/agency/reports/gate`                  | screen    |                                       |
 | Agency, Today                                       | `/v2-preview/screens/agency/today`                         | screen    |                                       |
 | Agency, Today, no client                            | `/v2-preview/screens/agency/today/none`                    | screen    |                                       |
+| Agency, Today, payment failed                       | `/v2-preview/screens/agency/today/past-due`                | screen    |                                       |
 | Settings, Integrations, an agency’s client routes   | `/v2-preview/screens/settings/integrations/agency`         | screen    |                                       |
 | Settings, Integrations, one client’s route open     | `/v2-preview/screens/settings/integrations/agency/form`    | screen    |                                       |
 | Settings, Integrations, an agency’s webhook         | `/v2-preview/screens/settings/integrations/agency/tools`   | screen    |                                       |
