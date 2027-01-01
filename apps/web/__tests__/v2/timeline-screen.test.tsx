@@ -223,6 +223,25 @@ describe('the days', () => {
   });
 });
 
+describe('the day a link names', () => {
+  const data = timelinePreview('unchanged');
+  const at = (n: number) =>
+    draw({ ...data, opened: { day: data.view!.rows[n]!.day, anchor: 'change-x' } });
+
+  it('carries the link’s anchor, and no other day does', () => {
+    const el = at(3);
+    expect(text(el.querySelector('#change-x'))).toBe(data.view!.rows[3]!.day);
+    expect(el.querySelectorAll('[id^="change-"]')).toHaveLength(1);
+    expect(el.querySelector('details[open]')).toBeNull();
+    expect(draw(data).querySelector('[id^="change-"]')).toBeNull();
+  });
+
+  it('is in sight where it is one of the earlier days', () => {
+    const day = at(NEWEST_DAYS + 1).querySelector('#change-x')!;
+    expect(day.closest('details')!.hasAttribute('open')).toBe(true);
+  });
+});
+
 describe('a day with many changes alike', () => {
   const today = () =>
     preview('repeated').querySelector('table[aria-label="Day by day"] tbody tr')!.children;

@@ -347,7 +347,7 @@ describe('the Today board of a signed-in agency (issue #647)', () => {
       /Changed .*robots\.txt now blocks OAI-SearchBot\. .*By Slack \(#alerts\)\. Client alerts are off\./,
     );
     expect(rowOf(page, w.site1.host)).toMatch(/Changed .*rules for GPTBot changed: 1 rule added/);
-    expect(page).toContain(`href="/changes?site=${w.site1.id}"`);
+    expect(page).toContain(`href="/changes?site=${w.site1.id}`);
     // Its page is served only with V2_MONITORING_UI on.
     expect(page).not.toContain('/alerts/');
     vi.stubEnv('V2_MONITORING_UI', '1');

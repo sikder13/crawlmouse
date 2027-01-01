@@ -91,7 +91,7 @@ export type EditDecision =
   | {
       ok: false;
       status: 400 | 422;
-      code: 'invalid_host' | 'host_refused';
+      code: 'invalid_host' | 'own_host' | 'host_refused';
       field: 'competitorHosts' | 'stagingUrl';
     }
   | { ok: false; status: 409; code: 'staging_site' };
@@ -104,9 +104,9 @@ const upgrade = (gate: keyof TierGates): EditDecision => ({
 });
 
 const badHost = (
-  code: 'invalid_host' | 'host_refused',
+  code: 'invalid_host' | 'own_host' | 'host_refused',
   field: 'competitorHosts' | 'stagingUrl',
-): EditDecision => ({ ok: false, status: code === 'invalid_host' ? 400 : 422, code, field });
+): EditDecision => ({ ok: false, status: code === 'host_refused' ? 422 : 400, code, field });
 
 /**
  * The patch an edit body makes, or the refusal. The tier's rules come before any DNS lookup, so a
@@ -139,7 +139,8 @@ export async function decideEdit(
     const hosts: string[] = [];
     for (const raw of body.competitorHosts) {
       const host = hostFromSiteInput(raw);
-      if (host === null || host === site.host) return badHost('invalid_host', 'competitorHosts');
+      if (host === null) return badHost('invalid_host', 'competitorHosts');
+      if (host === site.host) return badHost('own_host', 'competitorHosts');
       if (!hosts.includes(host)) hosts.push(host);
     }
     if (hosts.length > limits.competitorsPerSite) return upgrade('competitorsPerSite');

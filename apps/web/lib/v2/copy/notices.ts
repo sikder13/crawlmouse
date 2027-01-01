@@ -29,6 +29,10 @@ const ASKED_TO_CONFIRM = `The contact is being asked to confirm, and reports are
 const NOT_ASKED =
   'The contact is not asked to confirm: it answered “Don’t ask me again”, or it paused the reports and has been asked again since. The client’s row says which.';
 
+/** Said by the site's name where the page has it, so that one of several entered is told apart. */
+const ownHost = (host: string | null) =>
+  `${host ?? 'That'} is this site. Name a different site to compare with.`;
+
 /** `at` is the next-allowed time in the account's zone ("Tue 13:30"), or null when none was sent. */
 export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
   capped: (at) =>
@@ -53,6 +57,7 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
   site_exists: () => 'That site is already on this account.',
   upgrade_required: () => 'That needs a paid plan.',
   invalid_host: () => 'That is not a site address. Enter a domain, such as example.com.',
+  own_host: () => ownHost(null),
   host_refused: () => 'That address leads somewhere we do not crawl, such as a private network.',
   staging_site: () => 'A staging site has no competitors and no staging site of its own.',
   role_refused: () => 'Your seat cannot do that. The account’s owner or a manager can.',
@@ -184,6 +189,7 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
  * limit refuses (the dashboard, the client matrix). There `upgrade_required` is said as the gate
  * message for sites (`sitesFullMessage`, whose numbers are GATES' and prices.ts's). A page that
  * gives none keeps the code's general line: the address carries the code, not which gate refused.
+ * `host` is the site a page is of, named by the line that refuses it as its own competitor.
  */
 const DATED: ReadonlySet<NoticeCode> = new Set(['asked_recently']);
 
@@ -191,12 +197,14 @@ export function noticeLine(
   params: Readonly<Record<string, string | string[] | undefined>>,
   zone: string,
   sitesOn?: Tier,
+  host: string | null = null,
 ): { code: NoticeCode; text: string } | null {
   const n = noticeOf(params);
   if (n === null) return null;
   if (n.code === 'upgrade_required' && sitesOn !== undefined) {
     return { code: n.code, text: sitesFullMessage(sitesOn) };
   }
+  if (n.code === 'own_host') return { code: n.code, text: ownHost(host) };
   // A day weeks away is named by its date; the others are hours away, a weekday and a time.
   const at = n.next
     ? DATED.has(n.code)

@@ -1,17 +1,20 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TODAY_COPY } from '../../../../lib/v2/copy/agency-today';
 import { Button } from '../../Button';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import shared from '../account/AccountScreen.module.css';
 import board from './BoardTable.module.css';
 
 const COPY = TODAY_COPY.look;
 
-/** How long after a look starts the board is read again: its watched pages are read after the answer. */
-export const LOOK_REFRESH_MS = 10_000;
+/**
+ * How long after a look starts the board is read again: soon, for a site with no watched page, and once
+ * more when its watched pages, which are read after the answer, have usually been.
+ */
+export const LOOK_REFRESHES_MS: readonly number[] = [10_000, 40_000];
 
 /**
  * "Check now" on a Today row that is not checked (issue #710), after the row's other control, if it has
@@ -32,7 +35,7 @@ export function LookButton({
   /** The row's other control. */
   children?: ReactNode;
 }) {
-  const router = useRouter();
+  const [, refresh] = useRefresh();
   const [busy, setBusy] = useState(false);
   const [started, setStarted] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -44,9 +47,9 @@ export function LookButton({
     if (!started) return;
     // The reader may have moved on while the look was being asked for.
     if (document.activeElement === document.body) status.current?.focus();
-    const timer = window.setTimeout(() => router.refresh(), LOOK_REFRESH_MS);
-    return () => window.clearTimeout(timer);
-  }, [started, router]);
+    const timers = LOOK_REFRESHES_MS.map((ms) => window.setTimeout(refresh, ms));
+    return () => timers.forEach((timer) => window.clearTimeout(timer));
+  }, [started, refresh]);
 
   const press = async () => {
     if (asking.current) return;

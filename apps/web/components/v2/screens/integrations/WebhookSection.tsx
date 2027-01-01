@@ -1,7 +1,6 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useRef, useState, useTransition, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   refusalLine,
   WEBHOOK_COPY as COPY,
@@ -13,6 +12,7 @@ import { Card } from '../../Card';
 import { Field } from '../../Field';
 import { Heading } from '../../Heading';
 import { StatusPill } from '../../StatusPill';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { VisuallyHidden } from '../../VisuallyHidden';
 import { useLive } from '../account/LiveActions';
 import styles from './IntegrationsScreen.module.css';
@@ -45,11 +45,8 @@ export function WebhookSection(props: Props) {
 
 /** Has the page read again after each change, so what is shown as stored is the database's. */
 function LiveSection(props: Props) {
-  const router = useRouter();
-  const [refreshing, start] = useTransition();
-  return (
-    <Section {...props} refreshing={refreshing} onChanged={() => start(() => router.refresh())} />
-  );
+  const [refreshing, refresh] = useRefresh();
+  return <Section {...props} refreshing={refreshing} onChanged={refresh} />;
 }
 
 /** Each press sends one request; none where `onChanged` is missing. */

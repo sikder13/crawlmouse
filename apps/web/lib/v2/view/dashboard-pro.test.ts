@@ -4,7 +4,7 @@
  * the bad-site fixture at as_of (Fri 30 Oct 06:05 in Indiana), so each string below is read off the
  * file, not off the code it checks.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fixture } from '../fixtures';
 import { fixesAsOf } from '../dataset-lookups';
 import { estimateRecord, PARTS } from './ai-estimate-records';
@@ -74,10 +74,10 @@ describe('Sites table', () => {
   it('names each site’s schedule and next check as the design does', () => {
     const rows = home().sites.rows;
     expect(rows.map((r) => [r.host, r.schedule, r.next])).toEqual([
-      ['example-outfitter.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
-      ['nahltech.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
-      ['redbirdaviation.com', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
-      ['drivepei.ca', 'Weekly, Fridays at 06:00', 'Fri 6 Nov, 06:00'],
+      ['example-outfitter.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
+      ['nahltech.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
+      ['redbirdaviation.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
+      ['drivepei.ca', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
       ['staging.example-outfitter.dev', 'On each deploy · staging', 'At the next deploy'],
     ]);
   });
@@ -217,12 +217,30 @@ describe('Changes this week', () => {
   });
 });
 
+describe('"Open the change" where the reader has the Timeline', () => {
+  it('leads to the day of that change on the Timeline of its site', () => {
+    vi.stubEnv('V2_MONITORING_UI', '1');
+    const { headline, changes } = home();
+    vi.unstubAllEnvs();
+    const site = '50000000-0000-4000-8000-000000000001';
+    const links = [...headline.actions, ...changes!.rows.map((r) => r.link)].filter(
+      (a) => a.label === 'Open the change',
+    );
+    expect(links).toHaveLength(2);
+    for (const { href } of links) {
+      const url = new URL(href, 'https://crawlmouse.com');
+      expect([url.pathname, url.searchParams.get('site')]).toEqual(['/timeline', site]);
+      expect(url.hash).toBe(`#change-${url.searchParams.get('change')}`);
+    }
+  });
+});
+
 describe('Headline', () => {
   it('a scored crawler newly blocked: the design’s "change" frame, from bad-site.json', () => {
     const h = home().headline;
     expect(h.situation).toBe('change');
     // Check …06 finished 10:02Z = 06:02 EDT, scheduled. AI total 41 → 22; fix …00 effort 5 minutes.
-    expect(h.meta).toBe('Fri 30 Oct 2026 · 06:02 · weekly check');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 06:02 EDT · weekly check');
     expect(h.title).toBe('Claude-SearchBot is now blocked on example-outfitter.com.');
     expect(h.lead).toBe(
       'A new robots.txt rule blocks it on every page. AI readability fell from 41 to 22. Removing the rule takes about 5 minutes.',
@@ -297,7 +315,7 @@ describe('Headline', () => {
     });
     const h = at('2026-11-06T12:00:00Z', d).headline;
     expect(h.situation).toBe('regressed');
-    expect(h.meta).toBe('Fri 6 Nov 2026 · 06:01 · weekly check');
+    expect(h.meta).toBe('Fri 6 Nov 2026 · 06:01 EST · weekly check');
     expect(h.title).toBe('A fix you marked done has regressed on nahltech.com.');
     expect(h.lead).toBe(
       '3 orphan pages on nahltech.com have no link in. Technical SEO fell from B+ 84 back to B 79.',
@@ -501,7 +519,7 @@ describe('The first-day headlines', () => {
     const top = fixes.find((f) => f.status !== 'verified_resolved')!;
     const h = v.headline;
     expect(h.situation).toBe('done');
-    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:34');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:34 EDT');
     expect(h.title).toBe(
       `First check done. Technical SEO ${first.technical_seo!.grade}, AI readability ${first.ai_readability!.grade}.`,
     );
@@ -524,7 +542,7 @@ describe('A fix marked done, its re-check running', () => {
   it('the "waiting" frame: Fix 02 marked done 20:02Z, check …04 running 20:02:15Z-20:04:30Z', () => {
     const h = at('2026-10-28T20:03:00Z').headline;
     expect(h.situation).toBe('waiting');
-    expect(h.meta).toBe('Wed 28 Oct 2026 · 16:02');
+    expect(h.meta).toBe('Wed 28 Oct 2026 · 16:02 EDT');
     expect(h.title).toBe('Fix 02 is marked done. The re-check is running.');
     // Fix …002: client_rendered_template, 158 affected pages.
     expect(h.lead).toBe(
@@ -570,7 +588,7 @@ describe('Seats and slots', () => {
     });
     const h = at('2026-10-30T13:30:00Z', d).headline;
     expect(h.situation).toBe('seat');
-    expect(h.meta).toBe('Fri 30 Oct 2026 · 09:30');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 09:30 EDT');
     expect(h.title).toBe('You invited dev@example-outfitter.com. They have not joined yet.');
     // 13:00Z + 7 days = 6 Nov 13:00Z, 08:00 EST after the 1 Nov clock change (the design says 09:00).
     expect(h.lead).toBe(
@@ -643,7 +661,7 @@ describe('A check that stopped early', () => {
     const v = proDashboardView(d, { accountId: acct.id, now: '2026-10-28T19:20:00Z' });
     const h = v.headline;
     expect(h.situation).toBe('partial');
-    expect(h.meta).toBe('Wed 28 Oct 2026 · 15:13 · re-check');
+    expect(h.meta).toBe('Wed 28 Oct 2026 · 15:13 EDT · re-check');
     expect(h.title).toBe('We could read 96 of the 140 pages on granitepeak.example.');
     expect(h.lead).toBe(
       'Its edge challenges automated requests, so the check stopped early. Technical SEO C+ 66 is from the 90 pages we could grade.',
@@ -680,7 +698,7 @@ describe('The first check, running', () => {
   it('the "running" frame: check …01 started 02:31:49Z and finishes 02:34Z', () => {
     const h = at('2026-10-25T02:33:00Z', early()).headline;
     expect(h.situation).toBe('running');
-    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:31');
+    expect(h.meta).toBe('Sat 24 Oct 2026 · 22:31 EDT');
     expect(h.title).toBe('The first check of example-outfitter.com is running.');
     expect(h.actions).toEqual([
       {
@@ -720,9 +738,11 @@ describe('A re-check waiting its turn', () => {
     const { d, id } = onPro();
     const h = proDashboardView(d, { accountId: id, now: NOW }).headline;
     expect(h.situation).toBe('deferred');
-    expect(h.meta).toBe('Fri 30 Oct 2026 · 13:56');
+    expect(h.meta).toBe('Fri 30 Oct 2026 · 13:56 EDT');
     expect(h.title).toBe('Your re-check of granitepeak.example is waiting its turn.');
-    expect(h.lead).toBe('It starts on its own on Mon 2 Nov, 09:00. You do not need to ask again.');
+    expect(h.lead).toBe(
+      'It starts on its own on Mon 2 Nov, 09:00 EST. You do not need to ask again.',
+    );
     expect(h.actions.map((a) => a.label)).toEqual(['Open the site']);
     expect(h.evidence!.rows.slice(0, 2)).toEqual([
       { label: 'In the last 24 hours', value: '1 of 10', note: 'Pro allows 10 a site a day' },
@@ -752,7 +772,7 @@ describe('A re-check waiting its turn', () => {
     const h = proDashboardView(d, { accountId: id, now: NOW }).headline;
     expect(h.situation).toBe('deferred');
     expect(h.lead).toBe(
-      'You have asked for 10 re-checks of this site in the last 24 hours, the most your plan allows. It starts on its own on Mon 2 Nov, 09:00. You do not need to ask again.',
+      'You have asked for 10 re-checks of this site in the last 24 hours, the most your plan allows. It starts on its own on Mon 2 Nov, 09:00 EST. You do not need to ask again.',
     );
     expect(h.evidence!.rows[0]!.value).toBe('10 of 10');
   });
@@ -804,8 +824,12 @@ describe('No AI readability letter', () => {
 
 describe('Schedule lines', () => {
   it('names the weekday in the singular for a monthly check, the plural for a weekly one', () => {
-    expect(PRO_DASHBOARD_COPY.sites.monthly(1, 6)).toBe('Monthly, first Monday at 06:00');
-    expect(PRO_DASHBOARD_COPY.sites.monthly(7, 18)).toBe('Monthly, first Sunday at 18:00');
-    expect(PRO_DASHBOARD_COPY.sites.weekly(5, 6)).toBe('Weekly, Fridays at 06:00');
+    expect(PRO_DASHBOARD_COPY.sites.monthly(1, 6, 'EST')).toBe(
+      'Monthly, first Monday at 06:00 EST',
+    );
+    expect(PRO_DASHBOARD_COPY.sites.monthly(7, 18, 'EST')).toBe(
+      'Monthly, first Sunday at 18:00 EST',
+    );
+    expect(PRO_DASHBOARD_COPY.sites.weekly(5, 6, 'EST')).toBe('Weekly, Fridays at 06:00 EST');
   });
 });

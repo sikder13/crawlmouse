@@ -564,6 +564,26 @@ describe('the deploy hooks', () => {
     expect(labels(row(site.host))).toEqual([`Create an address for ${site.host}`]);
   });
 
+  it('counts a new address at once, and once it is hidden shows the calls made to it since', async () => {
+    const { site } = await account();
+    await refreshed();
+    expect(text(hooks())).toContain('0 of 1 site');
+    await press(row(site.host), 'Create an address');
+    expect(once(hooks())).toMatch(ADDRESS);
+    expect(text(hooks())).toContain('1 of 1 site');
+    expect(text(row(site.host))).toContain('never called');
+    await h.db.query(
+      `update public.deploy_hooks set last_fired_at = '2026-12-23T19:12:00Z' where site_id = $1`,
+      [site.id],
+    );
+    await press(row(site.host), 'I have copied it');
+    expect(everywhere()).not.toMatch(ADDRESS);
+    expect(text(row(site.host))).toContain('Wed 23 Dec, 19:12 UTC');
+    await press(row(site.host), 'Delete');
+    await press(row(site.host), 'Delete it');
+    expect(text(hooks())).toContain('0 of 1 site');
+  });
+
   it('shows the last call from the stored time, in the account’s zone', async () => {
     const { owner, site } = await account();
     await refreshed();

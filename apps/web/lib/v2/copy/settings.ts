@@ -430,6 +430,14 @@ export const SETTINGS_CHANGES: CopyChange[] = [
   {
     screen: 'settings',
     kind: 'ruling',
+    locked: 'there has been no charge yet.',
+    rendered: 'there has been no charge yet. How refunds and cancelling work',
+    source:
+      'Owner ruling, 2026-12-31: the plan card links the refund and cancelling terms (/refunds)',
+  },
+  {
+    screen: 'settings',
+    kind: 'ruling',
     locked:
       'Connected Slack Nahl · #seo connected Search Console AI-feature impressions by page Connect Vercel audit each deploy of staging connected API key read-only, for your own scripts Create',
     rendered: '',

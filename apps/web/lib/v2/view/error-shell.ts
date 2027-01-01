@@ -23,8 +23,10 @@ const UNDER: readonly [address: string, labels: readonly string[]][] = [
   ['/account', ['Settings']],
   ['/agency', ['Clients', 'Sites']],
   ['/sites', ['Sites', 'Clients']],
-  // The rail's entry keeps its address, /changes, which leads here where the switch is on.
+  // One entry, by either name: /changes leads to the Timeline where the switch is on, and the menu
+  // drawn before the reader's own is read has the entry as Changes.
   ['/timeline', ['Timeline', 'Changes']],
+  ['/changes', ['Timeline', 'Changes']],
 ];
 
 const within = (path: string, address: string) =>

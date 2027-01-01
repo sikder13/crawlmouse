@@ -1,9 +1,9 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../Button';
 import { Card } from '../../Card';
+import { useRefresh } from '../../../../lib/use-refresh';
 import { useLive } from '../account/LiveActions';
 import shared from '../account/AccountScreen.module.css';
 import { CardHead } from '../account/parts';
@@ -37,8 +37,8 @@ export function IncidentConfirm(props: Props) {
 type Props = { incidentId: string; action: ConfirmAction | null };
 
 function LiveConfirm(props: Props) {
-  const router = useRouter();
-  return <Confirm {...props} onSaved={() => router.refresh()} />;
+  const [, refresh] = useRefresh();
+  return <Confirm {...props} onSaved={refresh} />;
 }
 
 /** A press sends one request; none where `onSaved` is null. */
