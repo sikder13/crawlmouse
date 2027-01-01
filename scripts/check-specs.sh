@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Run every generated-spec writer (4 at a time) and verify committed docs match the code.
+# Run every generated-spec writer (CHECK_SPECS_JOBS at a time, 6 unless set) and verify committed
+# docs match the code.
 generators=(
   "pnpm --filter @crawlmouse/web exec tsx __tests__/v2/generate-spec.ts"
   "pnpm --filter @crawlmouse/web exec tsx __tests__/helpers/write-01-accounts-spec.ts"
@@ -21,7 +22,7 @@ generators=(
   "pnpm --filter @crawlmouse/engine exec tsx src/v2/render/write-spec.ts"
 )
 
-max_jobs=6
+max_jobs=${CHECK_SPECS_JOBS:-6}
 pids=()
 failed=0
 
