@@ -635,6 +635,13 @@
     },
     {
       "kind": "metadata",
+      "path": "app/v2-report/[slug]/not-found.tsx",
+      "ruling": "keep",
+      "reason": "404 of a shared v2 audit (S-13): one neutral page for a link that expired, was revoked, hidden or taken down, and for a slug no report has",
+      "evidence": "apps/web/app/v2-report/[slug]/not-found.tsx:20"
+    },
+    {
+      "kind": "metadata",
       "path": "app/audit/[id]/overview/not-found.tsx",
       "ruling": "keep",
       "reason": "404 of a v2 check's overview (CC-22b, F-127): the site 404 page while V2_CHECKS_PUBLIC is off, and with it on one neutral page for an id the viewer may not read and for one that names nothing",
