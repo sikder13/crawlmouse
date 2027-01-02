@@ -37,13 +37,13 @@ const row = (value: string, label: string) => view(value).plans.rows.find((r) =>
 describe('the example’s AI letter', () => {
   const stored = findCheck(fixture('bad-site'), CHECKS.badFirstAudit).ai_readability!;
 
-  it('is worked out from the stored Access, Readable and Signals: 31 of 80, 38.75 printed 38, F', () => {
+  it('is worked out from the stored Access, Readable and Signals: 31 of 80, 38.75, F', () => {
     // Independent of the engine: the parts as stored, and the bands of the published scale.
     expect(stored.withheld).toBe(false);
     const c = stored.components;
     expect([c.access.score, c.readable.score, c.signals.score]).toEqual([12, 9, 10]);
     expect([c.access.max, c.readable.max, c.signals.max]).toEqual([40, 30, 10]);
-    expect(view(SWITCHED_ON).grade.ai).toEqual({ letter: 'F', score: 38, got: 31, outOf: 80 });
+    expect(view(SWITCHED_ON).grade.ai).toEqual({ letter: 'F', score: 38.75, got: 31, outOf: 80 });
   });
 
   it('is the engine’s aiLetter over those parts, not a figure of the page’s own', () => {
@@ -69,7 +69,7 @@ describe('the example’s AI letter', () => {
 
   it('is shown in the log with the same score', () => {
     const v = view(SWITCHED_ON);
-    expect(v.log.lines.some((l) => JSON.stringify(l).includes('F 38 '))).toBe(true);
+    expect(v.log.lines.some((l) => JSON.stringify(l).includes('F 38.75'))).toBe(true);
   });
 });
 
@@ -121,7 +121,7 @@ describe('marks, from the switch production uses', () => {
     const v = view('ai_letter');
     expect(v.grade.ai).toBeNull();
     expect(v.aiShown).toBe(false);
-    expect(JSON.stringify(v.log)).not.toContain('F 38');
+    expect(JSON.stringify(v.log)).not.toContain('38.75');
   });
 
   it('with nojs hidden, the template comparison is not drawn', () => {

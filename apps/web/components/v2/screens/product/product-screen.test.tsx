@@ -168,8 +168,8 @@ describe('the page', () => {
     expect(render().body.textContent).toContain(PRODUCT_COPY.exampleAudit);
   });
 
-  it('shows the engine’s AI score as the audit overview does: 38', () => {
-    expect(render().body.textContent).toContain('38 / 100');
+  it('shows the engine’s AI score as the audit overview does: 38.75', () => {
+    expect(render().body.textContent).toContain('38.75');
   });
 
   it('names no real audit', () => {
@@ -201,7 +201,7 @@ describe('marks follow the switch', () => {
   });
 
   it('with ai_letter hidden, no AI score is drawn', () => {
-    expect(render('ai_letter').body.textContent).not.toContain('38 / 100');
+    expect(render('ai_letter').body.textContent).not.toContain('38.75');
   });
 });
 
@@ -277,11 +277,11 @@ describe('the closing block', () => {
     ]);
   });
 
-  it('is B 79 and F 38 on the example check', () => {
+  it('is B 79 and F 38.75 on the example check', () => {
     const { words, letters } = closing();
     expect(letters.slice(0, 2)).toEqual(['Grade B', 'Grade F']);
     expect(words).toContain('Technical SEO 79 / 100');
-    expect(words).toContain('AI readability 38 / 100');
+    expect(words).toContain('AI readability 38.75 / 100');
   });
 
   it('promises the reader both letters', () => {

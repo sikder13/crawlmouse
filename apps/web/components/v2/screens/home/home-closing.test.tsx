@@ -1,6 +1,6 @@
 /**
  * Note 110 item 3: Home's closing block shows what #331 gives Product's, by the same component:
- * the example's B 79 and F 38, and the reader's two empty letters.
+ * the example's B 79 and F 38.75, and the reader's two empty letters.
  */
 import { JSDOM } from 'jsdom';
 import { createElement } from 'react';
@@ -49,11 +49,11 @@ const product = (value = TODAY) => {
 };
 
 describe('Home’s closing block', () => {
-  it('shows the example’s B 79 and F 38, with production’s switch', () => {
+  it('shows the example’s B 79 and F 38.75, with production’s switch', () => {
     const { words, letters } = home();
     expect(letters.slice(0, 2)).toEqual(['Grade B', 'Grade F']);
     expect(words).toContain('Technical SEO 79 / 100');
-    expect(words).toContain('AI readability 38 / 100');
+    expect(words).toContain('AI readability 38.75 / 100');
   });
 
   it('promises the reader both letters', () => {

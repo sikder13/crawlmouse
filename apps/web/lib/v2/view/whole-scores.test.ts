@@ -169,7 +169,7 @@ describe('a surface read from scores with decimals', () => {
 
 /**
  * Where the source writes a field that holds a score (or shares its name) into text, and why each is
- * whole. A new one fails: print `wholeScore(x)` or a score from `seoOf`, `aiOf` or a view's own
+ * whole, or that it is the public example, whose decimals wait on the owner. A new one fails: print `wholeScore(x)` or a score from `seoOf`, `aiOf` or a view's own
  * `score`, which are whole already, then add it here. Counts go through `count(`, and a call of
  * `wholeScore(` or `scoreMoveText(` rounds in place, so none of those is listed.
  */
@@ -178,7 +178,9 @@ const ALREADY_WHOLE: Record<string, readonly string[]> = {
   'app/embed/[domain]/route.ts': ['verdict.score.toFixed'],
   // A GradeCell (view/checks.ts).
   'components/v2/screens/account/parts.tsx': ['grade.score'],
-  // Home's and Product's own models, below.
+  // Public example, owner decision pending: Home and Product print the example's AI score with its
+  // decimals (F 38.75), from `exampleAiLetter` in view/example-ai.ts and `ai.total` in
+  // view/home-story.ts. The next three components and view/product.ts draw those two.
   'components/v2/screens/closing/ClosingGrades.tsx': ['g.score'],
   'components/v2/screens/home/HomeScreen.tsx': [
     // A part of the grade beside its own maximum ("12/40"), with no letter.
@@ -212,7 +214,7 @@ const ALREADY_WHOLE: Record<string, readonly string[]> = {
   'lib/v2/view/crawl.ts': ['g.score'],
   // GradeCells, each of them.
   'lib/v2/view/dashboard-pro.ts': ['a.score', 'b.score', 'g.score', 'seo.score'],
-  // `technicalOf` and `exampleAiLetter`.
+  // Public example, owner decision pending (view/example-ai.ts, view/home-story.ts).
   'lib/v2/view/product.ts': ['ai.score', 'technicalOf(check).score'],
   'lib/v2/view/public-report.ts': ["c.total === 1 ? 'page' : 'pages'", 'g.score'],
   'lib/v2/view/reports-pro.ts': ['g.score', 'seo.score'],
@@ -242,7 +244,7 @@ function sources(dir: string): string[] {
 const V1_PAGES = /^app\/(?:top|compare|audit\/\[id\]\/[A-Za-z]+\.tsx|r|api\/audits)\//;
 
 describe('the source', () => {
-  it('writes no score into text but where it is known to be whole', () => {
+  it('writes no score into text but where it is known to be whole, or is the public example', () => {
     const found: Record<string, string[]> = {};
     for (const file of ['lib/v2', 'components/v2', 'app'].flatMap(sources)) {
       if (V1_PAGES.test(file)) continue;

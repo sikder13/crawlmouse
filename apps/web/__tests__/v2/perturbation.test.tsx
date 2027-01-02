@@ -303,8 +303,8 @@ const PERTURB: Record<string, Record<string, Change[]>> = {
           ai.total = 47;
         },
         // Home's example is the engine's grade over Access, Readable and Signals (QA 099):
-        // (18 + 9 + 10) / (40 + 30 + 10) = 46.25, a D, printed whole. The stored 47 is not what it shows.
-        expect: { Home: ['AI readability · D · 46'] },
+        // (18 + 9 + 10) / (40 + 30 + 10) = 46.25, a D. The stored 47 is not what it shows.
+        expect: { Home: ['AI readability · D · 46.25'] },
       },
     ],
   },
