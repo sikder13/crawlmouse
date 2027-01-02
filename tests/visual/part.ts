@@ -91,6 +91,8 @@ export const ONCE_SPECS = [
   'header-one.spec.ts',
   'copy.spec.ts',
   'site-settings-fit.spec.ts',
+  // Opens the Pro dashboard preview by name at five widths.
+  'sites-table-fit.spec.ts',
   'frames.spec.ts',
   'motion.spec.ts',
   'parity.spec.ts',
@@ -176,6 +178,7 @@ export const ONCE_GROUPS = {
   ],
   small: [
     'changes-log-fit.spec.ts',
+    'sites-table-fit.spec.ts',
     'product-scroll.spec.ts',
     'reference.spec.ts',
     'app-shell.spec.ts',
