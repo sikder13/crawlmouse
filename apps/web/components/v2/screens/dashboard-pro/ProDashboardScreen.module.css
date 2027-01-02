@@ -185,10 +185,19 @@
 
 /* Between the phone and the full table, with the menu beside it: the week's pill may take two lines, so
    a name has room for its host on one line and its domain on the next ("robots-flip.lab." and
-   "crawlmouse.com") and the table stays inside its card. */
+   "crawlmouse.com") and the table stays inside its card. The columns stand 12px apart, not 16px, so
+   about 48px is left at 1009px for a browser that draws the same text wider. */
 @media (min-width: 761px) and (max-width: 1179px) {
+  .sitesTable.sitesTable :is(td, th):not(:last-child) {
+    padding-right: 6px;
+  }
+
+  .sitesTable.sitesTable :is(td, th):not(:first-child) {
+    padding-left: 6px;
+  }
+
   .siteLink {
-    min-width: 17ch;
+    min-width: 16ch;
   }
 
   .sitesTable [data-v2-pill] {
@@ -201,7 +210,7 @@
 
   /* "Claude-SearchBot", the longest crawler name, on one line. */
   .sitesTable [data-v2-pill='bad'] {
-    min-width: 20ch;
+    min-width: 18ch;
   }
 }
 
