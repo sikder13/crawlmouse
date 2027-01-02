@@ -3,6 +3,7 @@
  * when changes will appear, and lists the audit. A later check lists the changes it found. A change is reported as first observed at a check, after what we found
  * with it, never as caused by it: a check sees that something differs, not why.
  */
+import { wholeScore } from '../../letters';
 import { jobsOf, unfinishedJobs } from '../jobs';
 import { CHANGES_LOG_COPY } from '../../copy/changes-log';
 import { aiOf, gradeDots, seoOf } from '../checks';
@@ -225,7 +226,9 @@ export function rowOf(
     where: c.where,
     pages: `${count(c.pages_affected)} ${plural(c.pages_affected, 'page', 'pages')}`,
     effect: c.grade_deltas.length
-      ? c.grade_deltas.map((g) => `${GRADES[g.grade]} ${g.from_score} → ${g.to_score}`).join(', ')
+      ? c.grade_deltas
+          .map((g) => `${GRADES[g.grade]} ${wholeScore(g.from_score)} → ${wholeScore(g.to_score)}`)
+          .join(', ')
       : 'none',
     verdict: crawler ? { verdict: crawler.verdict, evidence: crawler.evidence_class } : null,
     cause: causeOf(c, seen, check, previous),

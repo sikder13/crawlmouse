@@ -36,7 +36,7 @@ describe('proofDoc', () => {
       columns: ['Full audit', 'Technical SEO', 'AI readability'],
     });
     expect(table!.type === 'table' && table!.rows).toHaveLength(6);
-    expect(table!.type === 'table' && table!.rows.at(-1)).toEqual(['Mon 28 Dec', '88.1', '87.2']);
+    expect(table!.type === 'table' && table!.rows.at(-1)).toEqual(['Mon 28 Dec', '88', '87']);
   });
 
   it('says why in place of a table with nothing to list', () => {

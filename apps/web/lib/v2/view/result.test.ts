@@ -154,7 +154,7 @@ describe('the content door’s sentences', () => {
 });
 
 describe('the first fix’s estimated effect', () => {
-  it('prints the score after it to two places', () => {
+  it('prints both scores whole', () => {
     const v = view('bad-site', (c, d) => {
       c.technical_seo!.score = 81.57;
       for (const f of d.fixes) {
@@ -163,11 +163,11 @@ describe('the first fix’s estimated effect', () => {
       }
     });
     if (v.first.kind !== 'fix') throw new Error(`got ${v.first.kind}`);
-    expect(v.first.body).toContain('Technical SEO 81.57 → 82.92, estimated.');
+    expect(v.first.body).toContain('Technical SEO 81 → 82, estimated.');
     expect(allText(v)).not.toMatch(/\d\.\d{3,}/);
   });
 
-  it('prints the AI readability score after it to two places', () => {
+  it('gives the points where the whole AI readability score does not move', () => {
     expect(40.1 + 0.2).not.toBe(40.3);
     const v = view('bad-site', (c, d) => {
       Object.assign(c.ai_readability!, {
@@ -182,7 +182,7 @@ describe('the first fix’s estimated effect', () => {
       }
     });
     if (v.first.kind !== 'fix') throw new Error(`got ${v.first.kind}`);
-    expect(v.first.body).toContain('AI readability 40.1 → 40.3, estimated.');
+    expect(v.first.body).toContain('AI readability 40, +0.2 points, estimated.');
   });
 });
 

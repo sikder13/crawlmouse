@@ -251,7 +251,8 @@ async function comparison() {
     `select id, (technical_seo ->> 'score')::float score from public.checks where site_id = $1`,
     [site.id],
   );
-  const scoreOf = (checkId: string) => scores.find((r) => r.id === checkId)!.score;
+  // As the page prints them.
+  const scoreOf = (checkId: string) => Math.floor(scores.find((r) => r.id === checkId)!.score);
   return { id, before: scoreOf(first), after: scoreOf(second) };
 }
 

@@ -3,6 +3,7 @@
  * build/ai-letter.ts) over the check's stored parts. Home's example and the Product page show the
  * same check (bad-site …001), so both read their figure here (CTO note 083).
  */
+import { wholeScore } from '../letters';
 import type { AiReadability } from '@crawlmouse/types/v2';
 import { aiLetter } from '@crawlmouse/engine/v2/pipeline';
 
@@ -40,5 +41,5 @@ export function exampleAiLetter(stored: AiReadability) {
   const c = stored.components;
   const got = c.access.score! + c.readable.score! + c.signals.score!;
   const outOf = c.access.max + c.readable.max + c.signals.max;
-  return { letter: letter.grade!, score: letter.total!, got, outOf };
+  return { letter: letter.grade!, score: wholeScore(letter.total!), got, outOf };
 }

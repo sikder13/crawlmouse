@@ -16,13 +16,8 @@ const GRANITEPEAK = '50000000-0000-4000-8000-0000000000c9';
 const bad = fixture('bad-site');
 
 describe('a score’s move', () => {
-  it('is given to the two decimals a score has, with the locked minus sign, and says no change', () => {
+  it('is the difference of the whole numbers shown, with the locked minus sign, and says no change', () => {
     expect([move(80, 79), move(22, 25), move(79, 79)]).toEqual(['−1', '+3', 'no change']);
-    // The engine's scores have decimals: their difference as a float is not a number to print.
-    expect(82.24 - 81.77).not.toBe(0.47);
-    expect(move(81.77, 82.24)).toBe('+0.47');
-    expect(move(82.24, 81.77)).toBe('−0.47');
-    expect(move(70.1, 70.1 + 0.001)).toBe('no change');
   });
 });
 
@@ -322,7 +317,7 @@ describe('Site, withheld: granitepeak.example as Northwind Digital', () => {
       x.without_js = r.without_js;
     }
     const e = siteView(d, { accountId: C9, now: c.as_of }, GRANITEPEAK);
-    expect(e.grades.cards[1]).toMatchObject({ letter: 'B+', score: 83.99, withheld: null });
+    expect(e.grades.cards[1]).toMatchObject({ letter: 'B+', score: 83, withheld: null });
     expect(e.grades.cards[1]!.estimate).toMatchObject({ tagged: true });
     expect(e.grades.cards[1]!.estimate!.line).toMatch(/^Between B- and A-\. Measured on 23 of 480/);
     expect(e.grades.cards[1]!.move).toEqual(v.grades.cards[1]!.move);

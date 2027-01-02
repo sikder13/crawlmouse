@@ -22,6 +22,7 @@ import { resultChecks, type AccountView } from '../view/account';
 import { auditHref } from '../view/audit-hrefs';
 import { aiGivenOf, seoOf } from '../view/checks';
 import { FIX_PROOF_CARD_COPY } from '../view/fix-proof-card';
+import { readable } from '../view/listed-changes';
 import type { ProofRecord, RecordEvent } from '../view/proof-from-record';
 import type { ListedReport } from '../view/proof-reports';
 import type { ProofEvidence, StoredIncident, StoredLook } from './proof-evidence';
@@ -223,7 +224,7 @@ function eventsOfIncident(
   const own = changes
     .filter((c) => c.incident_id === i.id && c.kind !== 'resolved')
     .sort((a, b) => Date.parse(a.detected_at) - Date.parse(b.detected_at));
-  const said = i.five_part?.what_changed ?? own[0]?.summary;
+  const said = i.five_part?.what_changed ?? (own[0] && readable(own[0]).summary);
   const verdicts = own.flatMap((c) => {
     if (c.ua === null) return [];
     const check = v.d.checks.find((x) => x.id === c.check_id);

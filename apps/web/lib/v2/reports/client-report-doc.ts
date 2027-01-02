@@ -80,7 +80,7 @@ const techGrade = (c: Check): string | null => {
 const aiGrade = (c: Check): string | null => {
   const g = aiOf(c);
   if (g === null) return null;
-  const grade = C.grade(g.letter, Math.round(g.score));
+  const grade = C.grade(g.letter, g.score);
   return g.estimated ? `${grade}, ${ESTIMATED}` : grade;
 };
 
@@ -97,7 +97,8 @@ export function gradeSentence(now: Check, earlier: Check | null): string {
   if (earlier === null) return C.gradeFirst(grade);
   const was = techGrade(earlier);
   if (was === null) return C.gradeEarlierNotMeasured(grade);
-  const [a, b] = [now.technical_seo!.score!, earlier.technical_seo!.score!];
+  // The scores as the sentence prints them, so it never says a grade moved between two equal ones.
+  const [a, b] = [seoOf(now)!.score, seoOf(earlier)!.score];
   if (a > b) return C.gradeUp(grade, was);
   if (a < b) return C.gradeDown(grade, was);
   return C.gradeSame(grade);

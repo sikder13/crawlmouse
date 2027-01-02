@@ -3,6 +3,7 @@
  * long an unkept audit stays. The next link carries the next section's own figure, read from the
  * check, so it cannot disagree with that section's headline.
  */
+import { wholeScore } from '../../letters';
 import { technicalSeoShown, type Check, type FixSection } from '@crawlmouse/types/v2';
 import { findCheck, siteOf } from '../../dataset-lookups';
 import { dateTimeZoned, dayTimeZoned, percent } from '../../format';
@@ -190,7 +191,7 @@ function figureOf(d: ViewDataset, check: Check, key: SegmentKey): string | null 
       return check.content
         ? check.content.score === null
           ? 'not scored yet'
-          : String(check.content.score)
+          : String(wholeScore(check.content.score))
         : 'not measured';
     case 'signals':
       // The Signals page's own pill, so the link and the page it opens give one count.

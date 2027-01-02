@@ -7,7 +7,7 @@ import { ALL_SHOWN, type Features } from '../features';
 import { crawlerOf, findCheck, fixesAsOf, siteOf, templateOf } from '../fixtures';
 import { duration, percent, templateNoun, weekdayTime } from '../format';
 import { mapLabel } from '../map-label';
-import { toneOf } from '../letters';
+import { toneOf, wholeScore } from '../letters';
 import type { CrawlState } from '../progress';
 import type { MapDrawing } from './map';
 import { AI_READABILITY_LABEL, type GradeView } from './result';
@@ -198,7 +198,7 @@ export function homeView(
         {
           label: 'Technical SEO',
           letter: t.grade,
-          score: t.score,
+          score: wholeScore(t.score),
           tone: toneOf(t.grade),
           withheld: false,
           summary: seoShortSummary(check, fixes, isOpen),
@@ -209,7 +209,7 @@ export function homeView(
               {
                 label: AI_READABILITY_LABEL,
                 letter: ai.grade!,
-                score: ai.total!,
+                score: wholeScore(ai.total!),
                 tone: toneOf(ai.grade!),
                 withheld: false,
                 summary: aiShortSummary(check, features.nojs),

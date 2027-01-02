@@ -25,7 +25,7 @@ import {
   type TierGates,
 } from '../../entitlement-v2';
 import { TRIAL_DAYS } from '../copy/account';
-import { withoutWithheldSeo } from './listed-changes';
+import { readable, withoutWithheldSeo } from './listed-changes';
 
 /**
  * The records the account screens read: a contract fixture, or an account's rows read back as the
@@ -324,7 +324,7 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
         (c) => c.check_id !== null && checkIds.has(c.check_id) && at(c.detected_at) <= t,
       ),
       d.checks,
-    ),
+    ).map(readable),
     alert_rules: d.alert_rules
       .filter((r) => r.account_id === account.id && (r.site_id === null || siteIds.has(r.site_id)))
       .map((r) =>

@@ -261,9 +261,9 @@ describe('one report', () => {
       `In December, ${w.site1.host} went from D to A- for AI readability, and 1 fix was proven.`,
     );
     for (const said of [
-      'B 81.5',
+      'B 81',
       // October's check: the last before the month, though December had one on the 2nd.
-      'was B 79.0 on Tue 20 Oct',
+      'was B 79 on Tue 20 Oct',
       '9 of 10 days',
       '17 pages affected',
       'No affected page still shows it',

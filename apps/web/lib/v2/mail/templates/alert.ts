@@ -9,6 +9,7 @@
  * of this deployment's mail origin (`mailOrigin()`, links.ts: crawlmouse.com in production) built here
  * from ids, and the signed unsubscribe URL (D3, D7); the recipient's address is not in the message.
  */
+import { wholeScore } from '../../letters';
 import type { Change, GradeLetter, GradeName } from '@crawlmouse/types/v2';
 import { dayDate } from '../../format';
 import { auditHrefs } from '../../view/audit-hrefs';
@@ -157,7 +158,7 @@ export function gradeMove(g: {
   from_score: number;
   to_score: number;
 }): string {
-  return `${GRADE_NAMES[g.grade]} ${g.from_grade} ${g.from_score} → ${g.to_grade} ${g.to_score}`;
+  return `${GRADE_NAMES[g.grade]} ${g.from_grade} ${wholeScore(g.from_score)} → ${g.to_grade} ${wholeScore(g.to_score)}`;
 }
 
 export function rowText(row: MailChange): RowText {

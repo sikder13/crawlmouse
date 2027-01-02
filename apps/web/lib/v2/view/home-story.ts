@@ -4,6 +4,7 @@
  * the data does not hold (OPERATING-RULES §10). What the Goal 1 switch hides or marks coming is
  * read from `features`, the record the server entry point passes in.
  */
+import { wholeScore } from '../letters';
 import { technicalSeoShown, type CrawlerResult } from '@crawlmouse/types/v2';
 import { ALERT_LABELS } from '../copy/site';
 import { isSoon, ruleSoon, type Features } from '../features';
@@ -359,14 +360,14 @@ export function homeStory(
     testedAt: dateTimeUtc(check.tested_at),
     pagesSampled: coverage.pages_sampled,
     templates: templates.map((tpl) => ({ label: tpl.label, pages: tpl.pages })),
-    seo: { letter: t.grade, score: t.score },
+    seo: { letter: t.grade, score: wholeScore(t.score) },
     ai: {
       parts,
       notInScore,
       // The engine's letter at grade version 2.3.0 over the stored parts, the figure Product shows
       // for this check (note 083), not the 2.0.0 grade the record stores (D 41).
       letter: aiGrade.grade!,
-      total: aiGrade.total!,
+      total: wholeScore(aiGrade.total!),
       soon: isSoon(features, 'ai_letter'),
       hidden: !features.ai_letter,
     },

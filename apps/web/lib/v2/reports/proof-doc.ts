@@ -3,6 +3,7 @@
  * (`proofFromRecord`), section by section in the page's order. The PDF renderer draws text and tables, so
  * the grades over the period are a table of the chart's points.
  */
+import { wholeScore } from '../letters';
 import { PROOF_LIST_COPY, PROOF_REPORT_COPY as COPY } from '../copy/proof-reports';
 import { footerLine } from '../copy/report-doc';
 import type { ProofReport } from '../view/proof-from-record';
@@ -10,9 +11,8 @@ import type { DocBlock, ReportDoc } from './generate';
 
 const text = (t: string): DocBlock => ({ type: 'text', text: t });
 
-/** A score as the page writes it: at most two decimals. */
-const score = (n: number | null): string =>
-  n === null ? COPY.notGraded : n.toFixed(2).replace(/0$/, '');
+/** A score as the page writes it. */
+const score = (n: number | null): string => (n === null ? COPY.notGraded : String(wholeScore(n)));
 
 function gradesBlock({ chart, chartNote }: ProofReport): DocBlock {
   if (chart === null) return text(chartNote);

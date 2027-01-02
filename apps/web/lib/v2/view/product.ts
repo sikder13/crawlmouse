@@ -45,7 +45,7 @@ import {
   weekdayTimeZoned,
 } from '../format';
 import { CHECKS } from '../recordings';
-import { letterFor } from '../letters';
+import { letterFor, wholeScore } from '../letters';
 import { CONFIRM_READ_DELAY_MS } from '../monitor/confirm-read';
 import { NO_SPRINT, type SprintPublic } from '../sprint-public';
 import { capitalise, count, numberWord, plural } from '../words';
@@ -608,7 +608,7 @@ export function technicalOf(check: Pick<Check, 'technical_seo'>) {
   const score = technicalSeoShown(check.technical_seo)?.score;
   if (score === null || score === undefined)
     throw new Error('The example check has no Technical SEO score');
-  return { letter: letterFor(score), score };
+  return { letter: letterFor(score), score: wholeScore(score) };
 }
 
 /** The AI letter a check shows at 2.3.0, or null where it withholds one. */
