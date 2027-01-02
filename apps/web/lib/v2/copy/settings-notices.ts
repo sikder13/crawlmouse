@@ -6,6 +6,7 @@
  * gets the generic one. Alerts has no success line: its route sends a form back with none.
  */
 
+import { NAME_MAX } from '../account/profile-bounds';
 import { numberWord } from '../words';
 
 export const SETTINGS_NOTICES = {
@@ -42,6 +43,13 @@ export const DELETE_BLOCKED_SENTENCES = {
     `The sign-in address is being changed, so the account cannot be deleted yet: deleting waits until the change’s confirmation link is used or expires and, once the change applies, for the ${numberWord(undoDays)} days its undo link works.`,
 } as const;
 
+/** Said by the Slack field before it posts, and by the page after a post it did not stop. */
+export const SLACK_ADDRESS_REFUSED =
+  'That is not a Slack webhook address we can use. It starts with https://hooks.slack.com/services/. Nothing was changed.';
+
+/** The same for the name in Settings. */
+export const NAME_TOO_LONG = `The name can have at most ${NAME_MAX} characters, so nothing was saved.`;
+
 export const REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
   // Who may act
   auth_required: 'Your session has ended. Sign in again, then try once more.',
@@ -62,8 +70,7 @@ export const REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
     'Slack did not take the test message. Check that the webhook is still active in Slack, or replace it.',
   // One client's alert route (issue #647)
   agency_required: 'Alerts for each client need the Agency plan. Nothing was changed.',
-  slack_address_refused:
-    'That is not a Slack webhook address we can use. It starts with https://hooks.slack.com/services/. Nothing was changed.',
+  slack_address_refused: SLACK_ADDRESS_REFUSED,
   webhook_address_refused:
     'That webhook address cannot be used. It must start with https:// and its name must lead to a public server. Nothing was changed.',
   webhook_unknown: 'That webhook is not one this client can use. Nothing was changed.',
@@ -73,6 +80,8 @@ export const REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
   invalid: 'Something in the form was not accepted. Check it and save again.',
   method_not_allowed: 'That form could not be sent that way. Reload the page and try again.',
   invalid_email: 'That is not an email address we can send to.',
+  name_too_long: NAME_TOO_LONG,
+  zone_refused: 'That time zone is not one of the list’s. Choose one from it; nothing was saved.',
   same_address: 'That is already the sign-in address.',
   hostname_mismatch: 'The hostname you typed does not match. Type it exactly as shown.',
   // The state of the account

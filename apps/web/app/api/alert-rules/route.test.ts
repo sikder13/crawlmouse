@@ -464,6 +464,23 @@ describe('PUT /api/alert-rules', () => {
       expect(await secretsOf(m.accountId)).toEqual([]);
     });
 
+    it.each([
+      ['another site’s address', 'https://example.com/hook'],
+      ['a look-alike', 'https://hooks.slack.com.evil.example/services/T0/B0/x'],
+      ['no scheme', 'hooks.slack.com/services/T0/B0/x'],
+      ['one over its length', `https://hooks.slack.com/services/${'a'.repeat(500)}`],
+    ])('%s goes back as a refused Slack address, which is not in the answer', async (_n, url) => {
+      const m = await member('int-bad', 'pro');
+      h.user = m.user;
+      const res = await POST(
+        formFrom(`_method=PUT&slackWebhookUrl=${encodeURIComponent(url)}`, PAGE),
+      );
+      expect(res.headers.get('location')).toBe(
+        '/settings/integrations?error=slack_address_refused',
+      );
+      expect(await secretsOf(m.accountId)).toEqual([]);
+    });
+
     it('a refusal goes back there with its code', async () => {
       const m = await member('int-free', 'free');
       h.user = m.user;

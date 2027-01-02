@@ -1,5 +1,6 @@
 import { Button } from '../../Button';
 import { Card } from '../../Card';
+import { RuledInput } from '../../RuledInput';
 import { Switch } from '../../Switch';
 import { Table } from '../../Table';
 import {
@@ -26,21 +27,22 @@ import styles from './SettingsScreen.module.css';
  */
 function Input({ f, type }: { f: FieldView; type: 'email' | 'text' }) {
   const hint = `${f.id}-hint`;
+  const props = {
+    id: f.id,
+    name: f.name,
+    type,
+    defaultValue: f.value,
+    placeholder: f.placeholder ?? undefined,
+    'aria-describedby': hint,
+    readOnly: f.readOnly,
+    className: `${field.input} ${styles.input} ${type === 'email' ? '' : styles.text}`,
+  };
   return (
     <div className={field.stack}>
       <label htmlFor={f.id} className={field.label}>
         {f.label}
       </label>
-      <input
-        id={f.id}
-        name={f.name}
-        type={type}
-        defaultValue={f.value}
-        placeholder={f.placeholder ?? undefined}
-        aria-describedby={hint}
-        readOnly={f.readOnly}
-        className={`${field.input} ${styles.input} ${type === 'email' ? '' : styles.text}`}
-      />
+      {f.rule ? <RuledInput {...props} rule={f.rule} /> : <input {...props} />}
       <div id={hint} className={styles.hint}>
         {f.hint}
       </div>

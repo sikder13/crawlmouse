@@ -4,6 +4,7 @@
  * `account_slack_last4` answers, null when none is set; the URL itself is never read here.
  */
 import type { SeatRole } from '../account/profile';
+import { SLACK_URL_MAX, SLACK_URL_PATTERN } from '../account/slack-address';
 import type { SlackFailure } from '../account/slack-failure';
 import {
   DEPLOY_HOOKS_COPY,
@@ -12,6 +13,7 @@ import {
   slackFailureReason,
   WEBHOOK_COPY,
 } from '../copy/integrations';
+import { SLACK_ADDRESS_REFUSED } from '../copy/settings-notices';
 import { siteOrigin } from '../../site-url';
 import { dayDate, dayDateTime, hourMinuteZoned } from '../format';
 import { ALL_SHOWN, COMING_SOON, isSoon, type Features } from '../features';
@@ -51,6 +53,7 @@ const WEBHOOK_FIELD: ActionInput = {
   ...COPY.field,
   required: true,
   autoComplete: 'off',
+  rule: { max: SLACK_URL_MAX, pattern: SLACK_URL_PATTERN, says: SLACK_ADDRESS_REFUSED },
 };
 
 const disconnect = (): ActionView =>

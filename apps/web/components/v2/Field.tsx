@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import layout from './layout.module.css';
 import styles from './Field.module.css';
+import { RuledInput, type FieldRule } from './RuledInput';
 
 export interface FieldProps {
   id: string;
@@ -19,6 +20,8 @@ export interface FieldProps {
   invalid?: boolean;
   /** The id of the text that describes the field, an error message among them. */
   describedBy?: string;
+  /** Checked before the form posts, so what was typed stays in the field. */
+  rule?: FieldRule;
   className?: string;
   style?: CSSProperties;
 }
@@ -35,23 +38,23 @@ export function Field({
   size = 'md',
   invalid = false,
   describedBy,
+  rule,
   className,
   style,
   ...input
 }: FieldProps) {
-  const control = (
-    <input
-      id={id}
-      type={type}
-      className={[styles.input, size === 'lg' ? styles.lg : null, className]
-        .filter(Boolean)
-        .join(' ')}
-      style={style}
-      aria-invalid={invalid || undefined}
-      aria-describedby={describedBy}
-      {...input}
-    />
-  );
+  const props = {
+    id,
+    type,
+    className: [styles.input, size === 'lg' ? styles.lg : null, className]
+      .filter(Boolean)
+      .join(' '),
+    style,
+    'aria-invalid': invalid || undefined,
+    'aria-describedby': describedBy,
+    ...input,
+  };
+  const control = rule ? <RuledInput {...props} rule={rule} /> : <input {...props} />;
   if (hideLabel) {
     return (
       <>

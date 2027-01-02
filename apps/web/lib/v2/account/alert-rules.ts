@@ -20,10 +20,11 @@ import type { RequestBody } from '../../billing/request-body';
 import type { TierGates } from '../../entitlement-v2';
 import { SLACK_TEST_TEXT } from '../copy/integrations';
 import { slackPoster, type PostSlack } from '../monitor/slack';
+import { SLACK_URL_MAX, SLACK_URL_PATTERN } from './slack-address';
 
-export const SLACK_URL_MAX = 500;
+export { SLACK_URL_MAX };
 /** Slack's incoming-webhook URL, as `set_account_slack_webhook` (migration 027b, section C) holds it. */
-const SLACK_URL = /^https:\/\/hooks\.slack\.com\/services\/[A-Za-z0-9_/-]+$/;
+const SLACK_URL = new RegExp(SLACK_URL_PATTERN);
 
 export interface AlertRulesPlan {
   rule: { id: string; enabled: boolean } | null;
@@ -39,6 +40,8 @@ export interface SlackState {
 export type AlertRulesDecision =
   | { ok: true; plan: AlertRulesPlan }
   | { ok: false; status: 400; code: 'invalid' }
+  /** The address alone is at fault. */
+  | { ok: false; status: 400; code: 'slack_address_refused' }
   | { ok: false; status: 402; code: 'upgrade_required'; gate: 'slack' };
 
 const flag = (kind: RequestBody['kind']) =>
@@ -75,7 +78,11 @@ export function decideAlertRules(
   gates: Readonly<TierGates>,
 ): AlertRulesDecision {
   const parsed = bodyOf(body.kind).safeParse(body.fields);
-  if (!parsed.success) return { ok: false, status: 400, code: 'invalid' };
+  if (!parsed.success) {
+    return parsed.error.issues.every((i) => i.path[0] === 'slackWebhookUrl')
+      ? { ok: false, status: 400, code: 'slack_address_refused' }
+      : { ok: false, status: 400, code: 'invalid' };
+  }
   const b = parsed.data;
   if ((b.slackWebhookUrl !== undefined || b.testSlack) && !gates.slack) {
     return { ok: false, status: 402, code: 'upgrade_required', gate: 'slack' };

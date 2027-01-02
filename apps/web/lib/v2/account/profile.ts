@@ -17,10 +17,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import type { RequestBody } from '../../billing/request-body';
+import { NAME_MAX } from './profile-bounds';
 
 export type SeatRole = 'owner' | 'account_manager' | 'developer';
 
-export const NAME_MAX = 80;
+export { NAME_MAX };
 
 /**
  * The zone names accepted: those this runtime's ICU lists, and `UTC` (the column's default, which the

@@ -16,6 +16,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const SETTINGS = '/settings';
+/** The sentence a form is sent back to for the field it was refused for; any other keeps `invalid`. */
+const REFUSED_FIELD: Readonly<Record<string, string>> = {
+  name: 'name_too_long',
+  newEmail: 'invalid_email',
+  timezone: 'zone_refused',
+};
 const DeleteBody = z.strictObject({ hostname: z.string().max(254) });
 
 /** The client's address for the rate limit, or null when the request does not carry one. */
@@ -111,7 +117,11 @@ async function handle(req: Request, verb: 'PATCH' | 'DELETE' | null): Promise<Re
       body: { kind: body.kind, fields: meant.fields },
     },
   );
-  if (!outcome.ok) return no(outcome.status, outcome.code);
+  if (!outcome.ok) {
+    const field = 'field' in outcome ? outcome.field : undefined;
+    const named = body.kind === 'form' && field !== undefined ? REFUSED_FIELD[field] : undefined;
+    return no(outcome.status, named ?? outcome.code);
+  }
   if (outcome.forwardEmailChange !== null) {
     if (!personal) return no(409, 'personal_account_only');
     const change = await requestEmailChange(emailChangePorts(admin, req.headers.get('cookie')), {

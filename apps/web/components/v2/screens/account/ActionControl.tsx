@@ -121,6 +121,7 @@ function Inputs({ inputs, prefix }: { inputs: readonly ActionInput[]; prefix: st
               defaultValue={i.value}
               required={i.required}
               autoComplete={i.autoComplete}
+              rule={i.rule}
             />
           );
         if (i.kind === 'select')

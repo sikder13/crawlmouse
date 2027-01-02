@@ -231,6 +231,26 @@ describe('PATCH: the profile', () => {
     expect(h.saved).toEqual([{ accountId: ACCOUNT, columns: { name: 'Kept' } }]);
   });
 
+  it.each([
+    ['a name over its length', { name: '<b>'.repeat(30) }, 'name_too_long'],
+    ['an address that is not one', { newEmail: 'nobody' }, 'invalid_email'],
+    ['a zone that is not in the list', { timezone: 'Mars/Base' }, 'zone_refused'],
+    ['a field it does not have', { nickname: 'x' }, 'invalid'],
+  ])('a form with %s goes back with a code of its own', async (_n, fields, code) => {
+    const res = await (await route()).POST(form({ _method: 'PATCH', ...fields }));
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`/settings?error=${code}`);
+    expect(h.saved).toEqual([]);
+  });
+
+  it('a name with markup in it is a name: saved as typed', async () => {
+    const res = await (
+      await route()
+    ).POST(form({ _method: 'PATCH', newEmail: OWNER_EMAIL, name: '<b>Studio</b>' }));
+    expect(res.headers.get('location')).toBe('/settings?saved=1');
+    expect(h.saved).toEqual([{ accountId: ACCOUNT, columns: { name: '<b>Studio</b>' } }]);
+  });
+
   it('refuses a field the profile does not have', async () => {
     const res = await (await route()).PATCH(json('PATCH', { name: 'x', accountId: ACCOUNT }));
     expect(res.status).toBe(400);

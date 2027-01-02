@@ -19,6 +19,7 @@ import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, PRO_YEARLY } from '../../bi
 import { GATES, PAST_DUE_GRACE_DAYS } from '../../entitlement-v2';
 import { TRIAL_DAYS } from '../copy/account';
 import { CANCEL_CLICKS, DELETE_GRACE_DAYS, SETTINGS_COPY as COPY } from '../copy/settings';
+import { NAME_TOO_LONG } from '../copy/settings-notices';
 import { calendarDays, dayDate, daysBefore } from '../format';
 import {
   PLAN_NAMES,
@@ -44,6 +45,7 @@ import {
 } from '../copy/settings-notices';
 import { EMAIL_CHANGE_LINK_MINUTES, EMAIL_UNDO_DAYS } from '../account/email-change-page';
 import type { SeatRole } from '../account/profile';
+import { NAME_MAX } from '../account/profile-bounds';
 import { SUPPORT_COPY, SUPPORT_EMAIL } from '../copy/support';
 import { agencyTodayOn, incidentAlertsOn, monitoringUiOn } from '../sprint-switch';
 import { BILLING_NOTICES, KEPT, PLAN_STATE_COPY as STATE } from '../copy/billing-notices';
@@ -279,6 +281,8 @@ export interface FieldView {
   hint: string;
   /** Shown but not changeable by this reader: the sign-in address, for anyone but the owner. */
   readOnly: boolean;
+  /** What the value has to be, and the sentence when it is not (`RuledInput`). */
+  rule?: { max?: number; pattern?: string; says: string };
 }
 
 /** A labelled select pre-set to the account's value, its hint tied to it (D-17's time zone). */
@@ -698,6 +702,7 @@ export function settingsView(
         placeholder: COPY.namePlaceholder,
         hint: COPY.nameHint(agency),
         readOnly: false,
+        rule: { max: NAME_MAX, says: NAME_TOO_LONG },
       },
       zone: zoneField,
       signIn: { title: COPY.signInTitle, text: COPY.signIn(AUTH_LINK_MINUTES) },

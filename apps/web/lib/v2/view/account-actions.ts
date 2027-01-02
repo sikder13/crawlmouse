@@ -208,6 +208,8 @@ export type ActionInput =
       required: boolean;
       /** `off` for a value the browser should not offer again, such as a webhook's secret URL. */
       autoComplete?: 'off';
+      /** What the value has to be, and the sentence when it is not (`RuledInput`). */
+      rule?: { max?: number; pattern?: string; says: string };
     }
   | {
       kind: 'select';
