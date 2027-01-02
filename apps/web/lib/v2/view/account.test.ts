@@ -46,6 +46,7 @@ describe('viewAt', () => {
         checkId: expect.any(String),
         trigger: 'manual',
         queuedAt: '2026-10-30T10:04:50Z',
+        until: null,
       },
     ]);
     // 10:01:00Z: Friday's checks of three sites have started and not finished.

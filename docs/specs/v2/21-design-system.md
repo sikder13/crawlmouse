@@ -280,6 +280,7 @@ positioned, so it takes no room (and no gap) in a flex row.
 | `size`         | `"md" \| "lg" \| undefined`                           | no       |                                                                           |
 | `invalid`      | `boolean \| undefined`                                | no       | The value cannot be used; `describedBy` names the element that says why.  |
 | `describedBy`  | `string \| undefined`                                 | no       | The id of the text that describes the field, an error message among them. |
+| `rule`         | `FieldRule \| undefined`                              | no       | Checked before the form posts, so what was typed stays in the field.      |
 | `className`    | `string \| undefined`                                 | no       |                                                                           |
 | `style`        | `CSSProperties \| undefined`                          | no       |                                                                           |
 

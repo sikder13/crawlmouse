@@ -360,15 +360,16 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 
 #### `FieldView`
 
-| Field         | Type             | Note                                                                                    |
-| ------------- | ---------------- | --------------------------------------------------------------------------------------- |
-| `id`          | `string`         |                                                                                         |
-| `label`       | `string`         |                                                                                         |
-| `name`        | `string`         |                                                                                         |
-| `value`       | `string`         |                                                                                         |
-| `placeholder` | `string \| null` |                                                                                         |
-| `hint`        | `string`         |                                                                                         |
-| `readOnly`    | `boolean`        | Shown but not changeable by this reader: the sign-in address, for anyone but the owner. |
+| Field         | Type                                                                                       | Note                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `id`          | `string`                                                                                   |                                                                                         |
+| `label`       | `string`                                                                                   |                                                                                         |
+| `name`        | `string`                                                                                   |                                                                                         |
+| `value`       | `string`                                                                                   |                                                                                         |
+| `placeholder` | `string \| null`                                                                           |                                                                                         |
+| `hint`        | `string`                                                                                   |                                                                                         |
+| `readOnly`    | `boolean`                                                                                  | Shown but not changeable by this reader: the sign-in address, for anyone but the owner. |
+| `rule`        | `{ max?: number \| undefined; pattern?: string \| undefined; says: string; } \| undefined` | What the value has to be, and the sentence when it is not (`RuledInput`).               |
 
 #### `EmailKindRowView`
 
