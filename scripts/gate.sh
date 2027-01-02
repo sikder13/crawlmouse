@@ -54,6 +54,7 @@ web_guards=(
   lib/auth/flags-readers.test.ts
   lib/v2/view/plus-sign-guard.test.ts
   lib/v2/view/rail-developer-sweep.test.ts
+  lib/v2/view/whole-scores.test.ts
 )
 script_guards=(
   golive/env-scan.test.ts
