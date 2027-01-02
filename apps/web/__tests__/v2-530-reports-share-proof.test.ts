@@ -317,9 +317,12 @@ afterAll(async () => {
   await s?.db.close();
 });
 
-beforeEach(() => {
+beforeEach(async () => {
   asOwner();
   h.cookies.clear();
+  // Each test makes a report of its own: one asked for again a moment later is the one there is.
+  await q(`delete from public.rate_limits where bucket_key like 'report-same:%'`);
+  await q(`update public.reports set created_at = created_at - interval '5 minutes'`);
 });
 
 describe('comparing two checks of one site', () => {

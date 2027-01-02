@@ -174,6 +174,7 @@ export const NOTICE_CODES = [
   // a report made from Reports' forms (F-125): Download for a file, Open for a page
   'report_made',
   'report_made_page',
+  'report_making',
   'report_failed',
   // share links (CC-31)
   'share_made',
@@ -217,6 +218,10 @@ const NOTICE_SET: ReadonlySet<string> = new Set(NOTICE_CODES);
 const BACK =
   /^\/(?:dashboard|seats|reports|invite|s\/confirm|s\/pause|s\/decline|agency|agency\/reports|reports\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-\d{4}-\d{2}|(?:sites|agency\/clients)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|audit\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/fix\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
 
+/** Reports with a site chosen in its picker, which a form that makes a report goes back to. */
+const REPORTS_OF_SITE =
+  /^\/reports\?site=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /**
  * The page a form was posted from, when it is one a form can go back to (one of `BACK`'s pages, on
  * this request's own origin, read from `Referer`); otherwise `fallback`. Only the path is kept, so
@@ -251,10 +256,11 @@ const toForm = (from: Request | RequestBody['kind']): boolean =>
 /**
  * A form's answer: a 303 to `back` with `notice` and, when given, the next-allowed time as `next`.
  * Only the code and that timestamp go into the address. Beside the pages of `BACK`, `back` may be the
- * client list's own address while the Today board is on (`clientListHref`), whose query it keeps.
+ * client list's own address while the Today board is on (`clientListHref`), or Reports with a site
+ * chosen; either keeps its query.
  */
 export function noticeTo(back: string, code: NoticeCode, next?: string | null): Response {
-  if (!BACK.test(back) && back !== EVERY_CLIENT_HREF)
+  if (!BACK.test(back) && !REPORTS_OF_SITE.test(back) && back !== EVERY_CLIENT_HREF)
     throw new Error(`refuseTo: not a page to go back to: ${back}`);
   if (!NOTICE_SET.has(code)) throw new Error(`refuseTo: ${code} has no notice`);
   const query = new URLSearchParams({ notice: code });

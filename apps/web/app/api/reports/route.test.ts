@@ -103,8 +103,15 @@ beforeEach(async () => {
   h.bucket = memoryReportBucket();
   vi.stubEnv('V2_CHECKS_PUBLIC', '1');
   await h.db.query(`delete from public.rate_limits where bucket_key like 'reports:account%'`);
+  await later();
 });
 afterEach(() => vi.unstubAllEnvs());
+
+/** Time passes: a report made before this is not the same one asked for again a moment later. */
+async function later() {
+  await h.db.query(`delete from public.rate_limits where bucket_key like 'report-same:%'`);
+  await h.db.query(`update public.reports set created_at = created_at - interval '5 minutes'`);
+}
 
 const as = (p: Person | null) => {
   h.user = p && { id: p.id, email: p.email };
@@ -235,6 +242,7 @@ describe('POST /api/reports: who is answered', () => {
     for (const who of [w.owner, w.manager, w.developer]) {
       as(who);
       h.bucket = memoryReportBucket();
+      await later();
       const res = await post(audit());
       expect(res.status).toBe(201);
       const { reportId } = (await res.json()) as { reportId: string };
@@ -407,6 +415,7 @@ describe('POST /api/reports: what a report may cover', () => {
     expect(two.doc.title).toBe('Before and after');
 
     // Named the other way round, the row still holds the earlier check first.
+    await later();
     const swapped = await made(
       await post({
         kind: 'compare',
@@ -596,9 +605,52 @@ describe('POST /api/reports: the answer', () => {
     as(w.owner);
     const before = await countReports();
     const res = await post({ kind: 'audit_pdf', siteId: w.site.id, checkId: w.site.first }, true);
-    expect([res.status, res.headers.get('location')]).toEqual([303, '/reports?notice=report_made']);
+    expect([res.status, res.headers.get('location')]).toEqual([
+      303,
+      `/reports?site=${w.site.id}&notice=report_made`,
+    ]);
     expect(await countReports()).toBe(before + 1);
     expect(h.bucket.objects.size).toBe(1);
+  });
+
+  it('a second press makes no second report: two at once, and one just after', async () => {
+    as(w.owner);
+    const before = await countReports();
+    const compare = {
+      kind: 'compare',
+      siteId: w.site.id,
+      checkId: w.site.second,
+      previousCheckId: w.site.first,
+    };
+    const both = await Promise.all([post(compare, true), post(compare, true)]);
+    const said = both.map((r) =>
+      new URL(r.headers.get('location')!, 'https://crawlmouse.com').searchParams.get('notice'),
+    );
+    expect(said).toContain('report_made_page');
+    expect(['report_made_page', 'report_making']).toContain(said.find((n, i) => i > 0 && n));
+    expect(await countReports()).toBe(before + 1);
+    const again = await post(compare);
+    const made = (await reports()).at(-1)!;
+    expect(await answer(again)).toEqual([200, { reportId: made.id }]);
+    expect(await countReports()).toBe(before + 1);
+    expect(h.events).toHaveLength(1);
+    // Another pair, another format or a fix's own comparison is another report.
+    expect((await post({ ...compare, kind: 'audit_pdf', previousCheckId: undefined })).status).toBe(
+      201,
+    );
+    const ofFix = { kind: 'compare', siteId: w.site.id, checkId: w.site.second };
+    expect((await post({ ...ofFix, fixId: w.site.verifiedFix })).status).toBe(201);
+    expect(await countReports()).toBe(before + 3);
+  });
+
+  it('one whose file could not be made, and one made a while ago, are made again', async () => {
+    as(w.owner);
+    h.bucket.state.refuse = true;
+    expect((await post(audit())).status).toBe(500);
+    h.bucket.state.refuse = false;
+    expect((await post(audit())).status).toBe(201);
+    await h.db.query(`update public.reports set created_at = created_at - interval '61 seconds'`);
+    expect((await post(audit())).status).toBe(201);
   });
 
   it('sends report_generated once, with the kind and format and nothing else, for a stored file', async () => {
@@ -629,7 +681,7 @@ describe('POST /api/reports: the answer', () => {
     const form = await post({ kind: 'audit_pdf', siteId: w.site.id, checkId: w.site.first }, true);
     expect([form.status, form.headers.get('location')]).toEqual([
       303,
-      '/reports?notice=report_failed',
+      `/reports?site=${w.site.id}&notice=report_failed`,
     ]);
     expect(h.events).toEqual([]);
   });
@@ -694,6 +746,7 @@ describe('POST /api/reports: the answer', () => {
       await fill(bound - 1);
       expect((await post(audit())).status).toBe(201);
       await fill(bound);
+      await later();
       const before = await countReports();
       const objects = h.bucket.objects.size;
       const res = await post(audit());

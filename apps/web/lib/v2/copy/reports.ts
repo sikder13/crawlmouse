@@ -59,6 +59,8 @@ export const REPORTS_COPY = {
   pdfBody: 'Grades, crawler table, every open fix, the link map’s figures.',
   makePdf: 'Make the PDF',
   makingPdf: 'Making the PDF…',
+  makingCompare: 'Comparing…',
+  makingRaw: 'Making the file…',
   compareTitle: 'Compare two checks',
   comparePair: (a: string, b: string) => `${a} vs ${b}.`,
   compareBody: 'What moved and why, with the evidence for each change.',

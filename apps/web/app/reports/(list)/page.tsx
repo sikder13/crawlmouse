@@ -22,7 +22,7 @@ import {
 import { madeLinkIn, SHARE_FLASH_COOKIE, shareUrl } from '@/lib/v2/reports/share';
 import { reportFileStates } from '@/lib/v2/reports/share-proof';
 import { proofReportsOn } from '@/lib/v2/screen-flags';
-import { viewAt } from '@/lib/v2/view/account';
+import { viewAt, type AccountDataset } from '@/lib/v2/view/account';
 import { withSwitcher } from '@/lib/v2/view/account-shell';
 import { proofListView, proofReportsShell } from '@/lib/v2/view/proof-reports';
 import { reportsView } from '@/lib/v2/view/reports';
@@ -99,7 +99,10 @@ export default async function ReportsPage({
     { site: typeof query.site === 'string' ? query.site : undefined },
     '/reports',
     {
-      fileStates: await reportFileStates(admin, page.d.reports),
+      fileStates: await reportFileStates(admin, [
+        ...page.d.reports,
+        ...((page.d as AccountDataset).proofFiles ?? []),
+      ]),
       role: page.role,
       madeLink: made && {
         reportId: made.reportId,

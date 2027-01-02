@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { siteUrl } from '@/lib/site-url';
@@ -40,6 +42,11 @@ const PER_ACCOUNT_HOUR = 30;
 const HOUR_MS = 60 * 60 * 1000;
 const PER_ACCOUNT_DAY = 100;
 const DAY_MS = 24 * HOUR_MS;
+/** The same report asked for again within this window is the one already made or being made. */
+const REPEAT_WINDOW_MS = 60 * 1000;
+/** How often, and how long apart, a second press looks for the row the first is about to write. */
+const REPEAT_WAITS = 10;
+const REPEAT_WAIT_MS = 300;
 /**
  * A report still pending this long after it was asked for was left by a request that has ended
  * (`maxDuration` above is a minute): the account's next request marks it failed.
@@ -60,7 +67,7 @@ const ABANDONED_AFTER_MS = 15 * 60 * 1000;
  * then is the service-role client made: 409 `fix_not_verified` for a fix the named check did not
  * verify (404 for a fix of another site); then the row is written (`create_report`, which checks
  * the checks against the site again), the file made and stored, and `report_generated` sent. The
- * answer is 201 `{reportId}` to JSON and a 303 to `/reports?notice=report_made` to a form; when the
+ * answer is 201 `{reportId}` to JSON and a 303 to `/reports?site=<id>&notice=report_made` to a form; when the
  * file could not be made the row is left failed, JSON gets 500 `report_failed` with the row's id, and
  * a form a 303 to `/reports?notice=report_failed`.
  *
@@ -69,8 +76,11 @@ const ABANDONED_AFTER_MS = 15 * 60 * 1000;
  * in the account they act in (`openProofReport`, the page's own read), and 400 `invalid` for a month with
  * no full audit. Its PDF holds what that read says. Its form goes back to the report's page.
  *
+ * The same report asked for again within REPEAT_WINDOW_MS makes no second one and counts against no
+ * bound: it is answered with the first, 200 once its file is stored and 202 before.
+ *
  * The Reports screen's forms post here. A form refused with either 400, the 402, the 403, the 409
- * or the 429 is sent back to `/reports` with the refusal's notice (`NOTICE_LINES`; for the 429,
+ * or the 429 is sent back to `/reports`, with the request's site chosen, and the refusal's notice (`NOTICE_LINES`; for the 429,
  * `reports_capped`); a 401 and a 404 are JSON for a form too (`refuseTo`).
  */
 export async function POST(req: Request) {
@@ -90,7 +100,7 @@ export async function POST(req: Request) {
   const { siteId } = request;
   const proofId = request.kind === 'proof_report' ? `${siteId}-${request.month}` : null;
   /** Where a form goes back to. */
-  const back = proofId === null ? REPORTS_PAGE : `${REPORTS_PAGE}/${proofId}`;
+  const back = proofId === null ? `${REPORTS_PAGE}?site=${siteId}` : `${REPORTS_PAGE}/${proofId}`;
   const { data: member, error: memberError } = await sb.rpc('is_member_for_site', {
     p_site: siteId,
   });
@@ -119,7 +129,7 @@ export async function POST(req: Request) {
           ? (later[0]!.previous_check_id ?? null)
           : request.previousCheckId;
     if (earlierId === null || earlierId === request.checkId) {
-      return refuseTo(body.kind, REPORTS_PAGE, 400, 'invalid');
+      return refuseTo(body.kind, back, 400, 'invalid');
     }
     const earlier = earlierId === undefined ? [] : await readResultChecks(sb, siteId, [earlierId]);
     if (earlier === null) return notFound();
@@ -135,7 +145,7 @@ export async function POST(req: Request) {
   const entitlement = await readEntitlement(sb, site.account_id, new Date());
   if (entitlement === null) return notFound();
   if (!entitlement.gates.exports) {
-    return body.kind === 'form' ? noticeTo(REPORTS_PAGE, 'upgrade_required') : paywall('exports');
+    return body.kind === 'form' ? noticeTo(back, 'upgrade_required') : paywall('exports');
   }
 
   const proof = proofId === null ? null : (await openProofReport(proofId)).report;
@@ -143,6 +153,27 @@ export async function POST(req: Request) {
     if (proof === null) return notFound();
     covers = proof.month.checks.map((c) => c.id);
     if (covers.length === 0) return refuseTo(body.kind, back, 400, 'invalid');
+  }
+
+  // A second press is answered with the report the first one made, or is making. Of two that arrive
+  // together only one takes the window's slot, in one statement; the other waits for its row.
+  const format = formatOf(request);
+  const like = { siteId, kind: request.kind, format, covers, fixId: fixId ?? null };
+  const same = createHash('sha256')
+    .update(JSON.stringify(Object.values(like)))
+    .digest('hex');
+  const first = await checkRateLimit(`report-same:${same}`, 1, REPEAT_WINDOW_MS);
+  const admin = supabaseAdmin();
+  const earlier = await madeLately(admin, like, first.allowed ? 0 : REPEAT_WAITS);
+  if (earlier !== null) {
+    const stored = earlier.fileState === 'stored';
+    if (body.kind !== 'form') {
+      return Response.json({ reportId: earlier.id }, { status: stored ? 200 : 202 });
+    }
+    return noticeTo(
+      back,
+      !stored ? 'report_making' : format === 'html' ? 'report_made_page' : 'report_made',
+    );
   }
 
   // Each bound is its own call, with its window written out: lib/rate-limit-callers.test.ts reads
@@ -168,7 +199,6 @@ export async function POST(req: Request) {
     return refuse(429, 'rate_limited', {}, { 'retry-after': String(seconds) });
   }
 
-  const admin = supabaseAdmin();
   if (request.kind === 'compare' && fixId !== undefined) {
     // A fix's proof is of a fix of this site that the later check verified; the document could
     // not be built for another, so none is asked for: no row is written. A fix and its events are
@@ -190,12 +220,11 @@ export async function POST(req: Request) {
       .limit(1);
     if (verifiedError) throw new Error(`fix_events read failed: ${verifiedError.message}`);
     if ((verified ?? []).length === 0) {
-      return refuseTo(body.kind, REPORTS_PAGE, 409, 'fix_not_verified');
+      return refuseTo(body.kind, back, 409, 'fix_not_verified');
     }
   }
   const store = supabaseReportStore(admin);
   await store.failAbandoned(site.account_id, new Date(Date.now() - ABANDONED_AFTER_MS));
-  const format = formatOf(request);
   const reportId =
     request.kind === 'proof_report'
       ? await createProofReport(admin, {
@@ -244,4 +273,48 @@ export async function POST(req: Request) {
   return made.outcome === 'stored'
     ? Response.json({ reportId }, { status: 201 })
     : refuse(500, 'report_failed', { reportId });
+}
+
+/**
+ * The newest report like this one asked for within REPEAT_WINDOW_MS: made, or being made. Read with
+ * the service role (a report's fix is granted to no client role), for a site, checks and a fix the
+ * caller's own session has answered for. Null when the newest failed, which another request may make again, and when
+ * there is none after `waits` more looks for it.
+ */
+async function madeLately(
+  admin: SupabaseClient,
+  like: {
+    siteId: string;
+    kind: string;
+    format: string;
+    covers: readonly string[];
+    fixId: string | null;
+  },
+  waits: number,
+): Promise<{ id: string; fileState: 'pending' | 'stored' } | null> {
+  const { data, error } = await admin
+    .from('reports')
+    .select('id, covers_check_ids, subject_fix_id, file_state, created_at')
+    .eq('site_id', like.siteId)
+    .eq('kind', like.kind)
+    .eq('format', like.format)
+    .gte('created_at', new Date(Date.now() - REPEAT_WINDOW_MS).toISOString())
+    .order('created_at', { ascending: false });
+  if (error) throw new Error(`reports read failed: ${error.message}`);
+  const row = (
+    (data ?? []) as {
+      id: string;
+      covers_check_ids: string[];
+      subject_fix_id: string | null;
+      file_state: string | null;
+    }[]
+  ).find(
+    (r) => r.covers_check_ids.join() === like.covers.join() && r.subject_fix_id === like.fixId,
+  );
+  if (row?.file_state === 'pending' || row?.file_state === 'stored') {
+    return { id: row.id, fileState: row.file_state };
+  }
+  if (row !== undefined || waits === 0) return null;
+  await new Promise((resolve) => setTimeout(resolve, REPEAT_WAIT_MS));
+  return madeLately(admin, like, waits - 1);
 }

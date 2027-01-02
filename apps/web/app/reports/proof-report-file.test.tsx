@@ -282,9 +282,14 @@ describe('making the PDF', () => {
 
   it('is listed under Reports made as a proof report of its month, and downloads under that name', async () => {
     const id = await made();
-    const html = text(await files());
+    const page = await files();
+    const html = text(page);
     expect(html).toContain('Proof report');
     expect(html).toContain('December 2026, up to Thu 10 Dec');
+    // Its row opens the report's own page, and has the file to download and to share.
+    expect(page).toContain(`href="/reports/${w.site1.id}-2026-12"`);
+    expect(page).toContain(`/api/report-files/${id}/download`);
+    expect(page).toContain(`/api/report-files/${id}/share`);
     const res = await DOWNLOAD(new Request(ORIGIN), { params: Promise.resolve({ id }) });
     expect(res.status).toBe(302);
     expect(h.bucket.signed.at(-1)).toEqual([

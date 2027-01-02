@@ -48,6 +48,7 @@ import {
   type AccountDataset,
   type Viewer,
 } from './account';
+import { proofMonth } from '../reports/proof-record';
 import { action, type ActionView } from './account-actions';
 import type { ProofFile } from './proof-file';
 import { accountShellView, type ShellView } from './account-shell';
@@ -299,9 +300,26 @@ export function reportsView(
       : r.kind === 'proof_report'
         ? COPY.proofReport
         : REPORT_TYPES[r.kind];
+  /** The page a proof report is read on: its month's, where the plan's history still holds it. */
+  const proofPage = (r: ProofFile, ctx: string): ActionView[] => {
+    const id = `${r.site_id}-${monthKey(findCheck(v.d, r.covers_check_ids.at(-1)!).finished_at!, zone)}`;
+    if (proofMonth(v, id) === null) return [];
+    return [
+      {
+        label: COPY.open,
+        route: PROOF_ROUTE,
+        href: PROOF_ROUTE.replace('[id]', id),
+        method: 'get',
+        fields: {},
+        primary: false,
+        context: ctx,
+      },
+    ];
+  };
   const rowActions = (r: Report | ProofFile): ActionView[] => {
-    if (!hasFile(r)) return [];
     const ctx = `${typeOf(r)}, ${when(r.created_at)}`;
+    const open = r.kind === 'proof_report' ? proofPage(r, ctx) : [];
+    if (!hasFile(r)) return open;
     const get: ActionView =
       r.format === 'html'
         ? {
@@ -339,7 +357,7 @@ export function reportsView(
             { fields: { _method: 'DELETE' }, context: ctx },
           )
         : null;
-    return [get, link, withdraw].filter((a): a is ActionView => a !== null);
+    return [...open, get, link, withdraw].filter((a): a is ActionView => a !== null);
   };
   const scheduled = v.d.reports
     .filter((r) => r.status === 'scheduled' || r.status === 'held')
@@ -379,6 +397,7 @@ export function reportsView(
           canMake && pair.length === 2
             ? {
                 ...make('compare', COPY.makeCompare, { previousCheckId: pair[0]!.id }),
+                pending: COPY.makingCompare,
                 context: twoDates(pair).replace(/\.$/, ''),
               }
             : null,
@@ -387,7 +406,10 @@ export function reportsView(
         title: COPY.rawTitle,
         text: COPY.rawBody,
         actions: canMake
-          ? RAW_FORMATS.map((f) => make('raw_export', f.label, { format: f.format }))
+          ? RAW_FORMATS.map((f) => ({
+              ...make('raw_export', f.label, { format: f.format }),
+              pending: COPY.makingRaw,
+            }))
           : [],
       },
     },

@@ -78,7 +78,11 @@ export function proofFileView(
   return {
     title: COPY.title,
     note: file ? COPY.made(dayDateTime(file.created_at, v.account.timezone)) : COPY.none,
-    actions: [...(row?.actions ?? []), ...(make ? [make] : [])],
+    // The row's Open leads to this page.
+    actions: [
+      ...(row?.actions ?? []).filter((a) => a.route !== '/reports/[id]'),
+      ...(make ? [make] : []),
+    ],
     linkUntil: row?.linkUntil ?? null,
     madeLink: row?.madeLink ?? null,
   };
