@@ -1,7 +1,7 @@
 /**
  * The Pro dashboard's preview states (v2-dashboard-pro.html's frames), from the bad-site fixture:
  * as it stands ("change"), with the latest windows emptied ("quiet"), with a failed payment
- * ("payfail"), on paid Pro set to end ("ending"), at the first result ("done", Sat 24 Oct 22:45 EDT) and while Fix 02's re-check runs
+ * ("payfail"), on paid Pro set to end ("ending"), at the first result ("done", Sat 24 Oct 22:45 EDT) and while Fix 2's re-check runs
  * ("waiting", Wed 28 Oct 16:03 EDT).
  */
 import { fixture } from '../../../../lib/v2/fixtures';

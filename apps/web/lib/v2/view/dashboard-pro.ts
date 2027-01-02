@@ -41,6 +41,8 @@ import {
   type AccountView,
   type Viewer,
 } from './account';
+import { count } from '../words';
+import { inHeadOrder } from './under-way';
 import { regressedFixes } from '../monitor/alert-rules';
 import { action, SITE_FIXES_ANCHOR, type ActionView } from './account-actions';
 import { accountShellView, siteWindow, type ShellView } from './account-shell';
@@ -247,10 +249,15 @@ function scheduleLine(v: AccountView, s: Site, next: NextChecks | undefined): st
   const sch = s.schedule;
   if (!sch) return COPY.sites.notScheduled;
   if (sch.cadence === 'on_deploy') return COPY.sites.onDeploy;
-  const zone = zoneName(nextAt(v, s, next) ?? v.now, zoneOf(v));
+  // The minute a site is checked at within its hour is the scheduler's (`schedule_offset_min`), so
+  // the line has the next check's own time where there is one, and the chosen hour where not.
+  const at = nextAt(v, s, next);
+  const time = at
+    ? hourMinuteZoned(at, zoneOf(v))
+    : `${String(sch.hour_local).padStart(2, '0')}:00 ${zoneName(v.now, zoneOf(v))}`;
   return sch.cadence === 'monthly'
-    ? COPY.sites.monthly(sch.iso_weekday!, sch.hour_local!, zone)
-    : COPY.sites.weekly(sch.iso_weekday!, sch.hour_local!, zone);
+    ? COPY.sites.monthly(sch.iso_weekday!, time)
+    : COPY.sites.weekly(sch.iso_weekday!, time);
 }
 
 /** When the site's next check runs: the scheduler's column on a live page, else its saved schedule. */
@@ -266,10 +273,17 @@ function nextAt(v: AccountView, s: Site, next: NextChecks | undefined): string |
   );
 }
 
+/**
+ * A scheduled check's time in words. The scheduler asks for it on its first ten-minute round at or
+ * after that minute (inngest/schedule.ts), so it is "around", as on the site page.
+ */
+const around = (at: string, zone: string) =>
+  `${dayDate(at, zone)} around ${hourMinuteZoned(at, zone)}`;
+
 function nextCell(v: AccountView, s: Site, next: NextChecks | undefined): string | null {
   if (s.schedule?.cadence === 'on_deploy' && !s.paused) return COPY.sites.nextDeploy;
   const at = nextAt(v, s, next);
-  return at ? dayDateTime(at, zoneOf(v)) : null;
+  return at ? around(at, zoneOf(v)) : null;
 }
 
 /** "Checked Fri 30 Oct · next Fri 6 Nov", or "Next checks Fri 30 Oct" before the first weekly run. */
@@ -291,7 +305,8 @@ function sitesLine(v: AccountView, next: NextChecks | undefined): string | null 
     : COPY.sites.nextChecks(nextDay);
 }
 
-const fixName = (n: number) => `Fix ${String(n).padStart(2, '0')}`;
+/** A fix by its name, as every page writes it. */
+const fixName = (n: number) => `Fix ${n}`;
 
 /** The check a change was found by, and the one before it. */
 function checksOf(v: AccountView, c: Change): { now: Check; before: Check | null } {
@@ -854,28 +869,35 @@ function doneHeadline(
 }
 
 /**
- * A fix marked done whose site has a check running: the re-check marking it done started. The
- * latest marked-done fix on a site with a running check, newest first.
+ * A fix marked done whose site has a check under way that was asked for since: that check measures it
+ * again. One asked for before the mark reads the site as it was, and is not the re-check. The
+ * latest marked-done fix with one, and whether the check runs or is queued.
  */
 function waitingHeadline(v: AccountView): HeadlineView | null {
   const zone = zoneOf(v);
-  const running = new Set(v.inFlight.filter((f) => f.status === 'running').map((f) => f.siteId));
+  const recheckOf = (siteId: string, at: string) =>
+    inHeadOrder(
+      v.inFlight.filter(
+        (f) => f.siteId === siteId && f.status !== 'deferred' && instant(f.queuedAt) >= instant(at),
+      ),
+    )[0];
   const marked = v.d.fix_events
     .filter((e) => e.kind === 'marked_done')
     .sort((a, b) => instant(b.at) - instant(a.at))
     .map((e) => ({ e, fix: v.d.fixes.find((f) => f.id === e.fix_id) }))
-    .find(({ fix }) => fix && fix.status === 'marked_done' && running.has(fix.site_id));
+    .find(({ e, fix }) => fix?.status === 'marked_done' && recheckOf(fix.site_id, e.at));
   if (!marked?.fix) return null;
   const { e, fix } = marked;
+  const queued = recheckOf(fix.site_id, e.at)!.status === 'queued';
   const name = fixName(fix.number);
   return {
     situation: 'waiting',
     meta: `${longDate(e.at, zone)} · ${hourMinuteZoned(e.at, zone)}`,
-    title: COPY.headline.waiting(name),
+    title: COPY.headline.waiting(name, queued),
     lead: [
       fix.type === 'client_rendered_template'
-        ? COPY.headline.rereadNoJs(fix.affected_pages)
-        : COPY.headline.reread(fix.affected_pages),
+        ? COPY.headline.rereadNoJs(fix.affected_pages, queued)
+        : COPY.headline.reread(fix.affected_pages, queued),
       COPY.headline.resultBy,
     ].join(' '),
     actions: [
@@ -892,8 +914,8 @@ function waitingHeadline(v: AccountView): HeadlineView | null {
         { label: COPY.headline.youMarked, at: hourMinute(e.at, zone), state: 'done' },
         {
           label: COPY.headline.recheckOf(fix.affected_pages),
-          at: COPY.headline.nowWord,
-          state: 'now',
+          at: queued ? COPY.headline.nextWord : COPY.headline.nowWord,
+          state: queued ? 'later' : 'now',
         },
         { label: COPY.headline.provenOrOpen, at: null, state: 'later' },
       ],
@@ -1023,11 +1045,11 @@ function partialHeadline(v: AccountView): HeadlineView | null {
       evidence: {
         title: COPY.headline.whatWeRead,
         rows: [
-          { label: COPY.headline.pagesFound, value: String(cov.pages_discovered), note: null },
-          { label: COPY.headline.pagesRead, value: String(cov.pages_crawled), note: null },
+          { label: COPY.headline.pagesFound, value: count(cov.pages_discovered), note: null },
+          { label: COPY.headline.pagesRead, value: count(cov.pages_crawled), note: null },
           {
             label: COPY.headline.pagesGraded,
-            value: String(cov.gradeable),
+            value: count(cov.gradeable),
             note: COPY.headline.gradedNote,
           },
         ],
@@ -1151,7 +1173,7 @@ function deferredHeadline(
           row(COPY.headline.queued, hourMinuteZoned(check.queued_at, zone)),
           row(SITE_COPY.running.now, SITE_COPY.running.status.deferred),
           row(SITE_COPY.running.runsOnItsOwn, dayDateTime(until, zone)),
-          ...(weekly ? [row(COPY.headline.nextScheduled, dayDateTime(weekly, zone))] : []),
+          ...(weekly ? [row(COPY.headline.nextScheduled, around(weekly, zone))] : []),
         ],
       },
     };
@@ -1185,7 +1207,7 @@ function deferredHeadline(
               {
                 label: COPY.headline.scheduledCheck,
                 value: COPY.headline.notAffected,
-                note: COPY.headline.asUsual(dayDateTime(weekly, zone)),
+                note: COPY.headline.asUsual(around(weekly, zone)),
               },
             ]
           : []),

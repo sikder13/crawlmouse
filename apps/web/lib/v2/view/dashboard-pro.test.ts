@@ -74,10 +74,10 @@ describe('Sites table', () => {
   it('names each site’s schedule and next check as the design does', () => {
     const rows = home().sites.rows;
     expect(rows.map((r) => [r.host, r.schedule, r.next])).toEqual([
-      ['example-outfitter.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
-      ['nahltech.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
-      ['redbirdaviation.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
-      ['drivepei.ca', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
+      ['example-outfitter.com', 'Weekly, Fridays around 06:00 EST', 'Fri 6 Nov around 06:00 EST'],
+      ['nahltech.com', 'Weekly, Fridays around 06:00 EST', 'Fri 6 Nov around 06:00 EST'],
+      ['redbirdaviation.com', 'Weekly, Fridays around 06:00 EST', 'Fri 6 Nov around 06:00 EST'],
+      ['drivepei.ca', 'Weekly, Fridays around 06:00 EST', 'Fri 6 Nov around 06:00 EST'],
       ['staging.example-outfitter.dev', 'On each deploy · staging', 'At the next deploy'],
     ]);
   });
@@ -150,7 +150,7 @@ describe('This week, by site', () => {
     // (ai_search, scored); nahltech.com's resolved the orphans with fix …14, number 1, verified 30 Oct.
     expect(home().sites.rows.map((r) => [r.host, r.week])).toEqual([
       ['example-outfitter.com', 'Claude-SearchBot blocked'],
-      ['nahltech.com', 'Fix 01 proven'],
+      ['nahltech.com', 'Fix 1 proven'],
       ['redbirdaviation.com', 'No change'],
       ['drivepei.ca', 'No change'],
       ['staging.example-outfitter.dev', 'No change'],
@@ -197,7 +197,7 @@ describe('Changes this week', () => {
   it('links each row where the design does: the fix, the proof, the change', () => {
     expect(c.rows.map((r) => [r.link.label, r.link.href])).toEqual([
       [
-        'Open Fix 00',
+        'Open Fix 0',
         '/audit/c0000000-0000-4000-8000-000000000006/fix/f0000000-0000-4000-8000-000000000000',
       ],
       [
@@ -210,7 +210,7 @@ describe('Changes this week', () => {
       ],
       // ClaudeBot has no fix of its own; the same robots.txt rule's fix removes both blocks.
       [
-        'Open Fix 00',
+        'Open Fix 0',
         '/audit/c0000000-0000-4000-8000-000000000006/fix/f0000000-0000-4000-8000-000000000000',
       ],
     ]);
@@ -246,7 +246,7 @@ describe('Headline', () => {
       'A new robots.txt rule blocks it on every page. AI readability fell from 41 to 22. Removing the rule takes about 5 minutes.',
     );
     expect(h.actions.map((a) => [a.label, a.primary])).toEqual([
-      ['Open Fix 00', true],
+      ['Open Fix 0', true],
       ['Open the change', false],
     ]);
     // Check …05 (Thu 29 Oct): Claude-SearchBot allowed_thin, AI D 41, SEO B+ 80; robots.txt changed
@@ -321,12 +321,12 @@ describe('Headline', () => {
       '3 orphan pages on nahltech.com have no link in. Technical SEO fell from B+ 84 back to B 79.',
     );
     expect(h.actions.map((a) => [a.label, a.primary])).toEqual([
-      ['Open Fix 01', true],
+      ['Open Fix 1', true],
       ['Open the change', false],
     ]);
     const fix = d.fixes.find((f) => f.id.endsWith('014'))!;
     expect(h.evidence).toEqual({
-      title: `Fix 01 · ${fix.title}`,
+      title: `Fix 1 · ${fix.title}`,
       rows: [
         { label: 'Proven · Fri 30 Oct', value: 'Technical SEO B+ 84', note: null },
         {
@@ -346,7 +346,7 @@ describe('Headline', () => {
     // Fix …14 marked done 28 Oct 15:20Z (Wed 28 Oct); technical_seo B 79 at …0b → B+ 84 at …0c.
     expect(h.title).toBe('Fixed, and proven: nahltech.com: 3 orphan pages now linked.');
     expect(h.lead).toBe(
-      'You marked Fix 01 done on Wed 28 Oct. Technical SEO rose from B 79 to B+ 84.',
+      'You marked Fix 1 done on Wed 28 Oct. Technical SEO rose from B 79 to B+ 84.',
     );
     expect(h.actions.map((a) => a.label)).toEqual(['Open the proof']);
   });
@@ -360,7 +360,7 @@ describe('Headline', () => {
     expect(h.title).toBe('Nothing new on your 5 sites this week.');
     // Fix …01 has rank 1 on example-outfitter.com: "Let GPTBot and PerplexityBot through Cloudflare".
     expect(h.lead).toBe(
-      'Friday’s checks found no change. Your top open fix is still Fix 01 on example-outfitter.com: Let GPTBot and PerplexityBot through Cloudflare.',
+      'Friday’s checks found no change. Your top open fix is still Fix 1 on example-outfitter.com: Let GPTBot and PerplexityBot through Cloudflare.',
     );
     expect(h.evidence!.rows.map((r) => r.value)).toEqual(Array(5).fill('No change'));
   });
@@ -460,8 +460,8 @@ describe('Getting started', () => {
         true,
         null,
       ],
-      // No link: the headline above it has "Open Fix 01".
-      ['Open the first fix', `Fix 01, ranked first: ${top.title}`, false, null],
+      // No link: the headline above it has "Open Fix 1".
+      ['Open the first fix', `Fix 1, ranked first: ${top.title}`, false, null],
       [
         'Choose your alerts',
         'Email is on. Add Slack, or choose which changes alert you',
@@ -479,7 +479,7 @@ describe('Getting started', () => {
     d.accounts[0]!.state_history.push({ state: 'past_due', since: '2026-10-25T02:40:00Z' });
     const v = at('2026-10-25T02:45:00Z', d);
     expect(v.headline.situation).toBe('payfail');
-    expect(v.gettingStarted!.steps[2]!.action?.label).toBe('Open Fix 01');
+    expect(v.gettingStarted!.steps[2]!.action?.label).toBe('Open Fix 1');
   });
 
   it('leaves once a site has had a second check', () => {
@@ -527,7 +527,7 @@ describe('The first-day headlines', () => {
     expect(h.lead).toBe(
       `We found ${fixes.length} fixes. The engine ranks this one first: ${top.title}${minutes}.`,
     );
-    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 01']);
+    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 1']);
     expect(h.evidence!.title).toBe('example-outfitter.com');
     expect(h.evidence!.rows.map((r) => r.label)).toEqual([
       'Technical SEO',
@@ -539,18 +539,18 @@ describe('The first-day headlines', () => {
 });
 
 describe('A fix marked done, its re-check running', () => {
-  it('the "waiting" frame: Fix 02 marked done 20:02Z, check …04 running 20:02:15Z-20:04:30Z', () => {
+  it('the "waiting" frame: Fix 2 marked done 20:02Z, check …04 running 20:02:15Z-20:04:30Z', () => {
     const h = at('2026-10-28T20:03:00Z').headline;
     expect(h.situation).toBe('waiting');
     expect(h.meta).toBe('Wed 28 Oct 2026 · 16:02 EDT');
-    expect(h.title).toBe('Fix 02 is marked done. The re-check is running.');
+    expect(h.title).toBe('Fix 2 is marked done. The re-check is running.');
     // Fix …002: client_rendered_template, 158 affected pages.
     expect(h.lead).toBe(
       'We are re-reading the 158 pages of this template without JavaScript, to see whether the text is there now. The result shows here and comes by email.',
     );
-    expect(h.actions.map((a) => [a.label, a.primary])).toEqual([['Open Fix 02', true]]);
+    expect(h.actions.map((a) => [a.label, a.primary])).toEqual([['Open Fix 2', true]]);
     expect(h.evidence).toEqual({
-      title: 'Fix 02 · Server-render the product template',
+      title: 'Fix 2 · Server-render the product template',
       rows: [],
       steps: [
         { label: 'You marked it done', at: '16:02', state: 'done' },
@@ -558,6 +558,34 @@ describe('A fix marked done, its re-check running', () => {
         { label: 'Fixed, and proven — or still open', at: null, state: 'later' },
       ],
     });
+  });
+
+  it('queued behind a check asked for before the mark, it waits its turn; that check is not the re-check', () => {
+    const d = structuredClone(bad);
+    const recheck = d.checks.find((c) => c.queued_at.startsWith('2026-10-28T20:02'))!;
+    const fix = d.fixes.find((f) => f.site_id === recheck.site_id && f.number === 2)!;
+    fix.affected_pages = 1979;
+    d.checks.push({
+      ...structuredClone(recheck),
+      id: 'c0000000-0000-4000-8000-000000000fff',
+      trigger: 'manual',
+      queued_at: '2026-10-28T19:55:00Z',
+      started_at: '2026-10-28T19:55:01Z',
+      finished_at: '2026-10-28T20:30:00Z',
+    });
+    recheck.started_at = '2026-10-28T20:31:00Z';
+    recheck.finished_at = '2026-10-28T20:40:00Z';
+    const h = at('2026-10-28T20:03:00Z', d).headline;
+    expect(h.title).toBe('Fix 2 is marked done. The re-check is waiting its turn.');
+    expect(h.lead).toMatch(/^We will re-read the 1,979 pages of this template/);
+    expect(h.evidence!.steps![1]).toEqual({
+      label: 'Re-check of 1,979 pages',
+      at: 'next',
+      state: 'later',
+    });
+    // With no check asked for since the mark, the one that runs is not called a re-check of it.
+    const alone = { ...d, checks: d.checks.filter((c) => c.id !== recheck.id) };
+    expect(at('2026-10-28T20:03:00Z', alone).headline.situation).not.toBe('waiting');
   });
 
   it('is over once the re-check finishes', () => {
@@ -666,7 +694,7 @@ describe('A check that stopped early', () => {
     expect(h.lead).toBe(
       'Its edge challenges automated requests, so the check stopped early. Technical SEO C+ 66 is from the 90 pages we could grade.',
     );
-    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 01']);
+    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 1']);
     expect(h.evidence!.rows.map((r) => [r.label, r.value])).toEqual([
       ['Pages found', '140'],
       ['Pages read', '96'],
@@ -839,7 +867,7 @@ describe('No AI readability letter', () => {
     expect(h.lead).toBe(
       'The site’s edge blocks all automation, so only one of the four scored crawlers could be measured. Access is somewhere between 0 and 30 of 40. Technical SEO is C+ 66.',
     );
-    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 01']);
+    expect(h.actions.map((a) => a.label)).toEqual(['Open Fix 1']);
     expect(h.evidence).toEqual({
       title: 'AI crawlers we score · 4',
       rows: [
@@ -870,12 +898,29 @@ describe('No AI readability letter', () => {
 
 describe('Schedule lines', () => {
   it('names the weekday in the singular for a monthly check, the plural for a weekly one', () => {
-    expect(PRO_DASHBOARD_COPY.sites.monthly(1, 6, 'EST')).toBe(
-      'Monthly, first Monday at 06:00 EST',
+    expect(PRO_DASHBOARD_COPY.sites.monthly(1, '06:52 EST')).toBe(
+      'Monthly, first Monday around 06:52 EST',
     );
-    expect(PRO_DASHBOARD_COPY.sites.monthly(7, 18, 'EST')).toBe(
-      'Monthly, first Sunday at 18:00 EST',
+    expect(PRO_DASHBOARD_COPY.sites.monthly(7, '18:00 EST')).toBe(
+      'Monthly, first Sunday around 18:00 EST',
     );
-    expect(PRO_DASHBOARD_COPY.sites.weekly(5, 6, 'EST')).toBe('Weekly, Fridays at 06:00 EST');
+    expect(PRO_DASHBOARD_COPY.sites.weekly(5, '06:00 EST')).toBe(
+      'Weekly, Fridays around 06:00 EST',
+    );
+  });
+
+  it('the schedule and the next check say one time: the scheduler’s, where a live page has it', () => {
+    const d = fixture('bad-site');
+    const site = d.sites.find((s) => s.host === 'example-outfitter.com')!;
+    const next = new Map([[site.id, '2026-11-06T11:52:00.000Z']]);
+    const row = proDashboardView(
+      d,
+      { accountId: site.account_id!, now: d.as_of },
+      next,
+    ).sites.rows.find((r) => r.host === site.host)!;
+    expect([row.schedule, row.next]).toEqual([
+      'Weekly, Fridays around 06:52 EST',
+      'Fri 6 Nov around 06:52 EST',
+    ]);
   });
 });

@@ -121,7 +121,7 @@ describe('ProDashboardScreen', () => {
     const pills = [...doc().querySelectorAll('table [data-v2-pill]')];
     expect(pills.map((p) => [p.getAttribute('data-v2-pill'), p.textContent])).toEqual([
       ['bad', 'Problem: Claude-SearchBot blocked'],
-      ['ok', 'OK: Fix 01 proven'],
+      ['ok', 'OK: Fix 1 proven'],
       ['neutral', 'No change'],
       ['neutral', 'No change'],
       ['neutral', 'No change'],
@@ -208,10 +208,10 @@ describe('the add-site card', () => {
 
 describe('the headline and Getting started', () => {
   it('Open Fix appears once', () => {
-    // The first result is in: both cards name Fix 01.
+    // The first result is in: both cards name Fix 1.
     const d = doc(bad, BAD_ACCOUNT, '2026-10-25T02:45:00Z');
-    expect(d.querySelector('[data-v2-step="fix"]')?.textContent).toContain('Fix 01, ranked first');
-    const opens = [...d.querySelectorAll('a')].filter((a) => a.textContent === 'Open Fix 01');
+    expect(d.querySelector('[data-v2-step="fix"]')?.textContent).toContain('Fix 1, ranked first');
+    const opens = [...d.querySelectorAll('a')].filter((a) => a.textContent === 'Open Fix 1');
     expect(opens).toHaveLength(1);
     expect(opens[0]!.closest('[data-v2-situation]')).not.toBeNull();
   });

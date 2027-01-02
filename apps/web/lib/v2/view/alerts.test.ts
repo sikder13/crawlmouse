@@ -341,7 +341,7 @@ describe('Alerts as d1/research/v2-alerts.html draws it (r5)', () => {
         { label: 'It carried', value: '3 changes', note: 'crawler blocked ×2, grade moved' },
         {
           label: 'Fix',
-          value: 'Fix 00 · open',
+          value: 'Fix 0 · open',
           note: 'Remove the Claude-SearchBot block from robots.txt',
         },
       ],

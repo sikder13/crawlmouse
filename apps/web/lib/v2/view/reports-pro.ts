@@ -39,7 +39,7 @@ export interface ProofCardView {
 }
 
 const DAY_MS = 86_400_000;
-const fixName = (n: number) => `Fix ${String(n).padStart(2, '0')}`;
+const fixName = (n: number) => `Fix ${n}`;
 
 /** Every fix whose standing verification holds now, newest proof first. */
 export function proofCards(v: AccountView): ProofCardView[] {

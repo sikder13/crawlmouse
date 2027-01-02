@@ -47,8 +47,8 @@ type PillState = (typeof PILL)[keyof typeof PILL] | 'warn';
  */
 const BLOCKING_VERDICTS: Verdict[] = ['disallowed_by_robots', 'blocked_by_ua_rule'];
 
-/** A fix's name as the fix pages give it ("Fix 00"). */
-const fixName = (n: number) => `Fix ${String(n).padStart(2, '0')}`;
+/** A fix's name as the fix pages give it ("Fix 0"). */
+const fixName = (n: number) => `Fix ${n}`;
 
 export interface FiredRowView {
   key: string;

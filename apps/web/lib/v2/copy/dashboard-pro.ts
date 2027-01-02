@@ -31,10 +31,11 @@ export const PRO_DASHBOARD_COPY = {
     rendersRate: (n: number) => `${n} a month`,
   },
   sites: {
-    weekly: (isoWeekday: number, hour: number, zone: string) =>
-      `Weekly, ${WEEKDAYS_PLURAL[isoWeekday]} at ${String(hour).padStart(2, '0')}:00 ${zone}`,
-    monthly: (isoWeekday: number, hour: number, zone: string) =>
-      `Monthly, first ${WEEKDAYS[isoWeekday]} at ${String(hour).padStart(2, '0')}:00 ${zone}`,
+    /** `time` names its zone: "06:52 EST". */
+    weekly: (isoWeekday: number, time: string) =>
+      `Weekly, ${WEEKDAYS_PLURAL[isoWeekday]} around ${time}`,
+    monthly: (isoWeekday: number, time: string) =>
+      `Monthly, first ${WEEKDAYS[isoWeekday]} around ${time}`,
     onDeploy: 'On each deploy · staging',
     paused: 'Paused · history kept',
     notScheduled: 'Not scheduled',
@@ -59,8 +60,8 @@ export const PRO_DASHBOARD_COPY = {
     title: 'Changes this week',
     largest: (shown: number, all: number) => `The ${shown} largest · all ${all} in Changes`,
     largestFirst: 'Largest effect first',
-    pages: (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`,
-    allPages: (n: number) => `all ${n} pages`,
+    pages: (n: number) => `${count(n)} ${n === 1 ? 'page' : 'pages'}`,
+    allPages: (n: number) => `all ${count(n)} pages`,
     move: (grade: string, from: number, to: number) => `${grade} ${from} → ${to}`,
     letterMove: (grade: string, fl: string, from: number, tl: string, to: number) =>
       `${grade} ${fl} ${from} → ${tl} ${to}`,
@@ -114,7 +115,7 @@ export const PRO_DASHBOARD_COPY = {
     ruleBlocks: (where: string, pages: number | null) =>
       pages === null
         ? `A new ${where} rule blocks it on every page.`
-        : `A new ${where} rule blocks it on ${pages} ${pages === 1 ? 'page' : 'pages'}.`,
+        : `A new ${where} rule blocks it on ${count(pages)} ${pages === 1 ? 'page' : 'pages'}.`,
     fell: (grade: string, from: number, to: number) => `${grade} fell from ${from} to ${to}.`,
     takes: (rule: boolean, minutes: number) =>
       `${rule ? 'Removing the rule' : 'The fix'} takes about ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`,
@@ -126,15 +127,17 @@ export const PRO_DASHBOARD_COPY = {
     markedOn: (fix: string, day: string) => `You marked ${fix} done on ${day}.`,
     rose: (grade: string, from: string, to: string) => `${grade} rose from ${from} to ${to}.`,
     beforeAfter: 'Before and after',
-    waiting: (fix: string) => `${fix} is marked done. The re-check is running.`,
-    rereadNoJs: (n: number) =>
-      `We are re-reading the ${n} ${n === 1 ? 'page' : 'pages'} of this template without JavaScript, to see whether the text is there now.`,
-    reread: (n: number) =>
-      `We are re-checking the ${n} ${n === 1 ? 'page' : 'pages'} it names, to see whether it worked.`,
+    waiting: (fix: string, queued: boolean) =>
+      `${fix} is marked done. The re-check is ${queued ? 'waiting its turn' : 'running'}.`,
+    rereadNoJs: (n: number, queued: boolean) =>
+      `We ${queued ? 'will re-read' : 'are re-reading'} the ${count(n)} ${n === 1 ? 'page' : 'pages'} of this template without JavaScript, to see whether the text is there now.`,
+    reread: (n: number, queued: boolean) =>
+      `We ${queued ? 'will re-check' : 'are re-checking'} the ${count(n)} ${n === 1 ? 'page' : 'pages'} it names, to see whether it worked.`,
     resultBy: 'The result shows here and comes by email.',
     youMarked: 'You marked it done',
-    recheckOf: (n: number) => `Re-check of ${n} ${n === 1 ? 'page' : 'pages'}`,
+    recheckOf: (n: number) => `Re-check of ${count(n)} ${n === 1 ? 'page' : 'pages'}`,
     nowWord: 'now',
+    nextWord: 'next',
     provenOrOpen: 'Fixed, and proven — or still open',
     invited: (email: string) => `You invited ${email}. They have not joined yet.`,
     inviteLink: (days: number, until: string) =>
@@ -231,7 +234,7 @@ export const PRO_DASHBOARD_COPY = {
     nowOn: (day: string) => `Now · ${day}`,
     fixed: 'Fixed',
     openAgain: 'Open again',
-    pagesAffected: (n: number) => `${n} ${n === 1 ? 'page' : 'pages'} affected`,
+    pagesAffected: (n: number) => `${count(n)} ${n === 1 ? 'page' : 'pages'} affected`,
     before: (day: string) => `Before · ${day}`,
     after: (day: string) => `After · ${day}`,
     quiet: (sites: number) =>

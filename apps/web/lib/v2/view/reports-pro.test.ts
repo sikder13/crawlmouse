@@ -11,7 +11,7 @@ describe('Proof cards', () => {
     const cards = proReportsProofs(bad, { accountId: ACCOUNT, now: bad.as_of });
     expect(cards.map((c) => c.heading)).toHaveLength(1);
     const [card] = cards;
-    expect(card!.heading).toMatch(/^Fix \d\d on nahltech\.com: .+\.$/);
+    expect(card!.heading).toMatch(/^Fix [1-9]\d* on nahltech\.com: .+\.$/);
     // Marked done 28 Oct 15:20Z; verified by the scheduled check …0c of 30 Oct (Indiana, EDT).
     expect(card!.line).toBe('Marked done Wed 28 Oct, proven by the weekly check of Fri 30 Oct.');
     expect(card!.before).toEqual({ label: 'Before · Mon 26 Oct', value: 'Technical SEO B 79' });
