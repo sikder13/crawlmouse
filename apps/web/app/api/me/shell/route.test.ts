@@ -30,7 +30,7 @@ vi.mock('@/lib/supabase/admin', async () => {
 });
 
 import { applyAllMigrations, freshDb } from '@/__tests__/helpers/pglite-migrations';
-import { scopeWorld, type ScopeWorld } from '@/lib/v2/account/sites-test-support';
+import { keptSite, person, scopeWorld, type ScopeWorld } from '@/lib/v2/account/sites-test-support';
 import type { ShellView } from '@/lib/v2/view/account-shell';
 import { GET } from './route';
 
@@ -89,6 +89,21 @@ describe('GET /api/me/shell', () => {
     for (const secret of [w.accountId, w.owner.email, w.site1.host, w.site2.host]) {
       expect(text).not.toContain(secret);
     }
+  });
+
+  it('names an unnamed account by its oldest live site, as its other pages do', async () => {
+    const p = await person(db, 'unnamed');
+    h.user = p;
+    expect((await shell()).me.account).toBe('Personal account');
+    const newer = await keptSite(db, p.accountId);
+    const older = await keptSite(db, p.accountId);
+    const staging = await keptSite(db, p.accountId, { staging_of_site_id: older.id });
+    const at = (id: string, when: string) =>
+      db.query(`update public.sites set created_at = $2 where id = $1`, [id, when]);
+    await at(newer.id, '2026-06-02T00:00:00Z');
+    await at(older.id, '2026-06-01T00:00:00Z');
+    await at(staging.id, '2026-05-01T00:00:00Z');
+    expect((await shell()).me.account).toBe(older.host);
   });
 
   it('offers a person with two seats the switch between those two accounts only', async () => {

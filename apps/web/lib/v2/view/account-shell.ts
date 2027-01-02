@@ -362,9 +362,10 @@ function meView(v: AccountView, role: SeatRole): ShellView['me'] {
     account: accountLabel({
       kind: v.tier === 'agency' ? 'agency' : 'personal',
       name: v.account.name,
-      // The address is at the foot; the block names the account by its name, else its first site.
+      // The address is at the foot; the block names the account by its name, else its oldest site.
       ownerEmail: null,
-      firstSite: primarySites(v)[0]?.host ?? null,
+      // The records hold sites in the order of their ids, which says nothing of which is the oldest.
+      firstSite: sites ? primarySite(v).host : null,
     }),
     line: `${PLAN_NAMES[v.tier]}${trial ? ' trial' : ''} · ${sites} of ${limit} ${plural(limit, 'site', 'sites')}`,
     email,
@@ -544,11 +545,12 @@ export interface FrameViewer {
  * page, where they could not be read, and the Timeline, which reads one site's. It has the menu for
  * their tier and role, and the switcher. It draws no trial or plan card, which need those records.
  * `page` is what such a page does know: its rail entry, and the hosts of the sites that hold a slot,
- * oldest first.
+ * oldest first. `firstSite` is the oldest one's host for a page that knows no more than that.
  */
 export function viewerShell(
   viewer: FrameViewer,
   page: { current: RailLabel; hosts: readonly string[]; siteLimit: number } | null = null,
+  firstSite: string | null = page?.hosts[0] ?? null,
 ): ShellView {
   const { userId, account, accounts, seat, tier } = viewer;
   const trial = account.state === 'pro_trial' || account.state === 'agency_trial';
@@ -563,7 +565,7 @@ export function viewerShell(
       account: accountLabel({
         kind: account.kind,
         name: account.name,
-        firstSite: page?.hosts[0] ?? null,
+        firstSite,
       }),
       line: `${PLAN_NAMES[tier]}${trial ? ' trial' : ''}${
         page

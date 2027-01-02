@@ -2,6 +2,7 @@ import { checksPublicEnabled } from '@/lib/auth/flags';
 import { supabaseServer } from '@/lib/supabase/server';
 import { notFound } from '@/lib/v2/account/route';
 import { viewerFor } from '@/lib/v2/account/viewer';
+import { firstSiteOf } from '@/lib/v2/account/viewer-read';
 import { viewerShell } from '@/lib/v2/view/account-shell';
 
 export const runtime = 'nodejs';
@@ -22,5 +23,10 @@ export async function GET() {
   if (!user) return notFound();
   const found = await viewerFor(session, user);
   if (found.kind !== 'viewer') return notFound();
-  return Response.json(viewerShell(found.viewer), { headers: { 'cache-control': 'no-store' } });
+  const { account } = found.viewer;
+  // An account with no name is named by its first site here too, as on the page that failed.
+  const firstSite = account.name?.trim() ? null : await firstSiteOf(session, account.id);
+  return Response.json(viewerShell(found.viewer, null, firstSite), {
+    headers: { 'cache-control': 'no-store' },
+  });
 }
