@@ -23,7 +23,7 @@ import {
   aiUnmeasured,
   effectHeadline,
   formatPoints,
-  scoreAfter,
+  scoreMoveText,
   groupSum,
   NO_EFFECT,
   NO_EFFECT_SHORT,
@@ -53,7 +53,7 @@ import {
   percent,
   templateNoun,
 } from '../format';
-import { toneOf } from '../letters';
+import { toneOf, wholeScore } from '../letters';
 import type { LayoutNode, Point } from '../map-layout';
 import type { SegmentKey } from './segment/frame';
 import { linksFacts } from './segment/links-facts';
@@ -413,7 +413,7 @@ function grade(
     {
       label: 'Technical SEO',
       letter: t.grade,
-      score: t.score,
+      score: t.score === null ? null : wholeScore(t.score),
       tone: t.grade ? toneOf(t.grade) : 'default',
       withheld: t.grade === null,
       summary: notServed
@@ -425,7 +425,7 @@ function grade(
       ? {
           label: AI_READABILITY_LABEL,
           letter: estimate.letter,
-          score: estimate.score,
+          score: wholeScore(estimate.score),
           tone: toneOf(estimate.letter),
           withheld: false,
           summary: note,
@@ -450,7 +450,7 @@ function grade(
         : {
             label: AI_READABILITY_LABEL,
             letter: ai.grade,
-            score: ai.total,
+            score: wholeScore(ai.total),
             tone: toneOf(ai.grade),
             withheld: false,
             summary: aiSummary(check),
@@ -850,10 +850,10 @@ function contentDoor(check: Check, fixes: readonly Fix[], isOpen: (f: Fix) => bo
       : {
           pill: {
             state: content.score >= 80 ? ('ok' as const) : ('warn' as const),
-            label: `${content.score} / 100`,
+            label: `${wholeScore(content.score)} / 100`,
           },
           bar: {
-            percent: content.score,
+            percent: wholeScore(content.score),
             tone: content.score >= 80 ? ('neutral' as const) : ('warn' as const),
           },
         }),
@@ -1257,7 +1257,7 @@ function confirmCard(
   const structure =
     seo.grade === null
       ? 'Technical SEO is not graded for this audit.'
-      : `We could still measure the site’s structure, so Technical SEO is graded (${seo.grade}, ${seo.score}/100).`;
+      : `We could still measure the site’s structure, so Technical SEO is graded (${seo.grade}, ${wholeScore(seo.score!)}/100).`;
   const body = [
     'Requests from our published IPs hit your edge’s challenge, with or without a crawler user agent.',
     crawlers.length
@@ -1407,10 +1407,10 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[], plan: Fix
     ? 'AI readability is not graded for this audit, so no change to it is estimated.'
     : h.kind === 'ai'
       ? estimate
-        ? `AI readability about ${estimate.score} → ${scoreAfter(estimate.score, h.points)}, estimated.`
+        ? `AI readability about ${scoreMoveText(estimate.score, h.points)}, estimated.`
         : ai.withheld
           ? `${withheldBy ? AI_WAITING[withheldBy] : 'AI readability is not graded yet'}.`
-          : `AI readability ${ai.total} → ${scoreAfter(ai.total, h.points)}, estimated.`
+          : `AI readability ${scoreMoveText(ai.total, h.points)}, estimated.`
       : h.kind === 'waiting'
         ? `${h.sentence}.`
         : h.kind === 'no_effect'
@@ -1421,7 +1421,7 @@ function fixFirstBody(check: Check, f: Fix, siteFixes: readonly Fix[], plan: Fix
               ? ''
               : seo === null || h.kind === 'seo_not_estimated'
                 ? 'Technical SEO is not graded for this audit, so no change to it is estimated.'
-                : `Technical SEO ${seo} → ${scoreAfter(seo, h.points)}, estimated.`;
+                : `Technical SEO ${scoreMoveText(seo, h.points)}, estimated.`;
   // The steps are named only where a packet was written; a fix with none ends at its effect.
   // Only the Free plan is told they are free: a paid plan or a trial opens every fix.
   const open = f.packet

@@ -156,13 +156,13 @@ describe('a Technical SEO grade refused for crawl_refused', () => {
     const history = (as: Stored) =>
       changesView(stored('clean-site', as), CHECKS.cleanFirstAudit).history[0]!.label;
     expect(history('refused')).toContain('Technical SEO withheld');
-    expect(history('graded')).toMatch(/Technical SEO [BC][+-] · \d\d\.83/);
+    expect(history('graded')).toMatch(/Technical SEO [BC][+-] · \d\d( |$)/);
     const own = (as: Stored) =>
       signalsView(stored('bad-site', as), CHECKS.badFirstAudit, {
         competitors: 1,
       }).compared[0]!.rows.find((r) => r.measure === 'Technical SEO')!.own;
     expect(own('refused')).toBe('withheld');
-    expect(own('graded')).toMatch(/^[BC][+-] · \d\d\.83$/);
+    expect(own('graded')).toMatch(/^[BC][+-] · \d\d$/);
     const card = resultView(stored('clean-site', 'refused'), CHECKS.cleanFirstAudit, {
       map: null,
     }).grades[0];
@@ -266,7 +266,7 @@ describe('a crawl the site refused, stored before the reason exists', () => {
 
   it('keeps its stored letter and structure score; with the reason stored it does not', () => {
     expect(shown()).toMatchObject({
-      history: expect.stringContaining('Technical SEO B- · 70.8'),
+      history: expect.stringContaining('Technical SEO B- · 70 '),
       structure: '68 / 100',
       next: 'Next: Site structure · 68',
       json: { grade: 'B-', score: 70.8, site_structure_score: 68 },
@@ -311,7 +311,7 @@ describe('withoutWithheldSeo', () => {
     expect(withoutWithheldSeo([only], checks)).toEqual([]);
     const both = row({ grade_deltas: [DELTA, AI], summary: 'both' });
     expect(withoutWithheldSeo([both], checks)).toEqual([
-      { ...both, grade_deltas: [AI], summary: 'AI readability B+ → B- (81.83 → 70.83)' },
+      { ...both, grade_deltas: [AI], summary: 'AI readability B+ → B- (81 → 70)' },
     ]);
     // A row of another subject is a change in its own right, and keeps its words.
     const fix = row({ kind: 'resolved', subject: 'orphans', grade_deltas: [DELTA], summary: 'x' });

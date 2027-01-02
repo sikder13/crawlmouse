@@ -16,7 +16,7 @@ import { isReportGoneEitherKind, reportRobotsIndex } from '../../report-visibili
 import { dateTimeUtc, listOf, weekdayDateTimeUtc, weekdayDateUtc } from '../format';
 import { TRIAL_DAYS } from '../copy/account';
 import { formatPlanPrice } from '../copy/plan-price';
-import { isLetter, toneOf } from '../letters';
+import { isLetter, toneOf, wholeScore } from '../letters';
 import { isV2Snapshot, type PublicSnapshotV2 } from '../reports/snapshot';
 import { count, numberWord, plural } from '../words';
 import { isAllowed, isBlocked, isChallenged } from '../sentences';
@@ -129,7 +129,8 @@ function gradeView(g: PublicSnapshotV2['grades'][number]): PublicGradeView {
   }
   if (g.letter === null || !isLetter(g.letter) || g.score === null)
     throw new Error(`grade "${g.label}" has no letter of the scale and a score`);
-  return { ...g, tone: toneOf(g.letter) };
+  // A snapshot made before scores were printed whole keeps its decimals; the page does not.
+  return { ...g, score: wholeScore(g.score), tone: toneOf(g.letter) };
 }
 
 const readFromRobots = (c: PublicSnapshotV2['crawlers'][number]) =>

@@ -22,6 +22,13 @@ export function letterFor(score: number): string {
   return FLOORS.find(([floor]) => score >= floor)![1];
 }
 
+/**
+ * A score as every screen, file and mail prints it: a whole number, rounded down. The letter is the
+ * highest whole-number floor the unrounded score reaches, so rounding down never leaves the letter's
+ * own range. Rounding to the nearest would: 89.6 is an A- and would read 90, where A starts.
+ */
+export const wholeScore = (score: number): number => Math.floor(score);
+
 /** Whether `s` is a letter of the scale. */
 export const isLetter = (s: string): boolean => FLOORS.some(([, letter]) => letter === s);
 

@@ -456,7 +456,7 @@ describe('a move of a Technical SEO grade refused with the crawl (S-631)', () =>
   }
 
   it('is in neither an alert nor the weekly summary, whichever check was refused', async () => {
-    const left = [['AI readability B+ → B- (84 → 70.8)', ['ai_readability']]];
+    const left = [['AI readability B+ → B- (84 → 70)', ['ai_readability']]];
     for (const which of ['first', 'last'] as const) {
       expect(await gradeRow(which)).toEqual({ alert: left, summary: left });
     }

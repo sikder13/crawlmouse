@@ -10,6 +10,7 @@
  * Outside strings are bounded and escaped as in the alert (alert.ts); the only links are pages of the
  * mail origin (`mailOrigin()`, links.ts) built from ids, and the signed unsubscribe URL.
  */
+import { wholeScore } from '../../letters';
 import type { GradeName } from '@crawlmouse/types/v2';
 import { dayDate, dayMonth } from '../../format';
 import { count, plural } from '../../words';
@@ -99,7 +100,7 @@ export const SUMMARY_COPY = {
   site: (host: string, n: number) => `${host}: ${count(n)} ${plural(n, 'change', 'changes')}`,
   grades: (moves: readonly GradeMovement[]) =>
     moves.length
-      ? `Grades: ${moves.map((m) => `${GRADE_NAMES[m.grade]} ${m.from} ${m.fromScore} → ${m.to} ${m.toScore}`).join(', ')}`
+      ? `Grades: ${moves.map((m) => `${GRADE_NAMES[m.grade]} ${m.from} ${wholeScore(m.fromScore)} → ${m.to} ${wholeScore(m.toScore)}`).join(', ')}`
       : 'No grade moved.',
   more: (n: number) => `And ${count(n)} more on the site’s page.`,
   /** A quiet week: no change on any site the reader sees, and at least one site checked. */

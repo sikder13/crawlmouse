@@ -5,6 +5,7 @@
  * days a look is recorded for, what the last audit read) is in `stored`, and a record without it is the
  * example's.
  */
+import { wholeScore } from '../letters';
 import type { Verdict } from '@crawlmouse/types/v2';
 import { PROOF_REPORT_COPY as COPY } from '../copy/proof-reports';
 import { calendarDays, dayDate, dayDateTime, dayMonth, listOf, monthLong } from '../format';
@@ -125,8 +126,8 @@ export interface ProofReport {
 }
 
 const HOUR = 60 * 60 * 1000;
-/** "A- 88.1", and "B+ 83.99": a score has at most two decimals and is not rounded into the next letter. */
-const score = (g: RecordGrade) => `${g.letter} ${g.score.toFixed(2).replace(/0$/, '')}`;
+/** "A- 88", and "B+ 83" for 83.99: a score is never rounded into the next letter. */
+const score = (g: RecordGrade) => `${g.letter} ${wholeScore(g.score)}`;
 /** The most days a sentence names one by one; more are counted. */
 const DAYS_NAMED = 3;
 const byTime = <T extends { at: string }>(rows: readonly T[]): T[] =>
@@ -372,8 +373,8 @@ export function proofFromRecord(r: ProofRecord): ProofReport {
       : {
           labels: shown.map((a) => dayMonth(a.at, zone)),
           dates: shown.map((a) => dayDate(a.at, zone)),
-          seo: shown.map((a) => a.technicalSeo?.score ?? null),
-          ai: shown.map((a) => a.aiReadability?.score ?? null),
+          seo: shown.map((a) => (a.technicalSeo ? wholeScore(a.technicalSeo.score) : null)),
+          ai: shown.map((a) => (a.aiReadability ? wholeScore(a.aiReadability.score) : null)),
           caption: `${COPY.seo} and ${COPY.ai} at each of the ${numberWord(n)} full audits`,
         },
     chartNote: n === 0 ? COPY.noAudit : n === 1 ? COPY.noChart : COPY.noGrade,

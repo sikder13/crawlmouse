@@ -18,8 +18,8 @@ describe('the December report, from its fixture', () => {
       'In December, example-outfitter.com went from B- to A- for AI readability, and 3 fixes were proven.',
     );
     expect(p.stands.rows).toEqual([
-      { label: 'Technical SEO', value: 'A- 88.1', note: 'was B 74.0 on Mon 30 Nov' },
-      { label: 'AI readability', value: 'A- 87.2', note: 'was B- 70.2 on Mon 30 Nov' },
+      { label: 'Technical SEO', value: 'A- 88', note: 'was B 74 on Mon 30 Nov' },
+      { label: 'AI readability', value: 'A- 87', note: 'was B- 70 on Mon 30 Nov' },
       { label: 'Watched', value: '27 of 28 days', note: null },
     ]);
   });
@@ -43,7 +43,7 @@ describe('the December report, from its fixture', () => {
 
   it('lists fixes in the order they were proven, and draws each audit', () => {
     expect(p.fixes.map((f) => f.proven)).toEqual(['Mon 14 Dec', 'Thu 17 Dec', 'Mon 21 Dec']);
-    expect(p.chart!.seo).toEqual([74, 76.4, 80.9, 82.3, 86.7, 88.1]);
+    expect(p.chart!.seo).toEqual([74, 76, 80, 82, 86, 88]);
     expect(p.chart!.ai).toHaveLength(6);
   });
 

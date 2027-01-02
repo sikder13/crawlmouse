@@ -74,7 +74,8 @@ export interface ProSiteRow {
   schedule: string;
   seo: GradeCell | null;
   ai: GradeCell | null;
-  next: string | null;
+  /** "Fri 6 Nov," and "06:00 EST", each kept on one line; `time` is null for a run with no set time. */
+  next: { day: string; time: string | null } | null;
   /** The "This week" cell: what the site's latest check found, in the design's words. */
   week: string;
   /** The cell's pill tone, as the design draws it: a blocked crawler bad, a proven fix ok. */
@@ -265,10 +266,12 @@ function nextAt(v: AccountView, s: Site, next: NextChecks | undefined): string |
   );
 }
 
-function nextCell(v: AccountView, s: Site, next: NextChecks | undefined): string | null {
-  if (s.schedule?.cadence === 'on_deploy' && !s.paused) return COPY.sites.nextDeploy;
+function nextCell(v: AccountView, s: Site, next: NextChecks | undefined): ProSiteRow['next'] {
+  if (s.schedule?.cadence === 'on_deploy' && !s.paused)
+    return { day: COPY.sites.nextDeploy, time: null };
   const at = nextAt(v, s, next);
-  return at ? dayDateTime(at, zoneOf(v)) : null;
+  const zone = zoneOf(v);
+  return at ? { day: `${dayDate(at, zone)},`, time: hourMinuteZoned(at, zone) } : null;
 }
 
 /** "Checked Fri 30 Oct · next Fri 6 Nov", or "Next checks Fri 30 Oct" before the first weekly run. */
@@ -812,7 +815,8 @@ function doneHeadline(
   const total = liveFixCount(v, site.id, fixes);
   const top = fixes.find((f) => f.status !== 'verified_resolved');
   const minutes = top?.effort?.kind === 'minutes' ? top.effort.minutes : null;
-  const nextCheck = nextCell(v, site, next);
+  const at = nextCell(v, site, next);
+  const nextCheck = at && [at.day, at.time].filter(Boolean).join(' ');
   return {
     situation: 'done',
     meta: checkMeta(v, check),

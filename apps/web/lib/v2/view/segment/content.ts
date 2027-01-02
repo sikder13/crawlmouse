@@ -3,6 +3,7 @@
  * section, the pages in the record that fail each, and the first words a crawler reads of one of
  * them. Sentences about the checks are built from their counts.
  */
+import { wholeScore } from '../../letters';
 import type { Check, ContentCheck } from '@crawlmouse/types/v2';
 import { ContentCheckSchema } from '@crawlmouse/types/v2';
 import { findCheck, fixesShownAt } from '../../fixtures';
@@ -337,7 +338,7 @@ export function contentView(
           ? { state: 'neutral', label: 'not scored yet' }
           : {
               state: content.score >= GOOD_SCORE ? 'ok' : 'warn',
-              label: `${content.score} / 100`,
+              label: `${wholeScore(content.score)} / 100`,
             },
       body: body(check, direct),
     },

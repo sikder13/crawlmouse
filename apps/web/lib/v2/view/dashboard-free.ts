@@ -5,6 +5,7 @@
  * (`v.tier`), never by `state`: a no-card trial past its end is Free by tier while its state still
  * reads pro_trial (account.ts).
  */
+import { wholeScore } from '../letters';
 import type { Change, Check, Fix, Verdict } from '@crawlmouse/types/v2';
 import { isBlocked } from '../sentences';
 import { GATES } from '../../entitlement-v2';
@@ -416,8 +417,8 @@ export function freeView(
       dayDate(blockedBy.detected_at, zone),
       lag,
       blockedBy.where,
-      move ? `${move.from_grade} ${move.from_score}` : null,
-      move ? `${move.to_grade} ${move.to_score}` : null,
+      move ? `${move.from_grade} ${wholeScore(move.from_score)}` : null,
+      move ? `${move.to_grade} ${wholeScore(move.to_score)}` : null,
       fix ? fix.number : null,
       fix ? effortText(fix) : null,
     );
@@ -447,7 +448,7 @@ export function freeView(
               key: 'grade',
               label: 'AI readability',
               sub: null,
-              value: `${move.from_grade} ${move.from_score} → ${move.to_grade} ${move.to_score}`,
+              value: `${move.from_grade} ${wholeScore(move.from_score)} → ${move.to_grade} ${wholeScore(move.to_score)}`,
               grade: null,
             },
           ]

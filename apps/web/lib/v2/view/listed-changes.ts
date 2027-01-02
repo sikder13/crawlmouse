@@ -4,6 +4,7 @@
  * moved ("Technical SEO A → A (90 → 91)") is written by the engine for a move of a point or more
  * within a letter; it is not listed as a change, and not counted as one.
  */
+import { wholeScore } from '../letters';
 import { seoCrawlRefused, type Change } from '@crawlmouse/types/v2';
 
 /** The fields the rule reads, so a mail's change row is read by it too. */
@@ -22,15 +23,25 @@ const GRADE_LABEL: Readonly<Record<Change['grade_deltas'][number]['grade'], stri
   ai_readability: 'AI readability',
 };
 
+/** The scores at the end of the engine's summary of a grade row, "(83.81 → 87.5)". */
+const STORED_SCORES = /\(\d+(\.\d+)? → \d+(\.\d+)?\)/;
+
+/**
+ * `c` with its summary as a reader sees it: the engine ends a grade row's with the record's own scores,
+ * and every score is printed whole. Any other summary is returned as it is stored.
+ */
+export const readable = <C extends Listed & { summary: string }>(c: C): C =>
+  STORED_SCORES.test(c.summary) && c.grade_deltas.length > 0 ? withDeltas(c, c.grade_deltas) : c;
+
 /**
  * `c` with only the grades whose letter moved (CTO ruling on QA N1): a row where one letter held and
  * another moved prints the moved one alone, never "A → A". A grade row's summary is rebuilt from what
  * is left, in the engine's own form ("AI readability D → F (41 → 22)"); any other row keeps its
- * summary. A row where every letter moved, or none, is returned as it is.
+ * summary. A row where every letter moved, or none, keeps them all (`readable`).
  */
 export function onlyMoved<C extends Listed & { summary: string }>(c: C): C {
   const moved = c.grade_deltas.filter((g) => g.from_grade !== g.to_grade);
-  if (moved.length === 0 || moved.length === c.grade_deltas.length) return c;
+  if (moved.length === 0 || moved.length === c.grade_deltas.length) return readable(c);
   return withDeltas(c, moved);
 }
 
@@ -47,7 +58,7 @@ function withDeltas<C extends Listed & { summary: string }>(
         ? deltas
             .map(
               (g) =>
-                `${GRADE_LABEL[g.grade]} ${g.from_grade} → ${g.to_grade} (${g.from_score} → ${g.to_score})`,
+                `${GRADE_LABEL[g.grade]} ${g.from_grade} → ${g.to_grade} (${wholeScore(g.from_score)} → ${wholeScore(g.to_score)})`,
             )
             .join('; ')
         : c.summary,

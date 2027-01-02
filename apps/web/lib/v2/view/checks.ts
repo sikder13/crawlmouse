@@ -22,7 +22,7 @@ import {
   weekday,
   weekdayTimeZoned,
 } from '../format';
-import { toneOf } from '../letters';
+import { toneOf, wholeScore } from '../letters';
 import { isAi, isBlocked } from '../sentences';
 import { numberWord } from '../words';
 import type { AccountView } from './account';
@@ -30,17 +30,18 @@ import { aiEstimate, ESTIMATED } from './ai-estimate';
 
 export interface GradeCell {
   letter: string;
+  /** The whole number beside the letter (`wholeScore`), never the record's own decimals. */
   score: number;
   tone: 'default' | 'bad';
   /** An estimate for a check whose letter was withheld (`aiEstimate`); absent for a given grade. */
   estimated?: true;
 }
 
-/** "B 79", or "B+ 83.99 estimated". */
+/** "B 79", or "B+ 83 estimated". */
 export const gradeText = (g: GradeCell): string =>
   [g.letter, g.score, g.estimated ? ESTIMATED : null].filter((x) => x !== null).join(' ');
 
-/** The same as a segment writes it: "B · 79", or "B+ · 83.99 · estimated". */
+/** The same as a segment writes it: "B · 79", or "B+ · 83 · estimated". */
 export const gradeDots = (g: GradeCell): string =>
   [g.letter, g.score, g.estimated ? ESTIMATED : null].filter((x) => x !== null).join(' · ');
 
@@ -59,7 +60,7 @@ export const checkShown = (c: Check): Check => {
 export const seoOf = (c: Check): GradeCell | null => {
   const t = technicalSeoShown(c.technical_seo);
   return t?.grade && t.score !== null
-    ? { letter: t.grade, score: t.score, tone: toneOf(t.grade) }
+    ? { letter: t.grade, score: wholeScore(t.score), tone: toneOf(t.grade) }
     : null;
 };
 
@@ -69,7 +70,7 @@ export const aiOf = (c: Check): GradeCell | null => {
   if (!e) return aiGivenOf(c);
   return {
     letter: e.letter,
-    score: e.score,
+    score: wholeScore(e.score),
     tone: toneOf(e.letter),
     ...(e.estimated && { estimated: true as const }),
   };
@@ -82,7 +83,7 @@ export const aiOf = (c: Check): GradeCell | null => {
 export const aiGivenOf = (c: Check): GradeCell | null => {
   const a = c.ai_readability;
   return a && !a.withheld && a.grade && a.total !== null
-    ? { letter: a.grade, score: a.total, tone: toneOf(a.grade) }
+    ? { letter: a.grade, score: wholeScore(a.total), tone: toneOf(a.grade) }
     : null;
 };
 
@@ -90,12 +91,11 @@ export const aiGivenOf = (c: Check): GradeCell | null => {
 export const bothGrades = (c: Check) => seoOf(c) !== null && aiOf(c) !== null;
 
 /**
- * "−1", "+3", "+0.47", "no change": a score's move, with the minus sign the locked screens print.
- * A score has at most two decimals (the engine's), so the move is given to two: the difference of
- * two such numbers as a float is not (82.24 − 81.77 is 0.46999999999999886).
+ * "−1", "+3", "no change": a score's move, with the minus sign the locked screens print. Both are
+ * whole numbers as they are shown (`GradeCell`), so the move always agrees with them.
  */
 export function move(from: number, to: number): string {
-  const n = Math.round((to - from) * 100) / 100;
+  const n = to - from;
   return n === 0 ? 'no change' : n > 0 ? `+${n}` : `−${-n}`;
 }
 

@@ -4,6 +4,7 @@
  * What each signal is and who reads it is product copy (SIGNAL_COPY); what the check found is the
  * fixture's.
  */
+import { wholeScore } from '../../letters';
 import { seoCrawlRefused, type Check, type RecommendationClass } from '@crawlmouse/types/v2';
 import { SCREEN_SIGNALS, screenSignals, type ScreenSignal } from '../screen-signals';
 import { findCheck } from '../../fixtures';
@@ -214,7 +215,7 @@ function competitorOf(
         : mine < theirs
           ? 'behind'
           : 'level';
-  const seoSide = side(own.seo, c.technical_seo?.score ?? null);
+  const seoSide = side(own.seo, c.technical_seo ? wholeScore(c.technical_seo.score) : null);
   const readSide = side(own.read, c.text_share);
   const parts = [
     seoSide ? `${seoSide} on technical SEO` : null,
@@ -243,7 +244,7 @@ function competitorOf(
             ? 'withheld'
             : 'not graded',
         theirs: c.technical_seo
-          ? `${c.technical_seo.grade} · ${c.technical_seo.score}`
+          ? `${c.technical_seo.grade} · ${wholeScore(c.technical_seo.score)}`
           : 'not graded',
         pro: false,
       },
@@ -253,7 +254,7 @@ function competitorOf(
         theirs: held
           ? 'with Pro'
           : c.ai_readability
-            ? `${c.ai_readability.grade} · ${c.ai_readability.score}`
+            ? `${c.ai_readability.grade} · ${wholeScore(c.ai_readability.score)}`
             : 'withheld',
         pro: held,
       },

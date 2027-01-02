@@ -545,7 +545,7 @@ From `apps/web/lib/v2/view`, read through the TypeScript compiler. The screens r
 | Field       | Type                 | Note                                                                                        |
 | ----------- | -------------------- | ------------------------------------------------------------------------------------------- |
 | `letter`    | `string`             |                                                                                             |
-| `score`     | `number`             |                                                                                             |
+| `score`     | `number`             | The whole number beside the letter (`wholeScore`), never the record's own decimals.         |
 | `tone`      | `"default" \| "bad"` |                                                                                             |
 | `estimated` | `true \| undefined`  | An estimate for a check whose letter was withheld (`aiEstimate`); absent for a given grade. |
 

@@ -6,6 +6,7 @@
  * tier), with the paid features the account uses. "What Pro did" counts the account's checks,
  * changes and fixes between the trial's start and `now`, each count the length of the rows it lists.
  */
+import { wholeScore } from '../letters';
 import { instant, type Change, type FixtureDataset, type Verdict } from '@crawlmouse/types/v2';
 import { TRIAL_REMINDER_DAYS_BEFORE_END } from '../../auth/constants';
 import { AGENCY_MONTHLY, AGENCY_YEARLY, PRO_MONTHLY, PRO_YEARLY } from '../../billing/prices';
@@ -621,7 +622,7 @@ function didBlock(
                 dayDate(c.detected_at, zone),
                 c.grade_deltas.map(
                   (g) =>
-                    `${GRADES[g.grade]} ${g.from_grade} ${g.from_score} → ${g.to_grade} ${g.to_score}`,
+                    `${GRADES[g.grade]} ${g.from_grade} ${wholeScore(g.from_score)} → ${g.to_grade} ${wholeScore(g.to_score)}`,
                 ),
               ),
             )

@@ -143,6 +143,17 @@
   color: var(--v2-mut);
 }
 
+/* The day on one line and the time with its zone on the next where the column is narrow; neither is
+   broken. "At the next deploy" has no time: the column holds its first three words. */
+.next {
+  display: inline-block;
+  min-width: 11ch;
+}
+
+.next span {
+  white-space: nowrap;
+}
+
 .sitesTable {
   font-variant-numeric: tabular-nums;
 }
@@ -170,6 +181,37 @@
 
 .sitesTable.sitesTable :is(td, th):not(:first-child) {
   padding-left: 8px;
+}
+
+/* Between the phone and the full table, with the menu beside it: the week's pill may take two lines, so
+   a name has room for its host on one line and its domain on the next ("robots-flip.lab." and
+   "crawlmouse.com") and the table stays inside its card. The columns stand 12px apart, not 16px, so
+   about 48px is left at 1009px for a browser that draws the same text wider. */
+@media (min-width: 761px) and (max-width: 1179px) {
+  .sitesTable.sitesTable :is(td, th):not(:last-child) {
+    padding-right: 6px;
+  }
+
+  .sitesTable.sitesTable :is(td, th):not(:first-child) {
+    padding-left: 6px;
+  }
+
+  .siteLink {
+    min-width: 16ch;
+  }
+
+  .sitesTable [data-v2-pill] {
+    height: auto;
+    min-height: var(--v2-pill-h);
+    padding-block: 4px;
+    line-height: 1.3;
+    white-space: normal;
+  }
+
+  /* "Claude-SearchBot", the longest crawler name, on one line. */
+  .sitesTable [data-v2-pill='bad'] {
+    min-width: 18ch;
+  }
 }
 
 /* On a phone the table scrolls sideways, so a row's actions sit under its site, at the row's start,

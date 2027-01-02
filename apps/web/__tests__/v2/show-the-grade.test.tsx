@@ -60,7 +60,7 @@ describe('A1: the estimated grade', () => {
     const { view, doc } = result(d, id);
     expect(view.grades[1]).toMatchObject({
       letter: 'B+',
-      score: 83.99,
+      score: 83,
       withheld: false,
       estimated: true,
       low: 'B-',
@@ -79,13 +79,13 @@ describe('A1: the estimated grade', () => {
   });
 
   it('is shown to the account screens, and never compared as a given grade', () => {
-    expect(gradeText(aiOf(check)!)).toBe('B+ 83.99 estimated');
+    expect(gradeText(aiOf(check)!)).toBe('B+ 83 estimated');
     expect(aiGivenOf(check)).toBeNull();
   });
 
   it('is what the audit history says', () => {
     const said = JSON.stringify(changesView(d, id));
-    expect(said).toContain('AI readability B+ · 83.99 · estimated');
+    expect(said).toContain('AI readability B+ · 83 · estimated');
     expect(said).not.toContain('AI readability withheld');
   });
 
@@ -96,7 +96,7 @@ describe('A1: the estimated grade', () => {
     expect(text(card)).toContain('estimated');
     expect(text(card)).not.toContain('withheld');
     expect(card.querySelector('[data-v2-grade-letter="B+"]')).not.toBeNull();
-    expect(publicReportCard(s).grades[1]!.score).toBe('83.99 / 100, estimated');
+    expect(publicReportCard(s).grades[1]!.score).toBe('83 / 100, estimated');
   });
 
   it('gives a shared report no letter where the range is too wide (www.visitdenmark.com)', () => {

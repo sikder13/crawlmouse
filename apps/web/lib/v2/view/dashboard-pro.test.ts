@@ -73,7 +73,9 @@ describe('Plan use', () => {
 describe('Sites table', () => {
   it('names each site’s schedule and next check as the design does', () => {
     const rows = home().sites.rows;
-    expect(rows.map((r) => [r.host, r.schedule, r.next])).toEqual([
+    expect(
+      rows.map((r) => [r.host, r.schedule, [r.next?.day, r.next?.time].filter(Boolean).join(' ')]),
+    ).toEqual([
       ['example-outfitter.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
       ['nahltech.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],
       ['redbirdaviation.com', 'Weekly, Fridays at 06:00 EST', 'Fri 6 Nov, 06:00 EST'],

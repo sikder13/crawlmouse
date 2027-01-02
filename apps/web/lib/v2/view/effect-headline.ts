@@ -23,6 +23,7 @@
  *   fix whose estimated effects are all 0 or less is headed `no_effect`, "No measurable effect on the
  *   grade" (CC-32 D4). The engine keeps the number it computed.
  */
+import { wholeScore } from '../letters';
 import { MIN_GRADEABLE_PAGES } from '@crawlmouse/types';
 import {
   WithheldReasonSchema,
@@ -93,9 +94,15 @@ export function formatPoints(n: number): string | null {
   return shown > 0 ? `+${shown}` : null;
 }
 
-/** A grade's score after a fix's estimated points, to two places and at most 100. */
+/** A grade's score after a fix's estimated points, whole as every score is printed, at most 100. */
 export const scoreAfter = (score: number, points: number): number =>
-  Math.min(100, toScore(score + points));
+  wholeScore(Math.min(100, toScore(score + points)));
+
+/** "83 → 87"; "83, +0.3 points" where the points do not reach the next whole number. */
+export function scoreMoveText(score: number, points: number): string {
+  const [from, to] = [wholeScore(score), scoreAfter(score, points)];
+  return from === to ? `${from}, ${formatPoints(points) ?? '+0'} points` : `${from} → ${to}`;
+}
 
 /**
  * "Makes 3 pages readable without JavaScript", singular for one page; for a count from an earlier

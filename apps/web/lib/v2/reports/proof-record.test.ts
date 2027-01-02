@@ -153,14 +153,14 @@ describe('the grades', () => {
       'In December, one.example went from F to A- for AI readability, and no fix was proven.',
     );
     expect(stands(p)).toEqual([
-      ['B+ 83.99', 'was D 55.0 on Sun 29 Nov'],
-      ['A- 88.0', 'was F 20.0 on Sun 29 Nov'],
+      ['B+ 83', 'was D 55 on Sun 29 Nov'],
+      ['A- 88', 'was F 20 on Sun 29 Nov'],
     ]);
     expect(p.chart!.ai).toEqual([20, 60, 88]);
     expect(p.lead).toBe('It covers Tue 1 Dec to Thu 10 Dec.');
     // One check in the month is enough, and another site's is no baseline.
     expect(stands(report(view({ checks: [before(), LAST] })))[1]![1]).toBe(
-      'was F 20.0 on Sun 29 Nov',
+      'was F 20 on Sun 29 Nov',
     );
     const others = view({ checks: [before({ site_id: OTHER }), LAST] });
     expect(report(others).lead).toContain(NONE_EARLIER);
@@ -173,8 +173,8 @@ describe('the grades', () => {
       return report(view({ checks }));
     };
     expect(at('2026-09-10').lead).toContain(NONE_EARLIER);
-    expect(stands(at('2026-09-10'))[1]).toEqual(['A- 88.0', null]);
-    expect(stands(at('2026-09-12'))[1]).toEqual(['A- 88.0', 'was C 60.0 on Sat 12 Sept']);
+    expect(stands(at('2026-09-10'))[1]).toEqual(['A- 88', null]);
+    expect(stands(at('2026-09-12'))[1]).toEqual(['A- 88', 'was C 60 on Sat 12 Sept']);
   });
 
   it('with one check and none before it say there is nothing earlier to compare with', () => {
@@ -182,8 +182,8 @@ describe('the grades', () => {
     expect(p.title).toContain('one.example was graded A- for AI readability');
     expect(p.lead).toBe(`It covers Tue 1 Dec to Thu 10 Dec. ${NONE_EARLIER}`);
     expect(stands(p)).toEqual([
-      ['B+ 83.99', null],
-      ['A- 88.0', null],
+      ['B+ 83', null],
+      ['A- 88', null],
     ]);
     expect(p.chart).toBeNull();
   });
@@ -191,14 +191,14 @@ describe('the grades', () => {
   it('are not compared with a check before the month graded at another version', () => {
     const other = before({ grade_version: '1.0.0' });
     const p = report(view({ checks: [other, FIRST, LAST] }));
-    expect(stands(p)[1]).toEqual(['A- 88.0', 'was C 60.0 on Wed 2 Dec']);
+    expect(stands(p)[1]).toEqual(['A- 88', 'was C 60 on Wed 2 Dec']);
     expect(p.chart!.ai).toEqual([60, 88]);
     const changed =
       'How grades are worked out changed after the full audit on Sun 29 Nov, so a grade is compared only from';
     expect(p.notMeasured).toContain(`${changed} Wed 2 Dec.`);
     // With one check in the month there is an earlier one, so it is not said that there is none.
     const one = report(view({ checks: [other, LAST] }));
-    expect(stands(one)[1]).toEqual(['A- 88.0', null]);
+    expect(stands(one)[1]).toEqual(['A- 88', null]);
     expect(one.lead).toBe('It covers Tue 1 Dec to Thu 10 Dec.');
     expect(one.notMeasured).toContain(`${changed} Wed 9 Dec.`);
   });
@@ -207,13 +207,13 @@ describe('the grades', () => {
     const withheld = before({ ai_readability: ai(null, null) });
     const p = report(view({ checks: [withheld, FIRST, LAST] }));
     expect(stands(p)).toEqual([
-      ['B+ 83.99', 'was D 55.0 on Sun 29 Nov'],
-      ['A- 88.0', 'was C 60.0 on Wed 2 Dec'],
+      ['B+ 83', 'was D 55 on Sun 29 Nov'],
+      ['A- 88', 'was C 60 on Wed 2 Dec'],
     ]);
     expect(p.chart!.ai).toEqual([null, 60, 88]);
     expect(p.notMeasured).toContain('AI readability was not graded at 1 of the 3 full audits.');
     const one = report(view({ checks: [withheld, LAST] }));
-    expect(stands(one)[1]).toEqual(['A- 88.0', null]);
+    expect(stands(one)[1]).toEqual(['A- 88', null]);
     expect(one.title).toContain('was graded A- for AI readability');
   });
 
@@ -223,8 +223,8 @@ describe('the grades', () => {
       'In December, one.example went from C to A- for AI readability, and no fix was proven.',
     );
     expect(p.stands.rows.map((r) => [r.value, r.note])).toEqual([
-      ['B+ 83.99', 'was B- 70.0 on Wed 2 Dec'],
-      ['A- 88.0', 'was C 60.0 on Wed 2 Dec'],
+      ['B+ 83', 'was B- 70 on Wed 2 Dec'],
+      ['A- 88', 'was C 60 on Wed 2 Dec'],
       ['not recorded', null],
     ]);
     expect(p.chart!.ai).toEqual([60, 88]);
@@ -243,8 +243,8 @@ describe('the grades', () => {
     const last = { ...LAST, ai_readability: ai(null, null), technical_seo: crawlRefused };
     const p = report(view({ checks: [FIRST, last] }));
     expect(p.stands.rows.map((r) => [r.value, r.note]).slice(0, 2)).toEqual([
-      ['not graded', 'last graded B- 70.0 on Wed 2 Dec'],
-      ['not graded', 'last graded C 60.0 on Wed 2 Dec'],
+      ['not graded', 'last graded B- 70 on Wed 2 Dec'],
+      ['not graded', 'last graded C 60 on Wed 2 Dec'],
     ]);
     expect(p.title).toContain('was not graded for AI readability at its last full audit');
     expect(p.chart!.seo).toEqual([70, null]);

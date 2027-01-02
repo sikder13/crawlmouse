@@ -226,6 +226,12 @@ async function firstSites(
   return out;
 }
 
+/** `accountId`'s oldest live site, as `firstSites` picks it, or null where the caller reads none. */
+export const firstSiteOf = async (
+  session: SupabaseClient,
+  accountId: string,
+): Promise<string | null> => (await firstSites(session, [accountId])).get(accountId) ?? null;
+
 export type Entitlement = Pick<AccountViewer, 'account' | 'tier' | 'gates' | 'limits'>;
 
 /**

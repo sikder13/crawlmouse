@@ -9,7 +9,14 @@
 import type { Fix, FixSection } from '@crawlmouse/types/v2';
 import { describe, expect, it } from 'vitest';
 import { findCheck, fixture } from '../fixtures';
-import { formatPoints, groupSum, NO_EFFECT, NO_EFFECT_SHORT, scoreAfter } from './effect-headline';
+import {
+  formatPoints,
+  groupSum,
+  NO_EFFECT,
+  NO_EFFECT_SHORT,
+  scoreAfter,
+  scoreMoveText,
+} from './effect-headline';
 import { points, restPoints, resultView } from './result';
 import { effectOf, groupPoints, proPoints } from './segment/fixes';
 import { FIRST_AUDIT } from './segment/test-helpers';
@@ -79,9 +86,13 @@ describe('formatPoints and groupSum', () => {
     expect(formatPoints(0.005)).toBe('+0.01');
   });
 
-  it('give the score after a fix to two places, and never above 100', () => {
+  it('give the score after a fix as a whole number, and never above 100', () => {
     expect(81.57 + 1.35).not.toBe(82.92);
-    expect(scoreAfter(81.57, 1.35)).toBe(82.92);
+    expect(scoreAfter(81.57, 1.35)).toBe(82);
+    // 89.6 + 0.3 is still an A-, so it does not read 90.
+    expect(scoreAfter(89.6, 0.3)).toBe(89);
+    expect(scoreMoveText(81.57, 1.35)).toBe('81 → 82');
+    expect(scoreMoveText(40.1, 0.2)).toBe('40, +0.2 points');
     expect(scoreAfter(99.5, 3)).toBe(100);
   });
 

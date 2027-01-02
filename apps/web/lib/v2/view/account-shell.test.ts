@@ -14,6 +14,7 @@ import {
   isFirstRun,
   newChanges,
   switcherView,
+  viewerShell,
 } from './account-shell';
 
 const bad = fixture('bad-site');
@@ -143,6 +144,40 @@ describe('the stand-in Free account (clean-site has none)', () => {
     expect(STAND_IN_FREE_ACCOUNT.state_history.map((h) => h.state)).toEqual(['free']);
     expect(v.tier).toBe('free');
     expect(v.d.sites.map((s) => s.account_id)).toEqual([STAND_IN_FREE_ACCOUNT.id]);
+  });
+});
+
+describe('the account block', () => {
+  const me = (order: (d: typeof bad) => typeof bad.sites) =>
+    shellOf('home', { ...bad, sites: order(bad) }).me.account;
+
+  it('names an unnamed account by its oldest live site, in whatever order the sites are held', () => {
+    expect(bad.accounts[0]!.name).toBeNull();
+    expect(me((d) => d.sites)).toBe('example-outfitter.com');
+    expect(me((d) => [...d.sites].reverse())).toBe('example-outfitter.com');
+    // A staging copy holds no slot and names nothing, however old it is.
+    const old = { created_at: '2020-01-01T00:00:00Z' };
+    expect(
+      me((d) => d.sites.map((s) => (s.staging_of_site_id === null ? s : { ...s, ...old }))),
+    ).toBe('example-outfitter.com');
+  });
+
+  it('is the same on a page that reads the account’s records and on one that does not', () => {
+    const v = viewAt({ ...bad, sites: [...bad.sites].reverse() }, ACCOUNT_VIEWERS.home());
+    const viewer = {
+      userId: 'u',
+      email: 'me@x.example',
+      account: { id: v.account.id, kind: 'personal', name: null, state: v.account.state },
+      accounts: [{ id: v.account.id, kind: 'personal', name: null }],
+      seat: { role: 'owner', theme: 'system' },
+      tier: v.tier,
+    } as unknown as Parameters<typeof viewerShell>[0];
+    // The Timeline's hosts, oldest first (`readSites`).
+    const hosts = ['example-outfitter.com', 'nahltech.com', 'redbirdaviation.com', 'drivepei.ca'];
+    const timeline = viewerShell(viewer, { current: 'Sites', hosts, siteLimit: 5 }).me;
+    const dashboard = accountShellView(v, 'Sites', { role: 'owner' }).me;
+    expect([timeline.account, timeline.line]).toEqual([dashboard.account, dashboard.line]);
+    expect(viewerShell(viewer, null, hosts[0]!).me.account).toBe(dashboard.account);
   });
 });
 

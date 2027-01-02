@@ -4,7 +4,7 @@
  */
 import { technicalSeoShown, type CrawlerResult } from '@crawlmouse/types/v2';
 import { clock } from '../format';
-import { toneOf } from '../letters';
+import { toneOf, wholeScore } from '../letters';
 import { aiLetterBasis } from '../sentences';
 import { mapIsComplete, type CheckPhase, type CrawlState, type FetchEvent } from '../progress';
 import { capitalise, count, numberWord, plural } from '../words';
@@ -377,7 +377,7 @@ function gradeViews(g: NonNullable<CrawlState['grades']>): [GradeView, GradeView
     {
       label: 'Technical SEO',
       letter: t.grade,
-      score: t.score,
+      score: t.score === null ? null : wholeScore(t.score),
       tone: t.grade ? toneOf(t.grade) : 'default',
       withheld: t.grade === null,
       summary: '',
@@ -396,7 +396,7 @@ function gradeViews(g: NonNullable<CrawlState['grades']>): [GradeView, GradeView
       : {
           label: 'AI readability',
           letter: ai.grade,
-          score: ai.total,
+          score: wholeScore(ai.total),
           tone: toneOf(ai.grade),
           withheld: false,
           summary: '',

@@ -3,6 +3,7 @@
  * fixes, its settings and the alert rules that apply to it, all as the viewer's account holds them
  * at `now`.
  */
+import { wholeScore } from '../letters';
 import { ALL_SHOWN, ruleSoon, type Features } from '../features';
 import { siteUrl } from '../../site-url';
 import {
@@ -388,7 +389,7 @@ function aiCard(
     // FACTS I2: "blocked" names a blocking verdict, so with none the part is left out.
     blocked ? `Crawlers blocked ${blocked} of ${of}` : null,
     c.without_js ? `Text without JS ${percent(c.without_js.site_text_share)}%` : null,
-    c.content?.score != null ? `Quotable ${c.content.score}` : null,
+    c.content?.score != null ? `Quotable ${wholeScore(c.content.score)}` : null,
   ].filter(Boolean);
   return {
     label: 'AI readability',

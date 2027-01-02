@@ -88,7 +88,7 @@ describe('the Result screen', () => {
     const on = view((c) => {
       c.ai_readability = threePart(c);
     });
-    expect(on.grades[1]).toMatchObject({ letter: 'A', score: 96.5 });
+    expect(on.grades[1]).toMatchObject({ letter: 'A', score: 96 });
     expect(on.grades[1]!.basis).toBe(
       aiLetterBasis(threePart(findCheck(fixture('built-site'), BUILT))),
     );

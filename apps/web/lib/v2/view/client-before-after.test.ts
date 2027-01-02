@@ -91,8 +91,8 @@ describe('a client with two checks', () => {
     expect(v.measures.afterLabel).toBe('After, Wed 28 Oct');
     expect(row(v, 'seo')).toMatchObject({
       before: `${first.technical_seo!.grade} 60`,
-      after: `${last.technical_seo!.grade} 72.5`,
-      change: '+12.5',
+      after: `${last.technical_seo!.grade} 72`,
+      change: '+12',
     });
     expect(row(v, 'findings')).toMatchObject({ before: '2', after: '1', change: '1 fixed' });
     expect(v.fixed!.rows).toEqual([
@@ -116,7 +116,7 @@ describe('a client with two checks', () => {
     };
     const v = view({ ...finished(), checks: [...finished().checks, between] });
     expect(v.header.line).toContain('3 checks with a result');
-    expect(row(v, 'seo')).toMatchObject({ change: '+12.5' });
+    expect(row(v, 'seo')).toMatchObject({ change: '+12' });
   });
 
   it.each([

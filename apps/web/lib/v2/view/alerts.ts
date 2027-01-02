@@ -5,6 +5,7 @@
  * change-note preference (the field Settings shows) and its Slack integration; the rules are the
  * account's `alert_rules`. Every count a sentence states is the length of a list built here.
  */
+import { wholeScore } from '../letters';
 import { ALL_SHOWN, COMING_SOON, isSoon, ruleSoon, type Features } from '../features';
 import { instant, type Change, type Verdict } from '@crawlmouse/types/v2';
 import { ALERTS_SENDER } from '../../auth/constants';
@@ -205,11 +206,12 @@ export function alertsView(
     if (c.subject === 'grade')
       return c.grade_deltas
         .map(
-          (g) => `${GRADES[g.grade]} ${g.from_grade} ${g.from_score} → ${g.to_grade} ${g.to_score}`,
+          (g) =>
+            `${GRADES[g.grade]} ${g.from_grade} ${wholeScore(g.from_score)} → ${g.to_grade} ${wholeScore(g.to_score)}`,
         )
         .join(', ');
     const deltas = c.grade_deltas.map((g) => {
-      const n = g.to_score - g.from_score;
+      const n = wholeScore(g.to_score) - wholeScore(g.from_score);
       return `${GRADE_SHORT[g.grade]} ${n >= 0 ? '+' : '−'}${Math.abs(n)}`;
     });
     if (c.subject === 'deploy' && !deltas.length) return COPY.noGradeChange;

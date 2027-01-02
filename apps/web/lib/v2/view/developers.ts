@@ -7,12 +7,11 @@
  * The check is the bad-site fixture's scheduled check of Fri 30 Oct, the dashboard sample FACTS
  * names: the one the artboard's example shows (AI readability 22, a robots.txt block found that day).
  */
-import type { Check, Effect, Verdict } from '@crawlmouse/types/v2';
+import { technicalSeoShown, type Check, type Effect, type Verdict } from '@crawlmouse/types/v2';
 import { GATES } from '../../entitlement-v2';
 import { DEVELOPERS_COPY as COPY } from '../copy/developers';
 import { findCheck, fixesAsOf, fixture, siteOf, type ViewDataset } from '../fixtures';
 import { capitalise, count, numberWord } from '../words';
-import { seoOf } from './checks';
 
 /** The dashboard sample's weekly check (FACTS: Fri 30 Oct 2026). */
 export const API_SAMPLE_CHECK = 'c0000000-0000-4000-8000-000000000006';
@@ -64,7 +63,8 @@ export function apiSample(d: ViewDataset, checkId: string): ApiSampleShown {
     sample: {
       audited_at: check.finished_at,
       grades: {
-        technical_seo: seoOf(check)?.score ?? null,
+        // The API's own figure, with its decimals: a screen's whole number is not what a caller reads.
+        technical_seo: technicalSeoShown(check.technical_seo)?.score ?? null,
         // A withheld grade's total is null by the type contract (`AiReadabilitySchema`).
         ai_readability: check.ai_readability?.total ?? null,
       },

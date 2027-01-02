@@ -31,6 +31,16 @@ const SITE_COLUMNS: TableColumn[] = [
   { header: COPY.sites.actionsLabel },
 ];
 
+/** A site's name, which wraps after a dot or a hyphen and nowhere else (`hostSegments`). */
+function SiteName({ name }: { name: string }) {
+  return hostSegments(name).map((seg, i) => (
+    <Fragment key={i}>
+      {i > 0 ? <wbr /> : null}
+      {seg}
+    </Fragment>
+  ));
+}
+
 /** A headline action: the primary one a button, the rest quiet links; the billing portal a form post. */
 function Act({ a }: { a: HeadlineAction }) {
   const variant = a.primary ? 'primary' : 'quiet';
@@ -102,12 +112,7 @@ export function HeadlineCard({
             {h.evidence.rows.map((r) => (
               <div key={r.label} className={styles.evr}>
                 <b>
-                  {hostSegments(r.label).map((seg, i) => (
-                    <Fragment key={i}>
-                      {i > 0 ? <wbr /> : null}
-                      {seg}
-                    </Fragment>
-                  ))}
+                  <SiteName name={r.label} />
                 </b>
                 <span className={styles.v} data-v2-fact-value="">
                   {r.value}
@@ -187,7 +192,7 @@ function Sites({ data }: Props) {
           cells: [
             <span key="h" className={styles.siteCell}>
               <a href={r.href} className={styles.siteLink}>
-                {r.host}
+                <SiteName name={r.host} />
               </a>
               <span className={styles.sched}>{r.schedule}</span>
             </span>,
@@ -196,7 +201,15 @@ function Sites({ data }: Props) {
             <StatusPill key="w" state={r.weekTone}>
               {r.week}
             </StatusPill>,
-            <span key="n">{r.next ?? '—'}</span>,
+            <span key="n" className={styles.next} data-v2-next-check="">
+              {r.next?.time ? (
+                <>
+                  <span>{r.next.day}</span> <span>{r.next.time}</span>
+                </>
+              ) : (
+                (r.next?.day ?? '—')
+              )}
+            </span>,
             <RowMenu
               key="x"
               label={COPY.sites.actionsLabel}
