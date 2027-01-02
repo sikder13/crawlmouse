@@ -555,6 +555,29 @@ describe('/sites/[id] with V2_CHECKS_PUBLIC=1', () => {
     expect(children(await open(kept)).props.notice).toBeNull();
   });
 
+  it('says a check was asked for only while it is queued or runs', async () => {
+    vi.stubEnv('V2_CHECKS_PUBLIC', '1');
+    const said = async () =>
+      (children(await open(empty, ownerId, { notice: 'check_asked' })).props.notice as {
+        code: string;
+      } | null) ?? null;
+    expect(await said()).toBeNull();
+    const id = randomUUID();
+    await db.query(
+      `insert into public.checks (id, site_id, status, trigger, grade_version, queued_at, heartbeat_at)
+       values ($1, $2, 'queued', 'manual', '2.0.0', now(), now())`,
+      [id, empty],
+    );
+    expect(await said()).toMatchObject({ code: 'check_asked' });
+    await db.query(
+      `update public.checks set status = 'failed', failure_reason = 'internal', started_at = now(),
+              finished_at = now() where id = $1`,
+      [id],
+    );
+    expect(await said()).toBeNull();
+    await db.query(`delete from public.checks where id = $1`, [id]);
+  });
+
   it('a site of a deleted account is a 404, though its seat and site rows remain', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '1');
     const db = h.db as PGlite;

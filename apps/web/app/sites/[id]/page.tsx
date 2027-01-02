@@ -20,6 +20,7 @@ import { viewerFor } from '@/lib/v2/account/viewer';
 import { readerRole, viewAt } from '@/lib/v2/view/account';
 import { accountShellView, withSwitcher } from '@/lib/v2/view/account-shell';
 import { sitePage, wantsAllFixes } from '@/lib/v2/view/site';
+import { inHeadOrder } from '@/lib/v2/view/under-way';
 import { fixPageOf } from '@/lib/v2/fix-page';
 import { noticeLine } from '@/lib/v2/copy/notices';
 import { readFullRenderControl } from '@/lib/v2/account/full-render';
@@ -103,7 +104,7 @@ export default async function SitePage({
         ? `${siteOrigin()}${deployHookPath(staging.id, staging.created_at, secret)}`
         : null,
   });
-  const notice = noticeLine(query, d.accounts[0]!.timezone, undefined, host);
+  const asked = noticeLine(query, d.accounts[0]!.timezone, undefined, host);
   // Row 17: the full-render control (Pro, Agency) or the plan line (Free), for the site's account.
   const account = viewAt(d, viewer);
   const [fullRender, monitoring] =
@@ -122,9 +123,13 @@ export default async function SitePage({
             : null,
         ])
       : [null, null];
-  // The site's check under way, queued first; while there is one, the page keeps its head current.
-  const flight = account.inFlight.find((f) => f.siteId === id);
+  // The check under way the page is about; while there is one, the page keeps its head current.
+  const [flight] = inHeadOrder(account.inFlight.filter((f) => f.siteId === id));
   const underWay = flight ? d.checks.find((c) => c.id === flight.checkId) : undefined;
+  // The address keeps the notice while the page reloads itself: once the check asked for has ended,
+  // the page shows what it found, and "it starts on its own" is no longer true.
+  const notice =
+    asked?.code === 'check_asked' && (!flight || flight.status === 'deferred') ? null : asked;
   return (
     <LiveActions>
       <CheckWatch

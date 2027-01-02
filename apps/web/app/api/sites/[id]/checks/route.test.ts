@@ -189,7 +189,78 @@ describe('POST /api/sites/[id]/checks', () => {
     as(p);
     const res = await recheck(s.id, 'application/x-www-form-urlencoded', '');
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe(`/sites/${s.id}`);
+    expect(res.headers.get('location')).toBe(`/sites/${s.id}?notice=check_asked`);
+  });
+
+  describe('the button, while a check of the site is under way', () => {
+    /** A check of the site in this state, queued and last heard from this many minutes ago. */
+    const under = (
+      siteId: string,
+      trigger: string,
+      status: 'queued' | 'running' | 'deferred',
+      queuedMin: number,
+      heardMin = 0,
+    ) =>
+      h.db.query(
+        `insert into public.checks (id, site_id, status, trigger, grade_version, queued_at,
+                                    heartbeat_at, started_at, deferred_until, progress)
+         values ($1, $2, $3, $4, '2.0.0', now() - make_interval(mins => $5),
+                 now() - make_interval(mins => $6),
+                 case when $3 = 'queued' then null else now() - make_interval(mins => $5) end,
+                 case when $3 = 'deferred' then now() + interval '20 minutes' end,
+                 case when $3 = 'running' then '{"phase":"crawl"}'::jsonb end)`,
+        [randomUUID(), siteId, status, trigger, queuedMin, heardMin],
+      );
+    const press = async (siteId: string) => {
+      const res = await recheck(siteId, 'application/x-www-form-urlencoded', '');
+      expect(res.status).toBe(303);
+      return new URL(res.headers.get('location')!, 'https://crawlmouse.com').searchParams.get(
+        'notice',
+      );
+    };
+
+    it.each([
+      ['a scheduled one runs', 'scheduled', 'running', 30, 0, 'check_running'],
+      ['a scheduled one is queued', 'scheduled', 'queued', 1, 0, 'check_queued'],
+      ['a re-check waits in line', 'manual', 'queued', 20, 1, 'check_queued'],
+      ['a fix’s re-check is queued', 'fix_recheck', 'queued', 1, 0, 'check_queued'],
+    ] as const)(
+      '%s: it says so, and asks for nothing',
+      async (_n, trigger, status, q, hb, code) => {
+        const p = await person(h.db, `press-${trigger}-${status}`);
+        const s = await keptSite(h.db, p.accountId);
+        as(p);
+        await under(s.id, trigger, status, q, hb);
+        const before = (await queued(s.id)).length;
+        expect(await press(s.id)).toBe(code);
+        expect(await queued(s.id)).toHaveLength(before);
+        expect(h.send).not.toHaveBeenCalled();
+        expect(h.capture).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      ['the scheduled one is deferred', 'scheduled', 'deferred', 150, 30],
+      ['a queued one’s run never came', 'manual', 'queued', 20, 20],
+    ] as const)('%s: a new one is asked for', async (_n, trigger, status, q, hb) => {
+      const p = await person(h.db, `past-${trigger}-${status}`);
+      const s = await keptSite(h.db, p.accountId);
+      as(p);
+      await under(s.id, trigger, status, q, hb);
+      expect(await press(s.id)).toBe('check_asked');
+      expect(h.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('a second press finds the first one’s check, sends its event again and says it waits', async () => {
+      pinBucket();
+      const p = await person(h.db, 'press-twice');
+      const s = await keptSite(h.db, p.accountId);
+      as(p);
+      expect(await press(s.id)).toBe('check_asked');
+      expect(await press(s.id)).toBe('check_queued');
+      expect(await queued(s.id)).toHaveLength(1);
+      expect(h.send).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('a body with any field is 400', async () => {
@@ -438,7 +509,7 @@ describe('POST /api/sites/[id]/checks with full_render', () => {
     const { p, s } = await paid('full-form');
     const res = await full(s.id, true);
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe(`/sites/${s.id}`);
+    expect(res.headers.get('location')).toBe(`/sites/${s.id}?notice=check_asked`);
     expect(await uses(p.accountId)).toHaveLength(1);
   });
 

@@ -3,6 +3,7 @@ import { checksPublicEnabled, pipelineEnabled } from '@/lib/auth/flags';
 import { isCrawlPaused } from '@/lib/crawl-pause';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import { supabaseServer } from '@/lib/supabase/server';
+import { checkAhead } from '@/lib/v2/account/check-ahead';
 import { captureFor, checkStarted } from '@/lib/v2/account/events';
 import {
   fullRenderDayRoom,
@@ -12,11 +13,11 @@ import {
 } from '@/lib/v2/account/full-render';
 import {
   isId,
+  noticeTo,
   notFound,
   readBody,
   refuse,
   refuseTo,
-  respond,
   tooSoonTo,
 } from '@/lib/v2/account/route';
 import { readSite } from '@/lib/v2/account/sites';
@@ -35,6 +36,11 @@ export const dynamic = 'force-dynamic';
  * capped request is 429 with Retry-After. A request over the day's `global:audits:day` ceiling,
  * counted in the same statement, is 503 `capacity`. A repeat inside the 2-minute bucket finds the
  * queued check and is answered with it, `created: false`.
+ *
+ * The button's form is answered on the page it goes back to, in one sentence: `check_asked` for a new
+ * check; `check_running` or `check_queued`, with nothing asked for and nothing counted, while one is
+ * ahead of it (`checkAhead`). A JSON request is not held to that: it may queue behind a running check
+ * (CC-28 D11).
  *
  * Row 17: with `full_render` (the only field accepted), a full render (CTO notes 064, 065): 402 for a
  * plan without full renders; 503 `full_render_unavailable` when they cannot run here; 409
@@ -112,6 +118,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     fullRender = { checkId };
   }
 
+  if (!full && body?.kind === 'form') {
+    const ahead = await checkAhead(admin, id, Date.now());
+    if (ahead !== null)
+      return noticeTo(back, ahead === 'running' ? 'check_running' : 'check_queued');
+  }
+
   const outcome = await supabaseRequestRecheck(admin)({
     siteId: id,
     trigger: 'manual',
@@ -136,7 +148,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       );
     }
     return body?.kind === 'form'
-      ? respond('form', `/sites/${id}`)
+      ? noticeTo(back, outcome.created ? 'check_asked' : 'check_queued')
       : Response.json({ checkId: outcome.checkId, created: outcome.created }, { status: 202 });
   }
   switch (outcome.reason) {

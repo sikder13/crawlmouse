@@ -26,6 +26,14 @@ describe('noticeLine', () => {
     ['capacity', 'Today’s checks are all taken, so nothing was started. Try again later.'],
     ['check_running', 'A check of this site is already running. Ask for another once it ends.'],
     [
+      'check_queued',
+      'A check of this site is already waiting to start, so no second one was asked for.',
+    ],
+    [
+      'check_asked',
+      'A new check of this site was asked for; it starts on its own, usually within a minute.',
+    ],
+    [
       'recently_checked',
       'A check of this site was asked for in the last few minutes, so no new one was started. Ask again from Tue 13:30 UTC.',
     ],

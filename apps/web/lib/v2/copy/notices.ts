@@ -45,6 +45,10 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
   unavailable: () => 'Checks are not running yet, so nothing was started.',
   capacity: () => 'Today’s checks are all taken, so nothing was started. Try again later.',
   check_running: () => 'A check of this site is already running. Ask for another once it ends.',
+  check_queued: () =>
+    'A check of this site is already waiting to start, so no second one was asked for.',
+  check_asked: () =>
+    'A new check of this site was asked for; it starts on its own, usually within a minute.',
   full_renders_used: () =>
     'This month’s full renders are used, so none was started. They return on the first of next month (UTC).',
   render_day_full: () =>
