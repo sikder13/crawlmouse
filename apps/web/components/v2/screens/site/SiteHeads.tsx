@@ -1,8 +1,8 @@
 'use client';
 
-import type { InFlight } from '../../../../lib/v2/view/account';
 import { firstCheckText } from '../../../../lib/v2/view/first-check';
 import type { FirstCheckView, SiteView } from '../../../../lib/v2/view/site';
+import { underWayHead, type UnderWayStatus } from '../../../../lib/v2/view/under-way';
 import { ActionControl } from '../account/ActionControl';
 import { Facts } from '../account/Facts';
 import shared from '../account/AccountScreen.module.css';
@@ -39,19 +39,24 @@ export function FirstCheckHead({
 }
 
 /**
- * The site page's head. While a check runs, its line and its card say where the check is, as the
- * page was built and then as the latest answer about the check has it.
+ * The site page's head. While a check is under way, its title, line and card say where the check is,
+ * as the page was built and then as the latest answer about the check has it.
  */
 export function SiteHead({ header }: { header: SiteView['header'] }) {
   const now = useCheckNow(header.live?.checkId);
-  const { line, facts } =
-    (now && header.live?.byStatus[now.check.status as InFlight['status']]) || header;
+  const { title, line, facts } =
+    now && header.live
+      ? underWayHead(header.live, {
+          status: now.check.status as UnderWayStatus,
+          until: now.check.deferred_until,
+        })
+      : header;
   return (
     <div className={styles.head}>
       <header className={shared.header}>
         <div>
           <h1 className={shared.title} data-v2-verdicts={header.verdicts.join(' ') || undefined}>
-            {header.title}
+            {title}
           </h1>
           <div className={shared.line}>{line}</div>
         </div>

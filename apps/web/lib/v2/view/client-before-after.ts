@@ -48,6 +48,7 @@ import { titleAmong } from './fix-title';
 import { jobsOf, unfinishedJobs } from './jobs';
 import type { PillState } from './result';
 import { sitePage, type FirstCheckView } from './site';
+import { inHeadOrder } from './under-way';
 
 export interface MeasureRowView {
   key: 'seo' | 'ai' | 'findings' | 'pages';
@@ -381,7 +382,7 @@ export function clientBeforeAfterView(
       : []),
   ].filter((n): n is string => n !== null);
 
-  const flight = v.inFlight.find((f) => f.siteId === site.id);
+  const [flight] = inHeadOrder(v.inFlight.filter((f) => f.siteId === site.id));
   const name = site.client_name?.trim() || site.host;
   return {
     kind: after ? 'compared' : 'one_check',

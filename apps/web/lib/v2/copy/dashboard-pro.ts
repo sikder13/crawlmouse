@@ -178,6 +178,10 @@ export const PRO_DASHBOARD_COPY = {
     atLimit: (n: number) =>
       `You have asked for ${n} re-checks of this site in the last 24 hours, the most your plan allows.`,
     startsOn: (at: string) => `It starts on its own on ${at}. You do not need to ask again.`,
+    /** A check nobody asked for, the scheduled one among them; `kind` is "weekly check". */
+    postponed: (kind: string, host: string) => `The ${kind} of ${host} is postponed.`,
+    runsOn: (at: string) => `It runs on its own on ${at}. You do not need to do anything.`,
+    nextScheduled: 'Next scheduled check',
     openSite: 'Open the site',
     rechecksOfSite: 'Re-checks of this site',
     last24h: 'In the last 24 hours',

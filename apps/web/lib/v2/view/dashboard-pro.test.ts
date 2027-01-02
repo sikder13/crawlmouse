@@ -778,6 +778,52 @@ describe('A re-check waiting its turn', () => {
   });
 });
 
+describe('A postponed check nobody asked for', () => {
+  const NOW = '2026-10-30T18:00:00Z';
+  const scheduled = (also?: 'running' | 'queued') => {
+    const d = structuredClone(fixture('challenged-site'));
+    const acct = d.accounts.find((a) => a.id.endsWith('0c9'))!;
+    acct.state = 'pro';
+    acct.state_history = [{ state: 'pro', since: '2026-06-02T15:00:00Z' }];
+    const check = d.checks.find((c) => c.id.endsWith('0cc'))!;
+    check.trigger = 'scheduled';
+    if (also)
+      d.checks.push({
+        ...structuredClone(check),
+        id: 'c0000000-0000-4000-8000-000000000fff',
+        trigger: 'manual',
+        status: also,
+        deferred_until: null,
+        queued_at: '2026-10-30T17:58:00Z',
+        started_at: also === 'running' ? '2026-10-30T17:58:05Z' : null,
+      });
+    return proDashboardView(d, { accountId: acct.id, now: NOW }).headline;
+  };
+
+  it('the scheduled check is called that, never a re-check the reader asked for', () => {
+    const h = scheduled();
+    expect(h.situation).toBe('deferred');
+    expect(h.title).toBe('The weekly check of granitepeak.example is postponed.');
+    expect(h.lead).toBe(
+      'It runs on its own on Mon 2 Nov, 09:00 EST. You do not need to do anything.',
+    );
+    expect(h.evidence!.title).toBe('Where it is');
+    expect(h.evidence!.rows.slice(0, 3)).toEqual([
+      { label: 'Queued', value: '13:56 EDT', note: null },
+      { label: 'Now', value: 'postponed', note: null },
+      { label: 'Runs on its own', value: 'Mon 2 Nov, 09:00 EST', note: null },
+    ]);
+    expect(JSON.stringify(h)).not.toMatch(/re-check|asked|limit/i);
+  });
+
+  it.each(['running', 'queued'] as const)(
+    'while another check of the site is %s the card is not about the postponed one',
+    (also) => {
+      expect(scheduled(also).situation).not.toBe('deferred');
+    },
+  );
+});
+
 describe('No AI readability letter', () => {
   it('the "aiwithheld" frame, from granitepeak.example’s re-check read in full', () => {
     const d = structuredClone(fixture('challenged-site'));

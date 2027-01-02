@@ -89,6 +89,7 @@ import {
 import { findCheck } from '../dataset-lookups';
 import { aboutMinutes, recheckMinutes } from '../recheck';
 import { firstCheckText, type FirstCheckBase, type FirstCheckState } from './first-check';
+import { inHeadOrder, underWayHead, type UnderWayBase } from './under-way';
 
 export interface GradeCardView {
   label: string;
@@ -188,13 +189,10 @@ export interface SiteView {
     /** The card beside the headline: the latest result's grades, crawlers in and next check. */
     facts: SiteFacts;
     /**
-     * The check under way, with the line and the card in each state it can be in, so the browser can
-     * say where it is from a later answer about it; null with none under way.
+     * What the head takes of the check under way, so the browser can say where it is from a later
+     * answer about it (`underWayHead`); null with none under way.
      */
-    live: {
-      checkId: string;
-      byStatus: Record<InFlight['status'], { line: string; facts: SiteFacts }>;
-    } | null;
+    live: UnderWayBase | null;
   };
   grades: {
     title: string;
@@ -463,24 +461,19 @@ function gradesByCheck(shown: readonly Check[], total: number, zone: string): Si
 }
 
 /**
- * The head while one of the site's checks is queued or running (v2-site.html, "Re-checking"): what
- * is being checked and why, how long the last check took, and where this one is, in each state it
- * can be in. Null when none is.
+ * What the head says of the site's checks under way (v2-site.html, "Re-checking"): what is being
+ * checked and why, how long the last check took, and where it is (`underWayHead`). Null when none is.
  */
-function runningHead(
+function underWayBase(
   v: AccountView,
   site: Site,
   all: readonly Check[],
   result: Check,
-): {
-  title: string;
-  flight: InFlight;
-  factsIn: (status: InFlight['status']) => SiteFacts;
-} | null {
-  const flight = v.inFlight.find((f) => f.siteId === site.id);
+  line: Pick<UnderWayBase, 'before' | 'after'>,
+): { flight: InFlight; base: UnderWayBase } | null {
+  const [flight, ...others] = inHeadOrder(v.inFlight.filter((f) => f.siteId === site.id));
   if (!flight) return null;
   const zone = zoneOf(v);
-  const R = SITE_COPY.running;
   // The fix whose mark queued a re-check: the site's last one marked done by the time it queued.
   const marked =
     flight.trigger === 'fix_recheck'
@@ -493,31 +486,20 @@ function runningHead(
       : undefined;
   const minutes = recheckMinutes(all.at(-1));
   return {
-    title: R.title(
-      site.host,
-      flight.trigger,
-      marked?.number ?? null,
-      site.schedule?.cadence ?? null,
-      minutes === null ? null : aboutMinutes(minutes),
-    ),
     flight,
-    factsIn: (status) => ({
-      title: R.whereItIs,
-      rows: [
-        {
-          label:
-            flight.trigger === 'manual' || flight.trigger === 'fix_recheck' ? R.askedFor : R.queued,
-          value: hourMinuteZoned(flight.queuedAt, zone),
-          note: null,
-        },
-        { label: R.now, value: R.status[status], note: null },
-        {
-          label: R.comparedWith,
-          value: `${dayDate(result.finished_at!, zone)} ${hourMinuteZoned(result.finished_at!, zone)}`,
-          note: null,
-        },
-      ],
-    }),
+    base: {
+      checkId: flight.checkId,
+      host: site.host,
+      trigger: flight.trigger,
+      fix: marked?.number ?? null,
+      cadence: site.schedule?.cadence ?? null,
+      about: minutes === null ? null : aboutMinutes(minutes),
+      zone,
+      queuedAt: flight.queuedAt,
+      comparedWith: `${dayDate(result.finished_at!, zone)} ${hourMinuteZoned(result.finished_at!, zone)}`,
+      others: others.map(({ trigger, status, until }) => ({ trigger, status, until })),
+      ...line,
+    },
   };
 }
 
@@ -893,23 +875,22 @@ export function siteView(
     .sort((a, b) => instant(a.finished_at!) - instant(b.finished_at!))
     .at(-1);
   const nextAt = nextCheckLine(site, v, next, (ts) => dayDate(ts, zone));
-  const flights = v.inFlight.filter((f) => f.siteId === site.id);
-  /** The head's line, with the site's checks under way in these states. */
-  const lineWith = (statuses: readonly InFlight['status'][]) =>
-    [
+  /** The head's line, before and after what it says of the site's checks under way. */
+  const line = {
+    before: [
       dayDate(v.now, zone),
       `last check ${whenAgo(result.finished_at!, v)}`,
       ended && ended !== result && ended.status === 'failed' ? 'latest check failed' : null,
-      ...statuses.map((s) => SITE_COPY.underWay[s]),
+    ].filter((p): p is string => p !== null),
+    after: [
       nextAt ? `next ${nextAt}` : null,
       // A check that stopped short says so beside its page count (D-07); its cause is not named.
       result.coverage
         ? `${count(result.coverage.pages_crawled)} pages${result.status === 'partial' ? ', partial check' : ''}`
         : null,
       fixLine,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    ].filter((p): p is string => p !== null),
+  };
   // The reader's next action is a fix still to do.
   const byRank = (a: Fix, b: Fix) => (a.rank ?? Infinity) - (b.rank ?? Infinity);
   // And one the tier opens: the button must not lead to a packet the route refuses.
@@ -1026,33 +1007,17 @@ export function siteView(
     zone,
   });
 
-  const running = runningHead(v, site, all, result);
-  /** The line and the card with the check under way in this state. */
-  const headIn = (
-    { flight, factsIn }: NonNullable<typeof running>,
-    status: InFlight['status'],
-  ) => ({
-    line: lineWith(flights.map((f) => (f === flight ? status : f.status))),
-    facts: factsIn(status),
-  });
+  const underWay = underWayBase(v, site, all, result, line);
+  const head = underWay && underWayHead(underWay.base, underWay.flight);
 
   return {
     header: {
-      title: running?.title ?? headline.title,
+      title: head?.title ?? headline.title,
       host: site.host,
-      verdicts: running ? [] : headline.verdicts,
-      line: lineWith(flights.map((f) => f.status)),
-      facts: running?.factsIn(running.flight.status) ?? siteFacts(v, site, result, prev, nextAt),
-      live: running
-        ? {
-            checkId: running.flight.checkId,
-            byStatus: {
-              queued: headIn(running, 'queued'),
-              running: headIn(running, 'running'),
-              deferred: headIn(running, 'deferred'),
-            },
-          }
-        : null,
+      verdicts: head ? [] : headline.verdicts,
+      line: head?.line ?? [...line.before, ...line.after].join(' · '),
+      facts: head?.facts ?? siteFacts(v, site, result, prev, nextAt),
+      live: underWay?.base ?? null,
       actions: [
         openLatest(!target),
         action('runCheck', 'Run a check now', { id: site.id }),
@@ -1399,10 +1364,12 @@ export function sitePage(
     return { kind: 'site', site: siteView(d, viewer, siteId, next, options) };
 
   const t = instant(viewer.now);
-  const latest = d.checks
+  const asked = d.checks
     .filter((c) => c.site_id === site.id && instant(c.queued_at) <= t)
-    .sort((a, b) => instant(a.queued_at) - instant(b.queued_at))
-    .at(-1);
+    .sort((a, b) => instant(a.queued_at) - instant(b.queued_at));
+  const [flight] = inHeadOrder(v.inFlight.filter((f) => f.siteId === site.id));
+  // The one under way the page follows (CheckWatch), or the last one that ended.
+  const latest = flight ? asked.find((c) => c.id === flight.checkId) : asked.at(-1);
   const base = { zone: zoneOf(v), siteAddedAt: site.created_at };
   const { state, line, facts } = firstCheckText(base, { now: v.now, check: latest ?? null });
   const copy = SITE_COPY.firstCheck;

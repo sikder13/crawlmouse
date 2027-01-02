@@ -5,7 +5,7 @@
  */
 import type { Check } from '@crawlmouse/types/v2';
 import { SITE_COPY } from '../copy/site';
-import { dayDate, hourMinuteZoned } from '../format';
+import { dayDate, dayDateTime, hourMinuteZoned } from '../format';
 import { count } from '../words';
 import { STEP_LABELS } from './step-labels';
 
@@ -54,7 +54,7 @@ export function firstCheckText(
   const progress = state === 'running' ? check!.progress : null;
   const line = [
     dayDate(now, zone),
-    state === 'deferred' ? copy.deferred(dayDate(check!.deferred_until!, zone)) : copy[state],
+    state === 'deferred' ? copy.deferred(dayDateTime(check!.deferred_until!, zone)) : copy[state],
     progress ? copy.pagesRead(progress.pages_crawled, count(progress.pages_crawled)) : null,
   ]
     .filter(Boolean)
@@ -113,6 +113,9 @@ export function firstCheckText(
                   state === 'deferred' ? 'deferred' : state === 'running' ? 'running' : 'queued'
                 ],
               ),
+              ...(state === 'deferred'
+                ? [row(SITE_COPY.running.runsOnItsOwn, dayDateTime(check.deferred_until!, zone))]
+                : []),
             ]),
       ],
     },

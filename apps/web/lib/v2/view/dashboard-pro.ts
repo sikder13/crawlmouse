@@ -18,6 +18,7 @@ import { formatPlanPrice } from '../copy/plan-price';
 import { fixesAsOf } from '../dataset-lookups';
 import { isAllowed, isBlocked, isChallenged, keptOut } from '../sentences';
 import { PRO_DASHBOARD_COPY as COPY } from '../copy/dashboard-pro';
+import { scheduledKind, SITE_COPY } from '../copy/site';
 import {
   calendarDays,
   dayDate,
@@ -1089,8 +1090,11 @@ function runningHeadline(v: AccountView, raw: AccountDataset): HeadlineView | nu
 }
 
 /**
- * A re-check waiting its turn: the check records when it runs, not why, so the limit is named only
- * when this site's re-checks in the past 24 hours have reached it.
+ * A check postponed to a later time. One a member asked for is a re-check waiting its turn: the
+ * check records when it runs, not why, so the limit is named only when this site's re-checks in the
+ * past 24 hours have reached it. Any other, such as the scheduled one, nobody asked for, and it
+ * counts against no limit. None while another check of the site runs or is queued: the site's page
+ * says both.
  */
 function deferredHeadline(
   v: AccountView,
@@ -1100,12 +1104,14 @@ function deferredHeadline(
   const zone = zoneOf(v);
   const t = instant(v.now);
   const sites = new Map(primarySites(v).map((s) => [s.id, s]));
+  const moving = new Set(v.inFlight.filter((f) => f.status !== 'deferred').map((f) => f.siteId));
   const check = raw.checks
     .filter(
       (c) =>
         c.status === 'deferred' &&
         c.deferred_until !== null &&
         sites.has(c.site_id) &&
+        !moving.has(c.site_id) &&
         instant(c.queued_at) <= t &&
         instant(c.deferred_until) > t,
     )
@@ -1122,9 +1128,37 @@ function deferredHeadline(
   ).length;
   const until = check.deferred_until!;
   const weekly = nextAt(v, site, next);
+  const meta = `${longDate(check.queued_at, zone)} · ${hourMinuteZoned(check.queued_at, zone)}`;
+  const openSite = {
+    label: COPY.headline.openSite,
+    href: action('sitePage', site.host, { id: site.id }).href,
+    primary: true,
+  };
+  if (check.trigger !== 'manual' && check.trigger !== 'fix_recheck') {
+    const row = (label: string, value: string) => ({ label, value, note: null });
+    return {
+      situation: 'deferred',
+      meta,
+      title: COPY.headline.postponed(
+        check.trigger === 'scheduled' ? scheduledKind(site.schedule?.cadence ?? null) : 'check',
+        site.host,
+      ),
+      lead: COPY.headline.runsOn(dayDateTime(until, zone)),
+      actions: [openSite],
+      evidence: {
+        title: COPY.headline.whereItIs,
+        rows: [
+          row(COPY.headline.queued, hourMinuteZoned(check.queued_at, zone)),
+          row(SITE_COPY.running.now, SITE_COPY.running.status.deferred),
+          row(SITE_COPY.running.runsOnItsOwn, dayDateTime(until, zone)),
+          ...(weekly ? [row(COPY.headline.nextScheduled, dayDateTime(weekly, zone))] : []),
+        ],
+      },
+    };
+  }
   return {
     situation: 'deferred',
-    meta: `${longDate(check.queued_at, zone)} · ${hourMinuteZoned(check.queued_at, zone)}`,
+    meta,
     title: COPY.headline.waitsTurn(site.host),
     lead: [
       asked >= limit ? COPY.headline.atLimit(asked) : null,
@@ -1132,13 +1166,7 @@ function deferredHeadline(
     ]
       .filter(Boolean)
       .join(' '),
-    actions: [
-      {
-        label: COPY.headline.openSite,
-        href: action('sitePage', site.host, { id: site.id }).href,
-        primary: true,
-      },
-    ],
+    actions: [openSite],
     evidence: {
       title: COPY.headline.rechecksOfSite,
       rows: [

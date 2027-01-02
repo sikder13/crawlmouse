@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { REDRAW_MS } from '@/lib/use-refresh';
 import { FirstCheckHead, SiteHead } from '@/components/v2/screens/site/SiteHeads';
 import { fixture } from '@/lib/v2/fixtures';
+import { dayDateTime } from '@/lib/v2/format';
 import type { CheckStanding } from '@/lib/v2/view/first-check';
 import { sitePage, type SitePageView } from '@/lib/v2/view/site';
 import { CHECK_LOADS, CHECK_POLL_MS, CheckWatch } from './CheckWatch';
@@ -335,7 +336,7 @@ describe('CheckWatch, what the head says after an answer', () => {
     ]);
   });
 
-  it('a site with a result: keeps its "Re-checking" title in each state', async () => {
+  it('a site with a result: "Re-checking" while it is queued or runs, and until when it is postponed', async () => {
     vi.setSystemTime(Date.parse(AGAIN.check.queued_at) + 5_000);
     await draw(AGAIN, standing(AGAIN, 'queued'));
     const title = host.querySelector('h1')!.textContent;
@@ -343,11 +344,17 @@ describe('CheckWatch, what the head says after an answer', () => {
     for (const [name, record] of states(AGAIN)) {
       status = record;
       await pass(CHECK_POLL_MS);
-      expect(host.querySelector('h1')!.textContent, name).toBe(title);
+      const until = dayDateTime(
+        new Date(Date.parse(AGAIN.check.queued_at) + RESUMES_MS).toISOString(),
+        'America/Indiana/Indianapolis',
+      );
+      if (record.status === 'deferred')
+        expect(host.querySelector('h1')!.textContent).toBe(
+          `The re-check of example-outfitter.com after Fix 2 was marked done is postponed until ${until}.`,
+        );
+      else expect(host.querySelector('h1')!.textContent, name).toBe(title);
       expect(host.textContent, name).toContain(
-        record.status === 'deferred'
-          ? 'check postponed, runs on its own later'
-          : `check ${record.status}`,
+        record.status === 'deferred' ? `check postponed until ${until}` : `check ${record.status}`,
       );
     }
   });

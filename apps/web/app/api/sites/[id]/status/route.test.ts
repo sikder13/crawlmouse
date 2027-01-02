@@ -183,10 +183,13 @@ describe('GET /api/sites/[id]/status', () => {
     expect((await answer(w.site1.id)).check).toBeNull();
   });
 
-  it('of two under way, answers the one queued first, as the page does', async () => {
+  it('of several under way, answers the one the page is about: running, then queued, then deferred', async () => {
+    const deferred = await check('deferred', 9000);
+    expect((await answer(w.site1.id)).check?.id).toBe(deferred);
     await check('queued', 30);
-    const first = await check('running', 90);
-    await check('queued', 60);
-    expect((await answer(w.site1.id)).check?.id).toBe(first);
+    const queued = await check('queued', 60);
+    expect((await answer(w.site1.id)).check?.id).toBe(queued);
+    const running = await check('running', 20);
+    expect((await answer(w.site1.id)).check?.id).toBe(running);
   });
 });

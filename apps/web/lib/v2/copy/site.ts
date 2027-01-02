@@ -26,6 +26,10 @@ export const FIX_PLACE_HEADER = 'Order';
 
 const FLOOR = numberWord(MIN_GRADEABLE_PAGES);
 
+/** "weekly check"; "scheduled check" where the schedule's cadence is not known. */
+export const scheduledKind = (cadence: string | null): string =>
+  `${cadence === 'weekly' || cadence === 'monthly' ? cadence : 'scheduled'} check`;
+
 /**
  * Why a check gave no Technical SEO grade, by the reason stored with it, in the order they are said:
  * several can be stored together, and a site that was not read explains the ones after it
@@ -59,6 +63,13 @@ export const SITE_COPY = {
     running: 'check running',
     deferred: 'check postponed, runs on its own later',
   },
+  /** The same of a postponed check where the page says when it runs. */
+  postponedUntil: (until: string) => `check postponed until ${until}`,
+  /** Each check by its kind, where the site has more than one under way. */
+  underWayNamed: (kind: string, status: 'queued' | 'running' | 'deferred', until: string | null) =>
+    status === 'deferred'
+      ? `${kind} postponed${until === null ? ', runs on its own later' : ` until ${until}`}`
+      : `${kind} ${status}`,
   /** The head while a check runs (v2-site.html, "Re-checking"). */
   running: {
     title: (
@@ -67,22 +78,55 @@ export const SITE_COPY = {
       fix: number | null,
       cadence: string | null,
       about: string | null,
+      queued: boolean,
     ) => {
       const what =
         trigger === 'fix_recheck'
           ? `Re-checking ${host}${fix === null ? ' after a fix was marked done' : ` after Fix ${fix} was marked done`}.`
           : trigger === 'scheduled'
-            ? `The ${cadence === 'weekly' || cadence === 'monthly' ? `${cadence} ` : 'scheduled '}check of ${host} is running.`
+            ? `The ${scheduledKind(cadence)} of ${host} is ${queued ? 'waiting its turn' : 'running'}.`
             : trigger === 'deploy'
               ? `Checking ${host} after a deploy.`
               : `Re-checking ${host}.`;
       return about === null ? what : `${what} The last check took ${about}.`;
     },
+    /** The head while the check waits for a time the pipeline set; `until` is null for a time not known. */
+    postponed: (
+      host: string,
+      trigger: Check['trigger'],
+      fix: number | null,
+      cadence: string | null,
+      until: string | null,
+    ) => {
+      const what =
+        trigger === 'scheduled'
+          ? `The ${scheduledKind(cadence)} of ${host}`
+          : trigger === 'fix_recheck'
+            ? `The re-check of ${host} after ${fix === null ? 'a fix' : `Fix ${fix}`} was marked done`
+            : trigger === 'deploy'
+              ? `The check of ${host} after a deploy`
+              : trigger === 'manual'
+                ? `The re-check of ${host}`
+                : `The first check of ${host}`;
+      return until === null
+        ? `${what} is postponed. It runs on its own later.`
+        : `${what} is postponed until ${until}.`;
+    },
+    /** What kind of check it is, in the head's line. */
+    kind: (trigger: Check['trigger'], cadence: string | null) =>
+      ({
+        first_audit: 'first check',
+        manual: 're-check',
+        fix_recheck: 're-check after a fix',
+        scheduled: scheduledKind(cadence),
+        deploy: 'check after a deploy',
+      })[trigger],
     whereItIs: 'Where it is',
     askedFor: 'Asked for',
     queued: 'Queued',
     now: 'Now',
-    status: { queued: 'waiting its turn', running: 'running', deferred: 'waiting for room to run' },
+    status: { queued: 'waiting its turn', running: 'running', deferred: 'postponed' },
+    runsOnItsOwn: 'Runs on its own',
     comparedWith: 'Compared with',
   },
   /** What the latest check read (v2-site.html). */

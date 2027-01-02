@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { fixture } from '../fixtures';
 import { parseReportRequest } from '../reports/generate-request';
 import { siteUrl } from '../../site-url';
+import { dayDateTime } from '../format';
 import { SITE_COPY } from '../copy/site';
 import { estimateRecord, PARTS } from './ai-estimate-records';
 import { axisLabels, move } from './checks';
 import type { Viewer } from './account';
 import { siteView } from './site';
+import { underWayHead, underWayWords } from './under-way';
 
 const BAD_ACCOUNT = 'a0000000-0000-4000-8000-000000000001';
 const OUTFITTER = '50000000-0000-4000-8000-000000000001';
@@ -335,9 +337,113 @@ describe('Site, withheld: granitepeak.example as Northwind Digital', () => {
 
   it('says in plain words that a deferred check is postponed and runs by itself (#653)', () => {
     expect(v.header.line).toContain(
-      'latest check failed · check postponed, runs on its own later · next ',
+      'latest check failed · check postponed until Mon 2 Nov, 09:00 EST · next ',
     );
     expect(v.header.line).not.toContain('deferred');
+  });
+});
+
+describe('the site’s checks under way: one head for each combination', () => {
+  const NOW = bad.as_of;
+  const at = (ms: number) => new Date(Date.parse(NOW) + ms).toISOString();
+  const MIN = 60_000;
+  type Under = Pick<(typeof bad.checks)[number], 'trigger' | 'status'>;
+  /** example-outfitter.com with these checks under way, each asked for ten minutes after the last. */
+  const head = (...under: Under[]) => {
+    const d = structuredClone(bad);
+    const row = d.checks.find((c) => c.site_id === OUTFITTER)!;
+    under.forEach((c, i) =>
+      d.checks.push({
+        ...structuredClone(row),
+        ...c,
+        id: `c0000000-0000-4000-8000-00000000f00${i}`,
+        queued_at: at((i - 6) * 10 * MIN),
+        started_at: c.status === 'queued' ? null : at((i - 6) * 10 * MIN),
+        finished_at: null,
+        deferred_until: c.status === 'deferred' ? at(25 * MIN) : null,
+      }),
+    );
+    const { title, line, facts, live } = siteView(
+      d,
+      { accountId: BAD_ACCOUNT, now: NOW },
+      OUTFITTER,
+    ).header;
+    return { title, line, live, facts: facts.rows.map((r) => [r.label, r.value]) };
+  };
+  const SCHEDULED = { trigger: 'scheduled', status: 'deferred' } as const;
+  const MANUAL = { trigger: 'manual', status: 'running' } as const;
+  // as_of is Fri 30 Oct 2026, 15:00Z.
+  const UNTIL = dayDateTime(at(25 * MIN), 'America/Indiana/Indianapolis');
+
+  it('a postponed scheduled check alone: postponed, until when, and nothing runs', () => {
+    const h = head(SCHEDULED);
+    expect(h.title).toBe(`The weekly check of example-outfitter.com is postponed until ${UNTIL}.`);
+    expect(h.line).toContain(` · check postponed until ${UNTIL} · `);
+    expect(h.facts.slice(0, 3)).toEqual([
+      ['Queued', expect.any(String)],
+      ['Now', 'postponed'],
+      ['Runs on its own', UNTIL],
+    ]);
+    expect(`${h.title} ${h.line}`).not.toMatch(/running|waiting/);
+  });
+
+  it('a re-check running alone', () => {
+    const h = head(MANUAL);
+    expect(h.title).toMatch(/^Re-checking example-outfitter\.com\. The last check took about /);
+    expect(h.line).toContain(' · check running · ');
+    expect(h.facts.slice(0, 2)).toEqual([
+      ['Asked for', expect.any(String)],
+      ['Now', 'running'],
+    ]);
+    expect(h.line).not.toContain('postponed');
+  });
+
+  it('both: the head is the one that runs, and the line names each by its kind', () => {
+    const h = head(SCHEDULED, MANUAL);
+    expect(h.title).toMatch(/^Re-checking example-outfitter\.com\./);
+    expect(h.live?.checkId).toMatch(/f001$/);
+    expect(h.line).toContain(` · re-check running · weekly check postponed until ${UNTIL} · `);
+    expect(h.facts[1]).toEqual(['Now', 'running']);
+  });
+
+  it('the kind is the check’s own, whatever the schedule says: changed to monthly while a re-check runs', () => {
+    const h = head(SCHEDULED, MANUAL, { trigger: 'fix_recheck', status: 'queued' });
+    const monthly = underWayHead(
+      { ...h.live!, cadence: 'monthly' },
+      { status: 'running', until: null },
+    );
+    expect(monthly.title).toBe(h.title);
+    expect(monthly.title).toMatch(/^Re-checking example-outfitter\.com\./);
+    // Three at once: each is named once, by its kind, the one that runs first.
+    expect(h.line).toContain(
+      ` · re-check running · re-check after a fix queued · weekly check postponed until ${UNTIL} · `,
+    );
+  });
+
+  it('a queued scheduled check is not said to run', () => {
+    const h = head({ trigger: 'scheduled', status: 'queued' });
+    expect(h.title).toMatch(/^The weekly check of example-outfitter\.com is waiting its turn\./);
+    expect(h.line).toContain(' · check queued · ');
+  });
+
+  it.each([
+    ['manual', 'The re-check of example-outfitter.com is postponed until '],
+    ['deploy', 'The check of example-outfitter.com after a deploy is postponed until '],
+    ['fix_recheck', 'The re-check of example-outfitter.com after '],
+  ] as const)('a postponed %s check is named by its own kind', (trigger, starts) => {
+    const { title } = head({ trigger, status: 'deferred' });
+    expect(title.startsWith(starts)).toBe(true);
+    expect(title.endsWith(` postponed until ${UNTIL}.`)).toBe(true);
+  });
+
+  it('a list’s row, which has no room for a time, calls the second one another', () => {
+    const words = (...s: ('queued' | 'running' | 'deferred')[]) =>
+      underWayWords(s.map((status) => ({ status })));
+    expect(words('deferred')).toEqual(['check postponed, runs on its own later']);
+    expect(words('deferred', 'running')).toEqual([
+      'check running',
+      'another check postponed, runs on its own later',
+    ]);
   });
 });
 

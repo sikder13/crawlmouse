@@ -68,6 +68,8 @@ export interface InFlight {
   checkId: string;
   trigger: Check['trigger'];
   queuedAt: string;
+  /** When a deferred check runs on its own; null in the other states. */
+  until: string | null;
 }
 
 /**
@@ -281,6 +283,7 @@ export function viewAt(d: AccountDataset, viewer: Viewer): AccountView {
       checkId: c.id,
       trigger: c.trigger,
       queuedAt: c.queued_at,
+      until: c.status === 'deferred' ? c.deferred_until : null,
       status:
         c.status === 'deferred'
           ? 'deferred'
