@@ -95,9 +95,18 @@ const rowWith = (snapshot: unknown, extra: Partial<PublicReportRow> = {}): Publi
 
 const props = (slug = 'abc123') => ({ params: Promise.resolve({ slug }) });
 
-async function render(slug = 'abc123'): Promise<string> {
-  return renderToStaticMarkup((await route.default(props(slug))) as ReactElement);
+/** The page, or for one that answers 404 the segment's own not-found page, and which it was. */
+async function answer(slug = 'abc123'): Promise<{ status: 200 | 404; markup: string }> {
+  try {
+    const page = (await route.default(props(slug))) as ReactElement;
+    return { status: 200, markup: renderToStaticMarkup(page) };
+  } catch (e) {
+    if (!String((e as { digest?: unknown }).digest).includes('404')) throw e;
+    const { default: NotFound } = await import('./not-found');
+    return { status: 404, markup: renderToStaticMarkup(<NotFound />) };
+  }
 }
+const render = async (slug?: string): Promise<string> => (await answer(slug)).markup;
 
 /** The text a reader can see or a crawler can read: text nodes and every attribute value. */
 function readable(markup: string): string[] {
@@ -199,7 +208,9 @@ describe('app/v2-report/[slug]', () => {
   it('with the flag off is a 404, a v1 row included', async () => {
     vi.stubEnv('V2_CHECKS_PUBLIC', '');
     store.row = rowWith({ version: 1, domain: 'ex.com' }, { grade: 'B' });
-    await expect(render()).rejects.toMatchObject({ digest: expect.stringContaining('404') });
+    await expect(route.default(props('abc123'))).rejects.toMatchObject({
+      digest: expect.stringContaining('404'),
+    });
     expect(store.v1Params).toEqual([]);
   });
 
@@ -207,7 +218,8 @@ describe('app/v2-report/[slug]', () => {
   it('a hidden or taken-down v2 report shows the neutral page', async () => {
     for (const extra of [{ hidden_at: MINTED }, { takedown_requested_at: MINTED }]) {
       store.row = rowWith(snapshotOf('bad-site'), extra);
-      const markup = await render();
+      const { status, markup } = await answer();
+      expect(status).toBe(404);
       expect(markup).toContain('This report is no longer available');
       expect(markup).not.toContain(snapshotOf('bad-site').headline.slice(0, 20));
     }
@@ -233,7 +245,8 @@ describe('the visitor’s theme (F-292, D-29)', () => {
 describe('S-13 share link control', () => {
   const SLUG = 'abc123';
   const snap = () => snapshotOf('bad-site');
-  const neutral = (markup: string) => {
+  const neutral = ({ status, markup }: { status: number; markup: string }) => {
+    expect(status).toBe(404);
     expect(markup).toContain('This report is no longer available');
     expect(markup).not.toContain(snap().host);
     expect(markup).not.toContain(snap().headline.slice(0, 20));
@@ -256,7 +269,7 @@ describe('S-13 share link control', () => {
   it('shows the neutral page, with nothing of the report, once the link has expired', async () => {
     store.row = rowWith(snap());
     set(past(), null);
-    neutral(await render(SLUG));
+    neutral(await answer(SLUG));
     expect(await route.generateMetadata(props(SLUG))).toMatchObject({
       title: { absolute: 'This report is no longer available' },
       robots: { index: false, follow: false },
@@ -266,7 +279,7 @@ describe('S-13 share link control', () => {
   it('shows the neutral page once the owner revoked the link, and opens it again once restored', async () => {
     store.row = rowWith(snap());
     set(null, past());
-    neutral(await render(SLUG));
+    neutral(await answer(SLUG));
     set(null, null);
     expect(await render(SLUG)).toContain(snap().host);
   });
@@ -274,9 +287,9 @@ describe('S-13 share link control', () => {
   it('fails closed: a control that cannot be read, or a read that throws, shows the neutral page', async () => {
     store.row = rowWith(snap());
     store.control = { state: 'unavailable' };
-    neutral(await render(SLUG));
+    neutral(await answer(SLUG));
     store.control = null; // a read that answers nothing usable throws inside the page
-    neutral(await render(SLUG));
+    neutral(await answer(SLUG));
   });
 
   it('shows the verdict, its confidence, the coverage line and the access strip, signed out', async () => {

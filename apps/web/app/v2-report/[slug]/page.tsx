@@ -4,7 +4,6 @@ import V1ReportPage, { generateMetadata as v1Metadata } from '../../r/[slug]/pag
 import { keptPage } from '@/app/(v2-kept)/_lib/KeptShell';
 import { LivePublicReport } from '@/components/v2/screens/public-report/LivePublicReport';
 import { ReportViewBeacon } from '@/components/v2/screens/public-report/ReportViewBeacon';
-import { ShareUnavailable } from '@/components/v2/screens/share-unavailable/ShareUnavailable';
 import { checksPublicEnabled } from '@/lib/auth/flags';
 import { getPublicReport } from '@/lib/reports';
 import { isReportGoneEitherKind } from '@/lib/report-visibility';
@@ -24,8 +23,8 @@ import { shareStateOf, supabaseShareControlStore } from '@/lib/v2/reports/share-
  *
  * S-13: rendered per request, so an expiry or a revocation the owner set takes effect on the next
  * open rather than after a cache window. A link that expired, was revoked, hidden or taken down, or
- * whose control or snapshot could not be read, renders the neutral "no longer available" page,
- * which carries nothing of the report. A view by someone who is not on the report's account sends
+ * whose control or snapshot could not be read, is a 404 with the neutral "no longer available" page
+ * (`not-found.tsx`), which carries nothing of the report. A view by someone who is not on the report's account sends
  * `share_viewed`, sent by the view route the page's beacon posts to.
  */
 export const dynamic = 'force-dynamic';
@@ -82,9 +81,9 @@ export default async function V2ReportPage({ params }: Props) {
   const page = reportPageOf(row);
 
   if (page.kind === 'v1') {
-    // A v2 row that is hidden or taken down is v1's 404 today; S-13 answers the neutral page.
+    // A v2 row that is hidden or taken down is v1's 404 today; S-13 answers it with the neutral page.
     if (row && isV2Snapshot(row.report_snapshot)) {
-      return <ShareUnavailable slug={slug} />;
+      notFound();
     }
     return keptPage(
       <>
@@ -94,7 +93,7 @@ export default async function V2ReportPage({ params }: Props) {
     );
   }
   if (page.kind === 'gone') {
-    return <ShareUnavailable slug={slug} />;
+    notFound();
   }
 
   let state;
@@ -102,7 +101,7 @@ export default async function V2ReportPage({ params }: Props) {
     const read = await supabaseShareControlStore(() => supabaseAdmin()).read(slug);
     state = shareStateOf(read, isReportGoneEitherKind(row), new Date());
   } catch {
-    // Fails closed: a control that cannot be read shows the neutral page, never the report.
+    // Fails closed: a control that cannot be read answers the neutral page, never the report.
     state = {
       open: false as const,
       reason: 'unavailable' as const,
@@ -111,7 +110,7 @@ export default async function V2ReportPage({ params }: Props) {
     };
   }
   if (!state.open) {
-    return <ShareUnavailable slug={slug} />;
+    notFound();
   }
   return <LivePublicReport slug={slug} view={page.view} share />;
 }

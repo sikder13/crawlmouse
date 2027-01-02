@@ -7,7 +7,7 @@
  * stand-in without one. The private reports bucket is an in-memory fake. The owner mints a public
  * link through POST /api/reports/mint.
  */
-import type { ReactElement } from 'react';
+import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { PGlite } from '@electric-sql/pglite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -87,6 +87,7 @@ vi.mock('@/components/layout/Footer', () => ({ Footer: () => <footer>v1 footer</
 import { POST as mint } from '@/app/api/reports/mint/route';
 import { GET, POST } from './route';
 import * as reportPage from '@/app/v2-report/[slug]/page';
+import * as reportNotFound from '@/app/v2-report/[slug]/not-found';
 
 const ORIGIN = 'https://crawlmouse.com';
 let base: PGlite;
@@ -155,9 +156,15 @@ async function mintAs(p: Person, checkId: string): Promise<string> {
 }
 
 async function page(slug: string): Promise<string> {
-  return renderToStaticMarkup(
-    (await reportPage.default({ params: Promise.resolve({ slug }) })) as ReactElement,
-  );
+  try {
+    return renderToStaticMarkup(
+      (await reportPage.default({ params: Promise.resolve({ slug }) })) as ReactElement,
+    );
+  } catch (e) {
+    // A closed link is a 404, whose page is the segment's own.
+    if (!String((e as { digest?: unknown }).digest).includes('404')) throw e;
+    return renderToStaticMarkup(createElement(reportNotFound.default));
+  }
 }
 const GONE = 'This report is no longer available';
 
