@@ -10,6 +10,8 @@ import { ALERTS_SENDER } from '../../auth/constants';
 import type { Addition } from '../copy-registry';
 import { dayDate, weekdayTimeZoned } from '../format';
 import { noticeOf, type NoticeCode } from '../account/route';
+import { plural } from '../words';
+import { RESTORE_DAYS } from './restore-window';
 import { SUPPORT_EMAIL } from './support';
 
 const NEXT_CHECK = 'the next check confirms the fix or reopens it.';
@@ -70,6 +72,17 @@ export const NOTICE_LINES: Record<NoticeCode, (at: string | null) => string> = {
   confirm_required: () => 'The site was not removed: tick the box to confirm, then remove it.',
   account_ambiguous: () =>
     'This sign-in is a member of more than one account and none is set as the one to open.',
+  site_schedule_saved: () => 'The schedule was saved.',
+  site_schedule_off: () => 'Scheduled checks of this site are off; it is checked when you ask.',
+  site_competitors_saved: () => 'The competitor sites were saved.',
+  site_competitors_cleared: () => 'No site is compared with this one any more.',
+  site_staging_saved: () => 'The staging address was saved.',
+  site_staging_cleared: () => 'This site has no staging address any more.',
+  site_saved: () => 'The site’s settings were saved.',
+  site_alert_on: () => 'That alert is on for this site.',
+  site_alert_off: () => 'That alert is off for this site.',
+  site_removed: () =>
+    `The site was removed; its history is deleted ${RESTORE_DAYS} ${plural(RESTORE_DAYS, 'day', 'days')} from now.`,
   not_owner: () => 'Only the account’s owner can start the trial.',
   not_eligible: () => 'This account cannot start a trial: it is on a plan, or has had its trial.',
   refused: () =>

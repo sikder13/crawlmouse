@@ -6,14 +6,15 @@ import { supabaseServer } from '@/lib/supabase/server';
 import {
   isId,
   meantMethod,
+  noticeTo,
   notFound,
   readBody,
   refuse,
   refuseTo,
-  respond,
+  type NoticeCode,
 } from '@/lib/v2/account/route';
 import { decideEdit, isRemoveConfirmed, parseEditBody, readSite } from '@/lib/v2/account/sites';
-import { editSite, removeSite } from '@/lib/v2/account/sites-store';
+import { editSite, removeSite, type SitePatch } from '@/lib/v2/account/sites-store';
 import { readEntitlement } from '@/lib/v2/account/viewer';
 import {
   COMPETITOR_REQUESTS_PER_SITE,
@@ -42,6 +43,23 @@ async function requestCompetitors(siteId: string): Promise<void> {
   } catch (err) {
     Sentry.captureException(err, { tags: { route: 'sites/[id]', event: 'competitors.requested' } });
   }
+}
+
+/** What a form's edit is answered with: the field it set, or the settings where it set several. */
+function savedNotice(patch: SitePatch): NoticeCode {
+  if (Object.keys(patch).length !== 1) return 'site_saved';
+  if (patch.schedule !== undefined) {
+    return patch.schedule === null ? 'site_schedule_off' : 'site_schedule_saved';
+  }
+  if (patch.competitor_hosts !== undefined) {
+    return patch.competitor_hosts.length > 0
+      ? 'site_competitors_saved'
+      : 'site_competitors_cleared';
+  }
+  if (patch.staging_host !== undefined) {
+    return patch.staging_host === null ? 'site_staging_cleared' : 'site_staging_saved';
+  }
+  return 'site_saved';
 }
 
 export const runtime = 'nodejs';
@@ -77,7 +95,7 @@ export async function POST(req: Request, ctx: Context) {
  * A site of another account, a malformed id and a removed site are the same 404, decided through the
  * caller's own session before the service-role client is made. What an edit may set is decided with
  * the gates and limits of the site's own account. A form is answered with a 303 (to the site after an
- * edit, to the dashboard after a removal), JSON with JSON.
+ * edit, to the dashboard after a removal, with a notice that says what was saved), JSON with JSON.
  */
 async function change(req: Request, { params }: Context, method: 'PATCH' | 'DELETE' | null) {
   const sb = await supabaseServer();
@@ -112,7 +130,9 @@ async function change(req: Request, { params }: Context, method: 'PATCH' | 'DELE
     }
     const removed = await removeSite(supabaseAdmin(), id);
     if (removed.outcome === 'already_removed') return notFound();
-    return body?.kind === 'form' ? respond('form', '/dashboard') : Response.json({ removed: true });
+    return body?.kind === 'form'
+      ? noticeTo('/dashboard', 'site_removed')
+      : Response.json({ removed: true });
   }
   if (verb !== 'PATCH') return refuse(405, 'method_not_allowed');
   if (body === null || meant === null) return refuseTo(req, back, 400, 'invalid');
@@ -137,7 +157,7 @@ async function change(req: Request, { params }: Context, method: 'PATCH' | 'DELE
       // latest ended check (inngest/competitors.ts). The edit is saved whatever the send does.
       if (decision.patch.competitor_hosts !== undefined) await requestCompetitors(id);
       return body.kind === 'form'
-        ? respond('form', `/sites/${id}`)
+        ? noticeTo(back, savedNotice(decision.patch))
         : Response.json({ stagingSiteId: edited.stagingSiteId });
     case 'removed':
       return notFound();

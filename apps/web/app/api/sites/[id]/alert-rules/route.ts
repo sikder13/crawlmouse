@@ -4,11 +4,11 @@ import { supabaseServer } from '@/lib/supabase/server';
 import {
   isId,
   meantMethod,
+  noticeTo,
   notFound,
   readBody,
   refuse,
   refuseTo,
-  respond,
 } from '@/lib/v2/account/route';
 import { readSite } from '@/lib/v2/account/sites';
 import { decideSiteAlertRule, setSiteAlertRule } from '@/lib/v2/account/sites-store';
@@ -35,8 +35,8 @@ export async function POST(req: Request, ctx: Context) {
  * names, owner ruling Q7), for any signed-in member whose seat covers the site. The guards are
  * CC-27b's `PUT /api/alert-rules`: the membership is read through the caller's own session before the
  * service-role client is made, and a site of another account, a removed one or a malformed id is the
- * same 404. Slack needs a paid tier (402). A form goes back to the site page, a refused one with
- * `?notice=<code>`; JSON gets the override's switch and channels.
+ * same 404. Slack needs a paid tier (402). A form goes back to the site page with `?notice=<code>`:
+ * whether the alert is now on, or why it was refused; JSON gets the override's switch and channels.
  */
 async function update(req: Request, { params }: Context, method: 'PUT' | null) {
   const sb = await supabaseServer();
@@ -83,5 +83,7 @@ async function update(req: Request, { params }: Context, method: 'PUT' | null) {
     entitlement.gates,
   );
   if (!outcome.ok) return notFound();
-  return body.kind === 'form' ? respond('form', back) : Response.json({ rule: outcome.rule });
+  return body.kind === 'form'
+    ? noticeTo(back, outcome.rule.enabled ? 'site_alert_on' : 'site_alert_off')
+    : Response.json({ rule: outcome.rule });
 }

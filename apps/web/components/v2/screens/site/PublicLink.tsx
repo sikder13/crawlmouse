@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import { SITE_COPY } from '../../../../lib/v2/copy/site';
+import { newAction } from '../../../../lib/v2/last-action';
 import type { ActionView } from '../../../../lib/v2/view/account-actions';
 import type { SitePublicLink } from '../../../../lib/v2/view/site';
 import { Button } from '../../Button';
+import { VisuallyHidden } from '../../VisuallyHidden';
 import { ActionControl } from '../account/ActionControl';
 import { useLive } from '../account/LiveActions';
 import { CopyText } from '../segment/CopyText';
@@ -42,6 +44,7 @@ export function PublicLinkControl({
   const [revoked, setRevoked] = useState<boolean | null>(null);
 
   const create = async (checkId: string) => {
+    newAction();
     setBusy(true);
     setSaid('');
     try {
@@ -51,6 +54,7 @@ export function PublicLinkControl({
         body: JSON.stringify({ checkId }),
       });
       if (res.ok) {
+        // Still busy: the page that comes has the link.
         window.location.reload();
         return;
       }
@@ -58,9 +62,8 @@ export function PublicLinkControl({
       setSaid(mintRefusal(body?.error));
     } catch {
       setSaid(COPY.failed);
-    } finally {
-      setBusy(false);
     }
+    setBusy(false);
   };
 
   const slugOf = (url: string) => /\/r\/([A-Za-z0-9_-]{1,64})(?:[?#]|$)/.exec(url)?.[1] ?? null;
@@ -93,12 +96,15 @@ export function PublicLinkControl({
           variant="quiet"
           size="sm"
           disabled={busy}
+          busy={busy}
           onClick={live ? () => void create(link.mintCheckId!) : undefined}
         >
-          {link.url ? COPY.update : COPY.create}
+          {busy ? COPY.creating : link.url ? COPY.update : COPY.create}
         </Button>
       ) : null}
-      {said ? <span role="status">{said}</span> : null}
+      {busy || said ? (
+        <span role="status">{busy ? <VisuallyHidden>{COPY.creating}</VisuallyHidden> : said}</span>
+      ) : null}
       {slug && live ? (
         <ShareLinkControls slug={slug} timeZone={timeZone} onRevoked={setRevoked} />
       ) : null}

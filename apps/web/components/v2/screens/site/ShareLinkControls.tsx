@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { dateTimeZoned } from '../../../../lib/v2/format';
+import { newAction, onNewAction } from '../../../../lib/v2/last-action';
 import { Button } from '../../Button';
 import styles from './ShareLinkControls.module.css';
 
@@ -67,6 +68,7 @@ export function ShareLinkControls({
   }, [path]);
 
   const send = async (body: { expiresInDays?: number | null; revoked?: boolean }) => {
+    newAction();
     setBusy(true);
     setSaid('');
     setFailed(false);
@@ -124,11 +126,21 @@ export function ShareLinkControls({
           ? `${expired ? 'expired on' : 'on'} ${dateTimeZoned(control.expiresAt, timeZone)}`
           : 'never';
 
-  // A link that loads already revoked says so, so the disabled select is not left unexplained.
+  // What the last change here did goes when the reader acts elsewhere on the page.
+  useEffect(
+    () =>
+      onNewAction(() => {
+        setSaid('');
+        setFailed(false);
+      }),
+    [],
+  );
+
+  // A revoked link says so as its state, so the disabled select is not left unexplained.
   const status =
     loaded.state === 'failed'
       ? "This link's settings could not be read. Reload the page."
-      : said || (revoked ? 'Link revoked' : '');
+      : said || (revoked ? 'This link is revoked, so it does not open.' : '');
 
   return (
     <span className={styles.controls} data-v2-share-controls="">

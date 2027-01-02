@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TIMELINE_COPY } from '../../../../lib/v2/copy/timeline';
 import type { ManualLookSeen } from '../../../../lib/v2/view/timeline-screen';
+import { newAction } from '../../../../lib/v2/last-action';
 import { Button } from '../../Button';
 import { useRefresh } from '../../../../lib/use-refresh';
 import { useLive } from '../account/LiveActions';
@@ -86,6 +87,7 @@ export function ManualLookButton({
   const press = async () => {
     if (!live || pressed.current) return;
     pressed.current = true;
+    newAction();
     setBusy(true);
     setSaid(COPY.checking);
     try {

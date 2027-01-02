@@ -177,8 +177,13 @@ describe('PUT /api/sites/[id]/alert-rules', () => {
       ctx(m.siteId),
     );
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe(`/sites/${m.siteId}`);
+    expect(res.headers.get('location')).toBe(`/sites/${m.siteId}?notice=site_alert_off`);
     expect(await rulesOf(m.accountId)).toContain(`${m.siteId} any_change false email -`);
+    const on = await POST(
+      form(m.siteId, '_method=PUT&rule=any_change&enabled=true'),
+      ctx(m.siteId),
+    );
+    expect(on.headers.get('location')).toBe(`/sites/${m.siteId}?notice=site_alert_on`);
   });
 
   it('sets the override’s channels; Slack on a paid tier only, 402 on Free with nothing written', async () => {

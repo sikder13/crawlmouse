@@ -90,9 +90,15 @@ describe('the public link control (F-123)', () => {
     vi.stubGlobal('fetch', fetcher);
     await draw(CHECK);
     await click(COPY.create);
-    await click(COPY.create);
+    const busy = button(COPY.creating) ?? host.querySelector('button')!;
+    expect(busy.textContent).toBe(COPY.creating);
+    expect([busy.disabled, busy.getAttribute('aria-busy')]).toEqual([true, 'true']);
+    expect(host.querySelector('[role="status"]')!.textContent).toBe(COPY.creating);
+    await act(async () => busy.click());
     expect(fetcher).toHaveBeenCalledTimes(1);
+    // Still busy once it is made: the page is being loaded again, with the link on it.
     await act(async () => finish(new Response('{}', { status: 200 })));
+    expect(host.querySelector('button')!.disabled).toBe(true);
   });
 
   it('a network failure says so', async () => {

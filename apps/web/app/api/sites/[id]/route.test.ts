@@ -350,7 +350,10 @@ describe('PATCH /api/sites/[id]', () => {
     expect(await res.json()).toEqual({ stagingSiteId: expect.any(String) });
     expect(await stagingOf(s.id)).toEqual(['staging.shop.example']);
     const cleared = await send(POST, 'POST', s.id, { _method: 'PATCH', stagingUrl: '' }, true);
-    expect([cleared.status, cleared.headers.get('location')]).toEqual([303, `/sites/${s.id}`]);
+    expect([cleared.status, cleared.headers.get('location')]).toEqual([
+      303,
+      `/sites/${s.id}?notice=site_staging_cleared`,
+    ]);
     expect(await stagingOf(s.id)).toEqual([]);
   });
 
@@ -427,12 +430,32 @@ describe('DELETE /api/sites/[id]', () => {
     expect((await del(s.id)).status).toBe(404);
   });
 
+  it('a form’s edit says what it saved', async () => {
+    const p = await person(h.db, 'form-says');
+    await makePaid(h.db, p.accountId, 'pro');
+    const s = await keptSite(h.db, p.accountId);
+    as(p);
+    const said = async (fields: Record<string, string>) => {
+      const res = await send(POST, 'POST', s.id, { _method: 'patch', ...fields }, true);
+      expect(res.status).toBe(303);
+      return new URL(res.headers.get('location')!, 'https://x.example').searchParams.get('notice');
+    };
+    expect(await said({ schedule: 'monthly', dow: '1', hour: '6' })).toBe('site_schedule_saved');
+    expect(await said({ schedule: 'none' })).toBe('site_schedule_off');
+    expect(await said({ competitorHosts: 'rival.example.com' })).toBe('site_competitors_saved');
+    expect(await said({ competitorHosts: '' })).toBe('site_competitors_cleared');
+    expect(await said({ schedule: 'none', competitorHosts: '' })).toBe('site_saved');
+  });
+
   it('a form posts DELETE as POST with _method and is sent to the dashboard', async () => {
     const p = await person(h.db, 'form-remove');
     const s = await keptSite(h.db, p.accountId);
     as(p);
     const res = await send(POST, 'POST', s.id, { _method: 'delete', confirm: 'remove' }, true);
-    expect([res.status, res.headers.get('location')]).toEqual([303, '/dashboard']);
+    expect([res.status, res.headers.get('location')]).toEqual([
+      303,
+      '/dashboard?notice=site_removed',
+    ]);
     expect((await siteRow(s.id)).removed_at).not.toBeNull();
   });
 

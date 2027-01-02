@@ -177,7 +177,8 @@ describe('the first read of the link settings', () => {
     expect(button('Restore link')).not.toBeNull();
     expect(button('Revoke link')).toBeNull();
     expect(select().disabled).toBe(true);
-    expect(statuses()).toContain('Link revoked');
+    expect(statuses()).toContain('This link is revoked, so it does not open.');
+    expect(statuses()).not.toContain('Link revoked');
   });
 
   it('an active link that loads says nothing in its status', async () => {

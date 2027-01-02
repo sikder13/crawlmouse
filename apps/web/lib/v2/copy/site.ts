@@ -314,6 +314,7 @@ export const SITE_COPY = {
     unknown: 'Public links could not be checked just now. Reload this page to try again.',
     hiddenLatest: 'This check’s link is hidden. A new link can be made after the next check.',
     create: 'Create a public link',
+    creating: 'Making the link…',
     update: 'New link for the latest check',
     copy: 'Copy link',
     capped: 'You have made today’s links. Try again tomorrow.',

@@ -104,6 +104,17 @@ export const NOTICE_CODES = [
   'no_account',
   'account_ambiguous',
   'confirm_required',
+  // what an edit of a site saved, and its removal
+  'site_schedule_saved',
+  'site_schedule_off',
+  'site_competitors_saved',
+  'site_competitors_cleared',
+  'site_staging_saved',
+  'site_staging_cleared',
+  'site_saved',
+  'site_alert_on',
+  'site_alert_off',
+  'site_removed',
   // the Pro trial
   'not_owner',
   'not_eligible',
