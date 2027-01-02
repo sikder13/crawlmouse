@@ -9,6 +9,12 @@ import { canonicalizeUrl } from '@crawlmouse/engine/v2/pipeline';
 
 /** The database's own bound on `watched_pages.url` and `path`. */
 export const WATCHED_URL_MAX = 2048;
+/**
+ * The longest path, its query included, a page is added with. The path is what a watched page is
+ * called in the table, the timeline and the alerts. Of 57,447 pages in production's audits on
+ * 2 Jan 2027 the longest address, host included, had 190 characters.
+ */
+export const WATCHED_PATH_MAX = 300;
 
 export type PageAddress =
   | { ok: true; url: string; path: string }
@@ -52,7 +58,7 @@ export function pageAddress(typed: string, host: string): PageAddress {
   const canonical = new URL(canonicalizeUrl(url.href));
   const path = `${canonical.pathname}${canonical.search}`;
   // Percent-encoding makes an address longer than it was typed.
-  if (url.href.length > WATCHED_URL_MAX || path.length > WATCHED_URL_MAX) {
+  if (url.href.length > WATCHED_URL_MAX || path.length > WATCHED_PATH_MAX) {
     return refused('too_long');
   }
   return { ok: true, url: url.href, path };

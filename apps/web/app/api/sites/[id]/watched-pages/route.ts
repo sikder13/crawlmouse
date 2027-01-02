@@ -18,7 +18,7 @@ import {
 } from '@/lib/v2/account/watched-pages';
 import { WATCHED_PAGES_COPY } from '@/lib/v2/copy/watched-pages';
 import { addressToAdd } from '@/lib/v2/monitor/page-spelling';
-import { pageAddress, WATCHED_URL_MAX } from '@/lib/v2/monitor/watched-page-address';
+import { pageAddress, WATCHED_PATH_MAX } from '@/lib/v2/monitor/watched-page-address';
 import { monitoringUiOn } from '@/lib/v2/sprint-switch';
 
 export const runtime = 'nodejs';
@@ -156,7 +156,7 @@ export async function POST(req: Request, ctx: Context) {
     const address = pageAddress(body.data.url, site.host);
     if (!address.ok) {
       const { why } = address;
-      if (why === 'too_long') return say(400, why, SAY.too_long(WATCHED_URL_MAX));
+      if (why === 'too_long') return say(400, why, SAY.too_long(WATCHED_PATH_MAX));
       return say(400, why, why === 'other_host' ? SAY.other_host(site.host) : SAY[why]);
     }
 

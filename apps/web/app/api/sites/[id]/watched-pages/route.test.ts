@@ -339,7 +339,7 @@ describe('an address', () => {
     ['not_an_address', 'https://user:pass@evil.example/'],
     ['empty', ''],
     ['empty', '   '],
-    ['too_long', `/${'a'.repeat(2048)}`],
+    ['too_long', `/${'a'.repeat(300)}`],
   ])('is refused as %s: %.60s', async (code, url) => {
     const { site } = await owner();
     expect(await add(site.id, url)).toEqual([400, refusal(code)]);

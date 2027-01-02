@@ -63,7 +63,8 @@ export const WATCHED_PAGES_COPY = {
     upgrade_required: 'The Free plan does not watch pages. Pro and Agency do.',
     not_owner: 'Only the account’s owner can add or remove watched pages.',
     empty: 'Enter the page’s address, or its path on the site.',
-    too_long: (max: number) => `That address is too long. It can have at most ${max} characters.`,
+    too_long: (max: number) =>
+      `That page’s path is too long. A path, with what follows its question mark, can have at most ${max} characters.`,
     not_an_address: 'Enter a full http or https address, or a path that starts with a slash.',
     other_host: (host: string) => `Only pages on ${host} can be watched here.`,
     label_too_long: (max: number) => `A name can have at most ${max} characters.`,

@@ -1,6 +1,6 @@
 /** Issue #696: which typed addresses name a page of the site, and which name the same page. */
 import { describe, expect, it } from 'vitest';
-import { pageAddress, WATCHED_URL_MAX } from './watched-page-address';
+import { pageAddress, WATCHED_PATH_MAX, WATCHED_URL_MAX } from './watched-page-address';
 
 const HOST = 'shop.example';
 const of = (typed: string, host = HOST) => pageAddress(typed, host);
@@ -91,10 +91,20 @@ describe('an address that is refused', () => {
     expect([why(''), why('   ')]).toEqual(['empty', 'empty']);
   });
 
-  it('over the length the database holds, as typed or once encoded', () => {
+  it('a path over its length, its query counted and once encoded; the host is not counted', () => {
     const base = `https://${HOST}/`;
-    expect(of(base + 'a'.repeat(WATCHED_URL_MAX - base.length)).ok).toBe(true);
-    expect(why(base + 'a'.repeat(WATCHED_URL_MAX - base.length + 1))).toBe('too_long');
-    expect(why(`/${'é'.repeat(1000)}`)).toBe('too_long');
+    const room = WATCHED_PATH_MAX - 1;
+    expect(WATCHED_PATH_MAX).toBe(300);
+    expect(of(base + 'a'.repeat(room)).ok).toBe(true);
+    expect(why(base + 'a'.repeat(room + 1))).toBe('too_long');
+    expect(of(`/${'a'.repeat(room - 4)}?b=1`).ok).toBe(true);
+    expect(why(`/${'a'.repeat(room - 3)}?b=1`)).toBe('too_long');
+    expect(why(`/${'a'.repeat(599)}`)).toBe('too_long');
+    // Each of these is six characters once encoded.
+    expect(why(`/${'é'.repeat(60)}`)).toBe('too_long');
+  });
+
+  it('over the length the database holds, whatever its path', () => {
+    expect(why(`/a#${'b'.repeat(WATCHED_URL_MAX)}`)).toBe('too_long');
   });
 });
