@@ -660,7 +660,8 @@ that text without JavaScript, or the content checks, were not measured; the cont
 did not record; and how many signals were tested when not each was. Each is the page's own sentence.
 A comparison also lists what its earlier check did not measure, under its own heading.
 
-Times in a document are the views' for a check read without its account: UTC, and they say so.
+Times in a document are the views', in the account's zone when the document is made, and each names
+it. A document is stored as it was made, so one made before this rule still names UTC.
 
 ### The PDF
 

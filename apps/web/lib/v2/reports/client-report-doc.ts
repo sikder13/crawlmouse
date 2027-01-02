@@ -15,7 +15,7 @@
 import { instant, type Check, type Fix } from '@crawlmouse/types/v2';
 import { TICKET_COPY, TICKET_TEMPLATES } from '../copy/ticket';
 import { fixesAsOf, findCheck, type ViewDataset } from '../dataset-lookups';
-import { dateTimeUtc } from '../format';
+import { dateTimeZoned } from '../format';
 import { ESTIMATED } from '../view/ai-estimate';
 import { aiOf, seoOf } from '../view/checks';
 import { coverageLine } from '../view/ticket';
@@ -204,7 +204,7 @@ export interface TrendRow {
 }
 
 /** The site's graded checks up to `now`, the last `TREND_CHECKS` of them, oldest first. */
-export function gradeTrend(d: Pick<ViewDataset, 'checks'>, now: Check): TrendRow[] {
+export function gradeTrend(d: Pick<ViewDataset, 'checks'>, now: Check, zone = 'UTC'): TrendRow[] {
   return d.checks
     .filter((c) => c.site_id === now.site_id && graded(c) && c.finished_at !== null)
     .filter((c) => instant(c.queued_at) <= instant(now.queued_at))
@@ -212,7 +212,7 @@ export function gradeTrend(d: Pick<ViewDataset, 'checks'>, now: Check): TrendRow
     .slice(-TREND_CHECKS)
     .map((c) => ({
       checkId: c.id,
-      checked: dateTimeUtc(c.finished_at!),
+      checked: dateTimeZoned(c.finished_at!, zone),
       technicalSeo: techGrade(c) ?? C.notMeasured,
       aiReadability: aiGrade(c) ?? C.notMeasured,
     }));
@@ -223,11 +223,12 @@ export function clientReportSections(
   d: Records,
   checkId: string,
   earlierCheckId: string | null,
+  zone = 'UTC',
 ): DocSection[] {
   const now = findCheck(d as ViewDataset, checkId);
   const earlier = earlierCheckId === null ? null : findCheck(d as ViewDataset, earlierCheckId);
   const shipped = earlier === null ? null : fixesVerifiedBetween(d, earlier, now);
-  const trend = gradeTrend(d, now);
+  const trend = gradeTrend(d, now, zone);
   return [
     {
       heading: C.summary,
@@ -245,7 +246,7 @@ export function clientReportSections(
                   type: 'table',
                   caption: C.fixesCaption,
                   columns: [C.fix, C.where, C.verified],
-                  rows: shipped.map((f) => [f.title, f.where, dateTimeUtc(f.verifiedAt)]),
+                  rows: shipped.map((f) => [f.title, f.where, dateTimeZoned(f.verifiedAt, zone)]),
                 },
               ],
     },
@@ -272,10 +273,11 @@ export function withClientSections(
   d: Records,
   checkId: string,
   earlierCheckId: string | null,
+  zone = 'UTC',
 ): ReportDoc {
   return {
     ...doc,
-    sections: [...clientReportSections(d, checkId, earlierCheckId), ...doc.sections],
+    sections: [...clientReportSections(d, checkId, earlierCheckId, zone), ...doc.sections],
   };
 }
 

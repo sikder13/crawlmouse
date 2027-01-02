@@ -8,8 +8,7 @@
  * check's date as its Result page writes it. `generate-doc.test.ts` holds each document to that,
  * over the contract fixtures and over generated checks.
  *
- * Times are the views': a page of a check read without its account (as `loadCheck` reads one) writes
- * them in UTC and says so.
+ * Times are the views', in the account's zone (`DocOptions.zone`), which each names.
  */
 import { instant } from '@crawlmouse/types/v2';
 import { VERDICTS } from '../../../components/v2/verdicts';
@@ -38,22 +37,25 @@ export interface CheckRecords {
 export interface DocOptions {
   /** The home page's address, which the footer links. */
   home: string;
+  /** The zone its times are in, the account's, which each names. Left out, UTC. */
+  zone?: string;
 }
 
 const PLAN = { plan: 'pro' } as const;
 
 /** The pages of one check, as data. */
-function pagesOf({ dataset: d, checkId }: CheckRecords) {
+function pagesOf({ dataset: d, checkId }: CheckRecords, { zone }: DocOptions) {
+  const at = { ...PLAN, ...(zone === undefined ? {} : { zone }) };
   return {
     check: findCheck(d, checkId),
-    result: resultView(d, checkId, { map: null, ...PLAN }),
-    access: accessView(d, checkId, PLAN),
-    nojs: nojsView(d, checkId, PLAN),
+    result: resultView(d, checkId, { map: null, ...at }),
+    access: accessView(d, checkId, at),
+    nojs: nojsView(d, checkId, at),
     // No drawing: a document has the link map's figures, not its picture.
-    structure: structureView(d, checkId, PLAN, null),
-    links: linksView(d, checkId, PLAN),
-    content: contentView(d, checkId, PLAN),
-    signals: signalsView(d, checkId, PLAN),
+    structure: structureView(d, checkId, at, null),
+    links: linksView(d, checkId, at),
+    content: contentView(d, checkId, at),
+    signals: signalsView(d, checkId, at),
     partial: partialNotice(d, checkId),
   };
 }
@@ -283,7 +285,7 @@ function notMeasuredOf(p: Pages): string[] {
 
 /** The audit as a document: grades, crawlers, each section's head, and each open fix. */
 export function auditDoc(records: CheckRecords, options: DocOptions): ReportDoc {
-  const p = pagesOf(records);
+  const p = pagesOf(records, options);
   const fixes = fixesSection(p);
   return {
     title: COPY.auditTitle,
@@ -309,7 +311,7 @@ export function auditDoc(records: CheckRecords, options: DocOptions): ReportDoc 
  * for a site that something blocks it names the block.
  */
 export function baselineDoc(records: CheckRecords, options: DocOptions): ReportDoc {
-  const p = pagesOf(records);
+  const p = pagesOf(records, options);
   return {
     title: COPY.baselineTitle,
     lines: linesOf(p),
@@ -320,8 +322,12 @@ export function baselineDoc(records: CheckRecords, options: DocOptions): ReportD
 }
 
 /** When each graded check of the later check's site finished, as the Changes page lists them. */
-function datesOf(after: CheckRecords): (checkId: string | null) => string {
-  const history = changesView(after.dataset, after.checkId, { ...PLAN, rerun: false }).history;
+function datesOf(after: CheckRecords, { zone }: DocOptions): (checkId: string | null) => string {
+  const history = changesView(after.dataset, after.checkId, {
+    ...PLAN,
+    rerun: false,
+    zone,
+  }).history;
   const when = new Map(history.map((h) => [h.key, h.when] as const));
   return (checkId) => (checkId === null ? COPY.none : (when.get(checkId) ?? COPY.none));
 }
@@ -401,8 +407,8 @@ export function compareDoc(
   options: DocOptions,
 ): ReportDoc {
   const { earlier, later } = ordered(before, after);
-  const [was, is] = [pagesOf(before), pagesOf(after)];
-  const dateOf = datesOf(after);
+  const [was, is] = [pagesOf(before, options), pagesOf(after, options)];
+  const dateOf = datesOf(after, options);
   const between = after.dataset.checks
     .filter((c) => c.site_id === later.site_id)
     .filter((c) => c.status === 'finished' || c.status === 'partial')
@@ -423,7 +429,11 @@ export function compareDoc(
       {
         heading: COPY.changes,
         blocks: between.flatMap((c) => {
-          const page = changesView(after.dataset, c.id, { ...PLAN, rerun: false });
+          const page = changesView(after.dataset, c.id, {
+            ...PLAN,
+            rerun: false,
+            zone: options.zone,
+          });
           const dates = { before: dateOf(c.previous_check_id), after: dateOf(c.id) };
           return [text(page.headline.title), ...page.rows.flatMap((r) => changeBlocks(r, dates))];
         }),
@@ -447,13 +457,13 @@ export function fixProofDoc(
   options: DocOptions,
 ): ReportDoc {
   const { earlier, later } = ordered(before, after);
-  const [was, is] = [pagesOf(before), pagesOf(after)];
+  const [was, is] = [pagesOf(before, options), pagesOf(after, options)];
   const fixAt = (r: CheckRecords) =>
-    fixView(r.dataset, r.checkId, fixId, { ...PLAN, rerun: false });
+    fixView(r.dataset, r.checkId, fixId, { ...PLAN, rerun: false, zone: options.zone });
   const [open, resolved] = [fixAt(before), fixAt(after)];
   if (open.kind !== 'open') throw new Error('the earlier check did not hold the fix open');
   if (resolved.kind !== 'resolved') throw new Error('the later check did not verify the fix');
-  const dateOf = datesOf(after);
+  const dateOf = datesOf(after, options);
   const dates = { before: dateOf(earlier.id), after: dateOf(later.id) };
   // S-14: the fix proof card, as the later check's fix page shows it, in the shared proof document.
   const card = fixProofCard(
@@ -462,6 +472,8 @@ export function fixProofDoc(
     fixId,
     'pro',
     before.dataset.page_results.filter((p) => p.check_id !== after.checkId),
+    null,
+    options.zone,
   );
   const cardSection: DocSection[] =
     card === null || card.locked

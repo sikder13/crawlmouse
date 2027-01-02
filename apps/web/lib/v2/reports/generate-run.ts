@@ -175,7 +175,12 @@ async function build(
   { read, home, proof }: Pick<GenerateDeps, 'read' | 'home' | 'proof'>,
   row: ReportRow,
 ): Promise<Uint8Array> {
-  const options: DocOptions = { home };
+  // A document names its times in the account's zone, as the page it is opened from does.
+  const [account] = await read.rows('accounts', 'id', [row.account_id], {
+    columns: ['id', 'timezone'],
+  });
+  const zone = typeof account?.timezone === 'string' ? account.timezone : 'UTC';
+  const options: DocOptions = { home, zone };
   const [checkId] = row.covers_check_ids as [string, ...string[]];
   const made = `${row.kind} ${row.format}`;
   switch (made) {
@@ -188,7 +193,9 @@ async function build(
     case 'client_report html': {
       // R-1: the summary, the fixes verified since the last report and the grade trend, first.
       const { doc, later, earlierId } = await compareDocOf(read, row, options);
-      return text(JSON.stringify(withClientSections(doc, later.dataset, later.checkId, earlierId)));
+      return text(
+        JSON.stringify(withClientSections(doc, later.dataset, later.checkId, earlierId, zone)),
+      );
     }
     case 'proof_report pdf':
       if (proof === undefined) throw new Error('generate: a proof report without its document');
